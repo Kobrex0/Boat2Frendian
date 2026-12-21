@@ -41,22 +41,28 @@
   }
   function regName(r) { return { E: "USA", P: "Europa", J: "Japan", D: "Deutschland" }[r] || r; }
   function myTurn() { return (D && D.cfg && D.cfg.turn) || null; }
-  function send(msg) { if (R && R.ch) R.ch.send(msg); }
+  // Online-Protokoll (Protokolle-Ordner). Gäste schicken ihre Zeilen zusätzlich an den Host, damit dort alles in einer Datei steht.
+  var QUIET = { ping: 1, state: 1, glog: 1, chat: 1 };
+  function LG(t) { try { api.olog("Raum", t); } catch (e) {} if (R && R.role === "guest") { R.glog = R.glog || []; if (R.glog.length < 200) R.glog.push(String(t).slice(0, 400)); } }
+  function flushGlog() { if (!R || R.role !== "guest" || !R.glog || !R.glog.length || !R.hostId) return; var L = R.glog.splice(0, 40); send({ t: "glog", lines: L }); }
+  api.onOlogGba(function (t) { if (R && R.role === "guest") { R.glog = R.glog || []; if (R.glog.length < 200) R.glog.push("[Four-Swords-Fenster] " + t); } });
+  setInterval(flushGlog, 2000);
+  function send(msg) { if (R && R.ch) { if (!QUIET[msg.t]) LG("sende " + msg.t + (msg.to ? " an " + String(msg.to).slice(0, 6) : "")); R.ch.send(msg); } }
   function sync() { if (R && R.role === "host") send({ t: "state", state: pub() }); redraw(); }
-  function addChat(from, text, sys) { if (!R) return; R.chat.push({ from: from, text: text, sys: !!sys }); if (R.chat.length > 100) R.chat.shift(); redraw(); }
+  function addChat(from, text, sys) { if (!R) return; LG((sys ? "Hinweis: " : "Chat " + from + ": ") + text); R.chat.push({ from: from, text: text, sys: !!sys }); if (R.chat.length > 100) R.chat.shift(); redraw(); }
   function redraw() { if (view === "on") drawOnline(); }
   function leave(silent) {
     if (!R) return; var r = R; R = null;
     clearInterval(r.timer); clearTimeout(r.to);
     var ch = r.ch; if (ch) { try { ch.send(r.role === "host" ? { t: "closed" } : { t: "bye" }); } catch (e) {} setTimeout(function () { ch.close(); }, 600); }
-    if (!silent) toast("Raum verlassen."); redraw();
+    LG("Raum verlassen" + (silent ? " (automatisch)" : "")); if (!silent) toast("Raum verlassen."); redraw();
   }
-  function status(n) { if (!R) return; var was = R.servers; R.servers = n; if (R.role === "host" && n && R.connecting && !R.probing) probe(); if (R.role === "guest" && n && !was) hello(); redraw(); }
+  function status(n) { if (!R) return; if (n !== R.servers) LG("Raum-Server verbunden: " + n + " von 3"); var was = R.servers; R.servers = n; if (R.role === "host" && n && R.connecting && !R.probing) probe(); if (R.role === "guest" && n && !was) hello(); redraw(); }
 
   /* ----- Host ----- */
   function create(game, players, assist) {
     if (R) leave(true);
-    var code = newCode();
+    var code = newCode(); api.ologNew(); LG("Raum erstellt: " + GAMES[game] + ", " + players + " Spieler, Launcher " + api.version + ", meine Daten " + JSON.stringify(myInfo()));
     R = { role: "host", code: code, game: game, players: players, assist: assist, members: [{ name: myName(), seat: 0, ready: true, host: true, info: myInfo() }], chat: [], connecting: true, servers: 0 };
     var me = R; redraw();
     ZLRelay.open(code, function (m) { if (R === me) hostMsg(m); }, function (n) { if (R === me) status(n); }).then(function (ch) {
@@ -85,6 +91,7 @@
     if (!R || !m || typeof m.t !== "string") return;
     if (R.connecting) { if (m.t === "exists" || m.t === "state") R.taken = true; return; }
     if (m.t === "probe") return send({ t: "exists" });
+    if (!QUIET[m.t]) LG("empfange " + m.t + " von " + clean(m.name || (R.members.find(function (x) { return x.id === m._f; }) || {}).name || String(m._f).slice(0, 6), 24));
     var mem = R.members.find(function (x) { return x.id === m._f; });
     if (m.t === "hello") {
       if (mem) { mem.seen = Date.now(); return send({ t: "welcome", to: m._f, seat: mem.seat, state: pub() }); }
@@ -100,6 +107,7 @@
     if (m.t === "ready") { mem.ready = !!m.on; if (m.info) mem.info = cleanInfo(m.info); sync(); }
     else if (m.t === "chat") { var tx = clean(m.text, 300); if (tx) { send({ t: "chat", from: mem.name, text: tx }); addChat(mem.name, tx); } }
     else if (m.t === "bye") { R.members.splice(R.members.indexOf(mem), 1); addChat("", mem.name + " hat den Raum verlassen.", true); sync(); }
+    else if (m.t === "glog" && Array.isArray(m.lines)) { m.lines.slice(0, 60).forEach(function (l) { try { api.olog(mem.name, clean(l, 500)); } catch (e) {} }); }
     else if (m.t === "gst" && typeof m.text === "string") { var gt = clean(m.text, 200); if (gt) addChat("", mem.name + ": " + gt, true); }
     else if (m.t === "need-invite" && mem.url) send({ t: "invite", to: mem.id, url: mem.url, turn: myTurn() });
   }
@@ -108,7 +116,7 @@
   function join(raw) {
     var code = normCode(raw);
     if (code.length !== 6) return toast("Der Raum-Code hat 6 Zeichen (z. B. ABC-234).");
-    if (R) leave(true);
+    if (R) leave(true); api.ologNew(); LG("Trete Raum bei, Launcher " + api.version + ", meine Daten " + JSON.stringify(myInfo()));
     R = { role: "guest", code: code, members: [], chat: [], connecting: true, game: "", players: 0, servers: 0 };
     var me = R; redraw();
     R.to = setTimeout(function () { if (R === me && R.connecting) { toast(R.servers ? "Raum " + fmtCode(code) + " nicht gefunden. Stimmt der Code und ist der Raum noch offen?" : "Online nicht erreichbar. Prüfe die Internetverbindung."); leave(true); } }, 20000);
@@ -124,7 +132,7 @@
   function apply(s) { if (!R || !s) return; R.game = s.game === "gba" ? "gba" : "dolphin"; R.players = Number(s.players) || 2; R.assist = !!s.assist; R.started = !!s.started; R.dolphinCode = clean(s.dolphinCode, 40);
     R.members = (s.members || []).slice(0, 4).map(function (m) { return { name: clean(m.name, 24), seat: Number(m.seat) || 0, ready: !!m.ready, host: !!m.host, info: cleanInfo(m.info) }; }); }
   function guestMsg(m) {
-    if (!R || !m || typeof m.t !== "string") return;
+    if (!R || !m || typeof m.t !== "string") return; if (!QUIET[m.t] && (!m.to || m.to === R.ch.id)) LG("empfange " + m.t + (m.t === "invite" ? " (Einladung" + (m.turn ? ", mit eigenem Relais des Hosts" : "") + ")" : ""));
     if (m.to && m.to !== R.ch.id) return;
     if (m.t === "welcome" && R.connecting) {
       R.hostId = m._f; R.connecting = false; clearTimeout(R.to); clearTimeout(R.helloT); R.seat = Number(m.seat); R.last = Date.now(); apply(m.state);
@@ -216,6 +224,7 @@
     cr.appendChild(el("p", null, GAMES[R.game] + " · " + R.players + " Spieler"));
     cr.appendChild(el("p", "emsg", R.servers ? "Verbunden über " + R.servers + " Server" + (R.servers > 1 ? "" : " (die anderen werden weiter versucht)") + "." : "Verbindung unterbrochen, wird neu aufgebaut …"));
     var rr = row(); rr.appendChild(btn("checks", "Code kopieren", "sm", function () { api.clip(fmtCode(R.code)); toast("Raum-Code kopiert."); }));
+    rr.appendChild(btn("folder", "Protokoll öffnen", "sm", function () { api.ologOpen(); }));
     rr.appendChild(btn("x", R.role === "host" ? "Raum schließen" : "Raum verlassen", "sm", function () { leave(); })); cr.appendChild(rr); grid.appendChild(cr);
 
     // Spieler
@@ -298,10 +307,11 @@
     ni.addEventListener("input", function () { st.name = clean(ni.value, 24); save(); }); cn.appendChild(ni); cn.appendChild(el("p", "emsg", "Wird im Raum und im Chat angezeigt.")); grid.appendChild(cn);
     var ct = card("route", "Eigener Relais-Server (optional)"), tt = (D && D.cfg && D.cfg.turn) || {};
     ct.appendChild(el("p", "emsg", "Nur nötig, wenn Four Swords (GBA) trotz eingebautem Relais keine Verbindung bekommt. Kostenlos z. B. bei expressturn.com oder metered.ca (Konto nötig). Der Host gibt die Daten automatisch an die Mitspieler weiter."));
-    var tu = input("TURN-Adresse, z. B. turn:relay1.expressturn.com:3478", (tt.urls || []).join(" "), 300), tn = input("Benutzername", tt.username || "", 200), tp = input("Passwort", tt.credential || "", 200); tp.type = "password";
+    var tu = input("Adresse, z. B. free.expressturn.com:3478", (tt.urls || []).join(" "), 300), tn = input("Benutzername", tt.username || "", 200), tp = input("Passwort", tt.credential || "", 200); tp.type = "password";
     [tu, tn, tp].forEach(function (x) { ct.appendChild(x); });
-    var rt = row(); rt.appendChild(btn("check", "Speichern", "sm go", function () { api.turnSet(tu.value.trim() ? { urls: tu.value, username: tn.value, credential: tp.value } : null).then(function (t) { if (D && D.cfg) D.cfg.turn = t; toast(t ? "Relais-Server gespeichert." : (tu.value.trim() ? "Die Adresse muss mit turn: oder turns: anfangen." : "Eigener Relais-Server entfernt.")); }); }));
+    var rt = row(); rt.appendChild(btn("check", "Speichern", "sm go", function () { api.turnSet(tu.value.trim() ? { urls: tu.value, username: tn.value, credential: tp.value } : null).then(function (t) { if (D && D.cfg) D.cfg.turn = t; toast(t ? "Relais-Server gespeichert." : (tu.value.trim() ? "Diese Adresse versteht der Launcher nicht. Beispiel: free.expressturn.com:3478" : "Eigener Relais-Server entfernt.")); redraw(); }); }));
     ct.appendChild(rt);
+    ct.appendChild(el("p", tt.urls && tt.urls.length ? "emsg" : "emsg warn", tt.urls && tt.urls.length ? "Aktiv: " + tt.urls.join(", ") : "Noch kein eigener Relais-Server gespeichert."));
     var cc = card("plus", "Raum erstellen"); var sel = st.roomGame || "gba", pl = st.roomPlayers || 4, as = !!st.roomAssist;
     var gr = el("div", "seg"); ["gba", "dolphin"].forEach(function (k) { var b = el("button", "segb" + (k === sel ? " on" : ""), GAMES[k]); b.type = "button"; b.onclick = function () { st.roomGame = k; save(); redraw(); }; gr.appendChild(b); }); cc.appendChild(gr);
     var pr = el("div", "seg"); [2, 3, 4].forEach(function (n) { var b = el("button", "segb" + (n === pl ? " on" : ""), n + " Spieler"); b.type = "button"; b.onclick = function () { st.roomPlayers = n; save(); redraw(); }; pr.appendChild(b); }); cc.appendChild(pr);

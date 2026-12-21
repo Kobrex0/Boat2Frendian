@@ -11,6 +11,7 @@ const LIST = [
   { k: "saves", name: "Spielstände (Saves)", desc: "Ein Unterordner pro Spiel, z. B. Saves\\Ocarina of Time. Randomizer-Spielstände liegen getrennt im Unterordner „Randomizer“.", def: () => path.join(RES(), "Saves") },
   { k: "covers", name: "Cover", desc: "Bilder für die Bibliothek, ein Unterordner pro Spiel.", def: () => path.join(RES(), "Cover") },
   { k: "rando", name: "Randomizer", desc: "Randomizer-Programme, Kopien der Spiele und erzeugte Seeds.", def: () => path.join(RES(), "Randomizer") },
+  { k: "logs", name: "Protokolle", desc: "Online-Protokolle zur Fehlersuche (was beim Verbinden passiert, auch von deinen Mitspielern). Keine Passwörter, keine IP-Adressen.", def: () => path.join(RES(), "Protokolle") },
   { k: "emus", name: "Emulatoren", desc: "Hier installiert der Launcher Dolphin, mGBA, Mesen und Co.", def: () => path.join(app.getPath("userData"), "emulators") }
 ];
 let getCfg = () => ({});

@@ -1,6 +1,6 @@
 {
   "name": "zelda-launcher",
-  "version": "0.9.7",
+  "version": "0.9.8",
   "description": "Zelda Launcher mit Checkliste",
   "main": "src/main.js",
   "keywords": [],

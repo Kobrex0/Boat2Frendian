@@ -343,7 +343,16 @@ ipcMain.handle("gba-open", (_, o) => {
 let gbaIceExtra = null;
 function cleanTurn(t) {
   if (!t || typeof t !== "object") return null;
-  const urls = String(t.urls || "").split(/[\s,]+/).map(x => x.trim()).filter(x => /^turns?:[\w.\-\[\]:]+(\?transport=(udp|tcp))?$/i.test(x)).slice(0, 6);
+  // Auch "free.expressturn.com:3478" ohne "turn:" annehmen; dazu automatisch die TCP-Variante (kommt durch mehr Firewalls)
+  let urls = [];
+  (Array.isArray(t.urls) ? t.urls : String(t.urls || "").split(/[\s,;]+/)).forEach(x => {
+    x = String(x).trim().replace(/^(https?|wss?):\/\//i, "").replace(/\/+$/, ""); if (!x) return;
+    if (!/^(turns?|stun):/i.test(x)) x = "turn:" + x;
+    if (!/^(turns?|stun):[\w.\-\[\]]+(:\d{1,5})?(\?transport=(udp|tcp))?$/i.test(x)) return;
+    if (!urls.includes(x)) urls.push(x);
+    if (/^turn:/i.test(x) && !/\?transport=/i.test(x) && !urls.includes(x + "?transport=tcp")) urls.push(x + "?transport=tcp");
+  });
+  urls = urls.slice(0, 8);
   if (!urls.length) return null;
   return { urls, username: String(t.username || "").slice(0, 200), credential: String(t.credential || "").slice(0, 200) };
 }
@@ -365,6 +374,19 @@ ipcMain.handle("gba-rom", async e => {
   const st = await fsp.stat(gbaRomFile); if (st.size > 64 * 1024 * 1024) return null;
   return new Uint8Array(await fsp.readFile(gbaRomFile));
 });
+// ----- Online-Protokoll: alles, was beim Verbinden passiert, landet in Protokolle\Online-Protokoll <Datum>.txt -----
+let ologFile = null, ologBuf = [], ologT = null;
+function ologPath() { if (!ologFile) { const d = new Date(), p = n => String(n).padStart(2, "0"); ologFile = path.join(DIRS.get("logs"), "Online-Protokoll " + d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + "-" + p(d.getMinutes()) + "-" + p(d.getSeconds()) + (INSTANCE > 1 ? " Fenster " + INSTANCE : "") + ".txt"); } return ologFile; }
+function scrub(t) { return String(t).replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, "x.x.x.x").replace(/\b([0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}\b/gi, "x:x::x").replace(/(credential|password|passwort)["':= ]+[^\s",}]+/gi, "$1=***"); }
+function olog(src, text) {
+  if (!text) return; const d = new Date(), ts = d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0");
+  String(text).split(/\r?\n/).slice(0, 40).forEach(l => ologBuf.push(ts + "  [" + src + "] " + scrub(l).slice(0, 500)));
+  if (!ologT) ologT = setTimeout(() => { ologT = null; const lines = ologBuf.splice(0); try { fs.mkdirSync(DIRS.get("logs"), { recursive: true }); const f = ologPath(), neu = !fs.existsSync(f);
+    fs.appendFileSync(f, (neu ? "Zelda Launcher " + VERSION + " · Online-Protokoll · " + process.platform + " " + require("os").release() + "\r\n\r\n" : "") + lines.join("\r\n") + "\r\n"); } catch (e) {} }, 400);
+}
+ipcMain.on("olog", (e, src, text) => { const fromGba = gbaWin && e.sender === gbaWin.webContents; olog(fromGba ? "Four-Swords-Fenster" : String(src || "Launcher").slice(0, 40), text); if (fromGba && win && !win.isDestroyed()) win.webContents.send("olog-gba", String(text).slice(0, 500)); });
+ipcMain.handle("olog-open", async () => { fs.mkdirSync(DIRS.get("logs"), { recursive: true }); const f = ologFile && fs.existsSync(ologFile) ? ologFile : null; if (f) shell.showItemInFolder(f); else await shell.openPath(DIRS.get("logs")); return f; });
+ipcMain.handle("olog-new", () => { ologFile = null; return true; });
 ipcMain.on("gba-status", (e, d) => { if (!gbaWin || e.sender !== gbaWin.webContents || !d || typeof d !== "object") return; if (win && !win.isDestroyed()) win.webContents.send("gba-status", { step: typeof d.step === "string" ? d.step.slice(0, 20) : null, text: typeof d.text === "string" ? d.text.slice(0, 200) : null }); });
 ipcMain.handle("gba-close", () => { if (gbaWin && !gbaWin.isDestroyed()) gbaWin.close(); });
 ipcMain.on("gba-invites", (e, list) => {
