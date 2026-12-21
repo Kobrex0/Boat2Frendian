@@ -22,7 +22,7 @@ const { ipcRenderer } = require("electron");
   }
 
   // ---- 3. TURN-Relais zusätzlich zu STUN (dieselben öffentlichen Server, die PeerJS selbst mitbringt) ----
-  let ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: ["turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"], username: "peerjs", credential: "peerjsp" }];
+  let ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
   const Orig = window.RTCPeerConnection;
   if (Orig) {
     const P = function (cfg, ...rest) {
@@ -40,7 +40,7 @@ const { ipcRenderer } = require("electron");
   // Raum-Server wie die Online-Räume, danach eine normale WebRTC-Verbindung (direkt oder über TURN-Relais).
   let RELAY = null;
   try { const r = ipcRenderer.sendSync("gba-relay"); if (r && r.src) { window.__zlRelays = r.relays; if (Array.isArray(r.ice) && r.ice.length) ICE = r.ice; (0, eval)(r.src); RELAY = window.ZLRelay || null; } } catch (e) { RELAY = null; }
-  LOG("Verbindungsdienst: " + (RELAY ? "eigene Raum-Server" : "FEHLT, nutze PeerJS") + " · Relais-Server: " + ICE.filter(x => /turn/.test(JSON.stringify(x.urls))).map(x => [].concat(x.urls).join(" ")).join(" | "));
+  LOG("Verbindungsdienst: " + (RELAY ? "eigene Raum-Server" : "FEHLT, nutze PeerJS") + " · Relais-Server: " + (ICE.filter(x => /turn/.test(JSON.stringify(x.urls))).map(x => [].concat(x.urls).join(" ")).join(" | ") || "KEINER eingetragen"));
   const say = (step, text) => { try { ipcRenderer.send("gba-status", { step, text: text ? String(text).slice(0, 200) : null }); } catch (e) {} };
   const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => ("0" + b.toString(16)).slice(-2)).join("");
   const isBin = v => v instanceof ArrayBuffer || ArrayBuffer.isView(v);

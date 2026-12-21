@@ -40,6 +40,18 @@
     return "";
   }
   function regName(r) { return { E: "USA", P: "Europa", J: "Japan", D: "Deutschland" }[r] || r; }
+  // Relais-Server prüfen: nur über diesen Server verbinden lassen und schauen, ob ein Relais-Kandidat entsteht
+  function testTurn(t) {
+    return new Promise(function (res) {
+      var pc, done = false, errs = [];
+      function fin(r) { if (done) return; done = true; try { pc.close(); } catch (e) {} res(r); }
+      try { pc = new RTCPeerConnection({ iceServers: [{ urls: t.urls, username: t.username, credential: t.credential }], iceTransportPolicy: "relay" }); } catch (e) { return res("Ungültige Angaben: " + errText(e)); }
+      pc.onicecandidate = function (e) { if (e.candidate && / typ relay/.test(e.candidate.candidate)) fin("Funktioniert. Der Relais-Server ist erreichbar und die Zugangsdaten stimmen."); else if (!e.candidate) fin(errs.length ? "Geht nicht: " + errs.join(" · ") : "Geht nicht: keine Antwort vom Relais-Server."); };
+      pc.onicecandidateerror = function (e) { var c = e.errorCode, w = c === 401 ? "Benutzername oder Passwort falsch" : c === 701 ? "Server nicht erreichbar (" + (e.errorText || "") + ")" : "Fehler " + c + " " + (e.errorText || ""); if (errs.indexOf(w) < 0) errs.push(w); };
+      pc.createDataChannel("t"); pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).catch(function (e) { fin("Fehler: " + errText(e)); });
+      setTimeout(function () { fin(errs.length ? "Geht nicht: " + errs.join(" · ") : "Geht nicht: keine Antwort vom Relais-Server (Zeitüberschreitung)."); }, 10000);
+    });
+  }
   function myTurn() { return (D && D.cfg && D.cfg.turn) || null; }
   // Online-Protokoll (Protokolle-Ordner). Gäste schicken ihre Zeilen zusätzlich an den Host, damit dort alles in einer Datei steht.
   var QUIET = { ping: 1, state: 1, glog: 1, chat: 1 };
@@ -195,7 +207,7 @@
     var T = { rom: "Spieldatei geladen.", hosting: "Online-Sitzung läuft. Einladungen gehen raus …", "host-failed": "Die Online-Sitzung im Four-Swords-Fenster konnte nicht starten" + (d.text ? ": " + d.text : ".") + " Klick „Fenster wieder öffnen“.", timeout: "Das Four-Swords-Fenster hat zu lange gebraucht. Klick „Fenster wieder öffnen“." };
     T["p2p-ok"] = R.role === "host" ? "Ein Mitspieler ist verbunden (" + (d.text || "direkt") + ")." : "Mit dem Host verbunden (" + (d.text || "direkt") + "). Bild und Ton kommen gleich.";
     T["p2p-fail"] = d.text || "Verbindung gescheitert.";
-    T["p2p-norelay"] = "Hinweis: Kein Relais-Server erreichbar. Es wird nur eine direkte Verbindung versucht. Klappt die nicht, trag unter „Eigener Relais-Server“ einen eigenen ein.";
+    T["p2p-norelay"] = "Hinweis: Kein Relais-Server erreichbar. Es wird nur eine direkte Verbindung versucht. Klappt die nicht, muss der Host unter „Relais-Server“ einen eintragen.";
     T["p2p-wait"] = "Der Host hat geantwortet, Verbindung wird aufgebaut …";
     if (R.role === "guest" && d.step && /^p2p-/.test(d.step)) send({ t: "gst", step: d.step, text: T[d.step] });
     if (d.step && T[d.step]) addChat("", T[d.step], true);
@@ -237,6 +249,7 @@
       ul.appendChild(li);
     }
     cp.appendChild(ul);
+    if (R.game === "gba" && R.role === "host" && !myTurn()) cp.appendChild(el("p", "emsg warn", "Du hast keinen Relais-Server eingetragen. Bei euch klappt die direkte Verbindung nicht, dann bleibt das Bild beim Mitspieler schwarz. Raum verlassen und unter „Relais-Server“ einen eintragen."));
     if (lvMismatch()) { var me0 = R.role === "host" ? R.members[0] : R.members.find(function (x) { return x.seat === R.seat; }), mine = me0 && lvText(me0);
       cp.appendChild(el("p", "emsg warn", mine ? "Dein Launcher ist nicht auf dem neuesten Stand (du: " + (api.version || "?") + ", neueste im Raum: " + newestLv() + "). Bitte update, sonst kann das Online-Spiel Fehler machen." : "Nicht alle haben dieselbe Launcher-Version. Alle sollten auf der neuesten Version (" + newestLv() + ") sein, sonst kann das Online-Spiel Fehler machen.")); }
     if (R.role === "guest") { var me = R.members.find(function (x) { return x.seat === R.seat; }); var r2 = row(); r2.appendChild(btn("check", me && me.ready ? "Nicht mehr bereit" : "Bereit", me && me.ready ? "sm" : "sm go", function () { toHost({ t: "ready", on: !(me && me.ready), info: myInfo() }); })); cp.appendChild(r2); }
@@ -305,12 +318,16 @@
   function lobby(grid) {
     var cn = card("pen", "Dein Name"), ni = input("Wie sollen dich die anderen sehen?", st.name, 24);
     ni.addEventListener("input", function () { st.name = clean(ni.value, 24); save(); }); cn.appendChild(ni); cn.appendChild(el("p", "emsg", "Wird im Raum und im Chat angezeigt.")); grid.appendChild(cn);
-    var ct = card("route", "Eigener Relais-Server (optional)"), tt = (D && D.cfg && D.cfg.turn) || {};
-    ct.appendChild(el("p", "emsg", "Nur nötig, wenn Four Swords (GBA) trotz eingebautem Relais keine Verbindung bekommt. Kostenlos z. B. bei expressturn.com oder metered.ca (Konto nötig). Der Host gibt die Daten automatisch an die Mitspieler weiter."));
+    var ct = card("route", "Relais-Server (für Four Swords GBA)"), tt = (D && D.cfg && D.cfg.turn) || {};
+    ct.appendChild(el("p", "emsg", "Wenn eure Router keine direkte Verbindung erlauben (bei euch so), läuft Four Swords (GBA) über einen Relais-Server. Die öffentlichen Gratis-Server funktionieren nicht mehr, darum braucht der Host einen eigenen: kostenlos bei expressturn.com (Konto anlegen, im Dashboard stehen Adresse, Benutzername und Passwort). Nur der Host trägt ihn ein, der Launcher gibt ihn an die Mitspieler weiter."));
     var tu = input("Adresse, z. B. free.expressturn.com:3478", (tt.urls || []).join(" "), 300), tn = input("Benutzername", tt.username || "", 200), tp = input("Passwort", tt.credential || "", 200); tp.type = "password";
     [tu, tn, tp].forEach(function (x) { ct.appendChild(x); });
     var rt = row(); rt.appendChild(btn("check", "Speichern", "sm go", function () { api.turnSet(tu.value.trim() ? { urls: tu.value, username: tn.value, credential: tp.value } : null).then(function (t) { if (D && D.cfg) D.cfg.turn = t; toast(t ? "Relais-Server gespeichert." : (tu.value.trim() ? "Diese Adresse versteht der Launcher nicht. Beispiel: free.expressturn.com:3478" : "Eigener Relais-Server entfernt.")); redraw(); }); }));
+    rt.appendChild(btn("refresh", "Testen", "sm", function () { var t = tu.value.trim() ? { urls: tu.value, username: tn.value, credential: tp.value } : null; if (!t) return toast("Erst Adresse, Benutzername und Passwort eintragen.");
+      api.turnSet(t).then(function (sv) { if (D && D.cfg) D.cfg.turn = sv; if (!sv) { st.turnTest = "Diese Adresse versteht der Launcher nicht. Beispiel: free.expressturn.com:3478"; return redraw(); } st.turnTest = "Teste …"; redraw();
+        testTurn(sv).then(function (r) { st.turnTest = r; LG("Relais-Test: " + r); redraw(); }); }); }));
     ct.appendChild(rt);
+    if (st.turnTest) ct.appendChild(el("p", /^Funktioniert/.test(st.turnTest) ? "emsg" : "emsg warn", st.turnTest));
     ct.appendChild(el("p", tt.urls && tt.urls.length ? "emsg" : "emsg warn", tt.urls && tt.urls.length ? "Aktiv: " + tt.urls.join(", ") : "Noch kein eigener Relais-Server gespeichert."));
     var cc = card("plus", "Raum erstellen"); var sel = st.roomGame || "gba", pl = st.roomPlayers || 4, as = !!st.roomAssist;
     var gr = el("div", "seg"); ["gba", "dolphin"].forEach(function (k) { var b = el("button", "segb" + (k === sel ? " on" : ""), GAMES[k]); b.type = "button"; b.onclick = function () { st.roomGame = k; save(); redraw(); }; gr.appendChild(b); }); cc.appendChild(gr);

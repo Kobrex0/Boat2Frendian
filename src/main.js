@@ -357,11 +357,9 @@ function cleanTurn(t) {
   return { urls, username: String(t.username || "").slice(0, 200), credential: String(t.credential || "").slice(0, 200) };
 }
 function iceList(extra) {
-  const user = (Math.floor(Date.now() / 1000) + 24 * 3600) + ":zelda-launcher";
-  const cred = require("crypto").createHmac("sha1", "openrelayprojectsecret").update(user).digest("base64");
-  const L = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:staticauth.openrelay.metered.ca:80" },
-    { urls: ["turn:staticauth.openrelay.metered.ca:80", "turn:staticauth.openrelay.metered.ca:80?transport=tcp", "turn:staticauth.openrelay.metered.ca:443", "turns:staticauth.openrelay.metered.ca:443?transport=tcp"], username: user, credential: cred },
-    { urls: ["turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"], username: "peerjs", credential: "peerjsp" }];
+  // Die öffentlichen Relais (Open Relay "staticauth", PeerJS) waren laut Kais Protokoll vom 21.12. tot (DNS-Fehler / Zeitüberschreitung).
+  // Darum: nur STUN für die Direktverbindung + der eigene Relais-Server (z. B. ExpressTURN, kostenlos mit Konto).
+  const L = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
   [cleanTurn(cfg.turn), cleanTurn(extra)].forEach(t => { if (t && !L.some(x => JSON.stringify(x.urls) === JSON.stringify(t.urls))) L.unshift(t); });
   return L;
 }
