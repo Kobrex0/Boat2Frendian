@@ -1,4 +1,8 @@
-# The Legend of Zelda Launcher
+# Boat2Frendian
+
+> Inoffizielles Fanprojekt, nicht von Nintendo und nicht mit Nintendo verbunden. „The Legend of Zelda“ und „Zelda“ sind Marken von Nintendo. Es sind keine Spiele, Cover oder BIOS-Dateien enthalten.
+
+Boat2Frendian hieß bis Version 0.9.12 „The Legend of Zelda Launcher“.
 
 Privater Windows-Launcher (Electron) für die Zelda-Spiele: Bibliothek, Emulatoren, Spielstände, Randomizer und Online-Räume.
 
@@ -6,7 +10,7 @@ Privater Windows-Launcher (Electron) für die Zelda-Spiele: Bibliothek, Emulator
 
 ## Herunterladen
 
-Die fertige Version hängt unter **Releases** als ZIP. GitHub baut sie automatisch, sobald sich die Versionsnummer in `package.json` ändert (`.github/workflows/release.yml`). Entpacken und `The Legend of Zelda Launcher.exe` starten.
+Die fertige Version hängt unter **Releases** als ZIP. GitHub baut sie automatisch, sobald sich die Versionsnummer in `package.json` ändert (`.github/workflows/release.yml`). Entpacken und `Boat2Frendian.exe` starten.
 
 ## Selbst bauen
 

@@ -3,6 +3,10 @@ const path = require("path"), fs = require("fs"), fsp = fs.promises, { spawn, ex
 const EMU = require("./emulators");
 const { ZELDA } = require("./games");
 
+// Seit 0.9.13 heißt der Launcher "Boat2Frendian". Einstellungen, Spielzeiten usw. bleiben im alten Ordner
+// (%APPDATA%\The Legend of Zelda Launcher), damit nach der Umbenennung alles weiter gefunden wird.
+const APP_NAME = "Boat2Frendian", OLD_DATA_NAME = "The Legend of Zelda Launcher";
+try { if (app.getPath("userData") === path.join(app.getPath("appData"), app.getName())) app.setPath("userData", path.join(app.getPath("appData"), OLD_DATA_NAME)); } catch (e) {}
 const DATA = app.getPath("userData");
 // ----- Mehrere Fenster gleichzeitig: das erste Fenster ist die Haupt-Instanz, jedes weitere bekommt einen eigenen
 // Browser-Datenordner (sonst sperren sich die Fenster gegenseitig Cache/LocalStorage). Einstellungen teilen sich alle.
@@ -412,7 +416,7 @@ function olog(src, text) {
   if (!text) return; const d = new Date(), ts = d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0");
   String(text).split(/\r?\n/).slice(0, 40).forEach(l => ologBuf.push(ts + "  [" + src + "] " + scrub(l).slice(0, 500)));
   if (!ologT) ologT = setTimeout(() => { ologT = null; const lines = ologBuf.splice(0); try { fs.mkdirSync(DIRS.get("logs"), { recursive: true }); const f = ologPath(), neu = !fs.existsSync(f);
-    fs.appendFileSync(f, (neu ? "Zelda Launcher " + VERSION + " · Online-Protokoll · " + process.platform + " " + require("os").release() + "\r\n\r\n" : "") + lines.join("\r\n") + "\r\n"); } catch (e) {} }, 400);
+    fs.appendFileSync(f, (neu ? APP_NAME + " " + VERSION + " · Online-Protokoll · " + process.platform + " " + require("os").release() + "\r\n\r\n" : "") + lines.join("\r\n") + "\r\n"); } catch (e) {} }, 400);
 }
 ipcMain.on("olog", (e, src, text) => { const fromGba = gbaWin && e.sender === gbaWin.webContents; olog(fromGba ? "Four-Swords-Fenster" : String(src || "Launcher").slice(0, 40), text); if (fromGba && win && !win.isDestroyed()) win.webContents.send("olog-gba", String(text).slice(0, 500)); });
 ipcMain.handle("olog-open", async () => { fs.mkdirSync(DIRS.get("logs"), { recursive: true }); const f = ologFile && fs.existsSync(ologFile) ? ologFile : null; if (f) shell.showItemInFolder(f); else await shell.openPath(DIRS.get("logs")); return f; });
@@ -482,7 +486,7 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
 });
 
 app.whenReady().then(() => {
-  win = new BrowserWindow({ width: 1400, height: 900, minWidth: 900, minHeight: 600, backgroundColor: "#0B1110", title: "The Legend of Zelda Launcher" + (INSTANCE > 1 ? " (Fenster " + INSTANCE + ")" : ""), autoHideMenuBar: true, icon: path.join(__dirname, "icon.ico"),
+  win = new BrowserWindow({ width: 1400, height: 900, minWidth: 900, minHeight: 600, backgroundColor: "#0B1110", title: APP_NAME + (INSTANCE > 1 ? " (Fenster " + INSTANCE + ")" : ""), autoHideMenuBar: true, icon: path.join(__dirname, "icon.ico"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false } });
   win.loadFile(path.join(__dirname, "index.html"));
   win.webContents.once("did-finish-load", () => setTimeout(async () => { watchInbox(); await inboxRun(); migrateSaves(); }, 2500));

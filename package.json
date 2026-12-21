@@ -1,7 +1,7 @@
 {
   "name": "zelda-launcher",
-  "version": "0.9.12",
-  "description": "Zelda Launcher mit Checkliste",
+  "version": "0.9.13",
+  "description": "Boat2Frendian – inoffizieller Launcher für Zelda-Spiele (nicht von Nintendo)",
   "main": "src/main.js",
   "keywords": [],
   "author": "Kai",
@@ -14,7 +14,7 @@
   "dependencies": {
     "7zip-bin": "^5.2.0"
   },
-  "productName": "The Legend of Zelda Launcher",
+  "productName": "Boat2Frendian",
   "build": {
     "appId": "local.zelda.launcher",
     "directories": {

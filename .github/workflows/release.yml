@@ -42,6 +42,6 @@ jobs:
         run: |
           V="${{ steps.v.outputs.version }}"
           NOTES="release-notes/$V.md"
-          [ -f "$NOTES" ] || { echo "Zelda Launcher $V" > /tmp/n.md; NOTES=/tmp/n.md; }
-          cp dist/*.zip "Zelda-Launcher-$V.zip"
-          gh release create "v$V" "Zelda-Launcher-$V.zip" --target "$GITHUB_SHA" --title "Zelda Launcher $V" --notes-file "$NOTES"
+          [ -f "$NOTES" ] || { echo "Boat2Frendian $V" > /tmp/n.md; NOTES=/tmp/n.md; }
+          cp dist/*.zip "Boat2Frendian-$V.zip"
+          gh release create "v$V" "Boat2Frendian-$V.zip" --target "$GITHUB_SHA" --title "Boat2Frendian $V" --notes-file "$NOTES"

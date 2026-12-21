@@ -264,7 +264,7 @@ async function makeMC(key, S) {
   if (/\s/.test(work)) throw new Error("Der Temp-Ordner enthält Leerzeichen. Das kann der Minish Cap Randomizer nicht verarbeiten.");
   const inF = path.join(work, "base.gba"), outF = path.join(work, "out.gba"), spF = path.join(work, "spoiler.txt"), yF = path.join(work, "preset.yaml"), cF = path.join(work, "commands.txt");
   await fsp.copyFile(base, inF); await fsp.rm(outF, { force: true });
-  const y = ["name: ZeldaLauncher", "description: Vom Zelda Launcher erstellt", "settings:"];
+  const y = ["name: ZeldaLauncher", "description: Von Boat2Frendian erstellt", "settings:"];
   DEFS.mc.forEach(d => { if (d.key === "seed") return; const v = valOf(DEFS.mc, S, d.key); if (v === undefined) return; y.push("  " + d.key + ": " + JSON.stringify(typeof v === "boolean" ? (v ? "true" : "false") : String(v))); });
   await fsp.writeFile(yF, y.join("\n") + "\n");
   const sd = seedStr(S, true);

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>The Legend of Zelda Launcher</title>
+<title>Boat2Frendian</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data:; connect-src 'self' https: wss: ws://127.0.0.1:*; media-src 'self' file:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>(function(){try{var s=JSON.parse(localStorage.getItem("zeldaLauncher1")||"{}")||{},SM={"zonai": "dark", "lila": "dark", "sheikah": "dark", "hylia": "dark", "korok": "dark", "gerudo": "dark", "eldin": "dark", "majora": "dark", "zonai-hell": "light", "hyrule-feld": "light", "wolkenhort": "light", "hebra": "light", "pergament": "light", "hylia-licht": "light", "kirschbluete": "light", "kakariko": "light", "triforce": "dark", "lonlon": "light"},
@@ -536,6 +536,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 6px;border:1px solid var(--b
 .zlvbox h2{margin:0 0 4px;font-size:18px}.zlvopt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;margin:8px 0 0;padding:10px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);cursor:pointer}
 .zlvopt:hover{background:var(--hover)}.zlvopt.cur{border-color:var(--acc)}.zlvopt small{color:var(--tx3);word-break:break-all}
 .pwarn{display:block;font-size:11.5px;color:var(--err);font-weight:400}.emsg.warn{color:var(--err)}
+#splash .unoff{margin:6px 0 0;font-size:12px;letter-spacing:.04em;color:var(--sp-hint);opacity:.8;animation:sp-in .9s var(--ease) .3s both}
 #splash .ver{margin:4px 0 0;font-size:13px;letter-spacing:.12em;color:var(--sp-hint);opacity:.9}
 .storerow{border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin:0 0 10px}.storerow .sh{display:flex;align-items:center;gap:8px;justify-content:space-between}.storerow .sh b{font-size:14px}.storerow .path{margin:6px 0}.storerow .row{display:flex;gap:6px;flex-wrap:wrap}
 #splash .tri g{fill:var(--sp-tri)}
@@ -1455,16 +1456,17 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 </div>
 <div id="splash" role="dialog" aria-label="Startbildschirm">
  <svg class="tri" viewBox="0 0 100 87" aria-hidden="true"><g fill="#FFD16B"><polygon points="50,2 74,43.5 26,43.5"/><polygon points="26,43.5 50,85 2,85"/><polygon points="74,43.5 98,85 50,85"/></g></svg>
- <h1 class="t">The Legend of Zelda</h1>
+ <h1 class="t">Boat2Frendian</h1>
  <p class="c">Launcher</p>
  <p class="ver" id="splashVer"></p>
+ <p class="unoff">Inoffizielles Fanprojekt · nicht von Nintendo</p>
  <div class="ln"></div>
  <button id="start" type="button"><svg class="ic fill s14" aria-hidden="true"><use href="#i-play"/></svg>Launcher starten</button>
  <div class="h" id="startHint">Klick oder Enter</div>
 </div>
 <header>
  <div class="hwrap">
-  <div class="brand"><div class="hnav"><button id="navBack" class="ib" type="button" title="Zurück (Alt+←)" disabled><svg class="ic s18" aria-hidden="true"><use href="#i-left"/></svg><span class="sr">Zurück</span></button><button id="navFwd" class="ib" type="button" title="Vor (Alt+→)" disabled><svg class="ic s18" aria-hidden="true"><use href="#i-right"/></svg><span class="sr">Vor</span></button></div><svg class="mark" viewBox="0 0 100 87" aria-hidden="true"><g fill="#D9AF58"><polygon points="50,2 74,43.5 26,43.5"/><polygon points="26,43.5 50,85 2,85"/><polygon points="74,43.5 98,85 50,85"/></g></svg><h1>The Legend of Zelda Launcher</h1></div>
+  <div class="brand"><div class="hnav"><button id="navBack" class="ib" type="button" title="Zurück (Alt+←)" disabled><svg class="ic s18" aria-hidden="true"><use href="#i-left"/></svg><span class="sr">Zurück</span></button><button id="navFwd" class="ib" type="button" title="Vor (Alt+→)" disabled><svg class="ic s18" aria-hidden="true"><use href="#i-right"/></svg><span class="sr">Vor</span></button></div><svg class="mark" viewBox="0 0 100 87" aria-hidden="true"><g fill="#D9AF58"><polygon points="50,2 74,43.5 26,43.5"/><polygon points="26,43.5 50,85 2,85"/><polygon points="74,43.5 98,85 50,85"/></g></svg><h1>Boat2Frendian</h1></div>
   <div class="hbtns">
    <button id="settings" class="ib" type="button" title="Einstellungen" aria-haspopup="dialog"><svg class="ic s18" aria-hidden="true"><use href="#i-settings"/></svg></button>
    <button id="fullBtn" class="ib" type="button" title="Vollbild (F11)"><svg class="ic s18" aria-hidden="true"><use href="#i-max"/></svg></button>

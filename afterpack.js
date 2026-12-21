@@ -9,7 +9,7 @@ exports.default = async function (ctx) {
   const ico = ResEdit.Data.IconFile.from(fs.readFileSync(path.join(__dirname, "src", "icon.ico")));
   ResEdit.Resource.IconGroupEntry.replaceIconsForResource(res.entries, 1, 1033, ico.icons.map(i => i.data));
   const vi = ResEdit.Resource.VersionInfo.fromEntries(res.entries)[0];
-  if (vi) { vi.setStringValues({ lang: 1033, codepage: 1200 }, { FileDescription: "The Legend of Zelda Launcher", ProductName: "The Legend of Zelda Launcher" }); vi.outputToResourceEntries(res.entries); }
+  if (vi) { vi.setStringValues({ lang: 1033, codepage: 1200 }, { FileDescription: "Boat2Frendian (inoffiziell, nicht von Nintendo)", ProductName: "Boat2Frendian" }); vi.outputToResourceEntries(res.entries); }
   res.outputResource(pe);
   fs.writeFileSync(exe, Buffer.from(pe.generate()));
   console.log("  • Icon gesetzt:", exe);
