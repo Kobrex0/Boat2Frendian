@@ -38,8 +38,8 @@ const { ipcRenderer } = require("electron");
   // Die Seite nutzt PeerJS (Server 0.peerjs.com) nur, um zwei PCs einander vorzustellen. Dieser Server war bei Kai
   // nicht zuverlässig. Wir ersetzen "Peer" durch eine kleine Nachbildung: Vorstellung über dieselben verschlüsselten
   // Raum-Server wie die Online-Räume, danach eine normale WebRTC-Verbindung (direkt oder über TURN-Relais).
-  let RELAY = null;
-  try { const r = ipcRenderer.sendSync("gba-relay"); if (r && r.src) { window.__zlRelays = r.relays; if (Array.isArray(r.ice) && r.ice.length) ICE = r.ice; (0, eval)(r.src); RELAY = window.ZLRelay || null; } } catch (e) { RELAY = null; }
+  let RELAY = null, PADMAP = null;
+  try { const r = ipcRenderer.sendSync("gba-relay"); if (r && r.src) { window.__zlRelays = r.relays; if (Array.isArray(r.ice) && r.ice.length) ICE = r.ice; if (r.pad && typeof r.pad === "object") PADMAP = r.pad; (0, eval)(r.src); RELAY = window.ZLRelay || null; } } catch (e) { RELAY = null; }
   LOG("Verbindungsdienst: " + (RELAY ? "eigene Raum-Server" : "FEHLT, nutze PeerJS") + " · Relais-Server: " + (ICE.filter(x => /turn/.test(JSON.stringify(x.urls))).map(x => [].concat(x.urls).join(" ")).join(" | ") || "KEINER eingetragen"));
   const say = (step, text) => { try { ipcRenderer.send("gba-status", { step, text: text ? String(text).slice(0, 200) : null }); } catch (e) {} };
   const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => ("0" + b.toString(16)).slice(-2)).join("");
@@ -142,6 +142,82 @@ const { ipcRenderer } = require("electron");
   }
   if (RELAY) { try { Object.defineProperty(window, "Peer", { configurable: false, get() { return ZLPeer; }, set() {} }); } catch (e) {} }
 
+  // ---- 5. Eigener Ton (AudioWorklet mit Puffer) ----
+  // Die Seite spielt den Ton über einen ScriptProcessor auf dem Haupt-Thread ab. Der stockt, sobald Bild-Kodierung,
+  // Emulation oder Netzwerk den Thread kurz blockieren, und hat beim Gast keinen echten Jitter-Puffer -> Knacken/Rauschen.
+  // Wir schalten den Ton der Seite stumm und spielen dieselben Ton-Pakete selbst in einem eigenen Audio-Thread ab.
+  const OrigAC = window.AudioContext || window.webkitAudioContext;
+  if (OrigAC) {
+    class MutedAC extends OrigAC { constructor(...a) { super(...a); try { super.suspend(); } catch (e) {} } resume() { return Promise.resolve(); } }
+    try { window.AudioContext = MutedAC; window.webkitAudioContext = MutedAC; } catch (e) {}
+  }
+  const WORKLET = `class P extends AudioWorkletProcessor{
+    constructor(){super();this.C=131072;this.L=new Float32Array(this.C);this.R=new Float32Array(this.C);this.r=0;this.w=0;this.n=0;this.pos=0;this.src=32768;this.tgtMs=80;this.maxMs=300;this.play=false;this.lastL=0;this.lastR=0;this.under=0;this.drop=0;this.cfg();
+      this.port.onmessage=e=>{const d=e.data;if(d.tgt){this.tgtMs=d.tgt;this.cfg();return;}if(d.rate&&d.rate!==this.src){this.src=d.rate;this.cfg();}const f=d.f,m=f.length>>1;for(let i=0;i<m;i++){this.L[this.w]=f[2*i];this.R[this.w]=f[2*i+1];this.w=(this.w+1)%this.C;if(this.n<this.C)this.n++;else this.r=(this.r+1)%this.C;}
+        if(this.n>this.max){const k=this.n-this.tgt;this.r=(this.r+k)%this.C;this.n-=k;this.drop++;}if(d.stats)this.port.postMessage({n:this.n,under:this.under,drop:this.drop});};}
+    cfg(){this.ratio=this.src/sampleRate;this.tgt=Math.round(this.src*this.tgtMs/1000);this.max=Math.round(this.src*this.maxMs/1000);}
+    process(i,o){const oL=o[0][0],oR=o[0][1]||o[0][0],N=oL.length;
+      if(!this.play&&this.n>=this.tgt)this.play=true;
+      const adj=Math.max(-0.015,Math.min(0.015,(this.n-this.tgt)/this.src*0.3)),rr=this.ratio*(1+adj);
+      for(let j=0;j<N;j++){
+        if(!this.play||this.n<2){if(this.play){this.play=false;this.under++;}this.lastL*=0.95;this.lastR*=0.95;oL[j]=this.lastL;oR[j]=this.lastR;continue;}
+        const a=this.r,b=(this.r+1)%this.C,t=this.pos;const l=this.L[a]+(this.L[b]-this.L[a])*t,r=this.R[a]+(this.R[b]-this.R[a])*t;oL[j]=l;oR[j]=r;this.lastL=l;this.lastR=r;
+        this.pos+=rr;while(this.pos>=1&&this.n>1){this.pos-=1;this.r=(this.r+1)%this.C;this.n--;}}
+      return true;}}
+  registerProcessor('zl-audio',P);`;
+  let actx = null, anode = null, aqueue = [], aChunks = 0;
+  function audioInit() {
+    if (actx || !OrigAC) return;
+    try { actx = new OrigAC({ latencyHint: "interactive" }); } catch (e) { LOG("Ton: kein Audio-Gerät (" + e.message + ")"); return; }
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
+    actx.audioWorklet.addModule(url).then(() => {
+      anode = new AudioWorkletNode(actx, "zl-audio", { numberOfInputs: 0, outputChannelCount: [2] });
+      anode.port.onmessage = e => { const d = e.data; LOG("Ton: Puffer " + Math.round(d.n / 32.768) + " ms, Aussetzer " + d.under + ", gekürzt " + d.drop); };
+      anode.port.postMessage({ tgt: isHost ? 60 : 120 });
+      anode.connect(actx.destination); aqueue.forEach(m => anode.port.postMessage(m, [m.f.buffer])); aqueue = [];
+      LOG("Ton: eigener Audio-Thread läuft (" + actx.sampleRate + " Hz, Ziel-Puffer " + (isHost ? 60 : 120) + " ms)");
+    }).catch(e => LOG("Ton: Audio-Thread nicht möglich (" + e.message + ")"));
+    actx.resume().catch(() => {});
+    const kick = () => { if (actx && actx.state !== "running") actx.resume().catch(() => {}); };
+    ["pointerdown", "keydown"].forEach(t => window.addEventListener(t, kick, true)); setInterval(kick, 2000);
+  }
+  function audioFeed(data) {
+    try {
+      const u = data instanceof Uint8Array ? data : new Uint8Array(data.buffer ? data.buffer : data, data.byteOffset || 0, data.byteLength);
+      if (u.byteLength < 8) return; audioInit();
+      const rate = new DataView(u.buffer, u.byteOffset, 4).getUint32(0, true), cnt = (u.byteLength - 4) >> 1;
+      const sb = u.slice(4, 4 + cnt * 2), i16 = new Int16Array(sb.buffer, 0, cnt), f = new Float32Array(cnt);
+      for (let i = 0; i < cnt; i++) f[i] = i16[i] / 32768;
+      const m = { rate, f, stats: (++aChunks % 300) === 0 };
+      if (anode) anode.port.postMessage(m, [f.buffer]); else if (aqueue.length < 40) aqueue.push(m);
+    } catch (e) {}
+  }
+
+  // ---- 6. Controller für Mitspieler (Gast) ----
+  // Der Gast steuert seinen Link mit seinem Controller, unabhängig davon, was die Seite gerade anzeigt.
+  // Belegung = GBA-Belegung aus den Launcher-Einstellungen. Nur wenn das Fenster im Vordergrund ist.
+  const GBA = { A: 1, B: 2, Select: 4, Start: 8, Rechts: 16, Links: 32, Hoch: 64, Runter: 128, R: 256, L: 512 };
+  const BTN = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, ls: 10, rs: 11, up: 12, down: 13, left: 14, right: 15, guide: 16 };
+  function padMask() {
+    if (!document.hasFocus() || !navigator.getGamepads) return 0;
+    const map = PADMAP || { A: "b", B: "a", L: "lb", R: "rb", Start: "start", Select: "back", Hoch: "up", Runter: "down", Links: "left", Rechts: "right" };
+    let mask = 0; const pads = navigator.getGamepads();
+    for (const gp of pads) { if (!gp || !gp.connected) continue;
+      const on = n => { if (n in BTN) { const b = gp.buttons[BTN[n]]; return !!(b && (b.pressed || b.value > 0.5)); } const m = /^([lr])([xy])([+-])$/.exec(n || ""); if (m) { const v = gp.axes[(m[1] === "r" ? 2 : 0) + (m[2] === "y" ? 1 : 0)] || 0; return m[3] === "+" ? v > 0.5 : v < -0.5; } return false; };
+      for (const k in GBA) if (map[k] && on(map[k])) mask |= GBA[k];
+      const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; // linker Stick immer zusätzlich für die Richtungen
+      if (ax < -0.5) mask |= GBA.Links; if (ax > 0.5) mask |= GBA.Rechts; if (ay < -0.5) mask |= GBA.Hoch; if (ay > 0.5) mask |= GBA.Runter;
+      if (on("lt")) mask |= GBA.L; if (on("rt")) mask |= GBA.R;
+      break; // erster verbundener Controller
+    }
+    return mask;
+  }
+  let pageMask = 0, padM = 0, padLogged = false, origSend = null;
+  function padLoop() {
+    try { if (real && origSend && real.isGuest && real.isGuest()) { const m = padMask(); if (m !== padM) { padM = m; if (!padLogged && m) { padLogged = true; LOG("Controller erkannt, steuert Spieler (Gast)"); } origSend.call(real, 0, (pageMask | padM) >>> 0); } } } catch (e) {}
+  }
+  setInterval(padLoop, 8);
+
   // ---- 2a. Spieldatei aus dem Launcher liefern ----
   let romLoadedAt = 0;
   const origFetch = window.fetch;
@@ -166,8 +242,10 @@ const { ipcRenderer } = require("electron");
       real = v;
       if (v && typeof v.init === "function" && !v.__zl) {
         const init = v.init; v.__zl = true;
+        if (typeof v.sendInput === "function") { origSend = v.sendInput; v.sendInput = function (player, keys) { pageMask = keys >>> 0; return origSend.call(this, player, (pageMask | padM) >>> 0); }; }
+        if (typeof v.broadcastAudio === "function") { const ba = v.broadcastAudio; v.broadcastAudio = function (tagged) { audioFeed(tagged); return ba.apply(this, arguments); }; }
         v.init = function (cb) {
-          cb = cb || {};
+          cb = cb || {}; cb.audio = audioFeed; // Gast: Ton vom Host über unseren Audio-Thread
           const orig = cb.invites, st = cb.status;
           cb.invites = function (d) {
             LOG("Seite hat " + (d || []).filter(x => x && x.url).length + " Einladung(en) erzeugt"); try { ipcRenderer.send("gba-invites", (d || []).map(x => ({ player: Number(x.player), url: typeof x.url === "string" ? x.url : null }))); } catch (e) {}

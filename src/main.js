@@ -66,9 +66,15 @@ async function getJSON(url) {
 async function findDownload(id) {
   const e = EMU[id];
   if (e.gh) {
-    const rel = await getJSON(`https://api.github.com/repos/${e.gh}/releases/latest`);
-    const a = rel.assets.find(a => e.asset.test(a.name) && !/arm|aarch64|debug|pdb|installer|setup/i.test(a.name));
-    if (!a) throw new Error("Keine Windows-Datei im neuesten Release gefunden.");
+    // Passende Windows-Datei wählen: keine Cores (libretro), keine anderen Systeme, keine Installer.
+    // Bevorzugt "msvc"-Builds. Hat das neueste Release keine, die nächsten Releases probieren.
+    const pick = rel => {
+      const L = (rel.assets || []).filter(a => e.asset.test(a.name) && !/arm|aarch64|debug|pdb|installer|setup|libretro|android|linux|macos|ios|tvos|appimage|source|symbols|\.exe$/i.test(a.name));
+      L.sort((x, y) => (/msvc/i.test(y.name) ? 1 : 0) - (/msvc/i.test(x.name) ? 1 : 0)); return L[0];
+    };
+    let rel = await getJSON(`https://api.github.com/repos/${e.gh}/releases/latest`), a = pick(rel);
+    if (!a) { const all = await getJSON(`https://api.github.com/repos/${e.gh}/releases?per_page=8`); for (const r of all) { if (r.draft) continue; a = pick(r); if (a) { rel = r; break; } } }
+    if (!a) throw new Error("Keine Windows-Datei in den letzten Releases gefunden.");
     return { url: a.browser_download_url, name: a.name, version: rel.tag_name };
   }
   const html = await (await fetch(e.scrape.url)).text();
@@ -330,7 +336,7 @@ ipcMain.handle("gba-open", (_, o) => {
   if (!okGbaUrl(url)) throw new Error("Ungültiger Einladungs-Link.");
   if (gbaWin && !gbaWin.isDestroyed()) gbaWin.close();
   gbaWin = new BrowserWindow({ width: 1100, height: 800, title: "Four Swords – Online", icon: path.join(__dirname, "icon.ico"), autoHideMenuBar: true, backgroundColor: "#000000",
-    webPreferences: { preload: path.join(__dirname, "gbahook.js"), contextIsolation: false, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
+    webPreferences: { preload: path.join(__dirname, "gbahook.js"), contextIsolation: false, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" } });
   gbaWin.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
   gbaWin.webContents.on("will-navigate", (e, u) => { if (!okGbaUrl(u)) e.preventDefault(); });
   gbaWin.on("closed", () => { gbaWin = null; gbaRomFile = null; if (win && !win.isDestroyed()) win.webContents.send("gba-closed"); });
@@ -366,7 +372,7 @@ function iceList(extra) {
 ipcMain.handle("turn-get", () => cfg.turn || null);
 ipcMain.handle("turn-set", async (_, t) => { cfg.turn = t ? cleanTurn(t) : null; await save(); return cfg.turn; });
 // Für das Four-Swords-Fenster: eigener Verbindungsaufbau über unsere Raum-Server statt über den PeerJS-Server
-ipcMain.on("gba-relay", e => { if (!gbaWin || e.sender !== gbaWin.webContents) { e.returnValue = null; return; } let src = ""; try { src = fs.readFileSync(path.join(__dirname, "relay.js"), "utf8"); } catch (x) {} e.returnValue = { src, relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null, ice: iceList(gbaIceExtra) }; });
+ipcMain.on("gba-relay", e => { if (!gbaWin || e.sender !== gbaWin.webContents) { e.returnValue = null; return; } let src = ""; try { src = fs.readFileSync(path.join(__dirname, "relay.js"), "utf8"); } catch (x) {} e.returnValue = { src, relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null, ice: iceList(gbaIceExtra), pad: Object.assign(PADS.defaults("gba"), (cfg.pads && cfg.pads.gba) || {}) }; });
 ipcMain.handle("gba-rom", async e => {
   if (!gbaWin || e.sender !== gbaWin.webContents || !gbaRomFile) return null;
   const st = await fsp.stat(gbaRomFile); if (st.size > 64 * 1024 * 1024) return null;

@@ -124,6 +124,7 @@ function btn(icn, txt, cls, fn) { var b = el("button", "btn" + (cls ? " " + cls 
 function card(icn, title) { var c = el("div", "lcard"), h = el("h3"); h.innerHTML = ic(icn, "s18"); h.appendChild(document.createTextNode(title)); c.appendChild(h); return c; }
 function drawGame(g) {
   var V = $("gvsec"); V.innerHTML = "";
+  var bk = btn("left", "Zurück zur Bibliothek", "sm gback", function () { show("lib"); }); V.appendChild(bk);
   var hero = el("div", "hero"), c = cover(g);
   if (c) { var im = el("img"); im.src = c; im.alt = ""; hero.appendChild(im); }
   else { var nc = el("div", "nocov"); nc.innerHTML = '<svg viewBox="0 0 100 87"><g fill="#D9AF58"><polygon points="50,2 74,43.5 26,43.5"/><polygon points="26,43.5 50,85 2,85"/><polygon points="74,43.5 98,85 50,85"/></g></svg>'; hero.appendChild(nc); }
@@ -365,8 +366,11 @@ function padAct(a) {
   if (window.__padRec) { requestAnimationFrame(poll); return; }
   var M = padMap(), P = {}; Object.keys(M).forEach(function (k) { P[M[k]] = k; }); var DZ = (st.dz == null ? 50 : st.dz) / 100;
   var gs = navigator.getGamepads ? navigator.getGamepads() : [];
+  // Nur reagieren, wenn der Launcher im Vordergrund ist (sonst steuert man z. B. beim Spielen im Emulator den Launcher mit)
+  var fg = document.hasFocus() && !document.hidden;
   for (var k = 0; k < gs.length; k++) { var gp = gs[k]; if (!gp) continue; if (st.padOnly && gp.id !== st.padOnly) continue;
-    for (var b in P) { var p = gp.buttons[b] && gp.buttons[b].pressed; if (p && !prev[k + ":" + b]) pad(P[b]); prev[k + ":" + b] = p; }
+    for (var b in P) { var p = gp.buttons[b] && gp.buttons[b].pressed; if (fg && p && !prev[k + ":" + b]) pad(P[b]); prev[k + ":" + b] = p; }
+    if (!fg) continue;
     var x = gp.axes[0] || 0, y = gp.axes[1] || 0; if (t - axT > 200 && (Math.abs(x) > DZ || Math.abs(y) > DZ)) { axT = t; pad(Math.abs(x) > Math.abs(y) ? (x > 0 ? "right" : "left") : (y > 0 ? "down" : "up")); } }
   requestAnimationFrame(poll);
 })(0);
