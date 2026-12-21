@@ -1,4 +1,6 @@
 /* Boat2Frendian (früher "The Legend of Zelda Launcher") – Oberfläche im Design der Zelda-Checkliste 3.1 */
+// Versionsnummer so anzeigen, wie Kai sie haben will (1.0.0 -> 1.0, 1.0.1 -> 1.01); ältere bleiben, wie sie sind
+function showVer(v) { var m = String(v || "").match(/^(\d+)\.(\d+)\.(\d+)/); if (!m || +m[1] < 1) return String(v || ""); return +m[2] === 0 ? m[1] + "." + (+m[3] === 0 ? "0" : String(+m[3]).padStart(2, "0")) : m[1] + "." + m[2] + "." + m[3]; }
 var KEY = "zeldaLauncher1", st = {};
 try { st = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { st = null; }
 if (!st || typeof st !== "object") { st = {}; try { if (api.uiInit && typeof api.uiInit === "object") st = JSON.parse(JSON.stringify(api.uiInit)); } catch (e) {} }
@@ -219,7 +221,7 @@ function drawGame(g) {
 
   // Cover
   var cc = card("image", "Cover");
-  cc.appendChild(el("p", null, c ? "Aus deinem Cover-Ordner (Dokumente → Zelda Launcher → Resourcen → Cover)." : "Kein Bild gefunden. Leg eins in den Cover-Ordner dieses Spiels."));
+  cc.appendChild(el("p", null, c ? "Aus deinem Cover-Ordner (Dokumente → Boat2Frendian → Resourcen → Cover)." : "Kein Bild gefunden. Leg eins in den Cover-Ordner dieses Spiels."));
   var r3 = el("div", "row"); r3.appendChild(btn("folder", "Cover-Ordner öffnen", "sm", function () { api.openCovers(g.t); })); r3.appendChild(btn("folder", "Spielstände öffnen", "sm", function () { api.dirOpen("saves", g.t); })); cc.appendChild(r3);
   grid.appendChild(cc);
 }
@@ -307,7 +309,7 @@ function drawStore() {
     if (d.custom) row.appendChild(btn("refresh", "Zurück auf Standard", "sm", async function () { try { var x = await api.dirReset(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); if (d.k === "covers") loadCovers(); toast(d.name + ": wieder Standard-Ordner."); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
     r.appendChild(row); b.appendChild(r);
   });
-  var v = $("verNote"); if (v) v.textContent = "Boat2Frendian, Version " + (D.version || api.version || "") + " · Inoffizielles Fanprojekt, nicht von Nintendo. „Zelda“ ist eine Marke von Nintendo.";
+  var v = $("verNote"); if (v) v.textContent = "Boat2Frendian, Version " + (api.showVersion || D.version || api.version || "") + " · Inoffizielles Fanprojekt, nicht von Nintendo. „Zelda“ ist eine Marke von Nintendo.";
 }
 function drawDirs() {
   var b = $("dirList"); b.innerHTML = "";
@@ -424,5 +426,5 @@ if (api.instance > 1) document.title = "Boat2Frendian (Fenster " + api.instance 
 api.onCfgChanged(async function () { try { D = await api.state(); refreshTabs(); if (view === "lib") drawGrid(); } catch (e) {} });
 
 // Version beim Start zeigen
-(function () { var v = $("splashVer"); if (v && api.version) v.textContent = "Version " + api.version; })();
+(function () { var v = $("splashVer"); if (v && api.version) v.textContent = "Version " + (api.showVersion || api.version); })();
 api.onSavesMoved(function (list) { if (list && list.length) toast(list.length + (list.length === 1 ? " Spielstand" : " Spielstände") + " in den Saves-Ordner verschoben."); });

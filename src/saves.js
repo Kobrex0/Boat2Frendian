@@ -1,4 +1,4 @@
-// Spielstände pro Spiel im Saves-Ordner (Standard: Dokumente\Zelda Launcher\Resourcen\Saves\<Spiel>).
+// Spielstände pro Spiel im Saves-Ordner (Standard: Dokumente\Boat2Frendian\Resourcen\Saves\<Spiel>).
 // Jeder Emulator wird vor dem Start dorthin umgelenkt:
 //   mGBA      -> Kommandozeile -C savegamePath / savestatePath
 //   Dolphin   -> Kommandozeile -C (GCI-Ordner für GameCube, eigener Wii-NAND pro Spiel)
@@ -42,7 +42,7 @@ function linkDir(place, target) {
   } else if (exists(place)) {
     // vorhandene Spielstände in den Saves-Ordner verschieben, dann den leeren Ordner durch die Verknüpfung ersetzen
     for (const n of fs.readdirSync(place)) copyIfMissing(path.join(place, n), path.join(target, n));
-    try { fs.rmdirSync(place); } catch (e) { fs.renameSync(place, place + " (Rest vor Zelda Launcher " + stamp() + ")"); }
+    try { fs.rmdirSync(place); } catch (e) { fs.renameSync(place, place + " (Rest vor Boat2Frendian " + stamp() + ")"); }
   }
   fs.mkdirSync(path.dirname(place), { recursive: true });
   fs.symlinkSync(target, place, "junction");
@@ -183,4 +183,4 @@ function migrateAll(games, cfg, env, emuPaths) {
   });
   return MOVED.slice();
 }
-module.exports = { prepare, gameDir, folderName, setToml, linkDir, migrateAll };
+module.exports = { prepare, gameDir, folderName, setToml, linkDir, migrateAll, azaharUserDir: azaharUser };

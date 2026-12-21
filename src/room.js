@@ -4,7 +4,8 @@
 (function () {
   var R = null; // aktueller Raum
   var ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-  var GAMES = { gba: "Four Swords (GBA)", dolphin: "Four Swords Adventures (GameCube)" };
+  var GAMES = { gba: "Four Swords (GBA)", dolphin: "Four Swords Adventures (GameCube)", tfh: "Tri Force Heroes (3DS)" };
+  var TUNGAME = { dolphin: 1, tfh: 1 }; // laufen über den eigenen Verbindungs-Tunnel
   var HEART = 4000, LOST = 25000;
   function myName() { return (st.name || "").trim() || "Spieler"; }
   function clean(s, n) { return String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n); }
@@ -13,6 +14,8 @@
   function newCode() { var a = new Uint8Array(6); crypto.getRandomValues(a); return Array.from(a, function (b) { return ABC[b % ABC.length]; }).join(""); }
   function fsa() { return ALL.find(function (g) { return g.online === "dolphin"; }); }
   function fsg() { return ALL.find(function (g) { return g.online === "gba"; }); }
+  function tfhG() { return ALL.find(function (g) { return g.online === "tfh"; }); }
+  function gameOf(k) { return k === "tfh" ? tfhG() : k === "gba" ? fsg() : fsa(); }
   function errText(e) { return String(e && e.message || e).replace(/^.*Error: /, ""); }
 
   function pub() { return { code: R.code, game: R.game, players: R.players, assist: !!R.assist, started: !!R.started, dolphinCode: R.dolphinCode || "",
@@ -23,22 +26,27 @@
     if (f) { var c = ((D.cfg.cands || {})[k] || []).find(function (x) { return x.p === f; }); o.fsa = (c && c.reg) || "?"; }
     var gk = fsg() && fsg().t + "#0", gl = gk ? [D.cfg.files[gk]].concat(((D.cfg.cands || {})[gk] || []).map(function (x) { return x.p; })) : [];
     o.gba = gl.some(function (p) { return p && /\.gba$/i.test(p); });
+    var tg = tfhG(), tk = tg && tg.t + "#0", tf = tk && D.cfg.files[tk]; o.az = !!(D && D.cfg.emuPaths && D.cfg.emuPaths.azahar);
+    if (tf) { var tc = ((D.cfg.cands || {})[tk] || []).find(function (x) { return x.p === tf; }); o.tfh = (tc && tc.reg) || "?"; }
     return o;
   }
-  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "" }; }
+  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, az: !!i.az, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, tfh: typeof i.tfh === "string" ? i.tfh.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "" }; }
   // Launcher-Versionen vergleichen: Im Online-Raum sollen alle die neueste haben
   function vcmp(a, b) { a = String(a || "0").split(".").map(Number); b = String(b || "0").split(".").map(Number); for (var i = 0; i < Math.max(a.length, b.length); i++) { var d = (a[i] || 0) - (b[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; }
   function seatNames() { var a = ["", "", "", ""]; (R ? R.members : []).forEach(function (m) { if (m.seat >= 0 && m.seat < 4) a[m.seat] = m.name || ""; }); return a; }
   function themeVars() { try { var cs = getComputedStyle(document.documentElement), g = function (k) { return (cs.getPropertyValue(k) || "").trim(); }; return { bg: g("--bg"), surf: g("--surf"), elev: g("--elev"), acc: g("--acc"), onAcc: g("--on-acc"), tx: g("--tx"), tx2: g("--tx2"), bd: g("--bd") }; } catch (e) { return null; } }
   function gbaOpts(o) { o.names = seatNames(); o.theme = themeVars(); return o; }
   function newestLv() { var n = ""; (R ? R.members : []).forEach(function (m) { var v = m.info && m.info.lv; if (v && (!n || vcmp(v, n) > 0)) n = v; }); return n; }
-  function lvText(m) { var n = newestLv(), v = m.info && m.info.lv; if (!n) return ""; if (!v) return "alte Launcher-Version (vor 0.9.6), bitte auf " + n + " updaten"; return vcmp(v, n) < 0 ? "Launcher " + v + ", bitte auf " + n + " updaten" : ""; }
+  function lvText(m) { var n = newestLv(), v = m.info && m.info.lv; if (!n) return ""; if (!v) return "alte Launcher-Version (vor 0.9.6), bitte auf " + showVer(n) + " updaten"; return vcmp(v, n) < 0 ? "Launcher " + showVer(v) + ", bitte auf " + showVer(n) + " updaten" : ""; }
   function lvMismatch() { var n = newestLv(); return !!n && R.members.some(function (m) { return lvText(m); }); }
   function infoText(m) { if (!R || !m.info) return ""; var a = lvText(m), b = infoText0(m); return a && b ? a + " · " + b : a || b; }
   function infoText0(m) {
     if (R.game === "dolphin") { var x = []; if (!m.info.fsa) x.push("keine Spieldatei"); if (!m.info.dol && !m.host) x.push("Dolphin wird beim Start installiert");
       var h = R.members.find(function (y) { return y.host; }); if (m.info.fsa && h && h.info && h.info.fsa && m.info.fsa !== "?" && h.info.fsa !== "?" && m.info.fsa !== h.info.fsa) x.push("andere Version als der Host (" + regName(m.info.fsa) + ")");
       return x.join(" · "); }
+    if (R.game === "tfh") { var y = []; if (!m.info.tfh) y.push("keine Spieldatei"); if (!m.info.az) y.push("Azahar wird beim Start installiert");
+      var h2 = R.members.find(function (z) { return z.host; }); if (m.info.tfh && h2 && h2.info && h2.info.tfh && m.info.tfh !== "?" && h2.info.tfh !== "?" && m.info.tfh !== h2.info.tfh) y.push("andere Version als der Host (" + regName(m.info.tfh) + ")");
+      return y.join(" · "); }
     if (m.host && !m.info.gba) return "keine Four-Swords-Datei (.gba)";
     return "";
   }
@@ -68,7 +76,8 @@
   function redraw() { if (view === "on") drawOnline(); }
   function leave(silent) {
     if (!R) return; var r = R; R = null;
-    clearInterval(r.timer); clearTimeout(r.to);
+    clearInterval(r.timer); clearTimeout(r.to); clearInterval(r.clipT);
+    if (r.tunP) { api.tunStop(); TUNDRAW = ""; }
     var ch = r.ch; if (ch) { try { ch.send(r.role === "host" ? { t: "closed" } : { t: "bye" }); } catch (e) {} setTimeout(function () { ch.close(); }, 600); }
     LG("Raum verlassen" + (silent ? " (automatisch)" : "")); if (!silent) toast("Raum verlassen."); redraw();
   }
@@ -98,7 +107,7 @@
   function hostTick() {
     if (!R || R.role !== "host") return; var now = Date.now(), gone = [];
     R.members.forEach(function (m) { if (!m.host && now - m.seen > LOST) gone.push(m); });
-    gone.forEach(function (m) { R.members.splice(R.members.indexOf(m), 1); addChat("", m.name + " hat die Verbindung verloren.", true); });
+    gone.forEach(function (m) { R.members.splice(R.members.indexOf(m), 1); if (R.started) { R.lostSeats = R.lostSeats || {}; R.lostSeats[m.name] = m.seat; } addChat("", m.name + " hat die Verbindung verloren." + (R.started ? " Tritt er mit demselben Namen wieder bei, bekommt er seinen Platz zurück." : ""), true); });
     sync();
   }
   function freeSeat() { for (var s = 1; s < R.players; s++) if (!R.members.some(function (m) { return m.seat === s; })) return s; return -1; }
@@ -110,8 +119,10 @@
     var mem = R.members.find(function (x) { return x.id === m._f; });
     if (m.t === "hello") {
       if (mem) { mem.seen = Date.now(); return send({ t: "welcome", to: m._f, seat: mem.seat, state: pub() }); }
-      var seat = freeSeat();
-      if (seat < 0 || R.started) return send({ t: "full", to: m._f, why: R.started ? "Das Spiel läuft schon." : "Der Raum ist voll." });
+      var seat = freeSeat(), nm = clean(m.name, 24) || "Spieler", back = R.started && R.lostSeats && R.lostSeats[nm] != null && !R.members.some(function (x) { return x.seat === R.lostSeats[nm]; });
+      if (back) seat = R.lostSeats[nm];
+      if (seat < 0 || (R.started && !back)) return send({ t: "full", to: m._f, why: R.started ? "Das Spiel läuft schon." : "Der Raum ist voll." });
+      if (back) { delete R.lostSeats[nm]; mem = { id: m._f, name: nm, seat: seat, ready: true, seen: Date.now(), info: cleanInfo(m.info) }; R.members.push(mem); send({ t: "welcome", to: m._f, seat: seat, state: pub() }); if (TUNGAME[R.game]) send({ t: "tun", to: m._f, turn: myTurn() }); addChat("", nm + " ist zurück (Spieler " + (seat + 1) + ").", true); sync(); return; }
       mem = { id: m._f, name: clean(m.name, 24) || "Spieler", seat: seat, ready: false, seen: Date.now(), info: cleanInfo(m.info) };
       R.members.push(mem);
       send({ t: "welcome", to: m._f, seat: seat, state: pub() });
@@ -125,6 +136,7 @@
     else if (m.t === "glog" && Array.isArray(m.lines)) { m.lines.slice(0, 60).forEach(function (l) { try { api.olog(mem.name, clean(l, 500)); } catch (e) {} }); }
     else if (m.t === "gst" && typeof m.text === "string") { var gt = clean(m.text, 200); if (gt) addChat("", mem.name + ": " + gt, true); }
     else if (m.t === "need-invite" && mem.url) send({ t: "invite", to: mem.id, url: mem.url, turn: myTurn() });
+    else if (m.t === "need-tun" && R.started && TUNGAME[R.game]) { send({ t: "tun", to: mem.id, turn: myTurn() }); if (R.tun && R.tun.emu != null) send({ t: "emu", to: mem.id, on: !!R.tun.emu }); }
   }
 
   /* ----- Gast ----- */
@@ -144,7 +156,7 @@
     send({ t: "hello", name: myName(), v: 3, info: myInfo() });
     clearTimeout(R.helloT); R.helloT = setTimeout(function () { if (R === me && R.connecting) hello(); }, 2500);
   }
-  function apply(s) { if (!R || !s) return; R.game = s.game === "gba" ? "gba" : "dolphin"; R.players = Number(s.players) || 2; R.assist = !!s.assist; R.started = !!s.started; R.dolphinCode = clean(s.dolphinCode, 40);
+  function apply(s) { if (!R || !s) return; R.game = GAMES[s.game] ? s.game : "dolphin"; R.players = Number(s.players) || 2; R.assist = !!s.assist; R.started = !!s.started; R.dolphinCode = clean(s.dolphinCode, 40);
     R.members = (s.members || []).slice(0, 4).map(function (m) { return { name: clean(m.name, 24), seat: Number(m.seat) || 0, ready: !!m.ready, host: !!m.host, info: cleanInfo(m.info) }; }); }
   function guestMsg(m) {
     if (!R || !m || typeof m.t !== "string") return; if (!QUIET[m.t] && (!m.to || m.to === R.ch.id)) LG("empfange " + m.t + (m.t === "invite" ? " (Einladung" + (m.turn ? ", mit eigenem Relais des Hosts" : "") + ")" : ""));
@@ -153,27 +165,31 @@
       R.hostId = m._f; R.connecting = false; clearTimeout(R.to); clearTimeout(R.helloT); R.seat = Number(m.seat); R.last = Date.now(); apply(m.state);
       R.timer = setInterval(guestTick, HEART);
       addChat("", "Du bist im Raum " + fmtCode(R.code) + " als Spieler " + (R.seat + 1) + ".", true);
-      if (R.started) onStartGuest();
+      if (R.started) { if (TUNGAME[R.game]) R.rejoined = true; onStartGuest(); }
       return;
     }
     if (m.t === "full" && R.connecting) { clearTimeout(R.to); toast(clean(m.why, 80) || "Der Raum ist voll."); return leave(true); }
     if (!R.hostId || m._f !== R.hostId) return; // nur der Host bestimmt, was im Raum passiert
     R.last = Date.now();
-    if (m.t === "state") { var was = R.started; apply(m.state); if (was && R.game === "dolphin" && R.dolphinCode) guestDolphin(); if (!R.members.some(function (x) { return x.seat === R.seat; })) { toast("Du wurdest aus dem Raum entfernt."); return leave(true); } if (!was && R.started) onStartGuest(); redraw(); }
+    if (m.t === "state") { var was = R.started; apply(m.state); if (was && R.game === "dolphin" && R.dolphinCode && R.oldWay) guestDolphin(); if (!R.members.some(function (x) { return x.seat === R.seat; })) { toast("Du wurdest aus dem Raum entfernt."); return leave(true); } if (!was && R.started) onStartGuest(); redraw(); }
     else if (m.t === "chat") addChat(clean(m.from, 24), clean(m.text, 300));
     else if (m.t === "closed") { toast("Der Host hat den Raum geschlossen."); leave(true); }
     else if (m.t === "invite" && typeof m.url === "string") { if (R.invite === m.url) return; R.invite = m.url; R.turn = m.turn && typeof m.turn === "object" ? m.turn : null; api.gbaOpen(gbaOpts({ url: m.url, turn: R.turn })).then(function () { addChat("", "Four Swords wird geöffnet …", true); }, function (e) { toast(errText(e)); }); }
-    else if (m.t === "dolphin") { var nc = clean(m.code, 40); if (nc && nc !== R.dolphinCode) { R.dolphinCode = nc; addChat("", "Dolphin Host-Code: " + nc + " (schon in Dolphin eingetragen und kopiert)", true); } if (R.started && R.dolphinCode) guestDolphin(); }
+    else if (m.t === "tun") { var first = !R.tunInfo; R.tunInfo = true; R.turn = m.turn && typeof m.turn === "object" ? m.turn : null; if (first && R.started) onStartGuest(); }
+    else if (m.t === "emu") { var on = !!m.on; if (on !== !!R.hostEmu) { var was1 = R.hostEmu; R.hostEmu = on; if (R.started && (on || was1)) addChat("", on ? (R.game === "tfh" ? "Der Host hat seinen Azahar-Raum erstellt. Jetzt in Azahar: Multiplayer → Direktverbindung zum Raum → Verbinden." : "Der Host hostet in Dolphin. Jetzt in Dolphin: Werkzeuge → NetPlay starten → Reiter „Verbinden“ → Verbinden.") : (R.game === "tfh" ? "Der Azahar-Raum des Hosts ist zu." : "Der Host hostet in Dolphin nicht mehr."), true); redraw(); } }
+    else if (m.t === "dolphin") { var nc = clean(m.code, 40); if (nc && nc !== R.dolphinCode) { R.dolphinCode = nc; R.oldWay = true; addChat("", "Der Host nutzt die alte Methode (Traversal-Server). Host-Code: " + nc + " (schon in Dolphin eingetragen und kopiert)", true); } if (R.started && R.dolphinCode) guestDolphin(); }
   }
   function guestTick() {
     if (!R || R.role !== "guest") return;
     if (Date.now() - R.last > LOST) { toast("Verbindung zum Host verloren."); return leave(true); }
     send({ t: "ping" });
     if (R.started && R.game === "gba" && !R.invite) send({ t: "need-invite" });
+    if (R.started && TUNGAME[R.game] && !R.tunInfo) send({ t: "need-tun" });
   }
   function toHost(msg) { send(msg); }
   function onStartGuest() {
-    if (R.game === "dolphin") { if (R.dolphinCode) guestDolphin(); else addChat("", "Das Spiel startet. Sobald der Host seinen Dolphin-Host-Code hat, öffnet sich Dolphin bei dir mit dem Code schon eingetragen.", true); }
+    if (TUNGAME[R.game] && R.rejoined && R.tunInfo) { R.launched = true; tunOn(); addChat("", "Du bist wieder im Raum, die Verbindung zum Host wird neu aufgebaut. Läuft dein " + (R.game === "tfh" ? "Azahar" : "Dolphin") + " noch, spielst du einfach weiter. Sonst unten „nochmal öffnen“.", true); return; }
+    if (TUNGAME[R.game]) { if (R.tunInfo) { launchTun(); addChat("", R.game === "tfh" ? "Azahar startet Tri Force Heroes. Sobald der Host seinen Raum erstellt hat: Multiplayer → Direktverbindung zum Raum → Verbinden (Adresse und Port sind schon eingetragen)." : "Dolphin öffnet sich. Sobald der Host hostet: Werkzeuge → NetPlay starten → Reiter „Verbinden“ → Verbinden (Adresse und Port sind schon eingetragen).", true); } else { send({ t: "need-tun" }); addChat("", "Das Spiel startet, die Verbindung zum Host wird vorbereitet …", true); } }
     else addChat("", "Das Spiel startet. Das Four-Swords-Fenster öffnet sich von selbst, sobald der Host bereit ist.", true);
   }
   function openDolphin(code) { var g = fsa(); return (emuReady(g) ? Promise.resolve() : install("dolphin")).then(function () { return api.launch(g.t, 0, "netplay", { name: myName(), code: typeof code === "string" ? code : "" }); }).catch(function (e) { toast(errText(e)); }); }
@@ -194,15 +210,84 @@
     });
   }
 
+  /* ---------- Verbindungs-Tunnel (Four Swords Adventures über Dolphin, Tri Force Heroes über Azahar) ---------- */
+  // Eindeutiger 3DS-Benutzername für Azahar (4–10 Zeichen, nur A–Z 0–9 . _ - Leerzeichen): im Azahar-Raum darf kein Name doppelt sein
+  function name3ds(seat) {
+    function base(n) { return String(n || "").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/Ä/g, "Ae").replace(/Ö/g, "Oe").replace(/Ü/g, "Ue").replace(/ß/g, "ss").normalize("NFD").replace(/[^A-Za-z0-9._ -]/g, "").replace(/\s+/g, " ").trim().slice(0, 10).trim(); }
+    var mem = R.members.find(function (m) { return m.seat === seat; }), b = base(mem ? mem.name : myName());
+    var dup = R.members.some(function (m) { return m.seat !== seat && base(m.name).toLowerCase() === b.toLowerCase(); });
+    if (b.length < 4 || dup) b = (b.slice(0, 7).trim() + " P" + (seat + 1)).trim();
+    if (b.length < 4) b = "Spieler" + (seat + 1);
+    return b;
+  }
+  function tunOn() {
+    if (!R || !TUNGAME[R.game]) return Promise.reject(new Error("Kein Tunnel-Spiel"));
+    if (R.tunP) return R.tunP; var me = R;
+    R.tun = R.tun || { up: false, peers: [], emu: null };
+    R.tunP = api.tunStart({ role: R.role, game: R.game, code: R.code, seat: R.role === "host" ? 0 : R.seat, name: myName(), turn: R.role === "host" ? null : R.turn });
+    R.tunP.then(function (t) { if (R === me) { R.tun.port = t.port; LG("Tunnel läuft" + (t.port ? ", Emulator verbindet sich mit 127.0.0.1:" + t.port : "")); } }, function (e) { if (R === me) { R.tunP = null; toast(errText(e)); LG("Tunnel-Fehler: " + errText(e)); } });
+    return R.tunP;
+  }
+  function launchTun(again) {
+    if (!R || !TUNGAME[R.game]) return; var me = R, g = gameOf(R.game);
+    if (!g) return toast("Spiel nicht gefunden.");
+    if (R.launched && !again) return; R.launched = true;
+    return (emuReady(g) ? Promise.resolve() : install(g.emu)).then(function () { return tunOn(); }).then(function (t) {
+      if (R !== me) return;
+      return api.launch(g.t, 0, "netplay", { name: myName(), tun: R.role, tunPort: t.port, room: R.code, name3ds: R.game === "tfh" ? name3ds(R.role === "host" ? 0 : R.seat) : "" });
+    }).catch(function (e) { if (R === me) R.launched = false; toast(errText(e)); });
+  }
+  var TUNDRAW = "";
+  api.onTunStatus(function (d) {
+    if (!R || !d || !TUNGAME[R.game]) return; var T = R.tun = R.tun || { up: false, peers: [], emu: null }, host = R.role === "host";
+    if (d.ev === "peer-on") { addChat("", clean(d.name, 24) + " ist im Spiel-Tunnel (" + clean(d.route, 30) + ").", true); }
+    else if (d.ev === "peer-off") addChat("", clean(d.name, 24) + ": Tunnel-Verbindung weg. Sein Launcher verbindet sich automatisch neu.", true);
+    else if (d.ev === "up") { T.up = true; addChat("", "Verbindung zum Host steht (" + clean(d.route, 30) + ").", true); toHost({ t: "gst", text: "Tunnel zum Host steht (" + clean(d.route, 30) + ")" }); }
+    else if (d.ev === "lost") { T.up = false; addChat("", "Verbindung zum Host unterbrochen, wird automatisch neu aufgebaut …", true); }
+    else if (d.ev === "back") { T.up = true; addChat("", "Verbindung zum Host ist wieder da (" + clean(d.route, 30) + ").", true); toHost({ t: "gst", text: "Tunnel wieder verbunden (" + clean(d.route, 30) + ")" }); }
+    else if (d.ev === "emu" && host) { var was0 = T.emu; T.emu = !!d.on; send({ t: "emu", on: !!d.on }); if (d.on || was0) addChat("", d.on ? (R.game === "tfh" ? "Dein Azahar-Raum ist offen. Deine Mitspieler können jetzt verbinden." : "Dolphin hostet. Deine Mitspieler können jetzt verbinden.") : (R.game === "tfh" ? "Dein Azahar-Raum ist zu." : "Dolphin hostet nicht mehr."), true); }
+    else if (d.ev === "error") toast("Tunnel: " + clean(d.text, 120));
+    else if (d.ev === "stat") {
+      if (host) T.peers = (d.peers || []).map(function (p) { return { seat: Number(p.seat) || 0, name: clean(p.name, 24), rtt: p.rtt == null ? null : Number(p.rtt), route: clean(p.route, 30) }; });
+      else { T.up = !!d.up; T.rtt = d.rtt == null ? null : Number(d.rtt); T.route = clean(d.route, 30); }
+    }
+    // nur neu zeichnen, wenn sich etwas Sichtbares geändert hat (Ping in Stufen von 10 ms)
+    var key = JSON.stringify([T.up, T.emu, T.route, Math.round((T.rtt || 0) / 10), (T.peers || []).map(function (p) { return [p.seat, p.route, Math.round((p.rtt || 0) / 10)]; })]);
+    if (key !== TUNDRAW) { TUNDRAW = key; redraw(); }
+  });
+  function pingText(ms) { return ms == null ? "Ping wird gemessen" : "Ping " + ms + " ms" + (ms < 60 ? " (sehr gut)" : ms < 120 ? " (gut)" : ms < 200 ? " (geht)" : " (hoch, Puffer erhöhen)"); }
+  function tunCard(c) {
+    var T = R.tun || {}, host = R.role === "host";
+    var box = el("div", "plist");
+    if (host) {
+      var others = R.members.filter(function (m) { return !m.host; });
+      if (!others.length) box.appendChild(el("p", "emsg", "Noch keine Mitspieler."));
+      others.forEach(function (m) {
+        var p = (T.peers || []).find(function (x) { return x.seat === m.seat; }), li = el("div", "pl");
+        li.appendChild(el("span", "pseat p" + (m.seat + 1), "P" + (m.seat + 1)));
+        var pn = el("span", "pname", m.name); pn.appendChild(el("small", p ? "" : "pwarn", p ? pingText(p.rtt) + " · " + p.route : "noch nicht im Tunnel")); li.appendChild(pn);
+        var rd = el("span", "pready" + (p ? " ok" : "")); rd.innerHTML = p ? ic("check", "s14") : ""; rd.appendChild(document.createTextNode(p ? "Verbunden" : "Wartet")); li.appendChild(rd);
+        box.appendChild(li);
+      });
+    } else {
+      var li2 = el("div", "pl"); li2.appendChild(el("span", "pseat p1", "Host"));
+      var pn2 = el("span", "pname", T.up ? "Verbunden" : "Verbinde …"); if (T.up) pn2.appendChild(el("small", "", pingText(T.rtt) + " · " + (T.route || "direkt"))); li2.appendChild(pn2); box.appendChild(li2);
+    }
+    c.appendChild(box);
+  }
+
   function start() {
     if (!R || R.role !== "host") return;
     var mi = myInfo(); R.members[0].info = mi;
     if (R.game === "gba" && !mi.gba) return toast("Du brauchst als Host die Four-Swords-Datei (.gba). Leg sie in den Einsortier-Ordner.");
     if (R.game === "dolphin" && !mi.fsa) return toast("Du brauchst die Spieldatei von Four Swords Adventures. Leg sie in den Einsortier-Ordner.");
+    if (R.game === "tfh" && !mi.tfh) return toast("Du brauchst die Spieldatei von Tri Force Heroes. Leg sie in den Einsortier-Ordner.");
     if (R.game === "gba") { var mx = 1; R.members.forEach(function (m) { mx = Math.max(mx, m.seat + 1); }); R.players = Math.max(2, Math.min(4, mx)); } // nur so viele Spieler wie wirklich da sind (sonst laufen leere Game Boys mit und alles ruckelt)
-    if (lvMismatch()) addChat("", "Achtung: Nicht alle haben dieselbe Launcher-Version (neueste: " + newestLv() + "). Wenn etwas nicht klappt, bitte zuerst alle updaten.", true);
+    if (lvMismatch()) addChat("", "Achtung: Nicht alle haben dieselbe Launcher-Version (neueste: " + showVer(newestLv()) + "). Wenn etwas nicht klappt, bitte zuerst alle updaten.", true);
+    if (TUNGAME[R.game]) send({ t: "tun", turn: myTurn() });
     R.started = true; sync();
-    if (R.game === "dolphin") { openDolphin(""); watchClip(); addChat("", "Dolphin öffnet sich. Dort: Werkzeuge → NetPlay starten → Hosten → Four Swords Adventures → Hosten. Dann beim Host-Code auf „Kopieren“ klicken, der Launcher schickt ihn automatisch an alle.", true); }
+    if (R.game === "dolphin") { launchTun(); addChat("", "Dolphin öffnet sich. Dort: Werkzeuge → NetPlay starten → Reiter „Hosten“ → Four Swords Adventures → Hosten. Alles andere (Verbindungsart, Port) ist schon eingestellt.", true); }
+    else if (R.game === "tfh") { launchTun(); addChat("", "Azahar startet Tri Force Heroes. Dort: Multiplayer → Raum erstellen → Raum erstellen (Name, Port und „Nicht gelistet“ sind schon eingetragen). Danach verbinden sich deine Mitspieler.", true); }
     else { api.gbaOpen(gbaOpts({ players: R.players, assist: R.assist, host: true })).then(function () { addChat("", "Four Swords wird geladen. Die Online-Sitzung startet automatisch, die Einladungen gehen von selbst an deine Mitspieler.", true); }, function (e) { R.started = false; sync(); toast(errText(e)); }); }
   }
   api.onGbaStatus(function (d) {
@@ -233,7 +318,7 @@
     var V = $("onsec"), keep = V.querySelector(".chatin"), draft = keep ? keep.value : "", focused = keep && document.activeElement === keep;
     var chatScroll = V.querySelector(".chatlog"), atBottom = !chatScroll || chatScroll.scrollTop + chatScroll.clientHeight >= chatScroll.scrollHeight - 8;
     V.innerHTML = "";
-    var top = el("div", "ptop"), tl = el("div"); tl.appendChild(el("h2", null, "Online-Räume")); tl.appendChild(el("p", null, "Erstelle einen Raum, schick den 6-stelligen Raum-Code an deine Freunde und spielt Four Swords zusammen über das Internet.")); top.appendChild(tl); V.appendChild(top);
+    var top = el("div", "ptop"), tl = el("div"); tl.appendChild(el("h2", null, "Online-Räume")); tl.appendChild(el("p", null, "Erstelle einen Raum, schick den 6-stelligen Raum-Code an deine Freunde und spielt Four Swords, Four Swords Adventures oder Tri Force Heroes zusammen über das Internet.")); top.appendChild(tl); V.appendChild(top);
     var grid = el("div", "lgrid"); V.appendChild(grid);
     if (!R) return lobby(grid);
     if (R.connecting) { var c0 = card("sword", R.role === "host" ? "Raum wird erstellt …" : "Verbinde mit Raum " + fmtCode(R.code) + " …"); c0.appendChild(el("p", "emsg", R.servers ? "Mit " + R.servers + " Server" + (R.servers > 1 ? "n" : "") + " verbunden" + (R.role === "guest" ? ", suche den Raum …" : " …") : "Verbinde mit den Online-Servern …")); var r0 = row(); r0.appendChild(btn("x", "Abbrechen", "sm", function () { leave(); })); c0.appendChild(r0); grid.appendChild(c0); return; }
@@ -258,7 +343,7 @@
     cp.appendChild(ul);
     if (R.game === "gba" && R.role === "host" && !myTurn()) cp.appendChild(el("p", "emsg warn", "Du hast keinen Relais-Server eingetragen. Bei euch klappt die direkte Verbindung nicht, dann bleibt das Bild beim Mitspieler schwarz. Raum verlassen und unter „Relais-Server“ einen eintragen."));
     if (lvMismatch()) { var me0 = R.role === "host" ? R.members[0] : R.members.find(function (x) { return x.seat === R.seat; }), mine = me0 && lvText(me0);
-      cp.appendChild(el("p", "emsg warn", mine ? "Dein Launcher ist nicht auf dem neuesten Stand (du: " + (api.version || "?") + ", neueste im Raum: " + newestLv() + "). Bitte update, sonst kann das Online-Spiel Fehler machen." : "Nicht alle haben dieselbe Launcher-Version. Alle sollten auf der neuesten Version (" + newestLv() + ") sein, sonst kann das Online-Spiel Fehler machen.")); }
+      cp.appendChild(el("p", "emsg warn", mine ? "Dein Launcher ist nicht auf dem neuesten Stand (du: " + showVer(api.version || "?") + ", neueste im Raum: " + showVer(newestLv()) + "). Bitte update, sonst kann das Online-Spiel Fehler machen." : "Nicht alle haben dieselbe Launcher-Version. Alle sollten auf der neuesten Version (" + showVer(newestLv()) + ") sein, sonst kann das Online-Spiel Fehler machen.")); }
     if (R.role === "guest") { var me = R.members.find(function (x) { return x.seat === R.seat; }); var r2 = row(); r2.appendChild(btn("check", me && me.ready ? "Nicht mehr bereit" : "Bereit", me && me.ready ? "sm" : "sm go", function () { toHost({ t: "ready", on: !(me && me.ready), info: myInfo() }); })); cp.appendChild(r2); }
     grid.appendChild(cp);
 
@@ -284,15 +369,22 @@
         if (R.game === "gba") {
           c.appendChild(el("p", "emsg", "Nur du brauchst die Four-Swords-Datei (.gba). Beim Start lädt der Launcher sie selbst, startet die Online-Sitzung und schickt jedem Mitspieler seine Einladung. Deine Freunde sehen ihr Bild und steuern ihren Link."));
           if (!mi.gba) c.appendChild(el("p", "emsg warn", "Keine Four-Swords-Datei (.gba) gefunden. Leg sie in den Einsortier-Ordner."));
+        } else if (R.game === "tfh") {
+          c.appendChild(el("p", "emsg", "Alle brauchen ihre eigene Spieldatei von Tri Force Heroes (dieselbe Version) und Azahar (installiert der Launcher bei Bedarf). Beim Start öffnet sich Azahar bei allen, die Verbindung läuft über den Launcher. Keine Portfreigabe nötig."));
+          if (R.players === 3 && R.members.length < 3) c.appendChild(el("p", "emsg", "Tri Force Heroes braucht für die Abenteuer genau 3 Spieler. Zu zweit geht nur das Kolosseum."));
+          if (!mi.tfh) c.appendChild(el("p", "emsg warn", "Keine Spieldatei von Tri Force Heroes gefunden."));
+          if (!myTurn()) c.appendChild(el("p", "emsg warn", "Du hast keinen Relais-Server eingetragen. Klappt die direkte Verbindung nicht (bei euch bisher so), braucht der Host einen. Raum verlassen und unter „Relais-Server“ eintragen."));
         } else {
-          c.appendChild(el("p", "emsg", "Alle brauchen dieselbe Version von Four Swords Adventures. Dolphin installiert der Launcher bei Bedarf. Beim Start öffnet sich Dolphin bei dir, bei den anderen sobald dein Host-Code da ist (schon eingetragen)."));
+          c.appendChild(el("p", "emsg", "Alle brauchen dieselbe Version von Four Swords Adventures. Dolphin installiert der Launcher bei Bedarf. Beim Start öffnet sich Dolphin bei allen, die Verbindung läuft über den Launcher. Keine Portfreigabe und kein Host-Code nötig."));
           if (!mi.fsa) c.appendChild(el("p", "emsg warn", "Keine Spieldatei von Four Swords Adventures gefunden."));
+          if (!myTurn()) c.appendChild(el("p", "emsg warn", "Du hast keinen Relais-Server eingetragen. Klappt die direkte Verbindung nicht (bei euch bisher so), braucht der Host einen. Raum verlassen und unter „Relais-Server“ eintragen."));
         }
         var r = row(); var b = btn("play", "Spiel starten", "sm go", start); b.disabled = !others || !allReady; r.appendChild(b); c.appendChild(r);
       } else {
         c.appendChild(el("p", null, "Warte, bis der Host das Spiel startet."));
-        c.appendChild(el("p", "emsg", R.game === "gba" ? "Du brauchst keine Spieldatei. Das Four-Swords-Fenster öffnet sich beim Start von selbst, du bekommst Bild und Ton und steuerst deinen Link." : "Du brauchst dieselbe Version von Four Swords Adventures wie der Host. Dolphin öffnet sich beim Start von selbst, der Host-Code ist dann schon eingetragen."));
+        c.appendChild(el("p", "emsg", R.game === "gba" ? "Du brauchst keine Spieldatei. Das Four-Swords-Fenster öffnet sich beim Start von selbst, du bekommst Bild und Ton und steuerst deinen Link." : R.game === "tfh" ? "Du brauchst deine eigene Spieldatei von Tri Force Heroes (dieselbe Version wie der Host). Azahar öffnet sich beim Start von selbst, Adresse und Port sind dann schon eingetragen." : "Du brauchst dieselbe Version von Four Swords Adventures wie der Host. Dolphin öffnet sich beim Start von selbst, Adresse und Port sind dann schon eingetragen."));
         if (R.game === "dolphin" && !myInfo().fsa) c.appendChild(el("p", "emsg warn", "Keine Spieldatei von Four Swords Adventures gefunden."));
+        if (R.game === "tfh" && !myInfo().tfh) c.appendChild(el("p", "emsg warn", "Keine Spieldatei von Tri Force Heroes gefunden."));
       }
       return;
     }
@@ -308,25 +400,32 @@
         if (R.invite) { var r5 = row(); r5.appendChild(btn("window", "Fenster wieder öffnen", "sm", function () { api.gbaOpen(gbaOpts({ url: R.invite, turn: R.turn })); })); c.appendChild(r5); }
       }
     } else {
-      if (host) {
-        var ol2 = el("ol"); ["In Dolphin: Werkzeuge → NetPlay starten → Reiter „Hosten“ → Four Swords Adventures auswählen → Hosten. (Verbindungsart „Traversal-Server“ ist schon eingestellt.)", "Im NetPlay-Fenster neben dem Host-Code auf „Kopieren“ klicken. Der Launcher erkennt ihn und schickt ihn automatisch an alle.", "Wenn alle drin sind: „Controller zuweisen“ → für jeden Spieler einen GBA-Port wählen → Start.", "Ruckelt es? Im NetPlay-Fenster den Puffer (Buffer) etwas erhöhen, z. B. auf 8–10."].forEach(function (t) { ol2.appendChild(el("li", null, t)); }); c.appendChild(ol2);
-        if (R.dolphinCode) c.appendChild(el("p", "emsg", "Verschickter Host-Code: " + R.dolphinCode));
-        var di = input("Host-Code von Hand eintragen", "", 40); var r6 = row(); r6.className = "row chatrow"; r6.appendChild(di);
-        r6.appendChild(btn("right", "An alle senden", "sm go", function () { var code = clean(di.value, 40); if (!code) return; R.dolphinCode = code; send({ t: "dolphin", code: code }); sync(); toast("Host-Code verschickt."); }));
-        c.appendChild(r6); var r7 = row(); r7.appendChild(btn("play", "Dolphin öffnen", "sm", function () { openDolphin(""); })); c.appendChild(r7);
-      } else {
-        if (R.dolphinCode) { c.appendChild(el("p", null, "Host-Code:")); c.appendChild(el("div", "roomcode small", R.dolphinCode));
-          var ol3 = el("ol"); ["Dolphin hat sich geöffnet, der Code ist schon eingetragen und kopiert.", "In Dolphin: Werkzeuge → NetPlay beitreten → Verbinden.", "Ruckelt es? Der Host kann im NetPlay-Fenster den Puffer erhöhen."].forEach(function (t) { ol3.appendChild(el("li", null, t)); }); c.appendChild(ol3);
-          var r8 = row(); r8.appendChild(btn("checks", "Code kopieren", "sm go", function () { api.clip(R.dolphinCode); toast("Host-Code kopiert."); })); r8.appendChild(btn("play", "Dolphin nochmal öffnen", "sm", function () { R.openedFor = null; guestDolphin(); })); c.appendChild(r8); }
-        else c.appendChild(el("p", null, "Warte auf den Host-Code aus Dolphin …"));
+      // Four Swords Adventures (Dolphin) und Tri Force Heroes (Azahar) über den Tunnel
+      var tf = R.game === "tfh", hostEmu = host ? R.tun && R.tun.emu : R.hostEmu, steps = el("ol");
+      if (host) (tf ? ["Azahar hat Tri Force Heroes gestartet. Oben im Menü: Multiplayer → Raum erstellen.", "Im Fenster nichts ändern (Name, Port und „Nicht gelistet“ sind eingetragen), Spiel wählen → „Raum erstellen“.", "Im Spiel: alle gehen bis zur Plaza in die Burg, dann Mehrspieler → Lokales Spiel.", "Jeder braucht in Azahar einen eigenen Namen. Der Launcher setzt ihn automatisch auf deinen Raum-Namen."]
+        : ["In Dolphin: Werkzeuge → NetPlay starten → Reiter „Hosten“ → Four Swords Adventures auswählen → Hosten. (Direkte Verbindung und Port sind schon eingestellt.)", "Warte, bis alle im NetPlay-Fenster sind. Dann „Controller zuweisen“ → für jeden Spieler einen GBA-Port wählen → Start.", "Ruckelt es? Im NetPlay-Fenster den Puffer (Buffer) etwas erhöhen. Faustregel: Ping geteilt durch 8, mindestens 4."]).forEach(function (t) { steps.appendChild(el("li", null, t)); });
+      else (tf ? ["Azahar hat Tri Force Heroes gestartet.", hostEmu ? "Der Host-Raum ist offen: Multiplayer → Direktverbindung zum Raum → Verbinden. (Adresse 127.0.0.1 und Port sind dein Tunnel, nicht ändern.)" : "Warte, bis der Host seinen Raum erstellt hat. Dann: Multiplayer → Direktverbindung zum Raum → Verbinden.", "Im Spiel: zur Plaza in die Burg, dann Mehrspieler → Lokales Spiel."]
+        : [hostEmu ? "Der Host hostet: In Dolphin Werkzeuge → NetPlay starten → Reiter „Verbinden“ → Verbinden. (Adresse 127.0.0.1 und Port sind dein Tunnel, nicht ändern.)" : "Warte, bis der Host in Dolphin hostet. Dann: Werkzeuge → NetPlay starten → Reiter „Verbinden“ → Verbinden.", "Der Host weist die Controller zu und startet das Spiel."]).forEach(function (t) { steps.appendChild(el("li", null, t)); });
+      c.appendChild(el("p", null, host ? (hostEmu ? (tf ? "Dein Azahar-Raum ist offen." : "Dolphin hostet.") : (tf ? "Warte auf deinen Azahar-Raum …" : "Warte, bis Dolphin hostet …")) : (hostEmu ? "Der Host ist bereit." : "Warte auf den Host …")));
+      tunCard(c); c.appendChild(steps);
+      var r9 = row(); r9.appendChild(btn("play", tf ? "Azahar nochmal öffnen" : "Dolphin nochmal öffnen", "sm", function () { launchTun(true); })); c.appendChild(r9);
+      if (!tf) { // alte Methode als Notlösung (Traversal-Server von Dolphin, Host-Code)
+        var det = el("details", "oldway"); det.appendChild(el("summary", null, "Notlösung: alte Methode mit Host-Code (Traversal-Server)"));
+        det.appendChild(el("p", "emsg", "Nur falls der Tunnel bei euch gar nicht klappt. Dann braucht Dolphin selbst eine direkte Verbindung, das ging bei euch bisher nicht."));
+        if (host) {
+          var di = input("Host-Code von Hand eintragen", "", 40), r6 = row(); r6.className = "row chatrow"; r6.appendChild(di);
+          r6.appendChild(btn("right", "An alle senden", "sm", function () { var code = clean(di.value, 40); if (!code) return; R.dolphinCode = code; send({ t: "dolphin", code: code }); sync(); toast("Host-Code verschickt."); }));
+          det.appendChild(r6); var r7 = row(); r7.appendChild(btn("play", "Dolphin mit Traversal-Server öffnen", "sm", function () { openDolphin(""); watchClip(); })); det.appendChild(r7);
+        } else if (R.dolphinCode) { det.appendChild(el("p", null, "Host-Code: " + R.dolphinCode)); var r8 = row(); r8.appendChild(btn("play", "Dolphin mit Host-Code öffnen", "sm", function () { R.openedFor = null; guestDolphin(); })); det.appendChild(r8); }
+        c.appendChild(det);
       }
     }
   }
   function lobby(grid) {
     var cn = card("pen", "Dein Name"), ni = input("Wie sollen dich die anderen sehen?", st.name, 24);
     ni.addEventListener("input", function () { st.name = clean(ni.value, 24); save(); }); cn.appendChild(ni); cn.appendChild(el("p", "emsg", "Wird im Raum und im Chat angezeigt.")); grid.appendChild(cn);
-    var ct = card("route", "Relais-Server (für Four Swords GBA)"), tt = (D && D.cfg && D.cfg.turn) || {};
-    ct.appendChild(el("p", "emsg", "Wenn eure Router keine direkte Verbindung erlauben (bei euch so), läuft Four Swords (GBA) über einen Relais-Server. Die öffentlichen Gratis-Server funktionieren nicht mehr, darum braucht der Host einen eigenen: kostenlos bei expressturn.com (Konto anlegen, im Dashboard stehen Adresse, Benutzername und Passwort). Nur der Host trägt ihn ein, der Launcher gibt ihn an die Mitspieler weiter."));
+    var ct = card("route", "Relais-Server (für alle Online-Spiele)"), tt = (D && D.cfg && D.cfg.turn) || {};
+    ct.appendChild(el("p", "emsg", "Wenn eure Router keine direkte Verbindung erlauben (bei euch so), laufen die Online-Spiele über einen Relais-Server. Die öffentlichen Gratis-Server funktionieren nicht mehr, darum braucht der Host einen eigenen: kostenlos bei expressturn.com (Konto anlegen, im Dashboard stehen Adresse, Benutzername und Passwort). Nur der Host trägt ihn ein, der Launcher gibt ihn an die Mitspieler weiter."));
     var tu = input("Adresse, z. B. free.expressturn.com:3478", (tt.urls || []).join(" "), 300), tn = input("Benutzername", tt.username || "", 200), tp = input("Passwort", tt.credential || "", 200); tp.type = "password";
     [tu, tn, tp].forEach(function (x) { ct.appendChild(x); });
     var rt = row(); rt.appendChild(btn("check", "Speichern", "sm go", function () { api.turnSet(tu.value.trim() ? { urls: tu.value, username: tn.value, credential: tp.value } : null).then(function (t) { if (D && D.cfg) D.cfg.turn = t; toast(t ? "Relais-Server gespeichert." : (tu.value.trim() ? "Diese Adresse versteht der Launcher nicht. Beispiel: free.expressturn.com:3478" : "Eigener Relais-Server entfernt.")); redraw(); }); }));
@@ -337,15 +436,16 @@
     if (st.turnTest) ct.appendChild(el("p", /^Funktioniert/.test(st.turnTest) ? "emsg" : "emsg warn", st.turnTest));
     ct.appendChild(el("p", tt.urls && tt.urls.length ? "emsg" : "emsg warn", tt.urls && tt.urls.length ? "Aktiv: " + tt.urls.join(", ") : "Noch kein eigener Relais-Server gespeichert."));
     var cc = card("plus", "Raum erstellen"); var sel = st.roomGame || "gba", pl = st.roomPlayers || 4, as = !!st.roomAssist;
-    var gr = el("div", "seg"); ["gba", "dolphin"].forEach(function (k) { var b = el("button", "segb" + (k === sel ? " on" : ""), GAMES[k]); b.type = "button"; b.onclick = function () { st.roomGame = k; save(); redraw(); }; gr.appendChild(b); }); cc.appendChild(gr);
-    var pr = el("div", "seg"); [2, 3, 4].forEach(function (n) { var b = el("button", "segb" + (n === pl ? " on" : ""), n + " Spieler"); b.type = "button"; b.onclick = function () { st.roomPlayers = n; save(); redraw(); }; pr.appendChild(b); }); cc.appendChild(pr);
+    var gr = el("div", "seg"); ["gba", "dolphin", "tfh"].forEach(function (k) { var b = el("button", "segb" + (k === sel ? " on" : ""), GAMES[k]); b.type = "button"; b.onclick = function () { st.roomGame = k; save(); redraw(); }; gr.appendChild(b); }); cc.appendChild(gr);
+    if (sel === "tfh" && pl > 3) pl = 3;
+    var pr = el("div", "seg"); (sel === "tfh" ? [2, 3] : [2, 3, 4]).forEach(function (n) { var b = el("button", "segb" + (n === pl ? " on" : ""), n + " Spieler"); b.type = "button"; b.onclick = function () { st.roomPlayers = n; save(); redraw(); }; pr.appendChild(b); }); cc.appendChild(pr);
     if (sel === "gba") { var lab = el("label", "chk"), cb = el("input"); cb.type = "checkbox"; cb.checked = as; cb.onchange = function () { st.roomAssist = cb.checked; save(); }; lab.appendChild(cb); lab.appendChild(document.createTextNode(" Four-Swords-Verbindungshilfe (nur wenn das Spiel beim Verbinden hängt)")); cc.appendChild(lab); }
     var r = row(); r.appendChild(btn("plus", "Raum erstellen", "sm go", function () { create(sel, pl, sel === "gba" && !!st.roomAssist); })); cc.appendChild(r); grid.appendChild(cc); grid.appendChild(ct);
     var cj = card("right", "Raum beitreten"), ji = input("Raum-Code, z. B. ABC-234", "", 9); ji.style.textTransform = "uppercase";
     ji.addEventListener("keydown", function (e) { if (e.key === "Enter") join(ji.value); }); cj.appendChild(ji);
     var r2 = row(); r2.appendChild(btn("right", "Beitreten", "sm go", function () { join(ji.value); })); cj.appendChild(r2); grid.appendChild(cj);
     var ci = card("info", "So funktioniert’s"); var ol = el("ol");
-    ["Four Swords (GBA): Nur der Host braucht die Spieldatei. Das Spiel läuft über die mgba-splitscreen-Web-Version in einem eigenen Fenster.", "Four Swords Adventures: Läuft über Dolphin-Netplay. Alle brauchen Dolphin und dieselbe Spieldatei.", "Der Raum läuft verschlüsselt über mehrere Online-Server. Ihr braucht keine Portfreigabe, das klappt auch hinter strengen Routern."].forEach(function (t) { ol.appendChild(el("li", null, t)); });
+    ["Four Swords (GBA): Nur der Host braucht die Spieldatei. Das Spiel läuft über die mgba-splitscreen-Web-Version in einem eigenen Fenster.", "Four Swords Adventures: Läuft über Dolphin-Netplay. Alle brauchen Dolphin und dieselbe Spieldatei.", "Tri Force Heroes: Läuft über Azahar-Räume, für die Abenteuer zu dritt. Alle brauchen ihre eigene Spieldatei (dieselbe Version).", "Four Swords Adventures und Tri Force Heroes verbinden sich über den Launcher (direkt oder über den Relais-Server des Hosts). Niemand muss im Router Ports freigeben.", "Der Raum läuft verschlüsselt über mehrere Online-Server. Ihr braucht keine Portfreigabe, das klappt auch hinter strengen Routern."].forEach(function (t) { ol.appendChild(el("li", null, t)); });
     ci.appendChild(ol); grid.appendChild(ci);
   }
   window.__room = { create: create, join: join, leave: leave, now: function () { return R; }, chat: function (t) { if (!R) return; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); }, ready: function (on) { toHost({ t: "ready", on: on, info: myInfo() }); }, dolphin: function (c) { R.dolphinCode = c; send({ t: "dolphin", code: c }); sync(); } };

@@ -23,7 +23,7 @@ Das Ergebnis liegt danach in `dist/`.
 
 ## Aufbau
 
-- `src/` – der Launcher (main.js, renderer.js, room.js für Online-Räume, rando*.js für die Randomizer, saves.js, sorter.js …)
+- `src/` – der Launcher (main.js, renderer.js, room.js für Online-Räume, tunnel.js für die Online-Verbindung von Dolphin und Azahar, rando*.js für die Randomizer, saves.js, sorter.js …)
 - `tools/` – mitgelieferte, fertig gebaute Randomizer-Kommandozeilen (Four Swords Adventures, Twilight Princess), beide MIT-Lizenz
 - `randomizer-cli/` – Quellcode bzw. Commit-Stand dieser Kommandozeilen
 
@@ -31,6 +31,6 @@ Lizenzen fremder Projekte: siehe [THIRD-PARTY.md](THIRD-PARTY.md).
 
 *Zelda ist eine Marke von Nintendo. Dies ist ein privates Fanprojekt ohne Verbindung zu Nintendo.*
 
-## Ordner „Zelda Launcher“ in den Dokumenten
+## Ordner „Boat2Frendian“ in den Dokumenten
 
-Der Ordner `Zelda Launcher/` hier im Repository zeigt den Aufbau von `Dokumente\Zelda Launcher` auf dem PC. Er enthält nur eine kurze Erklärung pro Ordner. Spiele, Cover, Spielstände, Randomizer-Daten werden bewusst nicht hochgeladen; die fertige App gibt es unter Releases.
+Der Ordner `Boat2Frendian/` hier im Repository zeigt den Aufbau von `Dokumente\Boat2Frendian` auf dem PC (bis Version 0.9.13 hieß er `Dokumente\Zelda Launcher`, ZUSAMMENSETZEN.bat von 1.0 benennt ihn um). Er enthält nur eine kurze Erklärung pro Ordner. Spiele, Cover, Spielstände, Randomizer-Daten werden bewusst nicht hochgeladen; die fertige App gibt es unter Releases.

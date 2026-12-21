@@ -1,5 +1,5 @@
 // ROMs automatisch einsortieren:
-//  - Einsortier-Ordner (Standard: Dokumente\Zelda Launcher\» ROMs hier reinlegen «) -> Spiele\<Spiel>\
+//  - Einsortier-Ordner (Standard: Dokumente\Boat2Frendian\» ROMs hier reinlegen «) -> Spiele\<Spiel>\
 //  - lose oder falsch einsortierte Dateien im Spiele-Ordner -> Spiele\<Spiel>\
 //  - .zip/.7z/.rar im Einsortier-Ordner werden entpackt, das Archiv kommt danach nach "Entpackt (kann gelöscht werden)"
 //  - Nicht erkannte Dateien aus dem Einsortier-Ordner -> "Nicht erkannt"; doppelte (gleiche Größe) -> "Doppelt"

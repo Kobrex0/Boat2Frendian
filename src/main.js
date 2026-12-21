@@ -27,10 +27,35 @@ app.on("second-instance", () => {}); // weitere Fenster sind erlaubt, die Haupt-
 const CFG = path.join(DATA, "config.json");
 let win, cfg = { romDirs: [], files: {}, cands: {}, lang: {}, custom: {}, emuPaths: {}, play: {} };
 try { cfg = Object.assign(cfg, JSON.parse(fs.readFileSync(CFG, "utf8"))); } catch (e) {}
-// Standard-Ordner für die Spieldateien: Dokumente\Zelda Launcher\Resourcen\Spiele (immer dabei, steht ganz oben)
+// 1.0: Der Datenordner heißt jetzt Dokumente\Boat2Frendian (vorher Dokumente\Zelda Launcher). Normalerweise benennt
+// ZUSAMMENSETZEN.bat ihn um. Hat das nicht geklappt, versucht es der Launcher selbst (nur wenn er nicht selbst darin liegt).
+// Danach werden alle gespeicherten Pfade, die in den alten Ordner zeigen, auf den neuen umgeschrieben.
+let ROOT_MOVED = 0;
+(function dataRootMove() {
+  try {
+    const docs = (() => { try { return app.getPath("documents"); } catch (e) { return app.getPath("home"); } })();
+    const OLD = path.join(docs, "Zelda Launcher"), NEU = path.join(docs, "Boat2Frendian");
+    const under = (p, d) => { const r = path.relative(d, p); return r === "" || (!!r && !r.startsWith("..") && !path.isAbsolute(r)); };
+    if (INSTANCE === 1 && fs.existsSync(OLD) && !fs.existsSync(NEU) && !under(process.execPath, OLD)) { try { fs.renameSync(OLD, NEU); } catch (e) { console.error("Umbenennen ging nicht:", e.message); } }
+    if (!fs.existsSync(NEU)) return;
+    const lo = OLD.toLowerCase();
+    const fix = v => {
+      if (typeof v === "string") { const l = v.toLowerCase(); if (l === lo || l.startsWith(lo + "\\") || l.startsWith(lo + "/")) { ROOT_MOVED++; return NEU + v.slice(OLD.length); } return v; }
+      if (Array.isArray(v)) return v.map(fix);
+      if (v && typeof v === "object") { const o = {}; for (const k of Object.keys(v)) o[fix(k)] = fix(v[k]); return o; }
+      return v;
+    };
+    const c2 = fix(cfg);
+    if (ROOT_MOVED) { Object.keys(cfg).forEach(k => delete cfg[k]); Object.assign(cfg, c2); const t = CFG + ".umzug.tmp"; fs.writeFileSync(t, JSON.stringify(cfg, null, 1)); fs.renameSync(t, CFG); }
+  } catch (e) { console.error(e); }
+})();
+// Standard-Ordner für die Spieldateien: Dokumente\Boat2Frendian\Resourcen\Spiele (immer dabei, steht ganz oben)
 const DIRS = require("./dirs.js"); DIRS.init(() => cfg);
 const SAVES = require("./saves.js");
 const VERSION = require("../package.json").version;
+// Angezeigte Version (Kai): 1.0.0 -> "1.0", 1.0.1 -> "1.01", 1.0.2 -> "1.02" … Intern bleibt die normale Versionsnummer zum Vergleichen.
+function showVer(v) { const m = String(v || "").match(/^(\d+)\.(\d+)\.(\d+)/); if (!m || +m[1] < 1) return String(v || ""); return +m[2] === 0 ? m[1] + "." + (+m[3] === 0 ? "0" : String(+m[3]).padStart(2, "0")) : m[1] + "." + m[2] + "." + m[3]; }
+const SHOW_VERSION = showVer(VERSION);
 let ROM_DEFAULT = DIRS.get("roms");
 function fixRomDirs() {
   ROM_DEFAULT = DIRS.get("roms");
@@ -53,7 +78,7 @@ const save = () => (saving = saving.then(async () => { const txt = JSON.stringif
 fs.watchFile(CFG, { interval: 1500 }, () => { if (reloadCfg() && win && !win.isDestroyed()) win.webContents.send("cfg-changed"); });
 // Oberflächen-Einstellungen (Name, Farbschema …) für weitere Fenster mitgeben
 const UI_STATE = path.join(DATA, "ui-state.json");
-ipcMain.on("ui-get", e => { let o = {}; try { o = JSON.parse(fs.readFileSync(UI_STATE, "utf8")); } catch (x) {} e.returnValue = { version: VERSION, instance: INSTANCE, ui: o, relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null }; });
+ipcMain.on("ui-get", e => { let o = {}; try { o = JSON.parse(fs.readFileSync(UI_STATE, "utf8")); } catch (x) {} e.returnValue = { version: VERSION, show: SHOW_VERSION, instance: INSTANCE, ui: o, relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null }; });
 ipcMain.on("ui-save", (_, o) => { if (o && typeof o === "object") fsp.writeFile(UI_STATE, JSON.stringify(o)).catch(() => {}); });
 
 function sevenZip() {
@@ -416,13 +441,81 @@ function olog(src, text) {
   if (!text) return; const d = new Date(), ts = d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0");
   String(text).split(/\r?\n/).slice(0, 40).forEach(l => ologBuf.push(ts + "  [" + src + "] " + scrub(l).slice(0, 500)));
   if (!ologT) ologT = setTimeout(() => { ologT = null; const lines = ologBuf.splice(0); try { fs.mkdirSync(DIRS.get("logs"), { recursive: true }); const f = ologPath(), neu = !fs.existsSync(f);
-    fs.appendFileSync(f, (neu ? APP_NAME + " " + VERSION + " · Online-Protokoll · " + process.platform + " " + require("os").release() + "\r\n\r\n" : "") + lines.join("\r\n") + "\r\n"); } catch (e) {} }, 400);
+    fs.appendFileSync(f, (neu ? APP_NAME + " " + SHOW_VERSION + " · Online-Protokoll · " + process.platform + " " + require("os").release() + "\r\n\r\n" : "") + lines.join("\r\n") + "\r\n"); } catch (e) {} }, 400);
 }
 ipcMain.on("olog", (e, src, text) => { const fromGba = gbaWin && e.sender === gbaWin.webContents; olog(fromGba ? "Four-Swords-Fenster" : String(src || "Launcher").slice(0, 40), text); if (fromGba && win && !win.isDestroyed()) win.webContents.send("olog-gba", String(text).slice(0, 500)); });
 ipcMain.handle("olog-open", async () => { fs.mkdirSync(DIRS.get("logs"), { recursive: true }); const f = ologFile && fs.existsSync(ologFile) ? ologFile : null; if (f) shell.showItemInFolder(f); else await shell.openPath(DIRS.get("logs")); return f; });
 ipcMain.handle("olog-new", () => { ologFile = null; return true; });
 ipcMain.on("gba-status", (e, d) => { if (!gbaWin || e.sender !== gbaWin.webContents || !d || typeof d !== "object") return; if (win && !win.isDestroyed()) win.webContents.send("gba-status", { step: typeof d.step === "string" ? d.step.slice(0, 20) : null, text: typeof d.text === "string" ? d.text.slice(0, 200) : null }); });
 ipcMain.handle("gba-close", () => { if (gbaWin && !gbaWin.isDestroyed()) gbaWin.close(); });
+// ----- UDP-Tunnel für Dolphin-Netplay (Four Swords Adventures) und Azahar-Räume (Tri Force Heroes) -----
+// Unsichtbares Fenster (tunnel.html/tunnel.js). Die Emulatoren verbinden sich nur noch mit 127.0.0.1, den Rest macht der Tunnel:
+// direkt per WebRTC, sonst über den Relais-Server des Hosts. Keine Portfreigabe und kein Traversal-Server nötig.
+const TUN_PORT = { dolphin: 2626, tfh: 24872 };
+let tunWin = null, tunConf = null, tunReady = null;
+function tunStop() { const w = tunWin; tunWin = null; tunConf = null; if (w && !w.isDestroyed()) w.destroy(); }
+ipcMain.handle("tun-start", (_, o) => {
+  o = o && typeof o === "object" ? o : {};
+  const game = o.game === "tfh" ? "tfh" : "dolphin", role = o.role === "host" ? "host" : "guest", code = String(o.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+  if (!code) throw new Error("Kein Raum-Code.");
+  // läuft schon derselbe Tunnel? Dann nicht neu aufbauen (sonst reißt die Verbindung kurz ab)
+  if (tunWin && !tunWin.isDestroyed() && tunConf && tunConf.code === code && tunConf.role === role && tunConf.game === game) return tunReady;
+  tunStop();
+  tunConf = { role, game, code, seat: Math.max(0, Math.min(3, Number(o.seat) || 0)), name: String(o.name || "Spieler").slice(0, 24), hostPort: TUN_PORT[game], localPort: role === "guest" ? TUN_PORT[game] + 10 : 0,
+    relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null, ice: iceList(o.turn), policy: process.env.ZL_FORCE_RELAY ? "relay" : null };
+  const w = tunWin = new BrowserWindow({ show: false, width: 200, height: 100, webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false, backgroundThrottling: false } });
+  tunReady = new Promise((res, rej) => { w.__res = res; w.__rej = rej; setTimeout(() => rej(new Error("Der Verbindungs-Tunnel ist nicht gestartet.")), 20000); });
+  tunReady.catch(() => {});
+  w.on("closed", () => { if (tunWin === w) { tunWin = null; tunConf = null; } });
+  w.loadFile(path.join(__dirname, "tunnel.html"));
+  olog("Launcher", "Tunnel wird gestartet (" + (game === "tfh" ? "Tri Force Heroes / Azahar" : "Four Swords Adventures / Dolphin") + ", " + (role === "host" ? "Host" : "Spieler " + (tunConf.seat + 1)) + ")");
+  return tunReady;
+});
+ipcMain.handle("tun-stop", () => { if (tunWin) olog("Launcher", "Tunnel beendet"); tunStop(); return true; });
+ipcMain.on("tun-conf", e => { e.returnValue = tunWin && e.sender === tunWin.webContents ? tunConf : null; });
+ipcMain.on("tun-status", (e, d) => {
+  if (!tunWin || e.sender !== tunWin.webContents || !d || typeof d !== "object") return;
+  if (d.ev === "ready" && tunWin.__res) tunWin.__res({ port: Number(d.port) || 0, hostPort: tunConf.hostPort });
+  if (d.ev === "error" && tunWin.__rej) tunWin.__rej(new Error(String(d.text || "Tunnel-Fehler").slice(0, 200)));
+  if (win && !win.isDestroyed()) win.webContents.send("tun-status", JSON.parse(JSON.stringify(d)));
+});
+app.on("before-quit", tunStop);
+// Azahar: Der Name im Raum ist der Benutzername der emulierten 3DS-Konsole. Haben zwei denselben (Standard „AZAHAR“),
+// lässt der Raum den Zweiten nicht rein. Darum setzt der Launcher ihn auf den Namen aus dem Online-Raum.
+// Datei: <Azahar>\nand\data\000…0\sysdata\00010017\00000000\config, Block 0x000A0000 (10 UTF-16-Zeichen, 0x1C Bytes)
+function azaharUsername(exe, name) {
+  try {
+    const f = path.join(SAVES.azaharUserDir(exe, padEnv()), "nand", "data", "0".repeat(32), "sysdata", "00010017", "00000000", "config");
+    if (!fs.existsSync(f)) return { ok: false, why: "nocfg" };
+    const b = fs.readFileSync(f); if (b.length < 0x8000) return { ok: false, why: "bad" };
+    const n = b.readUInt16LE(0); let off = -1;
+    for (let i = 0; i < Math.min(n, 1479); i++) { const e = 4 + i * 12; if (b.readUInt32LE(e) === 0x000A0000 && b.readUInt16LE(e + 8) === 0x1C) { off = b.readUInt32LE(e + 4); break; } }
+    if (off < 0 || off + 0x1C > b.length) return { ok: false, why: "noblock" };
+    const old = b.slice(off, off + 20).toString("utf16le").replace(/\0.*$/, "");
+    if (old === name) return { ok: true, old, same: true };
+    const nb = Buffer.alloc(0x1C); nb.write(name.slice(0, 10), 0, "utf16le"); nb.copy(b, off);
+    const bak = f + ".vor-boat2frendian"; if (!fs.existsSync(bak)) fs.writeFileSync(bak, fs.readFileSync(f));
+    fs.writeFileSync(f + ".tmp", b); fs.renameSync(f + ".tmp", f);
+    return { ok: true, old };
+  } catch (e) { return { ok: false, why: e.message }; }
+}
+// Azahar: Multiplayer-Felder (Direktverbindung / Raum erstellen) vorausfüllen. Azahar liest sie beim Start aus qt-config.ini.
+function azaharMultiplayer(exe, mp) {
+  try {
+    const f = path.join(SAVES.azaharUserDir(exe, padEnv()), "config", "qt-config.ini"); fs.mkdirSync(path.dirname(f), { recursive: true });
+    let t = ""; try { t = fs.readFileSync(f, "utf8"); } catch (e) {}
+    const set = {}; Object.keys(mp).forEach(k => { set[k] = String(mp[k]); set[k + "\\default"] = "false"; });
+    const lines = t ? t.split(/\r?\n/) : []; let h = lines.findIndex(l => l.trim() === "[Multiplayer]");
+    if (h < 0) { if (lines.length && lines[lines.length - 1].trim() !== "") lines.push(""); lines.push("[Multiplayer]"); h = lines.length - 1; }
+    let end = lines.length; for (let i = h + 1; i < lines.length; i++) if (/^\s*\[/.test(lines[i])) { end = i; break; }
+    const out = []; for (let i = h + 1; i < end; i++) { const m = lines[i].match(/^\s*([^=]+?)\s*=/); if (m && Object.prototype.hasOwnProperty.call(set, m[1])) continue; out.push(lines[i]); }
+    while (out.length && out[out.length - 1].trim() === "") out.pop();
+    const add = Object.keys(set).map(k => k + "=" + set[k]);
+    const res = lines.slice(0, h + 1).concat(add, out, end < lines.length ? [""] : [], lines.slice(end));
+    fs.writeFileSync(f, res.join("\n").replace(/\n{3,}/g, "\n\n"));
+    return true;
+  } catch (e) { olog("Launcher", "Azahar-Einstellungen für den Raum nicht geschrieben: " + e.message); return false; }
+}
 ipcMain.on("gba-invites", (e, list) => {
   if (!gbaWin || e.sender !== gbaWin.webContents || !Array.isArray(list)) return;
   const clean = list.filter(x => x && Number.isInteger(x.player) && x.player >= 1 && x.player <= 3 && x.url && okGbaUrl(x.url)).map(x => ({ player: x.player, url: x.url }));
@@ -460,6 +553,9 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   let extra = [];
   if (mode === "rando" || g.t === "A Link Between Worlds") { const rf = await RANDO.prepareLaunch(g, slot, mode); if (rf) rom = rf; }
   const needsRom = !(EMU[g.emu] && EMU[g.emu].noRom) || cfg.custom[g.t];
+  // Tri Force Heroes online: ganz normal mit Spieldatei und Spielständen starten, Azahar-Raumfelder sind vorausgefüllt
+  const tfhNet = mode === "netplay" && g.emu === "azahar";
+  if (tfhNet) mode = "normal";
   if (needsRom && !rom && mode !== "netplay") throw new Error("Keine Spieldatei zugeordnet.");
   // Spielstände in den Saves-Ordner umlenken
   let sv = { args: [] };
@@ -470,8 +566,22 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
     np = np && typeof np === "object" ? np : {};
     if (rom && fs.existsSync(rom)) dolphinIsoPath(e.exe, path.dirname(rom));
     const nick = String(np.name || "Spieler").replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 24) || "Spieler";
-    args = ["-C", "Dolphin.NetPlay.Nickname=" + nick, "-C", "Dolphin.NetPlay.TraversalChoice=traversal", "-C", "Dolphin.NetPlay.UseUPNP=True"];
-    if (np.code && /^[0-9a-zA-Z]{4,16}$/.test(String(np.code))) args.push("-C", "Dolphin.NetPlay.HostCode=" + np.code);
+    args = ["-C", "Dolphin.NetPlay.Nickname=" + nick];
+    const tp = Number(np.tunPort) | 0;
+    if (np.tun === "host") args.push("-C", "Dolphin.NetPlay.TraversalChoice=direct", "-C", "Dolphin.NetPlay.HostPort=" + TUN_PORT.dolphin, "-C", "Dolphin.NetPlay.ListenPort=" + TUN_PORT.dolphin, "-C", "Dolphin.NetPlay.UseUPNP=False");
+    else if (np.tun === "guest" && tp > 0 && tp < 65536) args.push("-C", "Dolphin.NetPlay.TraversalChoice=direct", "-C", "Dolphin.NetPlay.Address=127.0.0.1", "-C", "Dolphin.NetPlay.ConnectPort=" + tp);
+    else { args.push("-C", "Dolphin.NetPlay.TraversalChoice=traversal", "-C", "Dolphin.NetPlay.UseUPNP=True"); if (np.code && /^[0-9a-zA-Z]{4,16}$/.test(String(np.code))) args.push("-C", "Dolphin.NetPlay.HostCode=" + np.code); }
+    olog("Launcher", "Dolphin startet für Netplay (" + (np.tun === "host" ? "Host über Tunnel, Port " + TUN_PORT.dolphin : np.tun === "guest" ? "Mitspieler über Tunnel" : "Traversal-Server") + ")");
+  }
+  if (tfhNet) {
+    np = np && typeof np === "object" ? np : {}; const tp = Number(np.tunPort) | 0;
+    const mp = np.tun === "host" ? { room_name: "Boat2Frendian " + String(np.room || "").replace(/[^A-Z0-9-]/gi, "").slice(0, 8), room_port: String(TUN_PORT.tfh), host_type: 1, max_player: 3, room_description: "Tri Force Heroes" }
+      : { ip: "127.0.0.1", port: String(tp > 0 && tp < 65536 ? tp : TUN_PORT.tfh) };
+    if (np.tun === "host") { const tid = rom && ROMID.ctrTitleId(rom); if (tid) mp.game_id = BigInt("0x" + tid).toString(); } // Spiel im „Raum erstellen“-Fenster schon ausgewählt
+    azaharMultiplayer(e.exe, mp);
+    const un = String(np.name3ds || ""); if (/^[A-Za-z0-9._ -]{4,10}$/.test(un)) { const r = azaharUsername(e.exe, un); olog("Launcher", r.ok ? (r.same ? "3DS-Benutzername ist schon „" + un + "“" : "3DS-Benutzername für den Raum auf „" + un + "“ gesetzt (vorher „" + r.old + "“)") : "3DS-Benutzername nicht gesetzt (" + r.why + ")");
+      if (!r.ok && win) win.webContents.send("game-error", { title, info: true, msg: "Azahar: Bitte unter Emulation → Konfigurieren → System einen eigenen Benutzernamen eintragen (z. B. „" + un + "“). Mit demselben Namen wie ein Mitspieler lässt dich der Raum nicht rein." }); }
+    olog("Launcher", "Azahar startet für Tri Force Heroes online (" + (np.tun === "host" ? "Host, Raum auf Port " + TUN_PORT.tfh : "Mitspieler, Direktverbindung zu 127.0.0.1:" + mp.port) + ")");
   }
   if (!cfg.custom[g.t]) applyPads(g.emu);
   running++; let ended = false; const end = () => { if (!ended) { ended = true; running = Math.max(0, running - 1); } };

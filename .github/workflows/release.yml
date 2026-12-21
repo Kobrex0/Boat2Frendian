@@ -20,14 +20,17 @@ jobs:
       - name: Version lesen
         id: v
         shell: bash
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          # Angezeigte Version (ab 1.0): 1.0.0 -> 1.0, 1.0.1 -> 1.01, 1.0.2 -> 1.02 ...
+          echo "show=$(node -p "(v=>{const m=v.match(/^(\d+)\.(\d+)\.(\d+)/);if(!m||+m[1]<1)return v;return +m[2]===0?m[1]+'.'+(+m[3]===0?'0':String(+m[3]).padStart(2,'0')):v})(require('./package.json').version)")" >> "$GITHUB_OUTPUT"
       - name: Gibt es das Release schon?
         id: exists
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "v${{ steps.v.outputs.version }}" >/dev/null 2>&1; then echo "yes=1" >> "$GITHUB_OUTPUT"; fi
+          if gh release view "v${{ steps.v.outputs.show }}" >/dev/null 2>&1; then echo "yes=1" >> "$GITHUB_OUTPUT"; fi
       - name: Bauen
         if: steps.exists.outputs.yes != '1'
         shell: bash
@@ -40,8 +43,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V="${{ steps.v.outputs.version }}"
+          V="${{ steps.v.outputs.show }}"
           NOTES="release-notes/$V.md"
+          [ -f "$NOTES" ] || NOTES="release-notes/${{ steps.v.outputs.version }}.md"
           [ -f "$NOTES" ] || { echo "Boat2Frendian $V" > /tmp/n.md; NOTES=/tmp/n.md; }
           cp dist/*.zip "Boat2Frendian-$V.zip"
           gh release create "v$V" "Boat2Frendian-$V.zip" --target "$GITHUB_SHA" --title "Boat2Frendian $V" --notes-file "$NOTES"
