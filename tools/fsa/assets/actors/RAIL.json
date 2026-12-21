@@ -1,0 +1,45 @@
+{
+  "name": "Rail Data",
+  "description": "Defines movement paths for actors. Units move sequentially between rail points and loop back to the start.",
+  "InternalName": "レールデータ",
+  "category": "Property",
+  "fields": [
+    {
+      "name": "Rail ID",
+      "description": "Identifier for the rail path to which this point belongs.",
+      "bitOffset": 8,
+      "bitSize": 8,
+      "valueType": "Integer"
+    },
+    {
+      "name": "Index",
+      "description": "The index of this rail point in the sequence.",
+      "bitOffset": 16,
+      "bitSize": 8,
+      "valueType": "Integer"
+    },
+    {
+      "name": "Rail Behavior",
+      "description": "Defines specific behaviors for movement along the rail.",
+      "bitOffset": 0,
+      "bitSize": 8,
+      "valueType": "Flags",
+      "enumValues": {
+        "1": {
+          "name": "End, Loop back",
+          "description": "The rail ends here and leads back to the starting point."
+        },
+        "2": { "name": "End", "description": "The rail ends here." },
+        "4": { "name": "Zelda Rail?", "description": "Used by Zelda." },
+        "8": {
+          "name": "Jumps Forward",
+          "description": "The actor jumps when he wants to go to the next rail."
+        },
+        "16": {
+          "name": "Jumps Backward",
+          "description": "The actor jumps when he wants to go to the last rail."
+        }
+      }
+    }
+  ]
+}

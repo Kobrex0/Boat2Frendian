@@ -1,0 +1,28 @@
+{
+  "name": "Kepora Gebora",
+  "description": "",
+  "InternalName": "ケポラ・ゲボラ",
+  "category": "NPC",
+  "NoGBASprite": true,
+  "fields": [
+    {
+      "name": "Text ID",
+      "description": "What text the actor says?",
+      "bitOffset": 0,
+      "bitSize": 16,
+      "valueType": "Integer"
+    }
+  ],
+  "rendering": {
+    "bitMask": 0,
+    "variants": {
+      "0": [
+        {
+          "yoffset": -12,
+          "spriteIndex": 618,
+          "spriteListIndex": 2
+        }
+      ]
+    }
+  }
+}

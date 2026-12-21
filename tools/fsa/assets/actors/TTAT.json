@@ -1,0 +1,55 @@
+{
+  "name": "Manhandla",
+  "description": "A large, plant-like enemy that appears in various forms.",
+  "InternalName": "テスチタート",
+  "category": "Enemy",
+  "NoGBASprite": true,
+  "fields": [
+    {
+      "name": "State",
+      "description": "Defines the state or type of Manhandla.",
+      "bitOffset": 0,
+      "bitSize": 8,
+      "valueType": "Enum",
+      "enumValues": {
+        "0": {
+          "name": "Default",
+          "description": "The default state of Manhandla."
+        },
+        "5": {
+          "name": "?",
+          "description": "An unknown state, possibly related to certain game events."
+        }
+      }
+    }
+  ],
+  "rendering": {
+    "bitMask": 0,
+    "variants": {
+      "0": [
+        {
+          "btifile": "e_tst_kara.bti"
+        },
+        {
+          "yoffset": -32,
+          "btifile": "e_tst_paku_green_0.bti"
+        },
+        {
+          "xoffset": -32,
+          "rotation": 270,
+          "btifile": "e_tst_paku_red_0.bti"
+        },
+        {
+          "xoffset": 32,
+          "rotation": 90,
+          "btifile": "e_tst_paku_purple_0.bti"
+        },
+        {
+          "yoffset": 32,
+          "rotation": 180,
+          "btifile": "e_tst_paku_blue_0.bti"
+        }
+      ]
+    }
+  }
+}

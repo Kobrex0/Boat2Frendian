@@ -1,0 +1,17 @@
+{
+  "name": "Dodongo",
+  "description": "",
+  "InternalName": "ドドンゴ",
+  "category": "Enemy",
+  "NoGBASprite": true,
+  "rendering": {
+    "bitMask": 0,
+    "variants": {
+      "0": [
+        {
+          "btifile": "e-dod_aruki_yoko_0.bti"
+        }
+      ]
+    }
+  }
+}

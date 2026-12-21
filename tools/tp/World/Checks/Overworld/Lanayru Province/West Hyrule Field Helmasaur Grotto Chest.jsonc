@@ -1,0 +1,6 @@
+{
+    "requirements": "CanDefeatHelmasaur",
+    "glitchedRequirements": "CanDefeatHelmasaur",
+    "checkCategory": ["Overworld", "Chest", "Hyrule Field - Lanayru Province"],
+    "itemId": "Orange_Rupee"
+}

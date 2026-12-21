@@ -1,0 +1,27 @@
+{
+  "name": "Vulture",
+  "description": "A vulture enemy that flies around the area.",
+  "InternalName": "トンドル",
+  "category": "Enemy",
+  "NoGBASprite": true,
+  "fields": [
+    {
+      "name": "Activation distance",
+      "description": "Defines the vulture's activation distance.",
+      "bitOffset": 0,
+      "bitSize": 8,
+      "valueType": "Integer"
+    }
+  ],
+  "rendering": {
+    "bitMask": 0,
+    "variants": {
+      "0": [
+        {
+          "spriteIndex": 369,
+          "spriteListIndex": 2
+        }
+      ]
+    }
+  }
+}

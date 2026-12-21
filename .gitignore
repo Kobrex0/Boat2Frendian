@@ -1,0 +1,27 @@
+node_modules/
+dist/
+# Keine Spiele, keine Cover, keine Spielstände
+*.iso
+*.rvz
+*.wbfs
+*.ciso
+*.gcm
+*.gba
+*.gbc
+*.gb
+*.nes
+*.sfc
+*.smc
+*.nds
+*.3ds
+*.cci
+*.cia
+*.z64
+*.n64
+*.wad
+*.sav
+*.srm
+*.gci
+Cover/
+Saves/
+Spiele/

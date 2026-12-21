@@ -1,0 +1,17 @@
+{
+  "name": "Princess Zelda",
+  "description": "",
+  "InternalName": "ゼルダ姫",
+  "category": "NPC",
+  "rendering": {
+    "bitMask": 0,
+    "variants": {
+      "0": [
+        {
+          "spriteIndex": 171,
+          "spriteListIndex": 0
+        }
+      ]
+    }
+  }
+}

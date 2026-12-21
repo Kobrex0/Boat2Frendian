@@ -1,0 +1,16 @@
+{
+  "name": "Tornado Vaati",
+  "description": "",
+  "InternalName": "ボス用グフー",
+  "category": "Boss",
+  "rendering": {
+    "bitMask": 0,
+    "variants": {
+      "0": [
+        {
+          "btifile": "e_gufu_1.bti"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v8.0/win-x64",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v8.0": {},
+    ".NETCoreApp,Version=v8.0/win-x64": {
+      "FSARandomizerCLI/1.0.0": {
+        "dependencies": {
+          "FSALib": "1.3.0"
+        },
+        "runtime": {
+          "FSARandomizerCLI.dll": {}
+        }
+      },
+      "AuroraLib.Compression/2.0.2": {
+        "dependencies": {
+          "AuroraLib.Core": "1.7.1",
+          "AuroraLib.Core.Format": "1.0.4"
+        },
+        "runtime": {
+          "lib/net8.0/AuroraLib.Compression.dll": {
+            "assemblyVersion": "2.0.2.0",
+            "fileVersion": "2.0.2.0"
+          }
+        }
+      },
+      "AuroraLib.Compression.Nintendo/2.0.2": {
+        "dependencies": {
+          "AuroraLib.Compression": "2.0.2"
+        },
+        "runtime": {
+          "lib/net8.0/AuroraLib.Compression.Nintendo.dll": {
+            "assemblyVersion": "2.0.2.0",
+            "fileVersion": "2.0.2.0"
+          }
+        }
+      },
+      "AuroraLib.Core/1.7.1": {
+        "runtime": {
+          "lib/net8.0/AuroraLib.Core.dll": {
+            "assemblyVersion": "1.7.1.0",
+            "fileVersion": "1.7.1.0"
+          }
+        }
+      },
+      "AuroraLib.Core.Format/1.0.4": {
+        "runtime": {
+          "lib/net8.0/AuroraLib.Core.Format.dll": {
+            "assemblyVersion": "1.0.4.0",
+            "fileVersion": "1.0.4.0"
+          }
+        }
+      },
+      "FSALib/1.3.0": {
+        "dependencies": {
+          "AuroraLib.Compression.Nintendo": "2.0.2"
+        },
+        "runtime": {
+          "lib/net8.0/FSALib.dll": {
+            "assemblyVersion": "1.3.0.0",
+            "fileVersion": "1.3.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "FSARandomizerCLI/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "AuroraLib.Compression/2.0.2": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-nWaMBy4rfKecs7NW6S+bOew8XAXGjfumtNWV94v6Izz2qv3l5VY1hfHuhHp1z8vcrxVkcJUQc+20/G6L0oT0fA==",
+      "path": "auroralib.compression/2.0.2",
+      "hashPath": "auroralib.compression.2.0.2.nupkg.sha512"
+    },
+    "AuroraLib.Compression.Nintendo/2.0.2": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-PG0WUWAQDDIGElFuxbEh7OC1hh9smW1vJr1Ce4YyCJ7sY4+yhCYZQpJrvmlYO3JKrsXdC5s/o5O1aaoApm5mrw==",
+      "path": "auroralib.compression.nintendo/2.0.2",
+      "hashPath": "auroralib.compression.nintendo.2.0.2.nupkg.sha512"
+    },
+    "AuroraLib.Core/1.7.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-G2aNIeghnmduVpd57OhC103yhK8AJCnepALmjE5RW7Ms8TBD4dDcy2qC4FbJe1UgmZPNh/hF22uje5YNawnMsA==",
+      "path": "auroralib.core/1.7.1",
+      "hashPath": "auroralib.core.1.7.1.nupkg.sha512"
+    },
+    "AuroraLib.Core.Format/1.0.4": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-D3YO51dCTXme+BpIio7alZgNuEV95FqmJZjWD3jya7D/mn+wHX8Lba8vCRSAaBYnSrtW6tWV6I2XJ9rzYVSAVA==",
+      "path": "auroralib.core.format/1.0.4",
+      "hashPath": "auroralib.core.format.1.0.4.nupkg.sha512"
+    },
+    "FSALib/1.3.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-RI2RUhaZ0NHuZIDgYz4Q06Dm8n9cNlZUf/nsPstpGsHopygWlnfKWIHkBb3EbP7Yqw6/LfWeWYJu2K4+OalRkQ==",
+      "path": "fsalib/1.3.0",
+      "hashPath": "fsalib.1.3.0.nupkg.sha512"
+    }
+  }
+}

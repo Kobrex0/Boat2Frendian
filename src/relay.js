@@ -1,0 +1,103 @@
+/* Raum-Verbindung über öffentliche MQTT-Server (WebSocket über HTTPS-Port).
+   Kein direkter PC-zu-PC-Aufbau nötig: Beide Seiten verbinden sich nur nach draußen, daher klappt es auch
+   hinter strengen Routern, Mobilfunk und Firewalls. Alle Nachrichten sind mit dem Raum-Code verschlüsselt
+   (AES-GCM, Schlüssel per PBKDF2 aus dem Code), die Server sehen nur Datensalat.
+   Es wird gleichzeitig über mehrere Server gesendet, damit ein ausgefallener Server nichts kaputt macht. */
+(function () {
+  var DEFAULT = [
+    "wss://broker.emqx.io:8084/mqtt",
+    "wss://broker.hivemq.com:8884/mqtt",
+    "wss://test.mosquitto.org:8081/mqtt"
+  ];
+  var enc = new TextEncoder(), dec = new TextDecoder();
+  function rnd(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
+  function str(s) { var b = enc.encode(s), o = new Uint8Array(2 + b.length); o[0] = b.length >> 8; o[1] = b.length & 255; o.set(b, 2); return o; }
+  function cat(parts) { var n = 0; parts.forEach(function (p) { n += p.length; }); var o = new Uint8Array(n), i = 0; parts.forEach(function (p) { o.set(p, i); i += p.length; }); return o; }
+  function pkt(type, body) {
+    var len = body.length, lb = [];
+    do { var d = len % 128; len = Math.floor(len / 128); if (len > 0) d |= 128; lb.push(d); } while (len > 0);
+    return cat([new Uint8Array([type]), new Uint8Array(lb), body]);
+  }
+
+  /* Minimaler MQTT-3.1.1-Client (nur QoS 0) */
+  function Mqtt(url, topic, onData, onState) {
+    var self = this; this.url = url; this.up = false; this.closed = false; this.tries = 0;
+    this.connect = function () {
+      if (self.closed) return;
+      var ws; try { ws = new WebSocket(url, ["mqtt"]); } catch (e) { return retry(); }
+      ws.binaryType = "arraybuffer"; self.ws = ws; var buf = new Uint8Array(0), ping = null;
+      var guard = setTimeout(function () { if (!self.up) try { ws.close(); } catch (e) {} }, 10000);
+      ws.onopen = function () {
+        var cid = "zl" + rnd(8);
+        ws.send(pkt(0x10, cat([str("MQTT"), new Uint8Array([4, 2, 0, 45]), str(cid)])));
+      };
+      ws.onmessage = function (ev) {
+        var d = new Uint8Array(ev.data), n = new Uint8Array(buf.length + d.length); n.set(buf); n.set(d, buf.length); buf = n;
+        for (;;) {
+          if (buf.length < 2) break;
+          var mul = 1, len = 0, i = 1, b;
+          do { if (i >= buf.length) return; b = buf[i++]; len += (b & 127) * mul; mul *= 128; } while (b & 128);
+          if (buf.length < i + len) break;
+          var type = buf[0] >> 4, flags = buf[0] & 15, body = buf.slice(i, i + len); buf = buf.slice(i + len);
+          if (type === 2) { // CONNACK
+            if (body[1] !== 0) { try { ws.close(); } catch (e) {} return; }
+            ws.send(pkt(0x82, cat([new Uint8Array([0, 1]), str(topic), new Uint8Array([0])])));
+          } else if (type === 9) { // SUBACK
+            clearTimeout(guard); self.up = true; self.tries = 0; onState();
+            ping = setInterval(function () { try { ws.send(new Uint8Array([0xC0, 0])); } catch (e) {} }, 30000);
+          } else if (type === 3) { // PUBLISH
+            var tl = (body[0] << 8) | body[1], off = 2 + tl + (((flags >> 1) & 3) ? 2 : 0);
+            onData(body.slice(off));
+          }
+        }
+      };
+      ws.onclose = ws.onerror = function () {
+        clearTimeout(guard); if (ping) clearInterval(ping); ping = null;
+        if (self.ws !== ws) return; self.ws = null;
+        var was = self.up; self.up = false; if (was) onState(); retry();
+      };
+    };
+    function retry() { if (self.closed) return; self.tries++; setTimeout(self.connect, Math.min(30000, 1500 * Math.pow(2, Math.min(self.tries, 5)))); }
+    this.send = function (bytes) { if (!self.up || !self.ws) return false; try { self.ws.send(pkt(0x30, cat([str(topic), bytes]))); return true; } catch (e) { return false; } };
+    this.close = function () { self.closed = true; var ws = self.ws; self.ws = null; self.up = false; if (ws) { try { ws.send(new Uint8Array([0xE0, 0])); } catch (e) {} try { ws.close(); } catch (e) {} } };
+    this.connect();
+  }
+
+  async function keys(code) {
+    var h = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode("zelda-launcher-raum:" + code)));
+    var topic = "zelda-launcher/v2/" + Array.from(h.slice(0, 16), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    var base = await crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveKey"]);
+    var key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: enc.encode("zelda-launcher-raum-v2"), iterations: 60000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    return { topic: topic, key: key };
+  }
+
+  /* ZLRelay.open(code, onMessage(msg), onStatus(anzahlVerbundeneServer)) -> Promise<{ id, send(msg), close(), servers() }> */
+  window.ZLRelay = {
+    open: async function (code, onMsg, onStatus) {
+      var k = await keys(code), me = rnd(8), seen = new Map(), conns = [], closed = false;
+      var urls = (window.api && api.relays && api.relays.length) ? api.relays : DEFAULT;
+      function count() { return conns.filter(function (c) { return c.up; }).length; }
+      async function onData(bytes) {
+        if (closed || bytes.length < 13) return;
+        var msg;
+        try { msg = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, k.key, bytes.slice(12)))); } catch (e) { return; }
+        if (!msg || typeof msg !== "object" || typeof msg._i !== "string" || msg._f === me) return;
+        if (seen.has(msg._i)) return; seen.set(msg._i, 1); if (seen.size > 2000) seen.delete(seen.keys().next().value);
+        if (typeof msg._t === "number" && Math.abs(Date.now() - msg._t) > 10 * 60000) return; // uralte Wiederholungen ignorieren
+        try { onMsg(msg); } catch (e) { console.error(e); }
+      }
+      conns = urls.map(function (u) { return new Mqtt(u, k.topic, onData, function () { if (!closed) onStatus(count()); }); });
+      return {
+        id: me,
+        servers: count,
+        send: async function (msg) {
+          if (closed) return false;
+          var o = Object.assign({}, msg, { _i: rnd(8), _f: me, _t: Date.now() }), iv = crypto.getRandomValues(new Uint8Array(12));
+          var ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, k.key, enc.encode(JSON.stringify(o))));
+          var b = cat([iv, ct]), ok = false; conns.forEach(function (c) { if (c.send(b)) ok = true; }); return ok;
+        },
+        close: function () { closed = true; conns.forEach(function (c) { c.close(); }); }
+      };
+    }
+  };
+})();

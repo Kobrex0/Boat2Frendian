@@ -1,0 +1,17 @@
+{
+  "name": "Eyegore",
+  "description": "",
+  "InternalName": "アイゴール",
+  "category": "Enemy",
+  "NoGBASprite": true,
+  "rendering": {
+    "bitMask": 0,
+    "variants": {
+      "0": [
+        {
+          "btifile": "e_igol_ushiro_0.bti"
+        }
+      ]
+    }
+  }
+}

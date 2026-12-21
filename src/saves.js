@@ -1,0 +1,186 @@
+// Spielstände pro Spiel im Saves-Ordner (Standard: Dokumente\Zelda Launcher\Resourcen\Saves\<Spiel>).
+// Jeder Emulator wird vor dem Start dorthin umgelenkt:
+//   mGBA      -> Kommandozeile -C savegamePath / savestatePath
+//   Dolphin   -> Kommandozeile -C (GCI-Ordner für GameCube, eigener Wii-NAND pro Spiel)
+//   Mesen 2   -> settings.json (Preferences.SaveDataFolder), wird vor jedem Start gesetzt
+//   melonDS   -> melonDS.toml (Instance0.SaveFilePath), wird vor jedem Start gesetzt
+//   Azahar    -> Verknüpfung (Junction) des Spielstand-Ordners des Spiels auf den Saves-Ordner
+//   SoH, 2S2H -> Verknüpfung (Junction) ihres Save-Ordners auf den Saves-Ordner
+// Vorhandene Spielstände werden beim ersten Mal in den neuen Ordner kopiert (die Originale bleiben liegen).
+const path = require("path"), fs = require("fs"), fsp = fs.promises;
+const ROMID = require("./romid.js");
+const DIRS = require("./dirs.js");
+
+function folderName(title) { return String(title).replace(/[<>:"/\\|?*\u0000-\u001F]/g, " -").replace(/\s+/g, " ").replace(/[ .]+$/, "").trim().slice(0, 80) || "Spiel"; }
+function gameDir(g, mode) { const d = path.join(DIRS.get("saves"), folderName(g.t)); return mode === "rando" ? path.join(d, "Randomizer") : d; }
+const exists = p => { try { fs.accessSync(p); return true; } catch (e) { return false; } };
+const isEmpty = d => { try { return fs.readdirSync(d).length === 0; } catch (e) { return true; } };
+// Spielstand an seinen richtigen Platz verschieben. Liegt dort schon einer, kommt der gefundene nach "Alte Spielstände" (nichts wird gelöscht).
+let MOVED = [];
+function mv(src, dst) { try { fs.renameSync(src, dst); } catch (e) { fs.cpSync(src, dst, { recursive: true }); fs.rmSync(src, { recursive: true, force: true }); } }
+function copyIfMissing(src, dst) {
+  try {
+    if (!exists(src)) return false;
+    if (path.resolve(src).toLowerCase() === path.resolve(dst).toLowerCase()) return false;
+    let target = dst;
+    if (exists(dst)) { const alt = path.join(path.dirname(dst), "Alte Spielstände"); target = path.join(alt, path.basename(dst)); let i = 2; while (exists(target)) target = path.join(alt, path.basename(dst).replace(/(\.[^.]+)?$/, " (" + i++ + ")$1")); }
+    fs.mkdirSync(path.dirname(target), { recursive: true }); mv(src, target); MOVED.push({ from: src, to: target }); return true;
+  } catch (e) { console.error(e); } return false;
+}
+
+// ---- Verknüpfung (Junction) ----
+function isLink(p) { try { return fs.lstatSync(p).isSymbolicLink(); } catch (e) { return false; } }
+function linkTarget(p) { try { return path.resolve(path.dirname(p), fs.readlinkSync(p)); } catch (e) { return null; } }
+function stamp() { const d = new Date(), z = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + " " + z(d.getHours()) + "-" + z(d.getMinutes()); }
+// Ersetzt den Ordner `place` durch eine Verknüpfung auf `target`. Ein echter Ordner wird erst nach `target` kopiert
+// (wenn dort noch nichts liegt) und dann als Sicherung umbenannt, nie gelöscht.
+function linkDir(place, target) {
+  fs.mkdirSync(target, { recursive: true });
+  if (isLink(place)) {
+    const t = linkTarget(place); if (t && path.resolve(t).toLowerCase() === path.resolve(target).toLowerCase()) return;
+    fs.unlinkSync(place);
+  } else if (exists(place)) {
+    // vorhandene Spielstände in den Saves-Ordner verschieben, dann den leeren Ordner durch die Verknüpfung ersetzen
+    for (const n of fs.readdirSync(place)) copyIfMissing(path.join(place, n), path.join(target, n));
+    try { fs.rmdirSync(place); } catch (e) { fs.renameSync(place, place + " (Rest vor Zelda Launcher " + stamp() + ")"); }
+  }
+  fs.mkdirSync(path.dirname(place), { recursive: true });
+  fs.symlinkSync(target, place, "junction");
+}
+
+// ---- Mesen 2 ----
+function mesenSettings(exe, env) {
+  const port = path.join(path.dirname(exe), "settings.json"); if (exists(port)) return port;
+  const home = path.join(env.documents || "", "Mesen2", "settings.json"); return exists(home) ? home : null;
+}
+function mesen(g, mode, exe, rom, env) {
+  const dir = gameDir(g, mode), f = mesenSettings(exe, env); fs.mkdirSync(dir, { recursive: true });
+  if (!f) return { note: "Mesen startet zum ersten Mal. Ab dem nächsten Start landen die Spielstände im Saves-Ordner." };
+  // alte Spielstände aus Mesens eigenem Saves-Ordner übernehmen
+  if (rom && mode !== "rando") { const base = path.basename(rom).replace(/\.[^.]+$/, ""), old = path.join(path.dirname(f), "Saves");
+    if (path.resolve(old).toLowerCase() !== path.resolve(dir).toLowerCase()) { try { fs.readdirSync(old).filter(n => n.startsWith(base + ".")).forEach(n => copyIfMissing(path.join(old, n), path.join(dir, n))); } catch (e) {} }
+    const olds = path.join(path.dirname(f), "SaveStates"); try { fs.readdirSync(olds).filter(n => n.startsWith(base + "_") || n.startsWith(base + ".")).forEach(n => copyIfMissing(path.join(olds, n), path.join(dir, "Savestates", n))); } catch (e) {} }
+  const j = JSON.parse(fs.readFileSync(f, "utf8").replace(/^\uFEFF/, "")); j.Preferences = j.Preferences || {};
+  Object.assign(j.Preferences, { OverrideSaveDataFolder: true, SaveDataFolder: dir, OverrideSaveStateFolder: true, SaveStateFolder: path.join(dir, "Savestates") });
+  fs.mkdirSync(path.join(dir, "Savestates"), { recursive: true });
+  fs.writeFileSync(f, JSON.stringify(j, null, 2)); return { args: [] };
+}
+
+// ---- mGBA ----
+function mgba(g, mode, exe, rom) {
+  const dir = gameDir(g, mode); fs.mkdirSync(path.join(dir, "Savestates"), { recursive: true });
+  if (rom && mode !== "rando") nextToRom(rom, dir, /^\.ss\d$/i);
+  return { args: ["-C", "savegamePath=" + dir, "-C", "savestatePath=" + path.join(dir, "Savestates")] };
+}
+
+// Spielstände, die neben der Spieldatei liegen (.sav und Savestates), in den Saves-Ordner verschieben
+function nextToRom(rom, dir, stRe) {
+  const base = path.basename(rom).replace(/\.[^.]+$/, ""), d = path.dirname(rom);
+  let L = []; try { L = fs.readdirSync(d); } catch (e) { return; }
+  L.forEach(n => { if (!n.startsWith(base + ".")) return; const ext = n.slice(base.length);
+    if (/^\.(sav|srm)$/i.test(ext)) copyIfMissing(path.join(d, n), path.join(dir, n));
+    else if (stRe.test(ext)) copyIfMissing(path.join(d, n), path.join(dir, "Savestates", n)); });
+}
+
+// ---- melonDS ----
+function melonToml(exe, env) {
+  const ed = path.dirname(exe), cands = [path.join(ed, "portable", "melonDS.toml"), path.join(ed, "melonDS.toml")];
+  if (env.localAppData) cands.push(path.join(env.localAppData, "melonDS", "melonDS.toml"), path.join(env.localAppData, "melonDS", "melonDS", "melonDS.toml"));
+  if (env.appData) cands.push(path.join(env.appData, "melonDS", "melonDS.toml"));
+  const found = cands.filter(exists); if (found.length) return found;
+  // noch nie gestartet: eigenen "portable"-Ordner anlegen, dann nimmt melonDS seine Einstellungen von dort
+  fs.mkdirSync(path.join(ed, "portable"), { recursive: true }); return [path.join(ed, "portable", "melonDS.toml")];
+}
+const tomlStr = s => "'" + String(s).replace(/'/g, "") + "'";
+function setToml(txt, table, kv) {
+  const lines = txt.split(/\r?\n/); let h = lines.findIndex(l => l.trim() === "[" + table + "]");
+  if (h < 0) { if (lines.length && lines[lines.length - 1] !== "") lines.push(""); lines.push("[" + table + "]"); h = lines.length - 1; lines.push(""); }
+  let end = lines.length; for (let i = h + 1; i < lines.length; i++) if (/^\s*\[/.test(lines[i])) { end = i; break; }
+  Object.entries(kv).forEach(([k, v]) => {
+    const re = new RegExp("^\\s*" + k + "\\s*="); let done = false;
+    for (let i = h + 1; i < end; i++) if (re.test(lines[i])) { lines[i] = k + " = " + v; done = true; break; }
+    if (!done) { lines.splice(h + 1, 0, k + " = " + v); end++; }
+  });
+  return lines.join("\n");
+}
+function melonds(g, mode, exe, rom, env) {
+  const dir = gameDir(g, mode); fs.mkdirSync(path.join(dir, "Savestates"), { recursive: true });
+  if (rom && mode !== "rando") nextToRom(rom, dir, /^\.ml\d+$/i);
+  melonToml(exe, env).forEach(f => { let t = ""; try { t = fs.readFileSync(f, "utf8"); } catch (e) {}
+    fs.writeFileSync(f, setToml(t, "Instance0", { SaveFilePath: tomlStr(dir), SavestatePath: tomlStr(path.join(dir, "Savestates")) })); });
+  return { args: [] };
+}
+
+// ---- Dolphin ----
+function dolphin(g, mode, exe, rom, env) {
+  const dir = gameDir(g, mode), gc = path.join(dir, "GameCube"), nand = path.join(dir, "Wii");
+  fs.mkdirSync(gc, { recursive: true }); fs.mkdirSync(nand, { recursive: true });
+  const user = env.dolphinUser, id = rom ? ROMID.discId(rom) : null;
+  if (user && id && mode !== "rando") {
+    // GameCube: .gci-Dateien dieses Spiels aus Dolphins GCI-Ordnern übernehmen
+    ["USA", "EUR", "JAP"].forEach(r => { const d = path.join(user, "GC", r, "Card A");
+      try { fs.readdirSync(d).filter(n => /\.gci$/i.test(n) && n.includes(id.slice(0, 4))).forEach(n => copyIfMissing(path.join(d, n), path.join(gc, n))); } catch (e) {} });
+    // Wii: Spielstand aus Dolphins Wii-NAND übernehmen
+    const hex = Buffer.from(id.slice(0, 4), "latin1").toString("hex"), sub = path.join("title", "00010000", hex);
+    copyIfMissing(path.join(user, "Wii", sub), path.join(nand, sub));
+  }
+  return { args: ["-C", "Dolphin.Core.SlotA=8", "-C", "Dolphin.Core.GCIFolderAPathOverride=" + gc, "-C", "Dolphin.General.NANDRootPath=" + nand], gciDir: gc };
+}
+
+// ---- Azahar (3DS) ----
+const CTR0 = "00000000000000000000000000000000";
+function azaharUser(exe, env) {
+  const port = path.join(path.dirname(exe), "user"); if (exists(port)) return port;
+  for (const n of ["Azahar", "Lime3DS", "Citra"]) { const p = path.join(env.appData || "", n); if (exists(p)) return p; }
+  return path.join(env.appData || "", "Azahar");
+}
+function ctrDataDir(user, tid) { return path.join(user, "sdmc", "Nintendo 3DS", CTR0, CTR0, "title", tid.slice(0, 8), tid.slice(8), "data"); }
+function azahar(g, mode, exe, rom, env, cfg) {
+  const dir = gameDir(g, mode), user = azaharUser(exe, env);
+  cfg.saveIds = cfg.saveIds || {};
+  const tid = (rom && ROMID.ctrTitleId(rom)) || cfg.saveIds[g.t];
+  if (tid) { cfg.saveIds[g.t] = tid; linkDir(ctrDataDir(user, tid), path.join(dir, tid)); return { args: [] }; }
+  // Title-ID unbekannt (z. B. verschlüsselte Datei): nach dem Spielen nachsehen, welcher Spielstand sich geändert hat
+  const base = path.join(user, "sdmc", "Nintendo 3DS", CTR0, CTR0, "title", "00040000"), t0 = Date.now();
+  return { args: [], after: () => {
+    let hit = null; try { fs.readdirSync(base).forEach(n => { const d = path.join(base, n, "data"); try { if (fs.statSync(d).mtimeMs >= t0 - 5000 || newest(d) >= t0 - 5000) hit = "00040000" + n; } catch (e) {} }); } catch (e) {}
+    if (hit) { cfg.saveIds[g.t] = hit; try { linkDir(ctrDataDir(user, hit), path.join(dir, hit)); } catch (e) { console.error(e); } return true; }
+    return false;
+  } };
+}
+function newest(d) { let m = 0; try { fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const p = path.join(d, e.name); m = Math.max(m, e.isDirectory() ? newest(p) : fs.statSync(p).mtimeMs); }); } catch (e) {} return m; }
+
+// ---- SoH / 2S2H ----
+function ship(folder) { return (g, mode, exe) => { linkDir(path.join(path.dirname(exe), folder), gameDir(g)); return { args: [] }; }; }
+
+const BY_EMU = { mesen, mgba, melonds, dolphin, azahar, soh: ship("Save"), "2s2h": ship("saves") };
+
+// -> { args: [...], after?: fn, note?: string, gciDir? }
+function prepare(g, mode, exe, rom, env, cfg) {
+  const fn = BY_EMU[g.emu]; if (!fn || mode === "netplay") return { args: [] };
+  try { fs.mkdirSync(gameDir(g), { recursive: true }); return fn(g, mode, exe, rom, env, cfg) || { args: [] }; }
+  catch (e) { console.error(e); return { args: [], note: "Spielstand-Ordner konnte nicht eingerichtet werden: " + e.message }; }
+}
+// Beim Start und nach jeder Suche: Spielstände aller zugeordneten Spiele, die noch woanders liegen, an ihren Platz verschieben.
+// Mesen/melonDS-Einstellungen werden dabei nicht verändert (das passiert erst beim Spielstart).
+function migrateAll(games, cfg, env, emuPaths) {
+  MOVED = [];
+  games.forEach(g => {
+    if (cfg.custom && cfg.custom[g.t]) return;
+    const roms = []; Object.keys(cfg.cands || {}).forEach(k => { if (k.split("#")[0] === g.t) (cfg.cands[k] || []).forEach(c => c && c.p && roms.push(c.p)); });
+    Object.keys(cfg.files || {}).forEach(k => { if (k.split("#")[0] === g.t && cfg.files[k] && !roms.includes(cfg.files[k])) roms.push(cfg.files[k]); });
+    const exe = (emuPaths[g.emu] || {}).exe, dir = gameDir(g);
+    try {
+      if (g.emu === "mgba") roms.forEach(r => nextToRom(r, dir, /^\.ss\d$/i));
+      else if (g.emu === "melonds") roms.forEach(r => nextToRom(r, dir, /^\.ml\d+$/i));
+      else if (g.emu === "mesen" && exe) { const f = mesenSettings(exe, env); if (f) { const old = path.join(path.dirname(f), "Saves"); if (path.resolve(old).toLowerCase() !== path.resolve(dir).toLowerCase()) roms.forEach(r => { const base = path.basename(r).replace(/\.[^.]+$/, ""); try { fs.readdirSync(old).filter(n => n.startsWith(base + ".")).forEach(n => copyIfMissing(path.join(old, n), path.join(dir, n))); } catch (e) {} }); } }
+      else if (g.emu === "dolphin" && exe && env.dolphinUser) roms.forEach(r => { const id = ROMID.discId(r); if (!id) return;
+        ["USA", "EUR", "JAP"].forEach(rg => { const d = path.join(env.dolphinUser, "GC", rg, "Card A"); try { fs.readdirSync(d).filter(n => /\.gci$/i.test(n) && n.includes(id.slice(0, 4))).forEach(n => copyIfMissing(path.join(d, n), path.join(dir, "GameCube", n))); } catch (e) {} });
+        const sub = path.join("title", "00010000", Buffer.from(id.slice(0, 4), "latin1").toString("hex")); copyIfMissing(path.join(env.dolphinUser, "Wii", sub), path.join(dir, "Wii", sub)); });
+      else if (g.emu === "azahar" && exe) { cfg.saveIds = cfg.saveIds || {}; const tid = roms.map(r => ROMID.ctrTitleId(r)).find(Boolean) || cfg.saveIds[g.t]; if (tid) { const pl = ctrDataDir(azaharUser(exe, env), tid); if (exists(pl) && !isLink(pl)) { cfg.saveIds[g.t] = tid; linkDir(pl, path.join(dir, tid)); } } }
+      else if ((g.emu === "soh" || g.emu === "2s2h") && exe) { const pl = path.join(path.dirname(exe), g.emu === "soh" ? "Save" : "saves"); if (exists(pl) && !isLink(pl)) linkDir(pl, dir); }
+    } catch (e) { console.error(e); }
+  });
+  return MOVED.slice();
+}
+module.exports = { prepare, gameDir, folderName, setToml, linkDir, migrateAll };

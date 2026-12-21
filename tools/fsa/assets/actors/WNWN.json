@@ -1,0 +1,18 @@
+{
+  "name": "Chain chomp",
+  "description": "",
+  "InternalName": "ワンワン",
+  "category": "Enemy",
+  "NoGBASprite": true,
+  "rendering": {
+    "bitMask": 0,
+    "variants": {
+      "0": [
+        {
+          "spriteIndex": 313,
+          "spriteListIndex": 2
+        }
+      ]
+    }
+  }
+}

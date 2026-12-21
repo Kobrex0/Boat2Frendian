@@ -1,0 +1,17 @@
+{
+  "name": "Frosteye",
+  "description": "Ice Boss Child",
+  "InternalName": "氷のボスの子供",
+  "category": "Enemy",
+  "rendering": {
+    "bitMask": 0,
+    "variants": {
+      "0": [
+        {
+          "spriteIndex": 234,
+          "spriteListIndex": 0
+        }
+      ]
+    }
+  }
+}

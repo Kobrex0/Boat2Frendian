@@ -1,0 +1,74 @@
+{
+  "name": "Shadow Link 2",
+  "description": "A mini-boss fight against a powerful Shadow Link.",
+  "InternalName": "シャドウリンク２",
+  "category": "Enemy",
+  "fields": [
+    {
+      "name": "Unknown Behavior 1",
+      "description": "Additional flags that may affect the mini-boss encounter.",
+      "bitOffset": 16,
+      "bitSize": 8,
+      "valueType": "Enum",
+      "enumValues": {
+        "0": { "name": "?", "description": "Unknown behavior." },
+        "4": { "name": "?", "description": "Unknown behavior." }
+      }
+    },
+    {
+      "name": "Unknown Behavior 2",
+      "description": "Different states or actions that Shadow Link can perform during the fight.",
+      "bitOffset": 12,
+      "bitSize": 4,
+      "valueType": "Enum",
+      "enumValues": {
+        "0": { "name": "?", "description": "Unknown action or state." },
+        "1": { "name": "?", "description": "Unknown action or state." },
+        "2": { "name": "?", "description": "Unknown action or state." },
+        "3": { "name": "?", "description": "Unknown action or state." },
+        "4": { "name": "?", "description": "Unknown action or state." }
+      }
+    },
+    {
+      "name": "Rail ID",
+      "description": "ID of the rail path used by Shadow Link during the fight.",
+      "bitOffset": 8,
+      "bitSize": 4,
+      "valueType": "Integer"
+    },
+    {
+      "name": "Spawn Type",
+      "description": ".",
+      "bitOffset": 4,
+      "bitSize": 4,
+      "valueType": "Enum",
+      "enumValues": {
+        "0": { "name": "Clone", "description": "Unknown flag." },
+        "2": { "name": "Source, splits", "description": "Unknown flag." },
+        "4": {
+          "name": "Source, clones jump out",
+          "description": "Unknown flag."
+        },
+        "6": { "name": "Clone, appears", "description": "Unknown flag." }
+      }
+    },
+    {
+      "name": "Level",
+      "description": "Additional flag that may control behavior in the fight.",
+      "bitOffset": 0,
+      "bitSize": 4,
+      "valueType": "Integer"
+    }
+  ],
+  "rendering": {
+    "bitMask": 0,
+    "variants": {
+      "0": [
+        {
+          "spriteIndex": 0,
+          "spriteListIndex": 3
+        }
+      ]
+    }
+  }
+}

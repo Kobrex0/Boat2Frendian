@@ -1,0 +1,18 @@
+{
+  "name": "Wart",
+  "description": "Boss fight against the Stone Arrghus.",
+  "InternalName": "ボス：ワート",
+  "category": "Boss",
+  "Resources": ["wart"],
+  "NoGBASprite": true,
+  "rendering": {
+    "bitMask": 0,
+    "variants": {
+      "0": [
+        {
+          "btifile": "wart_eye4.bti"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Shooting minigame",
+  "description": "",
+  "InternalName": "射的屋",
+  "category": "NPC",
+  "rendering": {
+    "bitMask": 0,
+    "variants": {
+      "0": [
+        {
+          "spriteIndex": 427,
+          "spriteListIndex": 1
+        }
+      ]
+    }
+  }
+}

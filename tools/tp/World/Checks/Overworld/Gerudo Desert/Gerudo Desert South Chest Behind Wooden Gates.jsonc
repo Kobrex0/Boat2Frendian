@@ -1,0 +1,6 @@
+{
+    "requirements": "CanDefeatBulblin",
+    "glitchedRequirements": "CanDefeatBulblin",
+    "checkCategory": ["Overworld", "Chest", "Gerudo Desert"],
+    "itemId": "Orange_Rupee"
+}

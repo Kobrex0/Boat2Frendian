@@ -1,0 +1,56 @@
+{
+  "name": "zelda-launcher",
+  "version": "0.9.5",
+  "description": "Zelda Launcher mit Checkliste",
+  "main": "src/main.js",
+  "keywords": [],
+  "author": "Kai",
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "resedit": "^2.0.3"
+  },
+  "dependencies": {
+    "7zip-bin": "^5.2.0"
+  },
+  "productName": "The Legend of Zelda Launcher",
+  "build": {
+    "appId": "local.zelda.launcher",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "node_modules/7zip-bin/index.js",
+      "node_modules/7zip-bin/package.json",
+      "node_modules/7zip-bin/win/x64/**",
+      "!afterpack.js"
+    ],
+    "asarUnpack": [
+      "node_modules/7zip-bin/win/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "afterPack": "./afterpack.js",
+    "extraResources": [
+      {
+        "from": "tools",
+        "to": "tools",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ]
+  }
+}

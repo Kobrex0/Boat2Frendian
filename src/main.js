@@ -1,0 +1,400 @@
+const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
+const path = require("path"), fs = require("fs"), fsp = fs.promises, { spawn, execFile } = require("child_process");
+const EMU = require("./emulators");
+const { ZELDA } = require("./games");
+
+const DATA = app.getPath("userData");
+// ----- Mehrere Fenster gleichzeitig: das erste Fenster ist die Haupt-Instanz, jedes weitere bekommt einen eigenen
+// Browser-Datenordner (sonst sperren sich die Fenster gegenseitig Cache/LocalStorage). Einstellungen teilen sich alle.
+const INSTANCE = (() => {
+  if (process.env.ZL_FORCE_INSTANCE !== "2" && app.requestSingleInstanceLock()) return 1;
+  for (let n = 2; n < 20; n++) {
+    const dir = path.join(DATA, "Instanzen", String(n)), lock = path.join(dir, "instanz.pid");
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
+    try { const pid = Number(fs.readFileSync(lock, "utf8")); if (pid && pid !== process.pid) { try { process.kill(pid, 0); continue; } catch (e) { if (e.code === "EPERM") continue; } } } catch (e) {}
+    try { fs.writeFileSync(lock, String(process.pid)); } catch (e) { continue; }
+    app.setPath("sessionData", dir);
+    app.on("will-quit", () => { try { if (Number(fs.readFileSync(lock, "utf8")) === process.pid) fs.unlinkSync(lock); } catch (e) {} });
+    return n;
+  }
+  app.setPath("sessionData", path.join(DATA, "Instanzen", "p" + process.pid)); return 99;
+})();
+app.on("second-instance", () => {}); // weitere Fenster sind erlaubt, die Haupt-Instanz lässt sie einfach laufen
+const CFG = path.join(DATA, "config.json");
+let win, cfg = { romDirs: [], files: {}, cands: {}, lang: {}, custom: {}, emuPaths: {}, play: {} };
+try { cfg = Object.assign(cfg, JSON.parse(fs.readFileSync(CFG, "utf8"))); } catch (e) {}
+// Standard-Ordner für die Spieldateien: Dokumente\Zelda Launcher\Resourcen\Spiele (immer dabei, steht ganz oben)
+const DIRS = require("./dirs.js"); DIRS.init(() => cfg);
+const SAVES = require("./saves.js");
+const VERSION = require("../package.json").version;
+let ROM_DEFAULT = DIRS.get("roms");
+function fixRomDirs() {
+  ROM_DEFAULT = DIRS.get("roms");
+  try { fs.mkdirSync(ROM_DEFAULT, { recursive: true }); } catch (e) {}
+  cfg.romDirs = [ROM_DEFAULT].concat((cfg.romDirs || []).filter(x => path.resolve(x).toLowerCase() !== ROM_DEFAULT.toLowerCase()));
+  cfg.romDefault = ROM_DEFAULT;
+}
+fixRomDirs();
+["saves", "covers", "rando", "inbox"].forEach(k => { try { fs.mkdirSync(DIRS.get(k), { recursive: true }); } catch (e) {} });
+// Alle Fenster teilen sich config.json: vor dem Speichern nichts überschreiben, was ein anderes Fenster gerade geschrieben hat
+let lastCfg = "";
+try { lastCfg = fs.readFileSync(CFG, "utf8"); } catch (e) {}
+function reloadCfg() {
+  let txt; try { txt = fs.readFileSync(CFG, "utf8"); } catch (e) { return false; }
+  if (!txt || txt === lastCfg) return false;
+  try { const o = JSON.parse(txt); lastCfg = txt; Object.assign(cfg, o); fixRomDirs(); return true; } catch (e) { return false; }
+}
+let saving = Promise.resolve();
+const save = () => (saving = saving.then(async () => { const txt = JSON.stringify(cfg, null, 1); lastCfg = txt; const tmp = CFG + "." + process.pid + ".tmp"; await fsp.writeFile(tmp, txt); try { await fsp.rename(tmp, CFG); } catch (e) { await fsp.writeFile(CFG, txt); fsp.unlink(tmp).catch(() => {}); } }).catch(() => {}));
+fs.watchFile(CFG, { interval: 1500 }, () => { if (reloadCfg() && win && !win.isDestroyed()) win.webContents.send("cfg-changed"); });
+// Oberflächen-Einstellungen (Name, Farbschema …) für weitere Fenster mitgeben
+const UI_STATE = path.join(DATA, "ui-state.json");
+ipcMain.on("ui-get", e => { let o = {}; try { o = JSON.parse(fs.readFileSync(UI_STATE, "utf8")); } catch (x) {} e.returnValue = { version: VERSION, instance: INSTANCE, ui: o, relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null }; });
+ipcMain.on("ui-save", (_, o) => { if (o && typeof o === "object") fsp.writeFile(UI_STATE, JSON.stringify(o)).catch(() => {}); });
+
+function sevenZip() {
+  const p = require("7zip-bin").path7za;
+  return p.replace("app.asar", "app.asar.unpacked");
+}
+
+async function getJSON(url) {
+  const r = await fetch(url, { headers: { "User-Agent": "zelda-launcher", Accept: "application/vnd.github+json" } });
+  if (!r.ok) throw new Error("HTTP " + r.status + " bei " + url);
+  return r.json();
+}
+
+async function findDownload(id) {
+  const e = EMU[id];
+  if (e.gh) {
+    const rel = await getJSON(`https://api.github.com/repos/${e.gh}/releases/latest`);
+    const a = rel.assets.find(a => e.asset.test(a.name) && !/arm|aarch64|debug|pdb|installer|setup/i.test(a.name));
+    if (!a) throw new Error("Keine Windows-Datei im neuesten Release gefunden.");
+    return { url: a.browser_download_url, name: a.name, version: rel.tag_name };
+  }
+  const html = await (await fetch(e.scrape.url)).text();
+  const m = html.match(e.scrape.re);
+  if (!m) throw new Error("Download-Link nicht gefunden.");
+  return { url: m[0], name: path.basename(m[0]), version: path.basename(m[0]) };
+}
+
+async function findExe(dir, re, depth = 0) {
+  for (const f of await fsp.readdir(dir, { withFileTypes: true })) {
+    const p = path.join(dir, f.name);
+    if (f.isFile() && re.test(f.name)) return p;
+    if (f.isDirectory() && depth < 4) { const r = await findExe(p, re, depth + 1); if (r) return r; }
+  }
+  return null;
+}
+
+async function install(id) {
+  const e = EMU[id], send = (msg, pct) => win.webContents.send("emu-progress", { id, msg, pct });
+  send("Suche neueste Version …", 0);
+  const d = await findDownload(id);
+  const dest = path.join(DIRS.get("emus"), id);
+  await fsp.rm(dest, { recursive: true, force: true });
+  await fsp.mkdir(dest, { recursive: true });
+  const file = path.join(DIRS.get("emus"), d.name);
+  const r = await fetch(d.url, { headers: { "User-Agent": "zelda-launcher" } });
+  if (!r.ok) throw new Error("Download fehlgeschlagen (HTTP " + r.status + ")");
+  const total = +r.headers.get("content-length") || 0; let got = 0;
+  const out = fs.createWriteStream(file), reader = r.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    got += value.length; out.write(Buffer.from(value));
+    if (total) send("Lade " + d.name, Math.round(got / total * 90));
+  }
+  await new Promise(res => out.end(res));
+  send("Entpacke …", 92);
+  await new Promise((res, rej) => execFile(sevenZip(), ["x", "-y", "-o" + dest, file], err => err ? rej(err) : res()));
+  await fsp.rm(file, { force: true });
+  // Manche Archive enthalten ein weiteres Archiv (z. B. .zip in .zip)
+  const exe = await findExe(dest, e.exe);
+  if (!exe) throw new Error("Programmdatei nach dem Entpacken nicht gefunden.");
+  cfg.emuPaths[id] = { exe, version: d.version }; await save(); applyPads(id);
+  send("Fertig: " + d.version, 100);
+  return cfg.emuPaths[id];
+}
+
+const norm = s => s.toLowerCase().replace(/[’'_.\-]/g, " ").replace(/\s+/g, " ");
+async function walk(dir, out, depth = 0) {
+  let list; try { list = await fsp.readdir(dir, { withFileTypes: true }); } catch (e) { return; }
+  for (const f of list) {
+    const p = path.join(dir, f.name);
+    if (f.isDirectory() && depth < 5) await walk(p, out, depth + 1); else if (f.isFile()) out.push(p);
+  }
+}
+const ROMID = require("./romid.js");
+const REGPREF = { D: 0, P: 1, X: 1, Y: 1, E: 2, U: 3, F: 4, S: 4, I: 4, H: 4, J: 5, K: 6 };
+function candInfo(p) { const r = ROMID.identify(p); return { p, region: r.region || null, reg: r.reg || null, langs: r.langs || null }; }
+// Gleiche Datei nicht doppelt aufnehmen: gleicher Pfad (auch über überlappende Ordner, Groß/Klein, Verknüpfungen)
+// oder dieselbe Datei als Kopie an zwei Orten (gleicher Name und gleiche Größe)
+const realKey = p => { try { return fs.realpathSync.native(p).toLowerCase(); } catch (e) { return path.resolve(p).toLowerCase(); } };
+const sizeOf = p => { try { return fs.statSync(p).size; } catch (e) { return -1; } };
+function sameFile(a, b) { return realKey(a) === realKey(b) || (path.basename(a).toLowerCase() === path.basename(b).toLowerCase() && sizeOf(a) === sizeOf(b)); }
+function addCand(key, c) {
+  cfg.cands[key] = cfg.cands[key] || []; const L = cfg.cands[key], i = L.findIndex(x => sameFile(x.p, c.p));
+  if (i < 0) { L.push(c); return; }
+  // Kopie: die Datei im Spiele-Ordner bevorzugen
+  const inDef = p => realKey(p).startsWith(realKey(ROM_DEFAULT) + path.sep.toLowerCase());
+  if (!inDef(L[i].p) && inDef(c.p)) L[i] = c;
+}
+async function scan() {
+  const raw = []; for (const d of cfg.romDirs) await walk(d, raw);
+  const seen = new Set(), all = raw.filter(p => { const k = realKey(p); if (seen.has(k)) return false; seen.add(k); return true; });
+  cfg.cands = {};
+  const games = ZELDA.flatMap(s => s.g), exts = new Set(games.flatMap(g => g.ext || []));
+  for (const p of all) {
+    const ext = path.extname(p).toLowerCase(); if (!exts.has(ext)) continue;
+    const id = ROMID.identify(p), info = { p, region: id.region || null, reg: id.reg || null, langs: id.langs || null };
+    SORTER.matchKeys(p, games).forEach(k => addCand(k, info));
+  }
+  // Dateien, die du selbst gewählt hast, bleiben in der Auswahl
+  Object.keys(cfg.files).forEach(key => { const f = cfg.files[key]; if (f && fs.existsSync(f)) { addCand(key, candInfo(f)); const c = cfg.cands[key].find(x => sameFile(x.p, f)); if (c && c.p !== f) cfg.files[key] = c.p; } });
+  let found = 0;
+  Object.keys(cfg.cands).forEach(key => {
+    const L = cfg.cands[key].sort((a, b) => (REGPREF[a.reg] ?? 9) - (REGPREF[b.reg] ?? 9) || a.p.localeCompare(b.p));
+    if (!(cfg.files[key] && fs.existsSync(cfg.files[key]))) { cfg.files[key] = L[0].p; found++; }
+  });
+  await save(); return found;
+}
+ipcMain.handle("set-file", async (_, key, p) => {
+  const L = (cfg.cands || {})[key] || []; if (!L.some(c => c.p === p)) throw new Error("Datei nicht in der Liste.");
+  cfg.files[key] = p; await save(); return p;
+});
+ipcMain.handle("set-lang", async (_, title, lang) => {
+  cfg.lang = cfg.lang || {}; if (lang && /^[a-z]{2}$/.test(lang)) cfg.lang[title] = lang; else delete cfg.lang[title]; await save(); return true;
+});
+// Sprache an Dolphin übergeben (gilt nur für diesen Start, ändert nichts an Dolphins eigenen Einstellungen)
+const GC_LANG = { en: 0, de: 1, fr: 2, es: 3, it: 4, nl: 5 }, WII_LANG = { ja: 0, en: 1, de: 2, fr: 3, es: 4, it: 5, nl: 6 };
+function langArgs(g) {
+  const l = (cfg.lang || {})[g.t]; if (!l || g.emu !== "dolphin" || cfg.custom[g.t]) return [];
+  const a = []; if (GC_LANG[l] != null) a.push("-C", "Dolphin.Core.SelectedLanguage=" + GC_LANG[l]); if (WII_LANG[l] != null) a.push("-C", "SYSCONF.IPL.LNG=" + WII_LANG[l]); return a;
+}
+
+function emuFor(g) { return cfg.custom[g.t] ? { exe: cfg.custom[g.t], args: r => r ? [r] : [] } : (EMU[g.emu] && cfg.emuPaths[g.emu] ? { exe: cfg.emuPaths[g.emu].exe, args: EMU[g.emu].args } : null); }
+
+const PADS = require("./padcfg.js");
+const RANDO = require("./rando.js");
+RANDO.init({ cfg: () => cfg, save, EMU, sevenZip, games: () => ZELDA.flatMap(s => s.g), win: () => win });
+function padEnv() { const e = {}; try { e.documents = app.getPath("documents"); } catch (x) {} try { e.appData = app.getPath("appData"); } catch (x) {} e.localAppData = process.env.LOCALAPPDATA || (e.appData ? path.join(path.dirname(e.appData), "Local") : ""); return e; }
+function applyPads(id) { const e = cfg.emuPaths[id]; try { return e ? PADS.apply(id, e.exe, cfg, padEnv()) : false; } catch (x) { console.error(x); return false; } }
+ipcMain.handle("pads-save", async (_, pads, info) => {
+  cfg.pads = pads && typeof pads === "object" ? pads : {}; if (info && typeof info === "object") cfg.padInfo = { kind: String(info.kind || ""), id: String(info.id || "").slice(0, 200) };
+  await save(); return ["dolphin", "mgba"].filter(applyPads).map(id => EMU[id].name);
+});
+ipcMain.handle("state", () => ({ version: VERSION, dirs: DIRS.info(), cats: PADS.CATS, cfg, emus: Object.fromEntries(Object.entries(EMU).map(([k, v]) => [k, { name: v.name, systems: v.systems, page: v.page, noRom: !!v.noRom }])) }));
+ipcMain.handle("install", (_, id) => install(id));
+ipcMain.handle("add-dir", async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"], title: "Ordner mit deinen Spielen wählen", defaultPath: ROM_DEFAULT });
+  if (r.canceled) return 0; if (!cfg.romDirs.includes(r.filePaths[0])) cfg.romDirs.push(r.filePaths[0]); return scan();
+});
+ipcMain.handle("rm-dir", async (_, d) => { if (d === ROM_DEFAULT) return; cfg.romDirs = cfg.romDirs.filter(x => x !== d); await save(); });
+ipcMain.handle("scan", async () => { await sortRoms(); const n = await scan(); migrateSaves(); return n; });
+// ----- ROMs einsortieren (Einsortier-Ordner und Spiele-Ordner) -----
+const SORTER = require("./sorter.js");
+let sorting = null;
+function sortRoms() {
+  if (sorting) return sorting;
+  sorting = (async () => {
+    let r; try { r = await SORTER.sortAll({ games: ZELDA.flatMap(s => s.g), sevenZip: (() => { try { return sevenZip(); } catch (e) { return null; } })(),
+      onMove: (from, to) => { const f = path.resolve(from).toLowerCase();
+        (function walk(o) { if (!o || typeof o !== "object") return; for (const k of Object.keys(o)) { if (typeof o[k] === "string" && path.isAbsolute(o[k]) && path.resolve(o[k]).toLowerCase() === f) o[k] = to; else walk(o[k]); } })(cfg); } }); }
+    catch (e) { console.error(e); r = null; }
+    if (r && (r.moved.length || r.unknown || r.dup)) { await save(); if (win && !win.isDestroyed()) win.webContents.send("roms-sorted", { moved: r.moved.length, games: [...new Set(r.moved.map(x => x.title))], unknown: r.unknown, dup: r.dup }); }
+    return r;
+  })().finally(() => { sorting = null; });
+  return sorting;
+}
+// Einsortier-Ordner beobachten: neue Dateien werden ein paar Sekunden nach dem Reinlegen einsortiert
+let inboxWatch = null, inboxTimer = null, inboxPath = "";
+function watchInbox() {
+  const d = DIRS.get("inbox"); if (inboxWatch && inboxPath === d) return;
+  try { if (inboxWatch) inboxWatch.close(); } catch (e) {} inboxWatch = null; inboxPath = d;
+  try { fs.mkdirSync(d, { recursive: true }); inboxWatch = fs.watch(d, { recursive: true }, () => { clearTimeout(inboxTimer); inboxTimer = setTimeout(inboxRun, 6000); }); } catch (e) { console.error(e); }
+}
+async function inboxRun() {
+  const r = await sortRoms();
+  if (r && r.moved.length) { await scan(); migrateSaves(); if (win && !win.isDestroyed()) win.webContents.send("cfg-changed"); }
+  // Dateien, die noch kopiert wurden, später nochmal versuchen
+  if (r && r.pending) { clearTimeout(inboxTimer); inboxTimer = setTimeout(inboxRun, 15000); }
+}
+// Gefundene Spielstände an ihren Platz im Saves-Ordner verschieben (nur wenn gerade kein Spiel läuft)
+let running = 0;
+function migrateSaves() {
+  if (running > 0) return [];
+  const env = padEnv(); const de = cfg.emuPaths.dolphin; if (de && de.exe && fs.existsSync(de.exe)) { try { env.dolphinUser = path.dirname(PADS.dolphinConf(de.exe, env)); } catch (x) {} }
+  let moved = []; try { moved = SAVES.migrateAll(ZELDA.flatMap(s => s.g), cfg, env, cfg.emuPaths || {}); } catch (e) { console.error(e); }
+  if (moved.length) { save(); if (win && !win.isDestroyed()) win.webContents.send("saves-moved", moved); }
+  return moved;
+}
+ipcMain.handle("pick-file", async (_, key) => {
+  const r = await dialog.showOpenDialog(win, { properties: ["openFile"], title: "Spieldatei wählen", defaultPath: ROM_DEFAULT });
+  if (r.canceled) return null; cfg.files[key] = r.filePaths[0]; cfg.cands = cfg.cands || {}; addCand(key, candInfo(r.filePaths[0])); await save(); return r.filePaths[0];
+});
+ipcMain.handle("pick-custom", async (_, title) => {
+  const r = await dialog.showOpenDialog(win, { properties: ["openFile"], title: "Programm (.exe) für " + title + " wählen", filters: [{ name: "Programme", extensions: ["exe"] }] });
+  if (r.canceled) return null; cfg.custom[title] = r.filePaths[0]; await save(); return r.filePaths[0];
+});
+ipcMain.handle("clear-custom", async (_, title) => { delete cfg.custom[title]; await save(); });
+// Covers: Dokumente\Zelda Launcher\Resourcen\Cover\<Spiel>\
+const COVER_IMG = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".avif"]);
+function folderName(title) { return String(title).replace(/[<>:"/\\|?*\u0000-\u001F]/g, " -").replace(/\s+/g, " ").replace(/[ .]+$/, "").trim().slice(0, 80) || "Spiel"; }
+function coverDir() { return DIRS.get("covers"); }
+ipcMain.handle("covers", () => {
+  const { pathToFileURL } = require("url"), base = coverDir(), out = { dir: base, games: {} };
+  ZELDA.forEach(s => s.g.forEach(g => {
+    let files = []; try { files = fs.readdirSync(path.join(base, folderName(g.t)), { withFileTypes: true }).filter(x => x.isFile() && COVER_IMG.has(path.extname(x.name).toLowerCase())).map(x => x.name).sort((a, b) => a.localeCompare(b, "de", { numeric: true, sensitivity: "base" })); } catch (e) {}
+    out.games[g.t] = files.map(n => pathToFileURL(path.join(base, folderName(g.t), n)).href);
+  }));
+  return out;
+});
+ipcMain.handle("open-covers", (_, t) => shell.openPath(t ? path.join(coverDir(), folderName(t)) : coverDir()));
+// ----- Ordner-Einstellungen -----
+const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+const inside = (a, b) => { const r = path.relative(path.resolve(b), path.resolve(a)); return r && !r.startsWith("..") && !path.isAbsolute(r); };
+function rewritePaths(o, from, to) {
+  const f = path.resolve(from), fl = f.toLowerCase();
+  const fix = v => { if (typeof v !== "string") return v; const l = v.toLowerCase(); return (l === fl || l.startsWith(fl + path.sep) || l.startsWith(fl + "/")) ? to + v.slice(f.length) : v; };
+  (function walk(x) { if (!x || typeof x !== "object") return; for (const k of Object.keys(x)) { if (typeof x[k] === "string") x[k] = fix(x[k]); else walk(x[k]); } })(o);
+}
+function moveContents(from, to) {
+  fs.mkdirSync(to, { recursive: true }); const skipped = [];
+  for (const n of fs.readdirSync(from)) {
+    const a = path.join(from, n), b = path.join(to, n);
+    if (fs.existsSync(b)) { skipped.push(n); continue; }
+    try { fs.renameSync(a, b); } catch (e) { fs.cpSync(a, b, { recursive: true, verbatimSymlinks: true }); fs.rmSync(a, { recursive: true, force: true }); }
+  }
+  return skipped;
+}
+async function setDir(k, to) {
+  const e = DIRS.LIST.find(x => x.k === k); if (!e) throw new Error("Unbekannter Ordner.");
+  const from = DIRS.get(k); if (samePath(from, to)) return { changed: false };
+  if (inside(to, from) || inside(from, to)) throw new Error("Der neue Ordner darf nicht im alten liegen (und umgekehrt).");
+  let moved = false, skipped = [];
+  if (fs.existsSync(from) && fs.readdirSync(from).length) {
+    const r = await dialog.showMessageBox(win, { type: "question", title: e.name, message: "Sollen die Dateien aus dem bisherigen Ordner mit umziehen?", detail: "Bisher: " + from + "\nNeu: " + to, buttons: ["Verschieben", "Nur Ordner wechseln", "Abbrechen"], defaultId: 0, cancelId: 2, noLink: true });
+    if (r.response === 2) return { changed: false };
+    if (r.response === 0) { skipped = moveContents(from, to); moved = true; rewritePaths(cfg, from, to); }
+  }
+  fs.mkdirSync(to, { recursive: true });
+  cfg.dirs = cfg.dirs || {}; if (samePath(to, e.def())) delete cfg.dirs[k]; else cfg.dirs[k] = to;
+  if (k === "roms") fixRomDirs();
+  if (k === "inbox") watchInbox();
+  await save(); return { changed: true, moved, skipped };
+}
+ipcMain.handle("dir-change", async (_, k) => {
+  const e = DIRS.LIST.find(x => x.k === k); if (!e) return { changed: false };
+  const r = await dialog.showOpenDialog(win, { properties: ["openDirectory", "createDirectory"], title: e.name + ": neuen Ordner wählen", defaultPath: DIRS.get(k) });
+  if (r.canceled || !r.filePaths[0]) return { changed: false };
+  return setDir(k, r.filePaths[0]);
+});
+ipcMain.handle("dir-reset", async (_, k) => { const e = DIRS.LIST.find(x => x.k === k); return e ? setDir(k, e.def()) : { changed: false }; });
+ipcMain.handle("dir-open", async (_, k, sub) => { const d = sub ? path.join(DIRS.get(k), SAVES.folderName(sub)) : DIRS.get(k); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });
+ipcMain.handle("open-dir", (_, p) => { if (p && fs.existsSync(p)) shell.showItemInFolder(p); });
+ipcMain.handle("quit", () => app.quit());
+
+// ----- Four Swords (GBA) online: offizielle mgba-splitscreen-Web-Version in eigenem Fenster -----
+const GBA_ORIGIN = "https://spuds0588.github.io";
+const GBA_BASE = GBA_ORIGIN + "/mgba-splitscreen/";
+let gbaWin = null;
+function okGbaUrl(u) { try { const x = new URL(u); return x.origin === GBA_ORIGIN && x.pathname.startsWith("/mgba-splitscreen/"); } catch (e) { return false; } }
+let gbaRomFile = null;
+function fsGbaRom() { // Four-Swords-Spieldatei (.gba) des Hosts
+  const key = "Four Swords#0", f = cfg.files[key];
+  const L = [f].concat(((cfg.cands || {})[key] || []).map(c => c.p)).filter(p => p && /\.gba$/i.test(p) && fs.existsSync(p));
+  return L[0] || null;
+}
+ipcMain.handle("gba-open", (_, o) => {
+  o = o || {};
+  let url = o.url; gbaRomFile = null;
+  if (!url) {
+    const q = new URLSearchParams(); q.set("players", String(Math.min(4, Math.max(2, Number(o.players) || 4)))); if (o.assist) q.set("fsassist", "1");
+    if (o.host) { gbaRomFile = fsGbaRom(); if (!gbaRomFile) throw new Error("Keine Four-Swords-Datei (.gba) gefunden. Leg sie in den Einsortier-Ordner."); q.set("rom", GBA_BASE + "__zelda_launcher_rom__/four-swords.gba"); q.set("zlhost", "1"); }
+    url = GBA_BASE + "?" + q.toString();
+  }
+  if (!okGbaUrl(url)) throw new Error("Ungültiger Einladungs-Link.");
+  if (gbaWin && !gbaWin.isDestroyed()) gbaWin.close();
+  gbaWin = new BrowserWindow({ width: 1100, height: 800, title: "Four Swords – Online", icon: path.join(__dirname, "icon.ico"), autoHideMenuBar: true, backgroundColor: "#000000",
+    webPreferences: { preload: path.join(__dirname, "gbahook.js"), contextIsolation: false, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
+  gbaWin.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
+  gbaWin.webContents.on("will-navigate", (e, u) => { if (!okGbaUrl(u)) e.preventDefault(); });
+  gbaWin.on("closed", () => { gbaWin = null; gbaRomFile = null; if (win && !win.isDestroyed()) win.webContents.send("gba-closed"); });
+  gbaWin.loadURL(url);
+  return true;
+});
+ipcMain.handle("gba-rom", async e => {
+  if (!gbaWin || e.sender !== gbaWin.webContents || !gbaRomFile) return null;
+  const st = await fsp.stat(gbaRomFile); if (st.size > 64 * 1024 * 1024) return null;
+  return new Uint8Array(await fsp.readFile(gbaRomFile));
+});
+ipcMain.on("gba-status", (e, d) => { if (!gbaWin || e.sender !== gbaWin.webContents || !d || typeof d !== "object") return; if (win && !win.isDestroyed()) win.webContents.send("gba-status", { step: typeof d.step === "string" ? d.step.slice(0, 20) : null, text: typeof d.text === "string" ? d.text.slice(0, 200) : null }); });
+ipcMain.handle("gba-close", () => { if (gbaWin && !gbaWin.isDestroyed()) gbaWin.close(); });
+ipcMain.on("gba-invites", (e, list) => {
+  if (!gbaWin || e.sender !== gbaWin.webContents || !Array.isArray(list)) return;
+  const clean = list.filter(x => x && Number.isInteger(x.player) && x.player >= 1 && x.player <= 3 && x.url && okGbaUrl(x.url)).map(x => ({ player: x.player, url: x.url }));
+  if (win && !win.isDestroyed()) win.webContents.send("gba-invites", clean);
+});
+ipcMain.handle("emu-open", (_, id) => {
+  const e = cfg.emuPaths[id]; if (!EMU[id] || !e || !fs.existsSync(e.exe)) throw new Error("Noch nicht installiert.");
+  spawn(e.exe, [], { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" }).unref(); return true;
+});
+ipcMain.handle("clip-read", () => String(require("electron").clipboard.readText() || "").slice(0, 200));
+ipcMain.handle("clip", (_, t) => { require("electron").clipboard.writeText(String(t || "")); });
+ipcMain.handle("full", () => { win.setFullScreen(!win.isFullScreen()); return win.isFullScreen(); });
+ipcMain.handle("open", (_, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
+// Dolphin für Netplay vorbereiten: Spieleliste enthält den Ordner der Spieldatei, Name/Traversal/Host-Code vorausgefüllt
+function dolphinIsoPath(exe, dir) {
+  try {
+    const conf = PADS.dolphinConf(exe, padEnv()), f = path.join(conf, "Dolphin.ini"); fs.mkdirSync(conf, { recursive: true });
+    let t = ""; try { t = fs.readFileSync(f, "utf8"); } catch (e) {}
+    const lines = t.split(/\r?\n/); let h = lines.findIndex(l => l.trim() === "[General]");
+    if (h < 0) { lines.unshift("[General]"); h = 0; }
+    let end = lines.length; for (let i = h + 1; i < lines.length; i++) if (/^\s*\[/.test(lines[i])) { end = i; break; }
+    const kv = {}; for (let i = h + 1; i < end; i++) { const m = lines[i].match(/^\s*([^=]+?)\s*=\s*(.*)$/); if (m) kv[m[1]] = m[2]; }
+    const n = +kv.ISOPaths || 0, have = []; for (let i = 0; i < n; i++) if (kv["ISOPath" + i]) have.push(kv["ISOPath" + i]);
+    if (have.some(x => path.resolve(x).toLowerCase() === path.resolve(dir).toLowerCase())) return;
+    const add = ["ISOPath" + have.length + " = " + dir]; const out = lines.slice(0, h + 1);
+    for (let i = h + 1; i < end; i++) { if (/^\s*ISOPaths\s*=/.test(lines[i])) continue; out.push(lines[i]); }
+    out.splice(h + 1, 0, "ISOPaths = " + (have.length + 1), ...add);
+    fs.writeFileSync(f, out.concat(lines.slice(end)).join("\n"));
+  } catch (e) { console.error(e); }
+}
+ipcMain.handle("launch", async (_, title, slot, mode, np) => {
+  const g = ZELDA.flatMap(s => s.g).find(x => x.t === title); const e = emuFor(g);
+  if (!e) throw new Error("Für dieses Spiel ist noch kein Programm installiert.");
+  let rom = cfg.files[title + "#" + slot];
+  let extra = [];
+  if (mode === "rando" || g.t === "A Link Between Worlds") { const rf = await RANDO.prepareLaunch(g, slot, mode); if (rf) rom = rf; }
+  const needsRom = !(EMU[g.emu] && EMU[g.emu].noRom) || cfg.custom[g.t];
+  if (needsRom && !rom && mode !== "netplay") throw new Error("Keine Spieldatei zugeordnet.");
+  // Spielstände in den Saves-Ordner umlenken
+  let sv = { args: [] };
+  if (!cfg.custom[g.t] && mode !== "netplay") { const env = padEnv(); if (g.emu === "dolphin") { try { env.dolphinUser = path.dirname(PADS.dolphinConf(e.exe, env)); } catch (x) {} } sv = SAVES.prepare(g, mode, e.exe, rom, env, cfg); if (sv.note && win) win.webContents.send("game-error", { title, msg: sv.note, info: true }); }
+  if (mode === "rando" && g.t === "Twilight Princess" && g.emu === "dolphin" && !cfg.custom[g.t]) extra = await RANDO.tpCard(g, slot, sv.gciDir);
+  let args = mode === "netplay" ? [] : langArgs(g).concat(extra, sv.args || [], e.args(rom));
+  if (mode === "netplay" && g.emu === "dolphin" && !cfg.custom[g.t]) {
+    np = np && typeof np === "object" ? np : {};
+    if (rom && fs.existsSync(rom)) dolphinIsoPath(e.exe, path.dirname(rom));
+    const nick = String(np.name || "Spieler").replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 24) || "Spieler";
+    args = ["-C", "Dolphin.NetPlay.Nickname=" + nick, "-C", "Dolphin.NetPlay.TraversalChoice=traversal", "-C", "Dolphin.NetPlay.UseUPNP=True"];
+    if (np.code && /^[0-9a-zA-Z]{4,16}$/.test(String(np.code))) args.push("-C", "Dolphin.NetPlay.HostCode=" + np.code);
+  }
+  if (!cfg.custom[g.t]) applyPads(g.emu);
+  running++; let ended = false; const end = () => { if (!ended) { ended = true; running = Math.max(0, running - 1); } };
+  const t0 = Date.now(), ch = spawn(e.exe, args, { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" });
+  ch.on("error", err => { end(); if (win) win.webContents.send("game-error", { title, msg: err.message }); });
+  ch.on("exit", end);
+  const p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save();
+  if (mode !== "netplay") { win.webContents.send("game-run", { title, on: true });
+    ch.on("exit", () => { p.min = (p.min || 0) + (Date.now() - t0) / 60000; if (sv.after) { try { sv.after(); } catch (x) { console.error(x); } } save(); if (win) win.webContents.send("game-run", { title, on: false, play: p }); }); }
+  ch.unref();
+  return true;
+});
+
+app.whenReady().then(() => {
+  win = new BrowserWindow({ width: 1400, height: 900, minWidth: 900, minHeight: 600, backgroundColor: "#0B1110", title: "The Legend of Zelda Launcher" + (INSTANCE > 1 ? " (Fenster " + INSTANCE + ")" : ""), autoHideMenuBar: true, icon: path.join(__dirname, "icon.ico"),
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false } });
+  win.loadFile(path.join(__dirname, "index.html"));
+  win.webContents.once("did-finish-load", () => setTimeout(async () => { watchInbox(); await inboxRun(); migrateSaves(); }, 2500));
+});
+app.on("window-all-closed", () => app.quit());

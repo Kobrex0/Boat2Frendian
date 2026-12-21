@@ -1,0 +1,190 @@
+{
+  "name": "Player Start",
+  "description": "Defines the starting position of a player.",
+  "InternalName": "プレイヤーのスタート座標設定",
+  "category": "Property",
+  "fields": [
+    {
+      "name": "Player Color",
+      "description": "The color of the player.",
+      "bitOffset": 0,
+      "bitSize": 4,
+      "valueType": "Enum",
+      "enumValues": {
+        "0": { "name": "Green", "description": "Green player" },
+        "1": { "name": "Red", "description": "Red player" },
+        "2": { "name": "Blue", "description": "Blue player" },
+        "3": { "name": "Purple", "description": "Purple player" }
+      }
+    },
+    {
+      "name": "Direction",
+      "description": "The direction the player is facing at the start.",
+      "bitOffset": 4,
+      "bitSize": 4,
+      "valueType": "Enum",
+      "enumValues": {
+        "0": { "name": "South", "description": "Facing South" },
+        "1": { "name": "North", "description": "Facing North" },
+        "2": { "name": "East", "description": "Facing East" },
+        "3": { "name": "West", "description": "Facing West" }
+      }
+    },
+    {
+      "name": "Player State",
+      "description": "The initial state of the player.",
+      "bitOffset": 8,
+      "bitSize": 4,
+      "valueType": "Enum",
+      "enumValues": {
+        "0": { "name": "Standing", "description": "Player is standing" },
+        "1": { "name": "Lying", "description": "Player is lying on the ground" }
+      }
+    }
+  ],
+  "rendering": {
+    "bitMask": 307,
+    "variants": {
+      "0": [
+        {
+          "spriteIndex": 16,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 12
+        }
+      ],
+      "1": [
+        {
+          "spriteIndex": 16,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 13
+        }
+      ],
+      "2": [
+        {
+          "spriteIndex": 16,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 14
+        }
+      ],
+      "3": [
+        {
+          "spriteIndex": 16,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 15
+        }
+      ],
+      "16": [
+        {
+          "spriteIndex": 24,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 12
+        }
+      ],
+      "17": [
+        {
+          "spriteIndex": 24,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 13
+        }
+      ],
+      "18": [
+        {
+          "spriteIndex": 24,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 14
+        }
+      ],
+      "19": [
+        {
+          "spriteIndex": 24,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 15
+        }
+      ],
+      "32": [
+        {
+          "spriteIndex": 0,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 12
+        }
+      ],
+      "33": [
+        {
+          "spriteIndex": 0,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 13
+        }
+      ],
+      "34": [
+        {
+          "spriteIndex": 0,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 14
+        }
+      ],
+      "35": [
+        {
+          "spriteIndex": 0,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 15
+        }
+      ],
+      "48": [
+        {
+          "spriteIndex": 8,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 12
+        }
+      ],
+      "49": [
+        {
+          "spriteIndex": 8,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 13
+        }
+      ],
+      "50": [
+        {
+          "spriteIndex": 8,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 14
+        }
+      ],
+      "51": [
+        {
+          "spriteIndex": 8,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 15
+        }
+      ],
+      "304": [
+        {
+          "spriteIndex": 195,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 12
+        }
+      ],
+      "305": [
+        {
+          "spriteIndex": 195,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 13
+        }
+      ],
+      "306": [
+        {
+          "spriteIndex": 195,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 14
+        }
+      ],
+      "307": [
+        {
+          "spriteIndex": 195,
+          "spriteListIndex": 3,
+          "replacementPaletteIndex": 15
+        }
+      ]
+    }
+  }
+}

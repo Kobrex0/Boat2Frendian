@@ -1,0 +1,18 @@
+# Fremde Projekte
+
+## Im Repository bzw. in der App mitgeliefert
+
+| Projekt | Lizenz | Stand | Lizenztext |
+|---|---|---|---|
+| [Four Swords Adventures Randomizer](https://github.com/EverydaySimpleDev/Four-Swords-Adventures-Randomizer) (eigene CLI aus dessen Code) | MIT | 6f26d88 | `tools/fsa/LICENSE-FSARandomizer.txt` |
+| [Twilight Princess Randomizer-Web-Generator](https://github.com/zsrtp/Randomizer-Web-Generator) | MIT | 2025e1f | `tools/tp/LICENSE-TPRandomizer.txt` |
+| [7zip-bin](https://github.com/develar/7zip-bin) | MIT | npm | über npm |
+| [Electron](https://github.com/electron/electron) | MIT | npm | in der gebauten App (`LICENSE.electron.txt`) |
+
+## Werden beim Benutzer aus ihren offiziellen Quellen heruntergeladen (nicht im Repository)
+
+Emulatoren: [Mesen2](https://github.com/SourMesen/Mesen2), [mGBA](https://github.com/mgba-emu/mgba), [Dolphin](https://dolphin-emu.org), [melonDS](https://github.com/melonDS-emu/melonDS), [Azahar](https://github.com/azahar-emu/azahar), [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright), [2 Ship 2 Harkinian](https://github.com/HarbourMasters/2ship2harkinian).
+
+Randomizer: [ZORA](https://github.com/tetraly/zora), [Z2Randomizer](https://github.com/Ellendar/Z2Randomizer), [ALttP Door Randomizer](https://github.com/aerinon/ALttPDoorRandomizer), [LADXR](https://github.com/daid/LADXR), [Minish Cap Randomizer](https://github.com/minishmaker/randomizer), [wwrando](https://github.com/LagoLunatic/wwrando), [ssrando](https://github.com/ssrando/ssrando), [z17-randomizer](https://github.com/rickfay/z17-randomizer), Oracles Randomizer.
+
+Four Swords (GBA) online läuft über die Web-App [mgba-splitscreen](https://github.com/spuds0588/mgba-splitscreen).

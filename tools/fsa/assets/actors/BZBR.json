@@ -1,0 +1,38 @@
+{
+  "name": "Buzz Blob",
+  "description": "Electric jelly enemie.",
+  "InternalName": "バズブロブ",
+  "category": "Enemy",
+  "fields": [
+    {
+      "name": "Options",
+      "description": "",
+      "bitOffset": 24,
+      "bitSize": 3,
+      "valueType": "Flags",
+      "enumValues": {
+        "1": {
+          "name": "Jumps towards player",
+          "description": "Jumps towards the player when he is near."
+        }
+      }
+    }
+  ],
+  "rendering": {
+    "bitMask": 16777216,
+    "variants": {
+      "0": [
+        {
+          "spriteIndex": 17,
+          "spriteListIndex": 2
+        }
+      ],
+      "16777216": [
+        {
+          "spriteIndex": 20,
+          "spriteListIndex": 2
+        }
+      ]
+    }
+  }
+}

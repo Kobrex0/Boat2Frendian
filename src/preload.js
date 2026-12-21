@@ -1,0 +1,21 @@
+const { contextBridge, ipcRenderer } = require("electron");
+const inv = (c) => (...a) => ipcRenderer.invoke(c, ...a);
+const UI0 = (() => { try { return ipcRenderer.sendSync("ui-get"); } catch (e) { return { instance: 1, ui: {} }; } })();
+contextBridge.exposeInMainWorld("api", {
+  version: UI0.version, instance: UI0.instance, relays: UI0.relays, uiInit: UI0.ui, uiSave: o => ipcRenderer.send("ui-save", o), onSavesMoved: fn => ipcRenderer.on("saves-moved", (_, d) => fn(d)), onCfgChanged: fn => ipcRenderer.on("cfg-changed", () => fn()),
+  state: inv("state"), install: inv("install"), addDir: inv("add-dir"), rmDir: inv("rm-dir"), scan: inv("scan"),
+  pickFile: inv("pick-file"), pickCustom: inv("pick-custom"), clearCustom: inv("clear-custom"),
+  open: inv("open"), launch: inv("launch"), covers: inv("covers"), openCovers: inv("open-covers"), openDir: inv("open-dir"),
+  quit: inv("quit"), full: inv("full"), gbaOpen: inv("gba-open"), gbaClose: inv("gba-close"), clip: inv("clip"), setFile: (k, p) => ipcRenderer.invoke("set-file", k, p), setLang: (t, l) => ipcRenderer.invoke("set-lang", t, l),
+  randoInfo: () => ipcRenderer.invoke("rando-info"), randoZora: (r) => ipcRenderer.invoke("rando-zora", r),
+  randoInstall: t => ipcRenderer.invoke("rando-install", t), randoSettings: (k, s) => ipcRenderer.invoke("rando-settings", k, s),
+  randoMake: k => ipcRenderer.invoke("rando-make", k), randoCheck: k => ipcRenderer.invoke("rando-check", k), randoPick: (k, f) => ipcRenderer.invoke("rando-pick", k, f),
+  randoOpen: (k, w) => ipcRenderer.invoke("rando-open", k, w), randoToolOpen: t => ipcRenderer.invoke("rando-tool-open", t),
+  onRando: cb => ipcRenderer.on("rando-progress", (_, d) => cb(d)),
+  padsSave: (p, i) => ipcRenderer.invoke("pads-save", p, i),
+  emuOpen: inv("emu-open"), dirChange: inv("dir-change"), dirReset: inv("dir-reset"), dirOpen: (k, sub) => ipcRenderer.invoke("dir-open", k, sub),
+  onGbaStatus: (fn) => ipcRenderer.on("gba-status", (_, d) => fn(d)), clipRead: () => ipcRenderer.invoke("clip-read"), onGbaInvites: (fn) => ipcRenderer.on("gba-invites", (_, d) => fn(d)), onGbaClosed: (fn) => ipcRenderer.on("gba-closed", () => fn()),
+  onProgress: (fn) => ipcRenderer.on("emu-progress", (_, d) => fn(d)),
+  onRun: (fn) => ipcRenderer.on("game-run", (_, d) => fn(d)),
+  onError: (fn) => ipcRenderer.on("game-error", (_, d) => fn(d))
+});

@@ -1,0 +1,97 @@
+{
+  "name": "Terrorpin",
+  "description": "A large Terrorpin with various color variations.",
+  "InternalName": "パメット",
+  "category": "Enemy",
+  "NoGBASprite": true,
+  "fields": [
+    {
+      "name": "Size and Color",
+      "description": "Defines the size and color of the Terrorpin.",
+      "bitOffset": 0,
+      "bitSize": 4,
+      "valueType": "Enum",
+      "enumValues": {
+        "0": {
+          "name": "Small",
+          "description": "A Terrorpin."
+        },
+        "1": {
+          "name": "Big",
+          "description": "A large Terrorpin."
+        },
+        "3": {
+          "name": "Big, Green",
+          "description": "A large, green Terrorpin."
+        },
+        "5": {
+          "name": "Big, Red",
+          "description": "A large, red Terrorpin."
+        },
+        "7": {
+          "name": "Big, Blue",
+          "description": "A large, blue Terrorpin."
+        },
+        "9": {
+          "name": "Big, Purple",
+          "description": "A large, purple Terrorpin."
+        }
+      }
+    }
+  ],
+  "rendering": {
+    "bitMask": 15,
+    "variants": {
+      "0": [
+        {
+          "spriteIndex": 189,
+          "spriteListIndex": 2
+        }
+      ],
+      "1": [
+        {
+          "spriteIndex": 189,
+          "spriteListIndex": 2,
+          "xscale": 2,
+          "yscale": 2
+        }
+      ],
+      "3": [
+        {
+          "spriteIndex": 189,
+          "spriteListIndex": 2,
+          "replacementPaletteIndex": 12,
+          "xscale": 2,
+          "yscale": 2
+        }
+      ],
+      "5": [
+        {
+          "spriteIndex": 189,
+          "spriteListIndex": 2,
+          "replacementPaletteIndex": 13,
+          "xscale": 2,
+          "yscale": 2
+        }
+      ],
+      "7": [
+        {
+          "spriteIndex": 189,
+          "spriteListIndex": 2,
+          "replacementPaletteIndex": 14,
+          "xscale": 2,
+          "yscale": 2
+        }
+      ],
+      "9": [
+        {
+          "spriteIndex": 189,
+          "spriteListIndex": 2,
+          "replacementPaletteIndex": 15,
+          "xscale": 2,
+          "yscale": 2
+        }
+      ]
+    }
+  }
+}
