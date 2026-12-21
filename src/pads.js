@@ -12,7 +12,7 @@
     if (/057e|pro controller|nintendo|joy-con/.test(id)) return "nx";
     if (/xbox|xinput|045e/.test(id)) return "xbox"; return "gen"; }
   function lbl(k, i) { var L = LBL[k]; return L && L[i] != null ? L[i] : "B" + i; }
-  var ACTS = [["a", "Auswählen / Öffnen"], ["b", "Zurück"], ["x", "Spiel sofort starten"], ["start", "Startbildschirm bestätigen"], ["up", "Hoch"], ["down", "Runter"], ["left", "Links"], ["right", "Rechts"]];
+  var ACTS = [["a", "Auswählen / Öffnen"], ["b", "Zurück"], ["x", "Spiel sofort starten"], ["lb", "Seite zurück (Verlauf)"], ["rb", "Seite vor (Verlauf)"], ["start", "Startbildschirm bestätigen"], ["up", "Hoch"], ["down", "Runter"], ["left", "Links"], ["right", "Rechts"]];
   var EMUHINT = {
     mesen: "In Mesen: Einstellungen → Eingabe", mgba: "In mGBA: Werkzeuge → Einstellungen → Controller",
     dolphin: "In Dolphin: Controller-Knopf oben → Standard-Controller bzw. GBA", melonds: "In melonDS: Config → Input and hotkeys",

@@ -315,11 +315,13 @@ ipcMain.handle("open-dir", (_, p) => { if (p && fs.existsSync(p)) shell.showItem
 ipcMain.handle("quit", () => app.quit());
 
 // ----- Four Swords (GBA) online: offizielle mgba-splitscreen-Web-Version in eigenem Fenster -----
-const GBA_ORIGIN = "https://spuds0588.github.io";
+const GBA_ORIGIN = process.env.ZL_GBA_ORIGIN || "https://spuds0588.github.io"; // ZL_GBA_ORIGIN nur für eigene Tests (lokale Kopie)
+// Das Four-Swords-Fenster darf nie gebremst werden, auch nicht, wenn es verdeckt oder im Hintergrund ist (sonst ruckelt es für alle)
+app.commandLine.appendSwitch("disable-renderer-backgrounding"); app.commandLine.appendSwitch("disable-background-timer-throttling"); app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");
 const GBA_BASE = GBA_ORIGIN + "/mgba-splitscreen/";
 let gbaWin = null;
 function okGbaUrl(u) { try { const x = new URL(u); return x.origin === GBA_ORIGIN && x.pathname.startsWith("/mgba-splitscreen/"); } catch (e) { return false; } }
-let gbaRomFile = null;
+let gbaRomFile = null, gbaOpts = {};
 function fsGbaRom() { // Four-Swords-Spieldatei (.gba) des Hosts
   const key = "Four Swords#0", f = cfg.files[key];
   const L = [f].concat(((cfg.cands || {})[key] || []).map(c => c.p)).filter(p => p && /\.gba$/i.test(p) && fs.existsSync(p));
@@ -328,6 +330,7 @@ function fsGbaRom() { // Four-Swords-Spieldatei (.gba) des Hosts
 ipcMain.handle("gba-open", (_, o) => {
   o = o || {};
   let url = o.url; gbaRomFile = null; gbaIceExtra = cleanTurn(o.turn);
+  gbaOpts = { names: Array.isArray(o.names) ? o.names.slice(0, 4).map(n => String(n || "").slice(0, 24)) : [], theme: o.theme && typeof o.theme === "object" ? o.theme : null };
   if (!url) {
     const q = new URLSearchParams(); q.set("players", String(Math.min(4, Math.max(2, Number(o.players) || 4)))); if (o.assist) q.set("fsassist", "1");
     if (o.host) { gbaRomFile = fsGbaRom(); if (!gbaRomFile) throw new Error("Keine Four-Swords-Datei (.gba) gefunden. Leg sie in den Einsortier-Ordner."); q.set("rom", GBA_BASE + "__zelda_launcher_rom__/four-swords.gba"); q.set("zlhost", "1"); }
@@ -372,7 +375,30 @@ function iceList(extra) {
 ipcMain.handle("turn-get", () => cfg.turn || null);
 ipcMain.handle("turn-set", async (_, t) => { cfg.turn = t ? cleanTurn(t) : null; await save(); return cfg.turn; });
 // Für das Four-Swords-Fenster: eigener Verbindungsaufbau über unsere Raum-Server statt über den PeerJS-Server
-ipcMain.on("gba-relay", e => { if (!gbaWin || e.sender !== gbaWin.webContents) { e.returnValue = null; return; } let src = ""; try { src = fs.readFileSync(path.join(__dirname, "relay.js"), "utf8"); } catch (x) {} e.returnValue = { src, relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null, ice: iceList(gbaIceExtra), pad: Object.assign(PADS.defaults("gba"), (cfg.pads && cfg.pads.gba) || {}) }; });
+ipcMain.on("gba-relay", e => { if (!gbaWin || e.sender !== gbaWin.webContents) { e.returnValue = null; return; } let src = ""; try { src = fs.readFileSync(path.join(__dirname, "relay.js"), "utf8"); } catch (x) {}
+  const theme = {}; if (gbaOpts.theme) Object.keys(gbaOpts.theme).slice(0, 20).forEach(k => { const v = String(gbaOpts.theme[k]); if (/^[a-z0-9]{1,12}$/i.test(k) && /^[#\w(),.%\s-]{1,40}$/.test(v)) theme[k] = v; });
+  e.returnValue = { src, relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null, ice: iceList(gbaIceExtra), policy: process.env.ZL_FORCE_RELAY ? "relay" : null, pad: Object.assign(PADS.defaults("gba"), (cfg.pads && cfg.pads.gba) || {}), names: gbaOpts.names || [], theme, saves: gbaRomFile ? gbaSavesRead() : null, version: VERSION }; });
+// ----- Spielstände für Four Swords online (nur beim Host, dort laufen alle Game Boys) -----
+// Spieler 1 (Host) = derselbe Spielstand wie beim normalen Spielen mit mGBA (Saves\Four Swords\<Spieldatei>.sav),
+// Mitspieler = Saves\Four Swords\Online\<Name>.sav, damit jeder beim nächsten Mal seinen Fortschritt wiederhat.
+function gbaSaveFile(seat) {
+  const g = ZELDA.flatMap(x => x.g).find(x => x.t === "Four Swords"); if (!g || !gbaRomFile) return null;
+  const dir = SAVES.gameDir(g, "normal");
+  if (seat === 0) return path.join(dir, path.basename(gbaRomFile).replace(/\.[^.]+$/, "") + ".sav");
+  const n = (gbaOpts.names || [])[seat]; if (!n) return null;
+  return path.join(dir, "Online", SAVES.folderName(n) + ".sav");
+}
+function gbaSavesRead() { const out = {}; for (let s = 0; s < 4; s++) { const f = gbaSaveFile(s); try { if (f && fs.existsSync(f) && fs.statSync(f).size <= 1024 * 1024) out[s] = new Uint8Array(fs.readFileSync(f)); } catch (x) {} } return out; }
+const gbaSaveBak = new Set();
+function gbaSaveWrite(seat, data) {
+  seat = Number(seat); if (!(seat >= 0 && seat < 4) || !data || !data.length || data.length > 1024 * 1024) return false;
+  const f = gbaSaveFile(seat); if (!f) return false;
+  try { fs.mkdirSync(path.dirname(f), { recursive: true });
+    if (!gbaSaveBak.has(f) && fs.existsSync(f)) { gbaSaveBak.add(f); fs.copyFileSync(f, f + ".vor-online-sitzung"); }
+    fs.writeFileSync(f + ".tmp", Buffer.from(data)); fs.renameSync(f + ".tmp", f); return true; } catch (x) { olog("Launcher", "Spielstand Spieler " + (seat + 1) + " nicht gespeichert: " + x.message); return false; }
+}
+ipcMain.on("gba-save", (e, seat, data) => { if (!gbaWin || e.sender !== gbaWin.webContents) return; if (gbaSaveWrite(seat, data)) olog("Four-Swords-Fenster", "Spielstand Spieler " + (Number(seat) + 1) + " gesichert"); });
+ipcMain.on("gba-save-sync", (e, list) => { e.returnValue = false; if (!gbaWin || e.sender !== gbaWin.webContents || !Array.isArray(list)) return; list.forEach(x => x && gbaSaveWrite(x.seat, x.data)); e.returnValue = true; });
 ipcMain.handle("gba-rom", async e => {
   if (!gbaWin || e.sender !== gbaWin.webContents || !gbaRomFile) return null;
   const st = await fsp.stat(gbaRomFile); if (st.size > 64 * 1024 * 1024) return null;

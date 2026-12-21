@@ -28,6 +28,9 @@
   function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "" }; }
   // Launcher-Versionen vergleichen: Im Online-Raum sollen alle die neueste haben
   function vcmp(a, b) { a = String(a || "0").split(".").map(Number); b = String(b || "0").split(".").map(Number); for (var i = 0; i < Math.max(a.length, b.length); i++) { var d = (a[i] || 0) - (b[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; }
+  function seatNames() { var a = ["", "", "", ""]; (R ? R.members : []).forEach(function (m) { if (m.seat >= 0 && m.seat < 4) a[m.seat] = m.name || ""; }); return a; }
+  function themeVars() { try { var cs = getComputedStyle(document.documentElement), g = function (k) { return (cs.getPropertyValue(k) || "").trim(); }; return { bg: g("--bg"), surf: g("--surf"), elev: g("--elev"), acc: g("--acc"), onAcc: g("--on-acc"), tx: g("--tx"), tx2: g("--tx2"), bd: g("--bd") }; } catch (e) { return null; } }
+  function gbaOpts(o) { o.names = seatNames(); o.theme = themeVars(); return o; }
   function newestLv() { var n = ""; (R ? R.members : []).forEach(function (m) { var v = m.info && m.info.lv; if (v && (!n || vcmp(v, n) > 0)) n = v; }); return n; }
   function lvText(m) { var n = newestLv(), v = m.info && m.info.lv; if (!n) return ""; if (!v) return "alte Launcher-Version (vor 0.9.6), bitte auf " + n + " updaten"; return vcmp(v, n) < 0 ? "Launcher " + v + ", bitte auf " + n + " updaten" : ""; }
   function lvMismatch() { var n = newestLv(); return !!n && R.members.some(function (m) { return lvText(m); }); }
@@ -159,7 +162,7 @@
     if (m.t === "state") { var was = R.started; apply(m.state); if (was && R.game === "dolphin" && R.dolphinCode) guestDolphin(); if (!R.members.some(function (x) { return x.seat === R.seat; })) { toast("Du wurdest aus dem Raum entfernt."); return leave(true); } if (!was && R.started) onStartGuest(); redraw(); }
     else if (m.t === "chat") addChat(clean(m.from, 24), clean(m.text, 300));
     else if (m.t === "closed") { toast("Der Host hat den Raum geschlossen."); leave(true); }
-    else if (m.t === "invite" && typeof m.url === "string") { if (R.invite === m.url) return; R.invite = m.url; R.turn = m.turn && typeof m.turn === "object" ? m.turn : null; api.gbaOpen({ url: m.url, turn: R.turn }).then(function () { addChat("", "Four Swords wird geöffnet …", true); }, function (e) { toast(errText(e)); }); }
+    else if (m.t === "invite" && typeof m.url === "string") { if (R.invite === m.url) return; R.invite = m.url; R.turn = m.turn && typeof m.turn === "object" ? m.turn : null; api.gbaOpen(gbaOpts({ url: m.url, turn: R.turn })).then(function () { addChat("", "Four Swords wird geöffnet …", true); }, function (e) { toast(errText(e)); }); }
     else if (m.t === "dolphin") { var nc = clean(m.code, 40); if (nc && nc !== R.dolphinCode) { R.dolphinCode = nc; addChat("", "Dolphin Host-Code: " + nc + " (schon in Dolphin eingetragen und kopiert)", true); } if (R.started && R.dolphinCode) guestDolphin(); }
   }
   function guestTick() {
@@ -200,7 +203,7 @@
     if (lvMismatch()) addChat("", "Achtung: Nicht alle haben dieselbe Launcher-Version (neueste: " + newestLv() + "). Wenn etwas nicht klappt, bitte zuerst alle updaten.", true);
     R.started = true; sync();
     if (R.game === "dolphin") { openDolphin(""); watchClip(); addChat("", "Dolphin öffnet sich. Dort: Werkzeuge → NetPlay starten → Hosten → Four Swords Adventures → Hosten. Dann beim Host-Code auf „Kopieren“ klicken, der Launcher schickt ihn automatisch an alle.", true); }
-    else { api.gbaOpen({ players: R.players, assist: R.assist, host: true }).then(function () { addChat("", "Four Swords wird geladen. Die Online-Sitzung startet automatisch, die Einladungen gehen von selbst an deine Mitspieler.", true); }, function (e) { R.started = false; sync(); toast(errText(e)); }); }
+    else { api.gbaOpen(gbaOpts({ players: R.players, assist: R.assist, host: true })).then(function () { addChat("", "Four Swords wird geladen. Die Online-Sitzung startet automatisch, die Einladungen gehen von selbst an deine Mitspieler.", true); }, function (e) { R.started = false; sync(); toast(errText(e)); }); }
   }
   api.onGbaStatus(function (d) {
     if (!R || !d) return;
@@ -294,11 +297,11 @@
         c.appendChild(el("p", null, "Four Swords läuft in einem eigenen Fenster. Die Spieldatei und die Online-Sitzung startet der Launcher automatisch, die Einladungen gehen von selbst raus."));
         c.appendChild(el("p", "emsg", "Wenn ein Mitspieler kein Bild bekommt: „Fenster wieder öffnen“ startet die Sitzung neu und verschickt neue Einladungen."));
         var r4 = row();
-        r4.appendChild(btn("window", "Fenster wieder öffnen", "sm", function () { R.members.forEach(function (m) { m.url = null; }); api.gbaOpen({ players: R.players, assist: R.assist, host: true }).catch(function (e) { toast(errText(e)); }); }));
+        r4.appendChild(btn("window", "Fenster wieder öffnen", "sm", function () { R.members.forEach(function (m) { m.url = null; }); api.gbaOpen(gbaOpts({ players: R.players, assist: R.assist, host: true })).catch(function (e) { toast(errText(e)); }); }));
         c.appendChild(r4);
       } else {
         c.appendChild(el("p", null, R.invite ? "Du bist verbunden. Das Four-Swords-Fenster ist offen." : "Warte auf die Einladung vom Host …"));
-        if (R.invite) { var r5 = row(); r5.appendChild(btn("window", "Fenster wieder öffnen", "sm", function () { api.gbaOpen({ url: R.invite, turn: R.turn }); })); c.appendChild(r5); }
+        if (R.invite) { var r5 = row(); r5.appendChild(btn("window", "Fenster wieder öffnen", "sm", function () { api.gbaOpen(gbaOpts({ url: R.invite, turn: R.turn })); })); c.appendChild(r5); }
       }
     } else {
       if (host) {

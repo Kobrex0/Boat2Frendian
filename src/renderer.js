@@ -82,8 +82,34 @@ function refreshTabs() {
 
 }
 
-function show(v, g) {
-  view = v; curGame = g || null;
+/* ---------- Verlauf: Zurück / Vor wie im Browser oder im Windows Explorer ---------- */
+var NAV = { back: [], fwd: [], max: 50 };
+function navKey(v, g) { return v + (v === "game" && g ? ":" + g.t : ""); }
+function navCur() { return view ? { v: view, t: view === "game" && curGame ? curGame.t : null } : null; }
+function navGo(e) { var g = e.t ? ALL.find(function (z) { return z.t === e.t; }) : null; if (e.v === "game" && !g) return false; show(e.v, g, { nav: true }); return true; }
+function navBack() { while (NAV.back.length) { var e = NAV.back.pop(), c = navCur(); if (c) NAV.fwd.push(c); if (navGo(e)) return true; NAV.fwd.pop(); } navBtns(); return false; }
+function navFwd() { while (NAV.fwd.length) { var e = NAV.fwd.pop(), c = navCur(); if (c) NAV.back.push(c); if (navGo(e)) return true; NAV.back.pop(); } navBtns(); return false; }
+function navName(e) { return e ? (e.v === "game" ? e.t : { lib: "Bibliothek", emu: "Emulatoren", on: "Online-Räume" }[e.v]) : ""; }
+function navBtns() {
+  var b = $("navBack"), f = $("navFwd"); if (!b || !f) return;
+  var lb = NAV.back[NAV.back.length - 1], lf = NAV.fwd[NAV.fwd.length - 1];
+  b.disabled = !lb; f.disabled = !lf;
+  b.title = lb ? "Zurück zu „" + navName(lb) + "“ (Alt+←)" : "Zurück (Alt+←)"; f.title = lf ? "Vor zu „" + navName(lf) + "“ (Alt+→)" : "Vor (Alt+→)";
+}
+/* Zurück: im Verlauf, sonst zur Bibliothek */
+function goBack() { if (!navBack() && view !== "lib") show("lib"); }
+(function () {
+  var last = 0; function once() { var n = Date.now(); if (n - last < 250) return false; last = n; return true; }
+  window.__navBack = function () { if (once()) goBack(); }; window.__navFwd = function () { if (once()) navFwd(); };
+  // Maustasten "Zurück"/"Vor" (seitliche Daumentasten)
+  window.addEventListener("mouseup", function (e) { if (e.button === 3) { e.preventDefault(); window.__navBack(); } else if (e.button === 4) { e.preventDefault(); window.__navFwd(); } });
+  window.addEventListener("mousedown", function (e) { if (e.button === 3 || e.button === 4) e.preventDefault(); });
+})();
+
+function show(v, g, o) {
+  o = o || {};
+  if (!o.nav && view && navKey(view, curGame) !== navKey(v, g)) { NAV.back.push(navCur()); if (NAV.back.length > NAV.max) NAV.back.shift(); NAV.fwd = []; }
+  view = v; curGame = g || null; navBtns();
   ["libsec", "gvsec", "emusec", "onsec"].forEach(function (id) { $(id).classList.add("hide"); });
   var sec = { lib: "libsec", game: "gvsec", emu: "emusec", on: "onsec" }[v]; $(sec).classList.remove("hide");
   if (v === "lib") drawLib(); else if (v === "game") drawGame(g); else if (v === "emu") drawEmu(); else drawOnline();
@@ -290,9 +316,10 @@ function drawDirs() {
 }
 $("quitBtn").onclick = function () { api.quit(); };
 $("fullBtn").onclick = function () { api.full(); };
+$("navBack").onclick = function () { goBack(); }; $("navFwd").onclick = function () { navFwd(); };
 
 /* ---------- Tastatur und Controller ---------- */
-var PAD_DEF = { a: 0, b: 1, x: 2, start: 9, up: 12, down: 13, left: 14, right: 15 };
+var PAD_DEF = { a: 0, b: 1, x: 2, lb: 4, rb: 5, start: 9, up: 12, down: 13, left: 14, right: 15 };
 function padMap() { return Object.assign({}, PAD_DEF, st.padMap || {}); }
 function cards() { return [].slice.call(document.querySelectorAll("#libsec .gcard")); }
 /* Steuerung mit Controller: überall in der App, das aktuell gewählte Element wird deutlich markiert */
@@ -337,8 +364,12 @@ document.addEventListener("mousedown", padClear);
 document.addEventListener("keydown", function (e) {
   if (!$("setDlg").classList.contains("hide") || e.target.tagName === "INPUT") return;
   var m = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" }[e.key];
-  if (m && view === "lib") { e.preventDefault(); moveFocus(m); }
-  else if ((e.key === "Escape" || e.key === "Backspace") && view !== "lib") { e.preventDefault(); show("lib"); }
+  if (m && view === "lib" && !e.altKey) { e.preventDefault(); moveFocus(m); }
+  else if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); if (e.key === "ArrowLeft") window.__navBack(); else window.__navFwd(); }
+  else if (e.key === "BrowserBack") { e.preventDefault(); window.__navBack(); }
+  else if (e.key === "BrowserForward") { e.preventDefault(); window.__navFwd(); }
+  else if (e.key === "Backspace" && (view !== "lib" || NAV.back.length)) { e.preventDefault(); goBack(); } // wie im Explorer: Rücktaste = zurück
+  else if (e.key === "Escape" && view !== "lib") { e.preventDefault(); show("lib"); }
   else if (e.key === "F11") { e.preventDefault(); api.full(); }
 });
 var prev = {}, axT = 0;
@@ -351,7 +382,8 @@ function pad(a) {
     // Im Controller-Test lösen die Tasten nichts aus (nur anzeigen), damit man alles gefahrlos prüfen kann
     var ct = document.querySelector('.set-sec[data-cat="controller"]'); if (ct && !ct.classList.contains("cat-off")) return;
     if (a === "b") { $("setClose").click(); padCur = null; padMark(padStart()); } return; }
-  if (a === "b") { if (view !== "lib") { show("lib"); padCur = null; setTimeout(function () { padMark(padStart()); }, 60); } return; }
+  if (a === "b" || a === "lb") { if (view !== "lib" || NAV.back.length) { goBack(); padCur = null; setTimeout(function () { padMark(padStart()); }, 60); } return; }
+  if (a === "rb") { if (NAV.fwd.length) { navFwd(); padCur = null; setTimeout(function () { padMark(padStart()); }, 60); } return; }
   padAct(a);
 }
 function padAct(a) {
