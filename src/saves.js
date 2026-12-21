@@ -5,6 +5,7 @@
 //   Mesen 2   -> settings.json (Preferences.SaveDataFolder), wird vor jedem Start gesetzt
 //   melonDS   -> melonDS.toml (Instance0.SaveFilePath), wird vor jedem Start gesetzt
 //   Azahar    -> Verknüpfung (Junction) des Spielstand-Ordners des Spiels auf den Saves-Ordner
+//   Cemu      -> Verknüpfung (Junction) von mlc01\usr\save\00050000\<Spiel> auf den Saves-Ordner
 //   SoH, 2S2H -> Verknüpfung (Junction) ihres Save-Ordners auf den Saves-Ordner
 // Vorhandene Spielstände werden beim ersten Mal in den neuen Ordner kopiert (die Originale bleiben liegen).
 const path = require("path"), fs = require("fs"), fsp = fs.promises;
@@ -150,10 +151,34 @@ function azahar(g, mode, exe, rom, env, cfg) {
 }
 function newest(d) { let m = 0; try { fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const p = path.join(d, e.name); m = Math.max(m, e.isDirectory() ? newest(p) : fs.statSync(p).mtimeMs); }); } catch (e) {} return m; }
 
+// ---- Cemu (Wii U) ----
+// Benutzerordner wie Cemu selbst: "portable"-Ordner neben der exe → settings.xml neben der exe (alte Installationen) → AppData\Cemu
+function cemuPaths(exe, env) {
+  const ed = path.dirname(exe); let user = path.join(env.appData || "", "Cemu");
+  if (exists(path.join(ed, "portable"))) user = path.join(ed, "portable"); else if (exists(path.join(ed, "settings.xml"))) user = ed;
+  let mlc = path.join(user, "mlc01");
+  try { const x = fs.readFileSync(path.join(user, "settings.xml"), "utf8"), m = x.match(/<mlc_path>([^<]*)<\/mlc_path>/); if (m && m[1].trim()) mlc = m[1].trim().replace(/&amp;/g, "&"); } catch (e) {}
+  return { user, mlc };
+}
+function cemuSaveDir(mlc, tid) { return path.join(mlc, "usr", "save", tid.slice(0, 8).toLowerCase(), tid.slice(8).toLowerCase()); }
+function cemu(g, mode, exe, rom, env, cfg) {
+  const dir = gameDir(g, mode), { mlc } = cemuPaths(exe, env);
+  cfg.saveIds = cfg.saveIds || {}; const idKey = g.t + (mode === "rando" ? "#rando" : "");
+  const tid = (rom && ROMID.wiiuTitleId(rom)) || cfg.saveIds[idKey];
+  if (tid && /^0005000010/i.test(tid)) { cfg.saveIds[idKey] = tid; linkDir(cemuSaveDir(mlc, tid), path.join(dir, tid.slice(8).toLowerCase())); return { args: [] }; }
+  // Title-ID unbekannt (.wud/.wux): nach dem Spielen nachsehen, welcher Spielstand sich geändert hat
+  const base = path.join(mlc, "usr", "save", "00050000"), t0 = Date.now();
+  return { args: [], after: () => {
+    let hit = null; try { fs.readdirSync(base).forEach(n => { const d = path.join(base, n); if (isLink(d)) return; try { if (newest(d) >= t0 - 5000) hit = "00050000" + n.toUpperCase(); } catch (e) {} }); } catch (e) {}
+    if (hit) { cfg.saveIds[idKey] = hit; try { linkDir(cemuSaveDir(mlc, hit), path.join(dir, hit.slice(8).toLowerCase())); } catch (e) { console.error(e); } return true; }
+    return false;
+  } };
+}
+
 // ---- SoH / 2S2H ----
 function ship(folder) { return (g, mode, exe) => { linkDir(path.join(path.dirname(exe), folder), gameDir(g)); return { args: [] }; }; }
 
-const BY_EMU = { mesen, mgba, melonds, dolphin, azahar, soh: ship("Save"), "2s2h": ship("saves") };
+const BY_EMU = { mesen, mgba, melonds, dolphin, azahar, cemu, soh: ship("Save"), "2s2h": ship("saves") };
 
 // -> { args: [...], after?: fn, note?: string, gciDir? }
 function prepare(g, mode, exe, rom, env, cfg) {
@@ -178,9 +203,10 @@ function migrateAll(games, cfg, env, emuPaths) {
         ["USA", "EUR", "JAP"].forEach(rg => { const d = path.join(env.dolphinUser, "GC", rg, "Card A"); try { fs.readdirSync(d).filter(n => /\.gci$/i.test(n) && n.includes(id.slice(0, 4))).forEach(n => copyIfMissing(path.join(d, n), path.join(dir, "GameCube", n))); } catch (e) {} });
         const sub = path.join("title", "00010000", Buffer.from(id.slice(0, 4), "latin1").toString("hex")); copyIfMissing(path.join(env.dolphinUser, "Wii", sub), path.join(dir, "Wii", sub)); });
       else if (g.emu === "azahar" && exe) { cfg.saveIds = cfg.saveIds || {}; const tid = roms.map(r => ROMID.ctrTitleId(r)).find(Boolean) || cfg.saveIds[g.t]; if (tid) { const pl = ctrDataDir(azaharUser(exe, env), tid); if (exists(pl) && !isLink(pl)) { cfg.saveIds[g.t] = tid; linkDir(pl, path.join(dir, tid)); } } }
+      else if (g.emu === "cemu" && exe) { cfg.saveIds = cfg.saveIds || {}; const tid = roms.map(r => ROMID.wiiuTitleId(r)).find(t => t && /^0005000010/i.test(t)) || cfg.saveIds[g.t]; if (tid) { const pl = cemuSaveDir(cemuPaths(exe, env).mlc, tid); if (exists(pl) && !isLink(pl)) { cfg.saveIds[g.t] = tid; linkDir(pl, path.join(dir, tid.slice(8).toLowerCase())); } } }
       else if ((g.emu === "soh" || g.emu === "2s2h") && exe) { const pl = path.join(path.dirname(exe), g.emu === "soh" ? "Save" : "saves"); if (exists(pl) && !isLink(pl)) linkDir(pl, dir); }
     } catch (e) { console.error(e); }
   });
   return MOVED.slice();
 }
-module.exports = { prepare, gameDir, folderName, setToml, linkDir, migrateAll, azaharUserDir: azaharUser };
+module.exports = { prepare, gameDir, folderName, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir };

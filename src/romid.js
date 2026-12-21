@@ -10,6 +10,20 @@ const CODES = {
   // DS (0x0C)
   AZE: ["Phantom Hourglass", 0], BKI: ["Spirit Tracks", 0],
 };
+// 3DS: Title-ID (aus dem Datei-Kopf) → [Spieltitel, Region]. Nintendo vergibt pro Spiel drei IDs nebeneinander: Japan, USA, Europa.
+const CTR = {
+  "0004000000033400": ["Ocarina of Time 3D", "J"], "0004000000033500": ["Ocarina of Time 3D", "E"], "0004000000033600": ["Ocarina of Time 3D", "P"],
+  "0004000000125400": ["Majora’s Mask 3D", "J"], "0004000000125500": ["Majora’s Mask 3D", "E"], "0004000000125600": ["Majora’s Mask 3D", "P"],
+  "00040000000EC200": ["A Link Between Worlds", "J"], "00040000000EC300": ["A Link Between Worlds", "E"], "00040000000EC400": ["A Link Between Worlds", "P"],
+  "0004000000176E00": ["Tri Force Heroes", "J"], "0004000000176F00": ["Tri Force Heroes", "E"], "0004000000177000": ["Tri Force Heroes", "P"]
+};
+// Wii U: Title-ID (meta.xml) → [Spieltitel, Region]
+const WUP = {
+  "0005000010143400": ["The Wind Waker HD", "J"], "0005000010143500": ["The Wind Waker HD", "E"], "0005000010143600": ["The Wind Waker HD", "P"], "0005000010143599": ["The Wind Waker HD", "E"],
+  "000500001019C800": ["Twilight Princess HD", "J"], "000500001019E500": ["Twilight Princess HD", "E"], "000500001019E600": ["Twilight Princess HD", "P"]
+};
+// Wii U Produktcode (WUP-P-XXXX) → Spieltitel
+const WUPCODES = { BCZ: "The Wind Waker HD", AZA: "Twilight Princess HD" };
 // Game Boy Color (Kennung bei 0x13F)
 const GBCODES = { AZ7: ["Oracle of Seasons & Oracle of Ages", 0], AZ8: ["Oracle of Seasons & Oracle of Ages", 1], AZL: ["Link’s Awakening", 0] };
 const REGION = { E: "USA", P: "Europa", J: "Japan", D: "Deutschland", F: "Frankreich", S: "Spanien", I: "Italien", H: "Niederlande", U: "Australien", K: "Korea", X: "Europa", Y: "Europa" };
@@ -42,7 +56,11 @@ function header(file) {
       for (const base of [0x7FC0, 0xFFC0]) { const b = readAt(fd, h + base, 0x20); const t = ascii(b.slice(0, 21)).trim(); if (/ZELDA/i.test(t)) return { title: t, country: b[0x19] }; }
       return null;
     }
-    if (ext === ".3ds" || ext === ".cci") return ascii(readAt(fd, 0x1150, 10)); // "CTR-P-XXXX"
+    if (ext === ".3ds" || ext === ".cci" || ext === ".cxi") { // Produktcode "CTR-P-XXXX" im NCCH-Kopf der ersten Partition
+      const m = ascii(readAt(fd, 0x100, 4)); let base = 0;
+      if (m === "NCSD") base = readAt(fd, 0x120, 4).readUInt32LE(0) * 0x200; else if (m !== "NCCH") return null;
+      return ascii(readAt(fd, base + 0x150, 10));
+    }
     return null;
   } catch (e) { return null; } finally { fs.closeSync(fd); }
 }
@@ -58,8 +76,64 @@ function fromName(file) {
   return o;
 }
 
-// → { title, slot, reg, region, langs } (title nur, wenn am Inhalt erkannt)
+// ---- Wii U ----
+// Entpacktes Spiel (Ordner mit code, content, meta): Spielordner zur .rpx-Datei
+function wiiuRoot(file) {
+  const code = path.dirname(file); if (path.basename(code).toLowerCase() !== "code") return null;
+  const root = path.dirname(code); return fs.existsSync(path.join(root, "meta", "meta.xml")) ? root : null;
+}
+function wiiuMeta(root) {
+  let x; try { x = fs.readFileSync(path.join(root, "meta", "meta.xml"), "utf8"); } catch (e) { return null; }
+  const t = x.match(/<title_id[^>]*>\s*([0-9a-fA-F]{16})\s*</), c = x.match(/<product_code[^>]*>\s*([^<\s]+)\s*</);
+  return t ? { tid: t[1].toUpperCase(), code: c ? c[1] : null } : null;
+}
+// .wua (Cemu-Archiv): die Ordnernamen "<Title-ID>_v<Version>" stehen unkomprimiert am Dateiende
+function wuaTid(file) {
+  let fd; try { fd = fs.openSync(file, "r"); } catch (e) { return null; }
+  try { const size = fs.fstatSync(fd).size, n = Math.min(size, 8 * 1024 * 1024), b = readAt(fd, size - n, n).toString("latin1");
+    const re = /(0005000[0-9a-fA-F])([0-9a-fA-F]{8})_v\d+/g; let m, any = null;
+    while ((m = re.exec(b))) { const id = (m[1] + m[2]).toUpperCase(); if (id.startsWith("00050000")) return id; any = any || id; }
+    return null;
+  } catch (e) { return null; } finally { fs.closeSync(fd); }
+}
+// .wud / .wux (Disc-Abbild): Produktcode "WUP-P-XXXX" am Anfang der Disc
+function wudCode(file) {
+  let fd; try { fd = fs.openSync(file, "r"); } catch (e) { return null; }
+  try {
+    let off = 0; const h = readAt(fd, 0, 0x20);
+    if (h.length >= 0x20 && h.toString("latin1", 0, 4) === "WUX0") {
+      const sec = h.readUInt32LE(8), total = Number(h.readBigUInt64LE(0x10)); if (!sec) return null;
+      const count = Math.ceil(total / sec), first = readAt(fd, 0x20, 4).readUInt32LE(0);
+      off = Math.ceil((0x20 + count * 4) / sec) * sec + first * sec;
+    }
+    const c = ascii(readAt(fd, off, 10)); return /^WUP-[A-Z]-[A-Z0-9]{4}$/.test(c) ? c : null;
+  } catch (e) { return null; } finally { fs.closeSync(fd); }
+}
+// Title-ID eines Wii-U-Spiels (für die Spielstände), wenn sie sich aus der Datei lesen lässt
+function wiiuTitleId(file) {
+  const ext = path.extname(file).toLowerCase();
+  if (ext === ".rpx") { const r = wiiuRoot(file), m = r && wiiuMeta(r); return m ? m.tid : null; }
+  if (ext === ".wua") return wuaTid(file);
+  return null;
+}
+const WIIU_EXT = new Set([".rpx", ".wua", ".wud", ".wux"]), CTR_EXT = new Set([".3ds", ".cci", ".cxi"]);
+
+// → { title, slot, reg, region, langs } (title nur, wenn am Inhalt erkannt); skip: Update/DLC, kein eigenes Spiel
 function identify(file) {
+  const h0 = path.extname(file).toLowerCase();
+  if (WIIU_EXT.has(h0) || CTR_EXT.has(h0)) {
+    const o = { langs: null }; let hit = null;
+    if (h0 === ".rpx") { const r = wiiuRoot(file), m = r && wiiuMeta(r); if (m) { if (!m.tid.startsWith("00050000")) return { skip: true, langs: null }; hit = WUP[m.tid]; } }
+    else if (h0 === ".wua") { const t = wuaTid(file); hit = t && WUP[t]; }
+    else if (h0 === ".wud" || h0 === ".wux") { const c = wudCode(file); if (c && WUPCODES[c.slice(6, 9)]) hit = [WUPCODES[c.slice(6, 9)], c[9]]; }
+    else { const t = ctrTitleId(file); hit = t && CTR[t.toUpperCase()];
+      if (!hit) { const hh = header(file); if (typeof hh === "string" && /^CTR-[PN]-[A-Z0-9]{4}$/.test(hh)) o.reg = hh[9]; } }
+    if (hit) { o.title = hit[0]; o.slot = 0; o.reg = hit[1]; }
+    const t = fromName(file); if (!o.reg && t.reg) o.reg = t.reg; if (t.langs) o.langs = t.langs;
+    if (!o.langs && o.reg && REGLANG[o.reg]) o.langs = REGLANG[o.reg];
+    o.region = o.reg ? (REGION[o.reg] || o.reg) : null;
+    return o;
+  }
   const h = header(file), o = { langs: null }; let code = null;
   if (typeof h === "string" && h.length >= 4) {
     if (/^CTR-[PN]-/.test(h)) code = h.slice(6); else code = h.slice(0, 4);
@@ -84,4 +158,4 @@ function ctrTitleId(file) {
     const b = readAt(fd, off, 8); if (b.length < 8) return null; const id = b.readBigUInt64LE(0).toString(16).padStart(16, "0"); return /^00040000/.test(id) ? id : null;
   } catch (e) { return null; } finally { fs.closeSync(fd); }
 }
-module.exports = { identify, discId, ctrTitleId };
+module.exports = { identify, discId, ctrTitleId, wiiuTitleId, wiiuRoot, wiiuMeta, WUP };

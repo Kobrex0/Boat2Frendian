@@ -12,6 +12,7 @@ const CATS = [
   { id: "gc", name: "GameCube-Controller", emus: ["dolphin"], auto: true, inputs: [["A", "a"], ["B", "x"], ["X", "b"], ["Y", "y"], ["Z", "rb"], ["L", "lt"], ["R", "rt"], ["Start", "start"], ["Stick hoch", "ly-"], ["Stick runter", "ly+"], ["Stick links", "lx-"], ["Stick rechts", "lx+"], ["C-Stick hoch", "ry-"], ["C-Stick runter", "ry+"], ["C-Stick links", "rx-"], ["C-Stick rechts", "rx+"], ["Steuerkreuz hoch", "up"], ["Steuerkreuz runter", "down"], ["Steuerkreuz links", "left"], ["Steuerkreuz rechts", "right"]] },
   { id: "wii", name: "Wii-Fernbedienung + Nunchuk", emus: ["dolphin"], auto: true, inputs: [["A", "a"], ["B", "rt"], ["1", "x"], ["2", "y"], ["−", "back"], ["+", "start"], ["Home", "guide"], ["Steuerkreuz hoch", "up"], ["Steuerkreuz runter", "down"], ["Steuerkreuz links", "left"], ["Steuerkreuz rechts", "right"], ["Schütteln", "b"], ["Zeiger hoch", "ry-"], ["Zeiger runter", "ry+"], ["Zeiger links", "rx-"], ["Zeiger rechts", "rx+"], ["Schwert schwingen hoch", "ry-"], ["Schwert schwingen runter", "ry+"], ["Schwert schwingen links", "rx-"], ["Schwert schwingen rechts", "rx+"], ["Nunchuk C", "lb"], ["Nunchuk Z", "lt"], ["Nunchuk-Stick hoch", "ly-"], ["Nunchuk-Stick runter", "ly+"], ["Nunchuk-Stick links", "lx-"], ["Nunchuk-Stick rechts", "lx+"], ["Nunchuk schütteln", "rs"]] },
   { id: "ds", name: "Nintendo DS", emus: ["melonds"], auto: false, inputs: [["A", "b"], ["B", "a"], ["X", "y"], ["Y", "x"], ["L", "lb"], ["R", "rb"], ["Start", "start"], ["Select", "back"], ["Hoch", "up"], ["Runter", "down"], ["Links", "left"], ["Rechts", "right"]] },
+  { id: "wiiu", name: "Wii U GamePad", emus: ["cemu"], auto: true, inputs: [["A", "b"], ["B", "a"], ["X", "y"], ["Y", "x"], ["L", "lb"], ["R", "rb"], ["ZL", "lt"], ["ZR", "rt"], ["+", "start"], ["−", "back"], ["Linker Stick drücken", "ls"], ["Rechter Stick drücken", "rs"], ["Linker Stick hoch", "ly-"], ["Linker Stick runter", "ly+"], ["Linker Stick links", "lx-"], ["Linker Stick rechts", "lx+"], ["Rechter Stick hoch", "ry-"], ["Rechter Stick runter", "ry+"], ["Rechter Stick links", "rx-"], ["Rechter Stick rechts", "rx+"], ["Steuerkreuz hoch", "up"], ["Steuerkreuz runter", "down"], ["Steuerkreuz links", "left"], ["Steuerkreuz rechts", "right"]] },
   { id: "3ds", name: "Nintendo 3DS", emus: ["azahar"], auto: false, inputs: [["A", "b"], ["B", "a"], ["X", "y"], ["Y", "x"], ["L", "lb"], ["R", "rb"], ["ZL", "lt"], ["ZR", "rt"], ["Start", "start"], ["Select", "back"], ["Home", "guide"], ["Circle Pad hoch", "ly-"], ["Circle Pad runter", "ly+"], ["Circle Pad links", "lx-"], ["Circle Pad rechts", "lx+"], ["Steuerkreuz hoch", "up"], ["Steuerkreuz runter", "down"], ["Steuerkreuz links", "left"], ["Steuerkreuz rechts", "right"]] }
 ];
 function defaults(id) { const c = CATS.find(x => x.id === id); const o = {}; c.inputs.forEach(([n, p]) => { o[n] = p; }); return o; }
@@ -107,10 +108,35 @@ function writeMgba(exe, cfg, env) {
   fs.writeFileSync(file, setSection(readIni(file), "gba.input.SDLB", lines));
 }
 
+// ---------- Cemu (Wii U GamePad über XInput) ----------
+// controllerProfiles\controller0.xml. Cemu-Knopfnummern: XInput-Bits 0-15, ZL/ZR-Trigger 42/43, Achsen 38-47.
+// Eine eigene Belegung, die du in Cemu gemacht hast, bleibt unangetastet (nur Dateien mit unserer Profil-Markierung werden überschrieben).
+const CEMU_BTN = { up: 0, down: 1, left: 2, right: 3, start: 4, back: 5, ls: 6, rs: 7, lb: 8, rb: 9, a: 12, b: 13, x: 14, y: 15,
+  lt: 42, rt: 43, "lx+": 38, "ly-": 39, "rx+": 40, "ry-": 41, "lx-": 44, "ly+": 45, "rx-": 46, "ry+": 47 };
+const VPAD = { A: 1, B: 2, X: 3, Y: 4, L: 5, R: 6, ZL: 7, ZR: 8, "+": 9, "−": 10, "Steuerkreuz hoch": 11, "Steuerkreuz runter": 12, "Steuerkreuz links": 13, "Steuerkreuz rechts": 14,
+  "Linker Stick drücken": 15, "Rechter Stick drücken": 16, "Linker Stick hoch": 17, "Linker Stick runter": 18, "Linker Stick links": 19, "Linker Stick rechts": 20,
+  "Rechter Stick hoch": 21, "Rechter Stick runter": 22, "Rechter Stick links": 23, "Rechter Stick rechts": 24 };
+const CEMU_MARK = "Boat2Frendian";
+function cemuXml(cfg) {
+  const m = mapFor(cfg, "wiiu"), dz = 0.15;
+  const ent = Object.keys(VPAD).filter(k => m[k] && CEMU_BTN[m[k]] != null).map(k => "\t\t\t<entry>\n\t\t\t\t<mapping>" + VPAD[k] + "</mapping>\n\t\t\t\t<button>" + CEMU_BTN[m[k]] + "</button>\n\t\t\t</entry>").join("\n");
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<emulated_controller>\n\t<type>Wii U GamePad</type>\n\t<profile>' + CEMU_MARK + '</profile>\n\t<controller>\n\t\t<api>XInput</api>\n\t\t<uuid>0</uuid>\n\t\t<display_name>Controller 1</display_name>\n' +
+    "\t\t<rumble>0</rumble>\n\t\t<axis>\n\t\t\t<deadzone>" + dz + "</deadzone>\n\t\t\t<range>1</range>\n\t\t</axis>\n\t\t<rotation>\n\t\t\t<deadzone>" + dz + "</deadzone>\n\t\t\t<range>1</range>\n\t\t</rotation>\n\t\t<trigger>\n\t\t\t<deadzone>" + dz + "</deadzone>\n\t\t\t<range>1</range>\n\t\t</trigger>\n" +
+    "\t\t<mappings>\n" + ent + "\n\t\t</mappings>\n\t</controller>\n</emulated_controller>\n";
+}
+function writeCemu(exe, cfg, env) {
+  const k = cfg.padInfo && cfg.padInfo.kind; if (k === "ps" || k === "nx") return false; // nur XInput-Controller (Xbox und kompatible)
+  const { user } = require("./saves.js").cemuPaths(exe, env || {}), dir = path.join(user, "controllerProfiles"), f = path.join(dir, "controller0.xml");
+  let old = null; try { old = fs.readFileSync(f, "utf8"); } catch (e) {}
+  if (old && !old.includes("<profile>" + CEMU_MARK + "</profile>")) return false;
+  fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f, cemuXml(cfg)); return true;
+}
+
 function apply(emuId, exe, cfg, env) {
   if (!exe || !fs.existsSync(exe)) return false;
   if (emuId === "dolphin") { writeDolphin(exe, cfg, env); return true; }
   if (emuId === "mgba") { writeMgba(exe, cfg, env); return true; }
+  if (emuId === "cemu") return writeCemu(exe, cfg, env);
   return false;
 }
-module.exports = { CATS, defaults, apply, dolphinConf, _test: { setSection, getKey, writeDolphin, writeMgba } };
+module.exports = { CATS, defaults, apply, dolphinConf, _test: { setSection, getKey, writeDolphin, writeMgba, cemuXml, writeCemu } };

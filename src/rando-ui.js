@@ -6,7 +6,7 @@
   function rstate(key) { return (RI && RI.state[key]) || {}; }
   function mode(g) { st.rmode = st.rmode || {}; return st.rmode[g.t] === "rando" && info(g) && info(g).type !== "none" ? "rando" : "normal"; }
   function msg(e) { return String(e && e.message || e).replace(/^.*Error: /, ""); }
-  function fname(p) { return String(p || "").split(/[\\/]/).pop(); }
+  function fname(p) { return window.fileLabel ? fileLabel(p) : String(p || "").split(/[\\/]/).pop(); }
   function fdate(s) { try { return new Date(s).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
 
   // ---------- Starten: Normal oder Randomizer ----------
@@ -70,7 +70,7 @@
     if (I.type === "none") { c.appendChild(el("p", null, I.why)); if (I.src) addLink(c, "Projekt ansehen", I.src); return c; }
     var hd = el("p", "rname"); hd.appendChild(el("b", null, I.name)); if (I.type === "builtin") hd.appendChild(document.createTextNode(" · im Spiel eingebaut")); c.appendChild(hd);
     if (I.need) c.appendChild(el("p", "note", "Braucht: " + I.need));
-    if (I.type !== "none" && I.need) c.appendChild(el("p", "note", I.source ? (I.sourceOk ? "Nimmt automatisch: " : "Keine passende Version gefunden, vorhanden ist nur: ") + fname(I.source) : "Noch keine Version dieses Spiels gefunden."));
+    if (I.type !== "none" && I.need && I.tool !== "ctr") c.appendChild(el("p", "note", I.source ? (I.sourceOk ? "Nimmt automatisch: " : "Keine passende Version gefunden, vorhanden ist nur: ") + fname(I.source) : "Noch keine Version dieses Spiels gefunden."));
     if (I.type === "builtin") { c.appendChild(el("p", null, I.hint)); c.appendChild(el("p", "note", "Mit „Randomizer“ oben startest du das Spiel ganz normal. Die Randomizer-Datei legst du im Spiel an.")); return c; }
 
     var keys = slotKeys(g), sel = st.rslot && st.rslot[g.t] != null ? st.rslot[g.t] : 0; if (sel >= keys.length) sel = 0;
@@ -81,7 +81,7 @@
 
     // Stand
     var stt = el("div", "rstat");
-    if (R.file) { stt.appendChild(el("b", null, "Randomizer-Version bereit")); stt.appendChild(el("span", null, (I.seedFile ? "Speicherdatei: " : "") + fname(R.file) + (R.seed ? " · Seed " + R.seed : "") + (R.made ? " · " + fdate(R.made) : ""))); }
+    if (R.file) { stt.appendChild(el("b", null, "Randomizer-Version bereit")); stt.appendChild(el("span", null, (I.seedFile ? "Speicherdatei: " : "") + (I.tool === "ctr" ? "Seed für Azahar (" + ({ "0004000000033500": "US", "0004000000033600": "EU", "0004000000125500": "US" }[fname(R.file)] || fname(R.file)) + "-Version)" : I.tool === "wwhd" ? "Randomizer-Spielordner" : fname(R.file)) + (R.seed ? " · Seed " + R.seed : "") + (R.made ? " · " + fdate(R.made) : ""))); }
     else stt.appendChild(el("span", null, R.pending ? "Warte auf die fertige Datei im Ausgabe-Ordner …" : "Noch keine Randomizer-Version erstellt."));
     c.appendChild(stt);
     if (I.seedFile && R.file) c.appendChild(el("p", "note", "„Randomizer spielen“ legt die .gci-Datei in Dolphins Speicherkarte (Slot A als Ordner) und startet das Spiel. Im Spiel dann die Randomizer-Datei wählen."));
@@ -97,13 +97,16 @@
         row.appendChild(btn("sparkle", "Seed erstellen", "sm go", async function () { try { await api.randoToolOpen(g.t); } catch (e) { toast(msg(e)); } }));
       } else {
         if (CLINOTE[I.tool]) c.appendChild(el("p", "note", CLINOTE[I.tool]));
-        c.appendChild(fold(g, I.tool === "zora" ? zoraBox(g, key) : settingsBox(g, key, I)));
+        if (I.tool === "ctr") { var ol3 = el("ol");
+          ["„Seed erstellen“ öffnet den Randomizer in Azahar.", "Stell dort alles ein (Steuerkreuz und A), dann „Generate Randomizer“ wählen.", "Bei „How will you play?“ „Citra Emulator“ wählen, danach deine Region (North America für die US-Version).", "Wenn er fertig ist, Azahar schließen. Der Launcher übernimmt den Seed von selbst."].forEach(function (t) { ol3.appendChild(el("li", null, t)); });
+          c.appendChild(ol3); }
+        else c.appendChild(fold(g, I.tool === "zora" ? zoraBox(g, key) : settingsBox(g, key, I)));
         row.appendChild(btn("sparkle", R.file ? "Neuen Seed erstellen" : "Seed erstellen", "sm go", function () { doMake(g, key); }));
         if (I.tool !== "fsa" && I.tool !== "tp") row.appendChild(btn("refresh", "Randomizer aktualisieren", "sm", function () { doInstall(g, key); }));
       }
-      if (I.installed && ["ww", "ss", "mc", "albw", "z2"].indexOf(I.tool) >= 0) row.appendChild(btn("external", "Programm öffnen", "sm", async function () { try { await api.randoToolOpen(g.t); } catch (e) { toast(msg(e)); } }));
+      if (I.installed && ["ww", "ss", "mc", "albw", "z2", "wwhd"].indexOf(I.tool) >= 0) row.appendChild(btn("external", "Programm öffnen", "sm", async function () { try { await api.randoToolOpen(g.t); } catch (e) { toast(msg(e)); } }));
       if (I.web) row.appendChild(btn("external", "Alternativ: Webseite", "sm", function () { api.open(I.web); }));
-      row.appendChild(btn("folderplus", "Fertige Datei wählen", "sm", async function () { try { var f = await api.randoPick(key); if (f) { await load(); toast("Randomizer-Version übernommen."); drawGame(g); } } catch (e) { toast(msg(e)); } }));
+      if (I.tool !== "ctr" && I.tool !== "wwhd") row.appendChild(btn("folderplus", "Fertige Datei wählen", "sm", async function () { try { var f = await api.randoPick(key); if (f) { await load(); toast("Randomizer-Version übernommen."); drawGame(g); } } catch (e) { toast(msg(e)); } }));
     } else {
       var ol = el("ol");
       [I.type === "gui" ? "„Seed erstellen“ legt eine Kopie deiner Spieldatei an, öffnet " + I.name + " und kopiert den Pfad der Kopie in die Zwischenablage." : "„Seed erstellen“ legt eine Kopie deiner Spieldatei an und öffnet die offizielle Seite von " + I.name + ".",
@@ -232,7 +235,9 @@
     z2: "Stell hier alles ein. „Seed erstellen“ öffnet den Zelda II Randomizer mit diesen Einstellungen und deiner ROM-Kopie, dort klickst du nur noch auf „Generate“. Die fertige Datei landet im Ausgabe-Ordner und wird erkannt.",
     fsa: "Der Launcher erstellt die Randomizer-ISO selbst, mit einer Kommandozeilen-Version des FSA Randomizers.",
     tp: "Der Launcher erstellt die Speicherdatei selbst, mit demselben Generator wie tprandomizer.com.",
-    oracles: "Der Launcher nutzt den klassischen Oracles Randomizer von jangle.dev. Seasons und Ages erstellst du jeweils oben über die Auswahl."
+    oracles: "Der Launcher nutzt den klassischen Oracles Randomizer von jangle.dev. Seasons und Ages erstellst du jeweils oben über die Auswahl.",
+    wwhd: "Stell hier alles ein. „Seed erstellen“ öffnet den Wind Waker HD Randomizer mit diesen Einstellungen, deinem Spielordner und dem Ausgabe-Ordner, dort klickst du nur noch auf „Randomize“. Beim ersten Mal kopiert er das ganze Spiel (etwa 3 GB), das dauert ein paar Minuten. Danach den Randomizer schließen, Cemu startet dann die Randomizer-Version.",
+    ctr: "Dieser Randomizer ist ein 3DS-Programm. Seine Einstellungen wählst du im Randomizer selbst, er läuft in Azahar. Deine Spieldatei bleibt unverändert, der Launcher legt den Seed nur für „Randomizer spielen“ in Azahar ein."
   };
   var ALBWDE = { logic_mode: "Logik", lc_requirement: "Porträts für Schloss Lorule", ped_requirement: "Amulette für das Master-Schwert", dungeon_prize_shuffle: "Dungeon-Belohnungen mischen", cracks: "Risse", cracksanity: "Risse mischen", keysy: "Schlüssel weglassen", trials_door: "Prüfungstür", weather_vanes: "Wetterfahnen", maiamai_limit: "Maimai höchstens nötig", maiamai_madness: "Maimai mischen", nice_items: "Verbesserte Gegenstände", super_items: "Super-Gegenstände", bow_of_light_in_castle: "Lichtbogen im Schloss", minigames_excluded: "Minispiele ausschließen", no_progression_enemies: "Keine nötigen Gegner", purple_potion_bottles: "Flaschen mit Lila-Trank", skip_big_bomb_flower: "Große Bombenblume überspringen", treacherous_tower_floors: "Stockwerke im Turm der Prüfungen", swordless_mode: "Ohne Schwert", dark_rooms_lampless: "Dunkle Räume ohne Lampe", lamp_and_net_as_weapons: "Lampe und Netz als Waffe", start_with_merge: "Mit Wandlauf starten", start_with_pouch: "Mit Beutel starten", bell_in_shop: "Glocke in Ravios Laden", sword_in_shop: "Schwert in Ravios Laden", boots_in_shop: "Pegasus-Stiefel in Ravios Laden", assured_weapon: "Sichere Waffe in Ravios Laden", chest_size_matches_contents: "Truhengröße zeigt Inhalt", night_mode: "Nachtmodus" };
 
@@ -246,11 +251,12 @@
     var P = PROG[key]; if (P) { P.pr.style.display = ""; P.pm.textContent = "Lege eine Kopie deiner Spieldatei an …"; }
     try {
       var r = await api.randoMake(key); await load();
-      if (r && r.z2) toast("Der Zelda II Randomizer ist offen, alles ist schon eingestellt. Klick dort auf „Generate“."); else if (r && r.ww) toast("Der Wind Waker Randomizer ist offen. Klick dort auf „Randomize“."); else if (r && r.external) toast("Kopie angelegt. Der Pfad ist in der Zwischenablage."); else { toast("Randomizer-Version ist fertig."); st.rmode = st.rmode || {}; st.rmode[g.t] = "rando"; save(); }
+      if (r && r.z2) toast("Der Zelda II Randomizer ist offen, alles ist schon eingestellt. Klick dort auf „Generate“."); else if (r && r.ww) toast("Der Wind Waker Randomizer ist offen. Klick dort auf „Randomize“."); else if (r && r.wwhd) toast("Der Wind Waker HD Randomizer ist offen. Klick dort auf „Randomize“ und schließ ihn danach."); else if (r && r.ctr) toast("Azahar öffnet den Randomizer. Schließ Azahar, wenn der Seed fertig ist."); else if (r && r.external) toast("Kopie angelegt. Der Pfad ist in der Zwischenablage."); else { toast("Randomizer-Version ist fertig."); st.rmode = st.rmode || {}; st.rmode[g.t] = "rando"; save(); }
       drawGame(g);
     } catch (e) { if (P) P.pm.textContent = "Fehler: " + msg(e); toast(msg(e)); }
   }
-  api.onRando(function (d) { var P = PROG[d.key]; if (!P) return; P.pr.style.display = ""; if (d.pct != null) P.pi.style.width = d.pct + "%"; if (d.msg) P.pm.textContent = d.msg; });
+  api.onRando(function (d) { if (d.done) load().then(function () { if (d.pct === 100) { st.rmode = st.rmode || {}; st.rmode[d.key.split("#")[0]] = "rando"; save(); } if (view === "game" && curGame) drawGame(curGame); var P2 = PROG[d.key]; if (P2) { P2.pr.style.display = ""; if (d.pct != null) P2.pi.style.width = d.pct + "%"; P2.pm.textContent = d.msg || ""; } });
+    var P = PROG[d.key]; if (!P) return; P.pr.style.display = ""; if (d.pct != null) P.pi.style.width = d.pct + "%"; if (d.msg) P.pm.textContent = d.msg; });
 
   // Fertige Dateien aus Programmen und Webseiten einsammeln, sobald du zurück ins Fenster kommst
   async function collect() {

@@ -16,7 +16,7 @@
   var EMUHINT = {
     mesen: "In Mesen: Einstellungen → Eingabe", mgba: "In mGBA: Werkzeuge → Einstellungen → Controller",
     dolphin: "In Dolphin: Controller-Knopf oben → Standard-Controller bzw. GBA", melonds: "In melonDS: Config → Input and hotkeys",
-    azahar: "In Azahar: Emulation → Konfigurieren → Steuerung", soh: "Im Spiel: F1 drücken → Settings → Controller",
+    azahar: "In Azahar: Emulation → Konfigurieren → Steuerung", cemu: "In Cemu: Optionen → Eingabeeinstellungen (Wii U GamePad)", soh: "Im Spiel: F1 drücken → Settings → Controller",
     "2s2h": "Im Spiel: Esc drücken → Settings → Input"
   };
   var raf = 0, live = [];

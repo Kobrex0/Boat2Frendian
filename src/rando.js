@@ -18,6 +18,10 @@ const RANDO = {
   "Twilight Princess": { want: { disc: /^GZ2/ }, name: "Twilight Princess Randomizer", type: "cli", tool: "tp", src: "https://github.com/zsrtp/Randomizer-Web-Generator", need: "GameCube-Version (USA, Europa oder Japan). Der Randomizer erstellt eine Speicherdatei (.gci), die der Launcher beim Start in Dolphins Speicherkarte legt.", web: "https://tprandomizer.com/", seedFile: true },
   "Skyward Sword": { want: { reg: ["E"], disc: /^SOUE/, ext: [".iso"] }, name: "Skyward Sword Randomizer", type: "cli", tool: "ss", gh: "ssrando/ssrando", tag: "v2.3.0", asset: /\.zip$/i, exe: /^ssrando.*\.exe$/i, src: "https://github.com/ssrando/ssrando", need: "US-Version 1.00 (.iso)" },
   "A Link Between Worlds": { want: { reg: ["E"], ext: [".3ds", ".cci"] }, name: "ALBW Randomizer", type: "cli", tool: "albw", gh: "rickfay/z17-randomizer", asset: /\.zip$/i, exe: /^albw-randomizer\.exe$/i, src: "https://github.com/rickfay/z17-randomizer", need: "US-Version, entschlüsselt (.3ds). Azahar muss auf Englisch stehen." },
+  "Ocarina of Time 3D": { want: { reg: ["E", "P"], ext: [".3ds", ".cci", ".cxi"] }, name: "OoT3D Randomizer", type: "cli", tool: "ctr", id: "oot3dr", gh: "gamestabled/OoT3D_Randomizer", asset: /\.3dsx$/i, exe: /\.3dsx$/i, tids: { E: "0004000000033500", P: "0004000000033600" }, src: "https://github.com/gamestabled/OoT3D_Randomizer", need: "US- oder EU-Version, entschlüsselt (.3ds)" },
+  "Majora’s Mask 3D": { want: { reg: ["E"], ext: [".3ds", ".cci", ".cxi"] }, name: "MM3D Randomizer", type: "cli", tool: "ctr", id: "mm3dr", gh: "Z3DR/MM3D_Randomizer", asset: /\.3dsx$/i, exe: /\.3dsx$/i, tids: { E: "0004000000125500" }, src: "https://github.com/Z3DR/MM3D_Randomizer", need: "US-Version, entschlüsselt (.3ds)" },
+  "The Wind Waker HD": { want: { reg: ["E"], wiiu: "0005000010143500", ext: [".rpx"] }, name: "Wind Waker HD Randomizer", type: "cli", tool: "wwhd", gh: "SuperDude88/TWWHD-Randomizer", asset: /_windows\.zip$/i, exe: /^wwhd_rando\.exe$/i, src: "https://github.com/SuperDude88/TWWHD-Randomizer", need: "US-Version als entpackter Spielordner (mit code, content und meta), z. B. mit Dumpling von deiner Wii U gesichert oder in Cemu installiert" },
+  "Twilight Princess HD": { type: "none", why: "Für Twilight Princess HD gibt es bisher keinen Randomizer. Den Twilight Princess Randomizer gibt es für die GameCube-Fassung, die findest du beim Spiel „Twilight Princess“." },
   "Ocarina of Time": { name: "Ship of Harkinian", type: "builtin", hint: "Im Spiel F1 drücken → Randomizer → Seed erstellen. Danach eine neue Randomizer-Datei im Spielmenü anlegen." },
   "Majora’s Mask": { name: "2 Ship 2 Harkinian", type: "builtin", hint: "Im Spiel Esc drücken → Randomizer → Seed erstellen. Danach eine neue Randomizer-Datei im Spielmenü anlegen." },
   "Four Swords": { type: "none", why: "Für Four Swords gibt es bisher keinen Open-Source-Randomizer." },
@@ -35,7 +39,7 @@ function docs() { try { return app.getPath("documents"); } catch (e) { return ap
 function safe(s) { return String(s).replace(/[<>:"/\\|?*\u0000-\u001F’]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Spiel"; }
 function gameDir(key) { const [t, slot] = key.split("#"); return path.join(RDIR(), "Spiele", safe(t) + (slot && slot !== "0" ? " " + (+slot + 1) : "")); }
 function R() { cfg.rando = cfg.rando || {}; return cfg.rando; }
-function send(key, msg, pct) { if (win) win.webContents.send("rando-progress", { key, msg, pct }); }
+function send(key, msg, pct, done) { if (win && !win.isDestroyed()) win.webContents.send("rando-progress", { key, msg, pct, done: !!done }); }
 
 async function getJSON(url) {
   const r = await fetch(url, { headers: { "User-Agent": "zelda-launcher", Accept: "application/vnd.github+json" } });
@@ -104,7 +108,7 @@ async function fromZipUrl(key, url, dest, sevenZip, label) {
 // ---------- Installation der Randomizer ----------
 async function install(title, sevenZip) {
   const d = RANDO[title]; if (!d || !(d.gh || d.tool)) throw new Error("Für dieses Spiel gibt es nichts zu installieren.");
-  const id = d.tool || d.gh.split("/")[1], dest = path.join(TOOLS(), id), key = title + "#0";
+  const id = d.id || d.tool || d.gh.split("/")[1], dest = path.join(TOOLS(), id), key = title + "#0";
   await fsp.mkdir(TOOLS(), { recursive: true });
   cfg.randoTools = cfg.randoTools || {};
   if (d.tool === "ladxr") {
@@ -143,18 +147,19 @@ async function install(title, sevenZip) {
     else if (as.some(a => /x64/i.test(a.name))) as = as.filter(a => /x64/i.test(a.name));
     await fsp.rm(dest, { recursive: true, force: true }); await fsp.mkdir(dest, { recursive: true });
     for (const a of as) {
+      if (!/\.(zip|7z)$/i.test(a.name)) { await download(a.url, path.join(dest, a.name), p => send(key, "Lade " + a.name, p)); continue; } // z. B. .3dsx: direkt ablegen
       const f = path.join(TOOLS(), a.name); await download(a.url, f, p => send(key, "Lade " + a.name, p));
-      send(key, "Entpacke …", 90); await unzip(f, path.join(dest, a.name.replace(/\.zip$/i, "")), sevenZip); await fsp.rm(f, { force: true });
+      send(key, "Entpacke …", 90); await unzip(f, path.join(dest, a.name.replace(/\.(zip|7z)$/i, "")), sevenZip); await fsp.rm(f, { force: true });
     }
     let exe = await findFile(dest, n => d.exe.test(n));
-    if (!exe) exe = await findFile(dest, n => /\.exe$/i.test(n) && !/unins|createdump|crashpad|vc_redist|cli/i.test(n));
+    if (!exe && d.tool !== "ctr") exe = await findFile(dest, n => /\.exe$/i.test(n) && !/unins|createdump|crashpad|vc_redist|cli/i.test(n));
     const cli = d.cli ? await findFile(dest, n => d.cli.test(n)) : null;
     if (!exe && !cli) throw new Error("Programmdatei nach dem Entpacken nicht gefunden.");
     cfg.randoTools[id] = { exe: exe || cli, cli, version: r.version };
   }
   await save(); send(key, "Fertig", 100); return true;
 }
-function toolOf(title) { const d = RANDO[title]; if (!d) return null; const id = d.tool || (d.gh && d.gh.split("/")[1]); return id && cfg.randoTools && cfg.randoTools[id]; }
+function toolOf(title) { const d = RANDO[title]; if (!d) return null; const id = d.id || d.tool || (d.gh && d.gh.split("/")[1]); return id && cfg.randoTools && cfg.randoTools[id]; }
 
 // ---------- Kopie der Spieldatei ----------
 // Aus allen Versionen des Spiels die Datei nehmen, die der Randomizer braucht (z. B. EU für Minish Cap)
@@ -398,7 +403,7 @@ async function tpCard(g, slot, gciDir) {
   return [];
 }
 DEFS.fsa = [["seed", "Seed (Zahl, leer = zufällig)", "Allgemein", ""], ["ShuffleChestItems", "Truhen-Inhalte mischen", "Items", true], ["ShuffleFloorKeyItems", "Am Boden liegende Items mischen", "Items", false], ["ShuffleKeys", "Schlüssel mischen", "Items", false], ["KeysInOwnLevel", "Schlüssel bleiben im eigenen Level", "Items", true], ["BigKeysInOwnLevel", "Große Schlüssel bleiben im eigenen Level", "Items", true], ["ShuffleMoonPearl", "Mondperle mischen", "Items", false], ["MoonPearlInOwnLevel", "Mondperle bleibt im eigenen Level", "Items", true], ["ShuffleHeartContainers", "Herzcontainer mischen", "Items", false], ["HeartContainerInOwnLevel", "Herzcontainer bleiben im eigenen Level", "Items", true], ["ShuffleBigBombs", "Große Bomben mischen", "Items", false], ["BigBombInOwnLevel", "Große Bomben bleiben im eigenen Level", "Items", true], ["ShuffleBlueBracelet", "Blaues Armband mischen", "Items", false], ["BlueBraceletInOwnLevel", "Blaues Armband bleibt im eigenen Level", "Items", true], ["ProgressiveSwords", "Schwerter nacheinander (progressiv)", "Items", false], ["FormationsAsItems", "Formationen als Items", "Items", false], ["EnsureBeatable", "Schaffbarkeit prüfen (bei gemischten Schlüsseln)", "Items", false], ["ShuffleLevelOrder", "Reihenfolge der Welten mischen", "Reihenfolge", false], ["ShuffleStageOrder", "Reihenfolge der Level mischen", "Reihenfolge", false], ["RandomizeEnemies", "Gegner mischen", "Gegner und Komfort", false], ["SkipIntro", "Intro überspringen", "Gegner und Komfort", false]].map(a => ({ key: a[0], label: a[1], cat: a[2], def: a[3] }));
-const MAKERS = { z2: makeZ2, zora: makeZora, fsa: makeFsa, tp: makeTp, ww: makeWW, ss: makeSS, mc: makeMC, alttp: makeAlttp, oracles: makeOracles };
+const MAKERS = { ctr: makeCtr, wwhd: makeWwhd, z2: makeZ2, zora: makeZora, fsa: makeFsa, tp: makeTp, ww: makeWW, ss: makeSS, mc: makeMC, alttp: makeAlttp, oracles: makeOracles };
 
 // ---------- ALBW ----------
 function stripJsonc(t) { return t.replace(/^\uFEFF/, "").replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*/g, (m, s) => s || "").replace(/,(\s*[}\]])/g, "$1"); }
@@ -448,6 +453,99 @@ async function albwMod(on) {
   if (on) { const r = R()["A Link Between Worlds#0"]; if (!r || !r.mod || !fs.existsSync(r.mod)) throw new Error("Noch kein Randomizer-Seed erstellt."); await copyDir(r.mod, dst); await fsp.writeFile(path.join(dst, ".zelda-launcher"), "Von The Legend of Zelda Launcher angelegt. Wird beim normalen Start wieder entfernt.\r\n"); }
 }
 
+// ---------- OoT3D / MM3D: Randomizer-App (.3dsx) läuft in Azahar ----------
+// Die App schreibt ihr Ergebnis nach sdmc\luma\titles\<Title-ID> (code.ips, exheader.bin, romfs). Azahar wendet code.ips von dort
+// auch beim normalen Spielen an, deshalb holt der Launcher das Ergebnis sofort in den Ausgabe-Ordner und legt es nur für
+// „Randomizer spielen“ als Mod nach load\mods\<Title-ID>.
+const MARK = ".boat2frendian";
+function azEnv() { const e = {}; try { e.appData = app.getPath("appData"); } catch (x) {} return e; }
+function azUser() { const e = cfg.emuPaths.azahar; if (e && e.exe) return require("./saves.js").azaharUserDir(e.exe, azEnv()); const d = azaharDirs(); return d.find(x => fs.existsSync(x)) || d[d.length - 1]; }
+async function mvDir(a, b) { await fsp.mkdir(path.dirname(b), { recursive: true }); try { await fsp.rename(a, b); } catch (e) { await copyDir(a, b); await fsp.rm(a, { recursive: true, force: true }); } }
+const REGN = { E: "US", P: "EU", J: "JP" };
+function tidReg(d, tid) { const k = Object.keys(d.tids).find(r => d.tids[r] === String(tid || "").toUpperCase()); return k ? REGN[k] : "andere"; }
+const busyTool = {}; // Randomizer-Programm läuft noch: Ergebnis erst danach einsammeln
+async function ctrCollect(key) {
+  const title = key.split("#")[0], d = RANDO[title], user = azUser();
+  for (const tid of Object.values(d.tids)) {
+    const src = path.join(user, "sdmc", "luma", "titles", tid);
+    if (!["code.ips", "exheader.bin", "romfs"].some(n => fs.existsSync(path.join(src, n)))) continue;
+    const od = path.join(outDir(key), tid); await fsp.rm(od, { recursive: true, force: true }); await mvDir(src, od);
+    R()[key] = Object.assign(R()[key] || {}, { file: od, mod: od, tid, made: new Date().toISOString(), pending: null, seed: null }); await save();
+    return od;
+  }
+  return null;
+}
+async function makeCtr(key) {
+  const title = key.split("#")[0], t = toolOf(title); if (!t || !fs.existsSync(t.exe)) throw new Error("Der Randomizer ist noch nicht installiert.");
+  const az = cfg.emuPaths.azahar; if (!az || !fs.existsSync(az.exe)) throw new Error("Azahar ist noch nicht installiert. Installiere es zuerst unter Emulatoren.");
+  if (busyTool[key]) throw new Error("Der Randomizer ist schon offen.");
+  await ctrCollect(key).catch(() => {}); // altes, noch nicht abgeholtes Ergebnis zuerst sichern
+  R()[key] = Object.assign(R()[key] || {}, { pending: Date.now() }); await save();
+  send(key, "Azahar öffnet den Randomizer …", 30);
+  const ch = spawn(az.exe, [t.exe], { cwd: path.dirname(az.exe), detached: true, stdio: "ignore" }); busyTool[key] = true;
+  ch.on("error", e => { busyTool[key] = false; send(key, "Fehler: " + e.message, null); });
+  ch.on("exit", async () => { busyTool[key] = false;
+    try { const f = await ctrCollect(key); if (f) send(key, "Fertig: neuer Seed übernommen", 100, true); else { R()[key] = Object.assign(R()[key] || {}, { pending: null }); await save(); send(key, "Azahar wurde geschlossen, aber es wurde kein neuer Seed erstellt.", null, true); } }
+    catch (e) { send(key, "Fehler: " + e.message, null, true); } });
+  ch.unref();
+  return { external: true, ctr: true };
+}
+// Vor dem Start: Mod für „Randomizer spielen“ einbauen, beim normalen Spielen wieder ausbauen. Nur Mods mit unserer Markierung werden entfernt.
+async function ctrMod(key, rom, on) {
+  const title = key.split("#")[0], d = RANDO[title], user = azUser();
+  await ctrCollect(key).catch(e => console.error(e));
+  const RID = require("./romid.js"), r = R()[key] || {};
+  // Randomizer spielen: die Version nehmen, für die der Seed gemacht wurde (z. B. US), auch wenn sonst EU gewählt ist
+  if (on && r.tid) { const tOf = p => { const t = p && RID.ctrTitleId(p); return t ? t.toUpperCase() : null; };
+    if (tOf(rom) !== r.tid) { const c = ((cfg.cands || {})[key] || []).find(x => x && x.p && fs.existsSync(x.p) && tOf(x.p) === r.tid); if (c) rom = c.p; } }
+  const rt = rom && RID.ctrTitleId(rom), tid = rt ? rt.toUpperCase() : null;
+  for (const id of Object.values(d.tids)) {
+    const dst = path.join(user, "load", "mods", id), mine = fs.existsSync(path.join(dst, MARK));
+    if (fs.existsSync(dst) && !mine) { if (on && (id === tid || (!tid && id === r.tid))) throw new Error("In Azahar liegt schon ein anderer Mod für " + title + " (" + dst + "). Entferne ihn zuerst."); continue; }
+    if (fs.existsSync(dst)) await fsp.rm(dst, { recursive: true, force: true });
+  }
+  if (!on) return;
+  if (!r.mod || !fs.existsSync(r.mod)) throw new Error("Noch kein Randomizer-Seed erstellt.");
+  if (tid && r.tid && tid !== r.tid) throw new Error("Der Seed wurde für die " + tidReg(d, r.tid) + "-Version erstellt, gewählt ist aber die " + tidReg(d, tid) + "-Version. Wähle oben bei „Spieldatei“ die passende Version oder erstelle einen neuen Seed.");
+  const dst = path.join(user, "load", "mods", r.tid || tid);
+  await copyDir(r.mod, dst); await fsp.writeFile(path.join(dst, MARK), "Von Boat2Frendian für „Randomizer spielen“ angelegt. Wird beim normalen Start wieder entfernt.\r\n");
+  return rom;
+}
+
+// ---------- Wind Waker HD ----------
+// Der Randomizer hat nur ein Fenster. Der Launcher schreibt config.yaml (Einstellungen) und preferences.yaml (Spielordner, Ausgabe)
+// neben das Programm, öffnet es, du klickst nur noch auf „Randomize“.
+const yq = v => "'" + String(v).replace(/'/g, "''") + "'";
+function yamlSet(text, kv) {
+  const lines = text ? text.split(/\r?\n/) : [];
+  Object.entries(kv).forEach(([k, v]) => { const i = lines.findIndex(l => l.startsWith(k + ":")); const line = k + ": " + v; if (i >= 0) lines[i] = line; else { while (lines.length && lines[lines.length - 1] === "") lines.pop(); lines.push(line); } });
+  return lines.join("\n").replace(/\n*$/, "\n");
+}
+function yv(o, v) { if (typeof o.def === "boolean") return v ? "true" : "false"; if (typeof o.def === "number") { const n = Number(v); return String(isFinite(n) ? Math.min(o.max ?? n, Math.max(o.min ?? n, n)) : o.def); } return yq(v); }
+async function makeWwhd(key, S) {
+  const title = key.split("#")[0], d = RANDO[title], t = toolOf(title); if (!t || !fs.existsSync(t.exe)) throw new Error("Der Wind Waker HD Randomizer ist noch nicht installiert.");
+  if (busyTool[key]) throw new Error("Der Randomizer ist schon offen.");
+  const pick = randoSource(key); if (!pick || !pick.ok) throw new Error("Keine passende Version gefunden. Der Randomizer braucht: " + d.need + ".");
+  const root = require("./romid.js").wiiuRoot(pick.p); if (!root) throw new Error("Der Randomizer braucht den entpackten Spielordner (mit code, content und meta).");
+  const od = outDir(key); await fsp.mkdir(od, { recursive: true });
+  const dir = path.dirname(t.exe), cf = path.join(dir, "config.yaml"), pf = path.join(dir, "preferences.yaml");
+  const read = f => { try { return fs.readFileSync(f, "utf8"); } catch (e) { return ""; } };
+  let conf = read(cf), pref = read(pf);
+  if (!conf || !pref) conf = yamlSet(conf, { program_version: yq(t.version || ""), file_version: yq("1.0"), game_version: "HD" });
+  const seed = (S && S.seed) || Math.random().toString(36).slice(2, 12);
+  const kv = { seed: yq(seed) }; DEFS.wwhd.forEach(o => { if (o.key === "seed") return; const v = S && S[o.key] !== undefined ? S[o.key] : o.def; kv[o.key] = yv(o, v); });
+  await fsp.writeFile(cf, yamlSet(conf, kv));
+  await fsp.writeFile(pf, yamlSet(pref, { gameBaseDir: yq(root), outputDir: yq(od) }));
+  R()[key] = Object.assign(R()[key] || {}, { pending: Date.now(), seed }); await save();
+  send(key, "Der Randomizer ist offen. Klick dort auf „Randomize“.", 20);
+  const ch = spawn(t.exe, [], { cwd: dir, detached: true, stdio: "ignore" }); busyTool[key] = true;
+  ch.on("error", e => { busyTool[key] = false; send(key, "Fehler: " + e.message, null); });
+  ch.on("exit", async () => { busyTool[key] = false;
+    try { const f = await checkOut(key, title, [".rpx"]); send(key, f ? "Fertig: neuer Seed übernommen" : "Der Randomizer wurde geschlossen, aber es wurde kein neues Spiel erstellt.", f ? 100 : null, true); } catch (e) { send(key, "Fehler: " + e.message, null, true); } });
+  ch.unref();
+  return { external: true, wwhd: true, out: od };
+}
+
 // ---------- Ablauf für Programme und Webseiten ----------
 async function startExternal(key, title, exts) {
   const d = RANDO[title], base = await baseCopy(key), od = outDir(key); await fsp.mkdir(od, { recursive: true });
@@ -460,6 +558,9 @@ async function startExternal(key, title, exts) {
 }
 async function checkOut(key, title, exts) {
   const r = R()[key]; const d = RANDO[title];
+  if (busyTool[key]) return null; // Programm läuft noch
+  if (d.tool === "ctr") return ctrCollect(key);
+  if (d.tool === "wwhd") { const f = await newestOut(key, [".rpx"], r && r.pending); if (f) { R()[key] = Object.assign(r || {}, { file: f, made: new Date().toISOString(), pending: null }); await save(); return f; } return null; }
   const f = await newestOut(key, d.seedFile ? [".gci"] : exts, r && r.pending);
   if (f && (!r || r.file !== f)) { R()[key] = Object.assign(r || {}, { file: f, made: new Date().toISOString(), pending: null }); await save(); return f; }
   return null;
@@ -501,13 +602,16 @@ function init(o) {
 }
 
 // Für den Spielstart: welche Datei, und Vorbereitungen
-async function prepareLaunch(g, slot, mode) {
+function needsPrep(g) { const d = RANDO[g.t]; return !!d && (d.tool === "albw" || d.tool === "ctr"); }
+async function prepareLaunch(g, slot, mode, rom) {
   const key = g.t + "#" + slot, d = RANDO[g.t];
   if (g.t === "A Link Between Worlds") { try { await albwMod(mode === "rando"); } catch (e) { if (mode === "rando") throw e; } }
+  if (d && d.tool === "ctr") { if (busyTool[key]) throw new Error("Der Randomizer ist noch offen. Schließ zuerst Azahar.");
+    try { const pick = await ctrMod(key, rom, mode === "rando"); if (mode === "rando" && pick && pick !== rom) return pick; } catch (e) { if (mode === "rando") throw e; console.error(e); } }
   if (mode !== "rando" || !d) return null;
-  if (d.type === "builtin" || d.seedFile || d.tool === "albw") return null; // normale Datei, Randomizer steckt im Spiel, in der Speicherdatei oder im Mod
+  if (d.type === "builtin" || d.seedFile || d.tool === "albw" || d.tool === "ctr") return null; // normale Datei, Randomizer steckt im Spiel, in der Speicherdatei oder im Mod
   const r = R()[key]; if (!r || !r.file || !fs.existsSync(r.file)) throw new Error("Noch keine Randomizer-Version erstellt.");
   return r.file;
 }
 
-module.exports = { init, prepareLaunch, tpCard, RANDO };
+module.exports = { init, prepareLaunch, needsPrep, tpCard, RANDO };

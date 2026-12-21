@@ -19,12 +19,14 @@ function setHH() { document.documentElement.style.setProperty("--hh", document.q
 window.addEventListener("resize", setHH);
 
 var D = null, COV = {}, RUN = {}, view = "lib", curGame = null, query = "";
-var SYS = { mesen: "Mesen 2", mgba: "mGBA", dolphin: "Dolphin", melonds: "melonDS", azahar: "Azahar", soh: "Ship of Harkinian", "2s2h": "2 Ship 2 Harkinian" };
+var SYS = { mesen: "Mesen 2", mgba: "mGBA", dolphin: "Dolphin", melonds: "melonDS", azahar: "Azahar", cemu: "Cemu", soh: "Ship of Harkinian", "2s2h": "2 Ship 2 Harkinian" };
 var ALL = []; ZELDA.forEach(function (s, si) { s.g.forEach(function (g) { g.si = si; ALL.push(g); }); });
 var $ = function (id) { return document.getElementById(id); };
 function toast(m) { var t = $("toast"); t.textContent = m; t.classList.remove("hide"); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.add("hide"); }, 3400); }
 var LANGN = { de: "Deutsch", en: "English", fr: "Français", es: "Español", it: "Italiano", nl: "Nederlands", ja: "日本語", ko: "한국어", pt: "Português", sv: "Svenska", da: "Dansk" };
-var LANGHINT = { mgba: "Diese Version fragt beim ersten Start im Spiel nach der Sprache.", melonds: "Das Spiel nutzt die Sprache des DS. Stell sie in melonDS unter Config → Emu settings → Firmware ein (Override firmware settings).", azahar: "Das Spiel nutzt die Systemsprache. Stell sie in Azahar unter Emulation → Konfigurieren → System ein." };
+var LANGHINT = { mgba: "Diese Version fragt beim ersten Start im Spiel nach der Sprache.", melonds: "Das Spiel nutzt die Sprache des DS. Stell sie in melonDS unter Config → Emu settings → Firmware ein (Override firmware settings).", azahar: "Das Spiel nutzt die Systemsprache. Stell sie in Azahar unter Emulation → Konfigurieren → System ein.", cemu: "Das Spiel nutzt die Konsolensprache. Stell sie in Cemu unter Optionen → Konsolensprache ein." };
+// Anzeigename einer Spieldatei. Entpackte Wii-U-Spiele (Ordner mit code, content, meta) zeigen den Ordnernamen.
+function fileLabel(p) { var a = String(p || "").split(/[\\/]/); var n = a.pop(); if (/\.rpx$/i.test(n) && a.length >= 2 && /^code$/i.test(a[a.length - 1])) return a[a.length - 2] + " (Ordner)"; return n; }
 function emuReady(g) { return !!(D.cfg.custom[g.t] || D.cfg.emuPaths[g.emu]); }
 function noRom(g) { return !D.cfg.custom[g.t] && D.emus[g.emu] && D.emus[g.emu].noRom; }
 function hasFile(g) { return noRom(g) || g.slots.some(function (_, i) { return D.cfg.files[g.t + "#" + i]; }); }
@@ -173,11 +175,12 @@ function drawGame(g) {
     var C = (D.cfg.cands || {})[key] || [], cur = C.find(function (c) { return c.p === f; });
     if (C.length > 1) {
       var sw = el("span", "selw romsel"), se = el("select"); sw.innerHTML = ic("folder"); se.setAttribute("aria-label", "Spieldatei wechseln");
-      C.forEach(function (c) { var o = el("option", null, (c.region ? c.region + " · " : "") + c.p.split(/[\\/]/).pop()); o.value = c.p; se.appendChild(o); });
+      C.forEach(function (c) { var o = el("option", null, (c.region ? c.region + " · " : "") + fileLabel(c.p)); o.value = c.p; se.appendChild(o); });
       se.value = f; se.onchange = async function () { try { await api.setFile(key, se.value); D.cfg.files[key] = se.value; drawGame(g); } catch (x) { toast(String(x.message || x).replace(/^.*Error: /, "")); } };
       sw.appendChild(se); cf.appendChild(el("p", "note", C.length + " Versionen gefunden. Wähle, welche gestartet wird:")); cf.appendChild(sw);
     }
     cf.appendChild(el("div", "path", f || (noRom(g) ? "Nicht nötig: Der PC-Port fragt beim ersten Start einmal nach deiner Spieldatei." : "Noch keine Datei zugeordnet.")));
+    if (g.emu === "cemu" && !D.cfg.custom[g.t]) cf.appendChild(el("p", "note", "Cemu spielt .wua-Dateien, entpackte Spielordner (mit code, content und meta, darin wählst du code → .rpx) und .wud/.wux-Abbilder. Für .wud/.wux braucht Cemu die keys.txt von deiner eigenen Konsole."));
     if (cur && (cur.region || (cur.langs && cur.langs.length > 1))) cf.appendChild(el("p", "note", [cur.region, cur.langs && cur.langs.length > 1 ? cur.langs.map(function (l) { return LANGN[l] || l; }).join(", ") : ""].filter(Boolean).join(" · ")));
     var r = el("div", "row");
     r.appendChild(btn("folderplus", "Datei wählen", "sm", async function () { var x = await api.pickFile(key); if (x) { D = await api.state(); drawGame(g); refreshTabs(); } }));

@@ -6,6 +6,7 @@ module.exports = {
   dolphin:{ name: "Dolphin", systems: "GameCube · Wii", scrape: { url: "https://dolphin-emu.org/download/", re: /https:\/\/dl\.dolphin-emu\.org\/releases\/[^"']+?-x64\.7z/i }, exe: /^Dolphin\.exe$/i, args: r => ["-e", r], page: "https://dolphin-emu.org/download/" },
   melonds:{ name: "melonDS", systems: "Nintendo DS / DSi", gh: "melonDS-emu/melonDS", asset: /windows.*x86_64.*\.zip$|win.*x64.*\.zip$/i, exe: /^melonDS\.exe$/i, args: r => [r], page: "https://github.com/melonDS-emu/melonDS/releases" },
   azahar: { name: "Azahar", systems: "Nintendo 3DS", gh: "azahar-emu/azahar", asset: /windows.*msvc.*\.(zip|7z)$|windows.*\.(zip|7z)$/i, exe: /^azahar(-qt)?\.exe$/i, args: r => [r], page: "https://github.com/azahar-emu/azahar/releases" },
+  cemu:   { name: "Cemu", systems: "Wii U", gh: "cemu-project/Cemu", asset: /windows-x64\.zip$/i, exe: /^Cemu\.exe$/i, args: r => ["-g", r], page: "https://github.com/cemu-project/Cemu/releases" },
   soh:    { name: "Ship of Harkinian", systems: "Ocarina of Time (PC-Port)", gh: "HarbourMasters/Shipwright", asset: /win.*\.zip$/i, exe: /^soh\.exe$/i, args: () => [], noRom: true, page: "https://github.com/HarbourMasters/Shipwright/releases" },
   "2s2h": { name: "2 Ship 2 Harkinian", systems: "Majora’s Mask (PC-Port)", gh: "HarbourMasters/2ship2harkinian", asset: /win.*\.zip$/i, exe: /^2ship\.exe$/i, args: () => [], noRom: true, page: "https://github.com/HarbourMasters/2ship2harkinian/releases" }
 };

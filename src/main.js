@@ -152,6 +152,11 @@ async function install(id) {
 
 const norm = s => s.toLowerCase().replace(/[’'_.\-]/g, " ").replace(/\s+/g, " ");
 async function walk(dir, out, depth = 0) {
+  // Entpacktes Wii-U-Spiel (code, content, meta): nur die .rpx in "code" zählt, die tausenden Dateien in "content" nicht durchsuchen
+  if (depth > 0 && fs.existsSync(path.join(dir, "code")) && fs.existsSync(path.join(dir, "meta", "meta.xml"))) {
+    try { for (const n of await fsp.readdir(path.join(dir, "code"))) if (/\.rpx$/i.test(n)) out.push(path.join(dir, "code", n)); } catch (e) {}
+    return;
+  }
   let list; try { list = await fsp.readdir(dir, { withFileTypes: true }); } catch (e) { return; }
   for (const f of list) {
     const p = path.join(dir, f.name);
@@ -175,6 +180,8 @@ function addCand(key, c) {
 }
 async function scan() {
   const raw = []; for (const d of cfg.romDirs) await walk(d, raw);
+  // In Cemu installierte Wii-U-Spiele (mlc01\usr\title\00050000) werden mitgefunden, aber nie verschoben
+  if (cfg.emuPaths.cemu && cfg.emuPaths.cemu.exe) { try { const t = path.join(SAVES.cemuPaths(cfg.emuPaths.cemu.exe, padEnv()).mlc, "usr", "title", "00050000"); if (fs.existsSync(t)) await walk(t, raw, 0); } catch (e) {} }
   const seen = new Set(), all = raw.filter(p => { const k = realKey(p); if (seen.has(k)) return false; seen.add(k); return true; });
   cfg.cands = {};
   const games = ZELDA.flatMap(s => s.g), exts = new Set(games.flatMap(g => g.ext || []));
@@ -215,7 +222,7 @@ function padEnv() { const e = {}; try { e.documents = app.getPath("documents"); 
 function applyPads(id) { const e = cfg.emuPaths[id]; try { return e ? PADS.apply(id, e.exe, cfg, padEnv()) : false; } catch (x) { console.error(x); return false; } }
 ipcMain.handle("pads-save", async (_, pads, info) => {
   cfg.pads = pads && typeof pads === "object" ? pads : {}; if (info && typeof info === "object") cfg.padInfo = { kind: String(info.kind || ""), id: String(info.id || "").slice(0, 200) };
-  await save(); return ["dolphin", "mgba"].filter(applyPads).map(id => EMU[id].name);
+  await save(); return ["dolphin", "mgba", "cemu"].filter(applyPads).map(id => EMU[id].name);
 });
 ipcMain.handle("state", () => ({ version: VERSION, dirs: DIRS.info(), cats: PADS.CATS, cfg, emus: Object.fromEntries(Object.entries(EMU).map(([k, v]) => [k, { name: v.name, systems: v.systems, page: v.page, noRom: !!v.noRom }])) }));
 ipcMain.handle("install", (_, id) => install(id));
@@ -298,7 +305,7 @@ ipcMain.handle("covers", () => {
   }));
   return out;
 });
-ipcMain.handle("open-covers", (_, t) => shell.openPath(t ? path.join(coverDir(), folderName(t)) : coverDir()));
+ipcMain.handle("open-covers", (_, t) => { const d = t ? path.join(coverDir(), folderName(t)) : coverDir(); try { fs.mkdirSync(d, { recursive: true }); } catch (e) {} return shell.openPath(d); });
 // ----- Ordner-Einstellungen -----
 const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 const inside = (a, b) => { const r = path.relative(path.resolve(b), path.resolve(a)); return r && !r.startsWith("..") && !path.isAbsolute(r); };
@@ -551,7 +558,7 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   if (!e) throw new Error("Für dieses Spiel ist noch kein Programm installiert.");
   let rom = cfg.files[title + "#" + slot];
   let extra = [];
-  if (mode === "rando" || g.t === "A Link Between Worlds") { const rf = await RANDO.prepareLaunch(g, slot, mode); if (rf) rom = rf; }
+  if (mode === "rando" || RANDO.needsPrep(g)) { const rf = await RANDO.prepareLaunch(g, slot, mode, rom); if (rf) rom = rf; }
   const needsRom = !(EMU[g.emu] && EMU[g.emu].noRom) || cfg.custom[g.t];
   // Tri Force Heroes online: ganz normal mit Spieldatei und Spielständen starten, Azahar-Raumfelder sind vorausgefüllt
   const tfhNet = mode === "netplay" && g.emu === "azahar";
