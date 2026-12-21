@@ -120,30 +120,45 @@ const { ipcRenderer } = require("electron");
   const MEDIA_DROP = { frame: 1, audio: 1, "video-offer": 1, "video-ice": 1 };
   const HOSTCONNS = new Set();
   class Conn extends Em {
-    constructor(remote, pc, hostSide) { super(); this.peer = remote; this.pc = pc; this.open = false; this.dataChannel = null; this.reliable = true; this.label = "zl"; this.serialization = "binary"; this.hostSide = !!hostSide; this.rtt = null; }
+    constructor(remote, pc, hostSide) { super(); try { pc.addEventListener("connectionstatechange", () => { if (pc.connectionState === "failed" && this.open) { LOG("Verbindung abgebrochen (ICE gescheitert)"); this.close(); } }); } catch (e) {} this.peer = remote; this.pc = pc; this.open = false; this.dataChannel = null; this.reliable = true; this.label = "zl"; this.serialization = "binary"; this.hostSide = !!hostSide; this.rtt = null; }
     _bind(dc) {
       this.dataChannel = dc; dc.binaryType = "arraybuffer";
       dc.onopen = () => { if (this.open || this._closed) return; this.open = true; clearTimeout(this._to); this.emit("open"); route(this.pc).then(r => { this.route = r; say("p2p-ok", r); UI.update(); }); };
       dc.onmessage = ev => {
+        if (TEST.freeze) return; // nur Tests: tote Leitung nachstellen
+        this.lastRx = performance.now();
         let m; try { m = unpack(ev.data); } catch (e) { return; }
         if (m && typeof m.type === "string" && m.type.slice(0, 3) === "zl-") return ZLMSG(this, m);
-        if (this.hostSide && m && m.type === "hello") { QUIET_PC = true; try { this.emit("data", m); } finally { QUIET_PC = false; } HOSTMEDIA.attach(this); return; }
+        if (this.hostSide && m && m.type === "hello") { QUIET_PC = true; try { this.emit("data", m); } finally { QUIET_PC = false; } HOSTMEDIA.attach(this); REJOIN.issue(this); return; }
+        if (!this.hostSide && m && m.type === "welcome") GUEST.joined = true;
         this.emit("data", m);
       };
       dc.onclose = () => { LOG("Datenkanal geschlossen"); this.close(); };
       if (dc.readyState === "open") dc.onopen();
     }
+    // Zweiter Kanal nur für Tasten: unzuverlässig und ungeordnet (wie bei Spielen üblich). Ein verlorenes Paket hält
+    // nichts auf, das nächste (alle 8 ms bei Änderung, sonst alle 100 ms) bringt den aktuellen Stand.
+    _bindIn(dc) {
+      this.inDc = dc; dc.binaryType = "arraybuffer";
+      dc.onmessage = ev => { if (TEST.freeze || TEST.dropIn && Math.random() < TEST.dropIn) return; this.lastRx = performance.now(); try { const v = new DataView(ev.data); if (v.byteLength >= 6) remoteKeys(this, v.getUint32(0), v.getUint16(4)); } catch (e) {} };
+    }
+    sendIn(seq, k) {
+      const dc = this.inDc; if (!dc || dc.readyState !== "open" || TEST.freeze) return false;
+      if (dc.bufferedAmount > 2048) return false; // Leitung verstopft: lieber das nächste, aktuelle Paket schicken
+      const b = new ArrayBuffer(8), v = new DataView(b); v.setUint32(0, seq); v.setUint16(4, k & 0xFFFF); try { dc.send(b); return true; } catch (e) { return false; }
+    }
     send(m) {
-      if (!this.open || !this.dataChannel || this.dataChannel.readyState !== "open") return;
+      if (!this.open || !this.dataChannel || this.dataChannel.readyState !== "open" || TEST.freeze) return;
+      if (!this.hostSide && m && m.type === "hello") { const rj = GUEST.storedRejoin(this.peer); if (rj) { LOG("Dieses Fenster war schon einmal verbunden: melde mich als Spieler " + (rj.seat + 1) + " zurück"); this.rejoinHello = true; this._origHello = m; m = { type: "zl-rejoin", seat: rj.seat, key: rj.key }; } }
       if (this.__zlMedia && m && MEDIA_DROP[m.type]) return;
       try { this.dataChannel.send(pack(m)); } catch (e) { console.warn(e); }
     }
     _fail(why) { if (this._closed) return; LOG("FEHLER: " + why); say("p2p-fail", why); if (!this.hostSide) UI.problem(why); this.emit("error", new Error(why)); this.close(); }
-    close() { if (this._closed) return; this._closed = true; this.open = false; clearTimeout(this._to); clearInterval(this._re); try { this.dataChannel && this.dataChannel.close(); } catch (e) {} try { this.pc.close(); } catch (e) {} HOSTCONNS.delete(this); this.emit("close"); UI.update(); }
+    close() { if (this._closed) return; this._closed = true; this.open = false; clearTimeout(this._to); clearInterval(this._re); try { this.dataChannel && this.dataChannel.close(); } catch (e) {} try { this.inDc && this.inDc.close(); } catch (e) {} try { this.pc.close(); } catch (e) {} HOSTCONNS.delete(this); this.emit("close"); UI.update(); }
   }
   class ZLPeer extends Em {
     constructor() {
-      super(); this.id = rid(); this.open = false; this.destroyed = false; this.disconnected = false; this.connections = {}; this._ch = new Map(); this._in = new Map(); this._out = new Map();
+      super(); LASTPEER = this; this.id = rid(); this.open = false; this.destroyed = false; this.disconnected = false; this.connections = {}; this._ch = new Map(); this._in = new Map(); this._out = new Map();
       if (!RELAY) { setTimeout(() => this.emit("error", new Error("Verbindungsdienst nicht verfügbar")), 0); return; }
       this._chan(this.id);
     }
@@ -155,16 +170,19 @@ const { ipcRenderer } = require("electron");
     async _msg(m) {
       if (this.destroyed || !m || m.to !== this.id || typeof m.from !== "string") return;
       if (m.k === "offer" && typeof m.sdp === "string") { // Host-Seite
-        const old = this._in.get(m.from); if (!old) LOG("Anfrage von Mitspieler erhalten, Kandidaten des Gasts: " + JSON.stringify(Array.from(candTypes(m.sdp))));
+        let old = this._in.get(m.from);
+        if (old && old._offer !== m.sdp) { LOG("Neue Anfrage vom selben Mitspieler: alte Verbindung wird ersetzt"); old.close(); this._in.delete(m.from); old = null; }
+        if (!old) LOG("Anfrage von Mitspieler erhalten" + (m.rj ? " (Wiederbeitritt)" : "") + ", Kandidaten des Gasts: " + JSON.stringify(Array.from(candTypes(m.sdp))));
         if (old) { if (old._answer) this._send(this.id, { k: "answer", to: m.from, sdp: old._answer }); return; }
-        const pc = new RTCPeerConnection({ iceServers: ICE }), conn = new Conn(m.from, pc, true); this._in.set(m.from, conn); HOSTCONNS.add(conn);
+        const pc = new RTCPeerConnection({ iceServers: ICE }), conn = new Conn(m.from, pc, true); conn._offer = m.sdp; this._in.set(m.from, conn); HOSTCONNS.add(conn);
         conn.on("close", () => { if (this._in.get(m.from) === conn) this._in.delete(m.from); });
-        pc.ondatachannel = e => conn._bind(e.channel);
+        conn.rejoin = !!m.rj; // Wiederbeitritt: läuft nur über den Launcher, die Seite bekommt die Verbindung gar nicht zu sehen
+        pc.ondatachannel = e => { if (e.channel.label === "zl-in") conn._bindIn(e.channel); else conn._bind(e.channel); };
         try {
           await pc.setRemoteDescription({ type: "offer", sdp: m.sdp });
           pc.getTransceivers().forEach(t => { try { t.direction = "sendonly"; } catch (e) {} }); // Bild + Ton gehen nur vom Host zum Gast
           await pc.setLocalDescription(await pc.createAnswer()); await waitIce(pc, 7000);
-          conn._answer = munge(pc.localDescription.sdp); this.emit("connection", conn); this._send(this.id, { k: "answer", to: m.from, sdp: conn._answer });
+          conn._answer = munge(pc.localDescription.sdp); if (!conn.rejoin) this.emit("connection", conn); this._send(this.id, { k: "answer", to: m.from, sdp: conn._answer });
           conn._to = setTimeout(() => conn._fail("Keine Verbindung zum Mitspieler möglich (direkt und über Relais gescheitert)."), 45000);
         } catch (e) { conn._fail("Verbindungsaufbau fehlgeschlagen: " + (e && e.message || e)); }
       } else if (m.k === "answer" && typeof m.sdp === "string") { // Gast-Seite
@@ -173,20 +191,24 @@ const { ipcRenderer } = require("electron");
         try { await conn.pc.setRemoteDescription({ type: "answer", sdp: m.sdp }); say("p2p-wait", null); } catch (e) { conn._fail("Antwort vom Host ungültig: " + (e && e.message || e)); }
       }
     }
-    connect(hostId) {
-      const pc = new RTCPeerConnection({ iceServers: ICE }), conn = new Conn(hostId, pc, false); this._out.set(hostId, conn); GUEST.conn = conn;
+    connect(hostId, opt) {
+      const rj = !!(opt && opt.zlRejoin);
+      const old = this._out.get(hostId); if (old && rj) { old._replaced = true; old.close(); }
+      const pc = new RTCPeerConnection({ iceServers: ICE }), conn = new Conn(hostId, pc, false); this._out.set(hostId, conn); GUEST.conn = conn; GUEST.hostId = hostId; conn.rejoin = rj;
+      GUEST.bindConn(conn);
       try { pc.addTransceiver("video", { direction: "recvonly" }); pc.addTransceiver("audio", { direction: "recvonly" }); } catch (e) { LOG("Stream-Empfang nicht möglich: " + e.message); }
       pc.ontrack = e => GUEST.track(e);
       conn._bind(pc.createDataChannel("zl", { ordered: true }));
-      UI.stage("Suche den Host …");
+      conn._bindIn(pc.createDataChannel("zl-in", { ordered: false, maxRetransmits: 0 }));
+      if (!rj) UI.stage("Suche den Host …");
       (async () => {
         try {
           await pc.setLocalDescription(await pc.createOffer()); await waitIce(pc, 7000);
           const sdp = munge(pc.localDescription.sdp), types = candTypes(sdp);
           if (!types.has("relay")) say("p2p-norelay", null);
           LOG("Verbinde mit Host, eigene Kandidaten: " + JSON.stringify(Array.from(types))); let tries = 0;
-          const go = () => { tries++; if (tries === 1 || tries % 4 === 0) LOG("Anfrage an Host gesendet (Versuch " + tries + ")"); this._send(hostId, { k: "offer", to: hostId, sdp }); }; go(); conn._re = setInterval(go, 2500);
-          conn._to = setTimeout(() => conn._fail(conn._answered ? "Keine Verbindung zum Host möglich (direkt und über Relais gescheitert)." : "Der Host antwortet nicht. Ist sein Four-Swords-Fenster noch offen?"), 45000);
+          const go = () => { tries++; if (tries === 1 || tries % 4 === 0) LOG("Anfrage an Host gesendet (Versuch " + tries + ")"); this._send(hostId, { k: "offer", to: hostId, sdp, rj: rj ? 1 : 0 }); }; go(); conn._re = setInterval(go, 2500);
+          conn._to = setTimeout(() => conn._fail(conn._answered ? "Keine Verbindung zum Host möglich (direkt und über Relais gescheitert)." : "Der Host antwortet nicht. Ist sein Four-Swords-Fenster noch offen?"), rj ? 20000 : 45000);
         } catch (e) { conn._fail("Verbindungsaufbau fehlgeschlagen: " + (e && e.message || e)); }
       })();
       return conn;
@@ -195,14 +217,62 @@ const { ipcRenderer } = require("electron");
     reconnect() { this.disconnected = false; }
     destroy() { if (this.destroyed) return; this.destroyed = true; this._in.forEach(c => c.close()); this._out.forEach(c => c.close()); this._ch.forEach(p => p.then(ch => ch.close(), () => {})); this.emit("close"); }
   }
+  let LASTPEER = null;
   if (RELAY) { try { Object.defineProperty(window, "Peer", { configurable: false, get() { return ZLPeer; }, set() {} }); } catch (e) {} }
 
   // Eigene Nachrichten (zl-...) zwischen den Launchern, die Seite sieht sie nicht
   function ZLMSG(conn, m) {
     if (m.type === "zl-ping") conn.send({ type: "zl-pong", t: m.t });
     else if (m.type === "zl-pong" && typeof m.t === "number") { const r = performance.now() - m.t; if (r >= 0 && r < 10000) conn.rtt = conn.rtt == null ? r : conn.rtt * 0.7 + r * 0.3; }
+    else if (m.type === "zl-in" && isHost && typeof m.seq === "number") remoteKeys(conn, m.seq >>> 0, m.k >>> 0);
+    else if (m.type === "zl-seat" && !isHost && Number.isInteger(m.seat) && typeof m.key === "string") GUEST.setRejoin(m.seat, m.key);
+    else if (m.type === "zl-rejoin" && isHost) REJOIN.accept(conn, m);
+    else if (m.type === "zl-welcome" && !isHost) GUEST.rejoined(m);
+    else if (m.type === "zl-deny" && !isHost) GUEST.denied(String(m.why || ""));
+    else if (m.type === "zl-bye" && !isHost) { GUEST.ended = true; GUEST.reconnecting = false; clearTimeout(GUEST._rt); LOG("Der Host hat das Spiel beendet"); UI.stage("Der Host hat das Spiel beendet.", "Du kannst dieses Fenster schließen."); }
     else if (m.type === "zl-st" && !isHost && Array.isArray(m.seats)) { GUEST.roster = m.seats.slice(0, 4).map(x => ({ seat: Number(x.seat) | 0, name: String(x.name || "").slice(0, 24), on: !!x.on, ping: typeof x.ping === "number" ? x.ping : null })); UI.update(); }
   }
+
+  // Tasten der Mitspieler beim Host: nur das neueste Paket zählt (Nummer), egal über welchen Kanal es kam
+  const TEST = { freeze: false, dropIn: 0 }; // nur für eigene Tests
+  const SEATCONN = {}; let PAGE_INPUT = null;
+  function setRemote(s, k) {
+    k = (k >>> 0) & 0x3FF; if (REMOTE[s] === k) return; REMOTE[s] = k;
+    if (TLOG) TLOG.push(["in", performance.timeOrigin + performance.now(), s, k]);
+    try { if (MO) MO._mgs_set_keys(s, k); else if (PAGE_INPUT) PAGE_INPUT(s, k); } catch (e) {}
+
+  }
+  function remoteKeys(conn, seq, k) {
+    const s = conn.__player; if (!isHost || !Number.isInteger(s) || s < 1 || s >= PLAYERS) return;
+    conn._inLast = performance.now();
+    if (SEATCONN[s] && SEATCONN[s] !== conn) return; // alte Verbindung dieses Platzes
+    if (seq <= (conn._inSeq || 0)) return; conn._inSeq = seq;
+    setRemote(s, k);
+  }
+  function seatGone(conn) {
+    const s = conn.__player; if (!Number.isInteger(s) || SEATCONN[s] !== conn) return;
+    delete SEATCONN[s]; setRemote(s, 0); // gedrückte Tasten loslassen, sonst läuft Link z. B. einfach weiter
+    LOG("Spieler " + (s + 1) + " (" + NAMES[s] + ") ist weg. Der Platz bleibt frei, er kann jederzeit wieder beitreten."); say("seat-lost", NAMES[s]); UI.update();
+  }
+  const REJOIN = {
+    keys: {},
+    own(conn) { const s = conn.__player; SEATCONN[s] = conn; conn._inLast = performance.now(); conn.on("close", () => seatGone(conn)); },
+    issue(conn) { const s = conn.__player; if (!Number.isInteger(s) || s < 1) return; this.keys[s] = this.keys[s] || rid(); this.own(conn); conn.send({ type: "zl-seat", seat: s, key: this.keys[s] }); },
+    accept(conn, m) {
+      const s = Number(m.seat);
+      if (!Number.isInteger(s) || s < 1 || s >= PLAYERS || !this.keys[s] || m.key !== this.keys[s]) { LOG("Wiederbeitritt abgelehnt (unbekannter Schlüssel für Platz " + (s + 1) + ")"); conn.send({ type: "zl-deny", why: "unbekannter Platz" }); return; }
+      const old = SEATCONN[s]; if (old && old !== conn) { LOG("Spieler " + (s + 1) + ": alte Verbindung wird durch die neue ersetzt"); seatGone(old); old.close(); }
+      conn.__player = s; this.own(conn); HOSTMEDIA.attach(conn);
+      conn.send({ type: "zl-welcome", seat: s, players: PLAYERS }); conn.send({ type: "zl-seat", seat: s, key: this.keys[s] });
+      LOG("Spieler " + (s + 1) + " (" + NAMES[s] + ") ist wieder verbunden"); say("seat-back", NAMES[s]); UI.update();
+    }
+  };
+  if (isHost) setInterval(() => {
+    const now = performance.now();
+    for (const k in SEATCONN) { const c = SEATCONN[k], s = Number(k);
+      if (c.lastRx && now - c.lastRx > 8000) { LOG("Spieler " + (s + 1) + ": seit 8 s keine Daten mehr, Verbindung wird getrennt"); c.close(); continue; }
+      if (REMOTE[s] && now - (c._inLast || 0) > 1200) { LOG("Spieler " + (s + 1) + ": keine Tasten-Daten mehr, Tasten losgelassen"); setRemote(s, 0); } }
+  }, 100);
 
   // =====================================================================================================
   // 3. Ton: eigener Audio-Thread (AudioWorklet) mit Ring-Puffer und sauberer Umrechnung der Abtastrate
@@ -301,7 +371,7 @@ const { ipcRenderer } = require("electron");
   // 4. Emulator-Kern der Seite (nur Host): Ton pro Spieler, Tasten, Bilder, Spielstände
   // =====================================================================================================
   const TLOG = CONF.test ? [] : null; // Zeitmessung nur in eigenen Tests
-  let M = null, MO = null, FRAMES = 0, VID_DIRTY = false, ROM_OK = false;
+  let M = null, MO = null, FRAMES = 0, VID_DIRTY = false, VID_SCHED = false, ROM_OK = false;
   const DS = {}, RATES = {}, AIN = [0, 0, 0, 0], REMOTE = [0, 0, 0, 0], KEYS = { pad: 0, kb: 0, page: 0 };
   let wasmFactory;
   try {
@@ -320,7 +390,9 @@ const { ipcRenderer } = require("electron");
     mod._mgs_set_audio_source = function () {}; // jeder hört seinen eigenen Game Boy, die Seite darf das nicht umstellen
     mod._mgs_get_audio = function () { drainAudio(); return 0; };
     mod._mgs_audio_frames = function () { return 0; };
-    mod._mgs_run_frame = function () { const r = o._mgs_run_frame.apply(this, arguments); FRAMES++; VID_DIRTY = true; drainAudio(); return r; };
+    // Bild sofort nach dem Emulieren verschicken (Microtask = direkt nach dem Bild-Durchlauf der Seite), nicht erst beim
+    // nächsten Neuzeichnen des Fensters: spart bis zu ein ganzes Bild (16 ms) Verzögerung.
+    mod._mgs_run_frame = function () { const r = o._mgs_run_frame.apply(this, arguments); FRAMES++; VID_DIRTY = true; drainAudio(); if (!VID_SCHED) { VID_SCHED = true; queueMicrotask(() => { VID_SCHED = false; renderVideo(); }); } return r; };
     mod._mgs_set_keys = function (p, k) { if (p === 0) { KEYS.page = k >>> 0; hostKeys(); } }; // andere Plätze steuern nur die Mitspieler selbst
     mod._mgs_load_rom = function () { const rc = o._mgs_load_rom.apply(this, arguments); if (rc === 0) { ROM_OK = true; SAVE.load(); UI.update(); } return rc; };
     M = mod; MO = o;
@@ -444,7 +516,7 @@ const { ipcRenderer } = require("electron");
       L.forEach(x => { this.last[x.seat] = x.h; });
     }
   };
-  if (isHost) window.addEventListener("beforeunload", () => SAVE.flush(true));
+  if (isHost) window.addEventListener("beforeunload", () => { SAVE.flush(true); for (const c of HOSTCONNS) { try { c.send({ type: "zl-bye" }); } catch (e) {} } });
 
   // =====================================================================================================
   // 5. Steuerung: Controller + Tastatur liest nur noch der Launcher
@@ -492,14 +564,19 @@ const { ipcRenderer } = require("electron");
     const m = padMask();
     if (m !== KEYS.pad) { KEYS.pad = m; if (m && !padLogged) { padLogged = true; LOG("Controller erkannt (" + padName.slice(0, 60) + "), steuert Spieler " + (MY_SEAT + 1)); } inputChanged(); }
   }, 8);
-  // Gast: Tasten an den Host (bei Änderung + jede Sekunde zur Sicherheit)
-  let real = null, origSend = null, SENT = -1;
+  // Gast: Tasten an den Host. Bei jeder Änderung sofort über beide Kanäle (schnell + sicher), dann noch 3x im 8-ms-Takt
+  // über den schnellen Kanal (falls ein Paket verloren geht), danach alle 100 ms der aktuelle Stand als Lebenszeichen.
+  let real = null, origSend = null;
+  const INP = { seq: 0, k: -1, burst: 0, last: 0 };
   function guestKeys(force) {
-    if (isHost || !real || !origSend) return; const k = (KEYS.pad | KEYS.kb) >>> 0;
-    if (k === SENT && !force) return; SENT = k;
-    try { if (real.isGuest && real.isGuest()) origSend.call(real, 0, k); } catch (e) {}
+    if (isHost) return; const c = GUEST.conn; if (!c || !c.open) return;
+    const k = (KEYS.pad | KEYS.kb) & 0x3FF, now = performance.now();
+    if (k !== INP.k) { INP.k = k; INP.seq++; INP.burst = 3; c.sendIn(INP.seq, k); c.send({ type: "zl-in", seq: INP.seq, k }); INP.last = now; return; }
+    if (INP.burst > 0) { INP.burst--; c.sendIn(INP.seq, k); INP.last = now; return; }
+    if (force === "rel") { c.send({ type: "zl-in", seq: INP.seq, k }); return; }
+    if (force || now - INP.last >= 100) { c.sendIn(INP.seq, k); INP.last = now; }
   }
-  if (!isHost) setInterval(() => guestKeys(true), 1000);
+  if (!isHost) { setInterval(() => guestKeys(false), 8); setInterval(() => guestKeys("rel"), 1000); }
 
   // =====================================================================================================
   // 6. Host: Bild + Ton pro Mitspieler als Stream
@@ -521,8 +598,8 @@ const { ipcRenderer } = require("electron");
     audioReady(); if (AUD.ctx) { o.dest = AUD.ctx.createMediaStreamDestination(); o.atrack = o.dest.stream.getAudioTracks()[0]; audioNode(s, 40, n => n.connect(o.dest)); }
     return o;
   }
-  function frameLoop() {
-    requestAnimationFrame(frameLoop);
+  function frameLoop() { requestAnimationFrame(frameLoop); renderVideo(); }
+  function renderVideo() {
     if (!M || !VID_DIRTY) return; VID_DIRTY = false;
     for (let s = 0; s < PLAYERS; s++) {
       const out = SEND[s] && SEND[s].active, show = s === 0 || UI.thumbs;
@@ -555,7 +632,8 @@ const { ipcRenderer } = require("electron");
       const o = seatOut(s);
       conn.__zlMedia = true; o.conn = conn; o.active = true; o.frames = 0;
       Promise.all([vt.sender.replaceTrack(o.vtrack), o.atrack ? at.sender.replaceTrack(o.atrack) : null]).then(() => {
-        tune(vt.sender, { maxBitrate: 3000000, maxFramerate: 60, scaleResolutionDownBy: 1 }, "maintain-resolution"); tune(at.sender, { maxBitrate: 128000 });
+        try { o.vtrack.contentHint = "motion"; } catch (e) {}
+        tune(vt.sender, { maxBitrate: 3000000, maxFramerate: 60, scaleResolutionDownBy: 1 }, "maintain-framerate"); // flüssig vor scharf, wenn die Leitung eng wird tune(at.sender, { maxBitrate: 128000 });
         LOG("Spieler " + (s + 1) + " (" + NAMES[s] + "): Bild und Ton laufen als Stream");
       }).catch(e => LOG("Stream für Spieler " + (s + 1) + " fehlgeschlagen: " + e.message));
       conn.on("close", () => { if (o.conn === conn) { o.active = false; o.conn = null; LOG("Spieler " + (s + 1) + " getrennt"); } });
@@ -568,6 +646,43 @@ const { ipcRenderer } = require("electron");
   // =====================================================================================================
   const GUEST = {
     conn: null, video: null, audio: null, frames: 0, lastFrame: 0, roster: null, fps: 0,
+    hostId: null, rj: null, joined: false, reconnecting: false, retry: 0, lostAt: 0, _rt: null,
+    rjKey(h) { return "zl-rj:" + h + ":" + MY_SEAT; }, // pro Host-Sitzung und Platz (mehrere Gast-Fenster auf einem PC stören sich nicht)
+    setRejoin(seat, key) { const first = !this.rj; this.rj = { seat, key }; try { localStorage.setItem(this.rjKey(this.hostId), JSON.stringify({ seat, key, t: Date.now() })); } catch (e) {} if (first) LOG("Platz " + (seat + 1) + " gesichert: bei einem Abbruch verbinde ich automatisch neu"); },
+    storedRejoin(h) { try { const o = JSON.parse(localStorage.getItem(this.rjKey(h)) || "null"); if (o && o.seat === MY_SEAT && typeof o.key === "string" && Date.now() - o.t < 12 * 3600e3) return o; } catch (e) {} return null; },
+    bindConn(conn) {
+      conn.on("open", () => { if (conn.rejoin && this.rj) conn.send({ type: "zl-rejoin", seat: this.rj.seat, key: this.rj.key }); });
+      conn.on("close", () => { if (conn._replaced || this.conn !== conn) return; this.lost("Verbindung getrennt"); });
+    },
+    lost(why) {
+      if (this.reconnecting || this.ended || !this.rj || !this.hostId) return; // vor dem ersten Beitritt gilt die normale Fehlermeldung
+      this.reconnecting = true; this.retry = 0; this.lostAt = Date.now(); INP.k = -1;
+      LOG("Verbindung zum Host verloren (" + why + "), verbinde automatisch neu …"); say("guest-lost", why);
+      this.again();
+    },
+    again() {
+      if (!this.reconnecting) return;
+      if (Date.now() - this.lostAt > 180000) { this.reconnecting = false; LOG("Wiederverbinden nach 3 Minuten aufgegeben"); UI.problem("Die Verbindung zum Host ist weg und kam nicht wieder. Ist das Four-Swords-Fenster beim Host noch offen? Du kannst das Spiel im Launcher-Raum mit „Fenster wieder öffnen“ neu betreten."); return; }
+      this.retry++; if (this.retry === 1 || this.retry % 5 === 0) LOG("Wiederverbinden, Versuch " + this.retry);
+      UI.stage("Verbindung verloren. Verbinde neu … (Versuch " + this.retry + ")", "Dein Platz als Spieler " + (MY_SEAT + 1) + " bleibt frei. Sobald die Leitung wieder steht, bist du automatisch zurück im Spiel."); UI.update();
+      if (!LASTPEER) return;
+      const c = LASTPEER.connect(this.hostId, { zlRejoin: true });
+      clearTimeout(this._rt); this._rt = setTimeout(() => { if (this.reconnecting && this.conn === c && !c._welcomed) { c._replaced = true; c.close(); this.again(); } }, Math.min(15000, 5000 + this.retry * 1500));
+    },
+    rejoined(m) {
+      const c = this.conn; if (c) c._welcomed = true; clearTimeout(this._rt);
+      const was = this.reconnecting; this.reconnecting = false; this.retry = 0; UI.prob = null; this.joined = true;
+      LOG(was ? "Wieder mit dem Host verbunden, nach " + Math.round((Date.now() - this.lostAt) / 100) / 10 + " s" : "Beim Host als Spieler " + (Number(m.seat) + 1) + " zurückgemeldet");
+      say("guest-back", null); UI.stage(this.frames ? null : "Verbunden. Warte auf das Bild vom Host …");
+      if (c && c.rejoinHello) c.emit("data", { type: "welcome", player: Number(m.seat), players: Number(m.players) || PLAYERS, session: "" });
+      INP.k = -1; guestKeys(true); UI.update();
+    },
+    denied(why) {
+      const c = this.conn; LOG("Wiederbeitritt abgelehnt: " + why);
+      try { localStorage.removeItem(this.rjKey(this.hostId)); } catch (e) {} this.rj = null;
+      if (c && c.rejoinHello && c._origHello) { c.rejoinHello = false; c.send(c._origHello); return; }
+      this.reconnecting = false; UI.problem("Der Host kennt diesen Platz nicht mehr (" + why + "). Er hat das Spiel vermutlich neu gestartet. Tritt im Launcher-Raum neu bei.");
+    },
     track(e) {
       const t = e.track;
       try { e.receiver.jitterBufferTarget = t.kind === "video" ? 0 : null; } catch (x) {}
@@ -708,6 +823,10 @@ const { ipcRenderer } = require("electron");
       if (isHost && ROM_OK && live.length < PLAYERS - 1) { b.hidden = false; b.textContent = "Die Einladungen gehen automatisch über den Raum an deine Mitspieler (" + live.length + " / " + (PLAYERS - 1) + " da)."; } else b.hidden = true;
     }
   };
+  if (!isHost) setInterval(() => { // tote Leitung erkennen: vom Host kommt sonst alle 2 s etwas
+    const c = GUEST.conn; if (!c || !c.open || GUEST.reconnecting || !c.lastRx) return;
+    if (performance.now() - c.lastRx > 6000) { LOG("Seit 6 s nichts mehr vom Host angekommen"); c.close(); }
+  }, 1000);
   const domReady = () => UI.build();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", domReady); else domReady();
   setInterval(() => UI.update(), 1000);
@@ -758,7 +877,7 @@ const { ipcRenderer } = require("electron");
     if (parts.length) LOG(parts.join("\n"));
   }, 2000);
   window.__zlStats = () => STATS.last;
-  if (CONF.test) window.__zlTest = { GUEST, AUD, KEYS, DISP, SEND, HOSTCONNS, REMOTE, UI, M: () => M, MO: () => MO, setPads: p => { TESTPADS = p; }, frames: () => FRAMES, ain: () => AIN.slice(), tlog: () => TLOG.splice(0) };
+  if (CONF.test) window.__zlTest = { TEST, SEATCONN, INP, GUEST, AUD, KEYS, DISP, SEND, HOSTCONNS, REMOTE, UI, M: () => M, MO: () => MO, setPads: p => { TESTPADS = p; }, frames: () => FRAMES, ain: () => AIN.slice(), tlog: () => TLOG.splice(0) };
 
   // =====================================================================================================
   // 10. Spieldatei aus dem Launcher liefern, Einladungen abfangen, Online-Sitzung automatisch starten
@@ -790,7 +909,7 @@ const { ipcRenderer } = require("electron");
       v.init = function (cb) {
         cb = cb || {};
         cb.audio = function (d) { if (!GUEST.audio) audioFeedTagged(d, 120); }; // Reserve, falls der Host keinen Stream schickt
-        const oInput = cb.input; cb.input = function (player, keys) { if (MO && player >= 1 && player < PLAYERS) { REMOTE[player] = keys >>> 0; if (TLOG) TLOG.push(["in", performance.timeOrigin + performance.now(), player, keys >>> 0]); try { MO._mgs_set_keys(player, keys >>> 0); } catch (e) {} return; } return oInput ? oInput.apply(this, arguments) : undefined; };
+        const oInput = cb.input; PAGE_INPUT = oInput ? (p, k) => oInput(p, k) : null; cb.input = function (player, keys) { if (MO && player >= 1 && player < PLAYERS) { setRemote(player, keys); return; } return oInput ? oInput.apply(this, arguments) : undefined; };
         const orig = cb.invites, st = cb.status;
         cb.invites = function (d) {
           LOG("Seite hat " + (d || []).filter(x => x && x.url).length + " Einladung(en) erzeugt"); try { ipcRenderer.send("gba-invites", (d || []).map(x => ({ player: Number(x.player), url: typeof x.url === "string" ? x.url : null }))); } catch (e) {}
@@ -798,7 +917,7 @@ const { ipcRenderer } = require("electron");
         };
         cb.status = function (t) {
           LOG("Seite meldet: " + t); try { ipcRenderer.send("gba-status", { text: String(t || "").slice(0, 200) }); } catch (e) {}
-          if (!isHost) { if (/connected as Player/i.test(t)) UI.stage("Verbunden. Warte auf das Bild vom Host …"); else if (/host disconnected/i.test(t)) UI.stage("Die Verbindung zum Host ist weg.", "Der Host hat das Fenster geschlossen oder die Verbindung ist abgebrochen."); else if (/expired|invalid|rejected|already connected/i.test(t)) UI.problem("Der Host hat die Einladung abgelehnt: " + t); }
+          if (!isHost) { if (/connected as Player/i.test(t)) UI.stage("Verbunden. Warte auf das Bild vom Host …"); else if (/host disconnected/i.test(t)) { if (!GUEST.rj && !GUEST.reconnecting) UI.stage("Die Verbindung zum Host ist weg.", "Der Host hat das Fenster geschlossen oder die Verbindung ist abgebrochen."); } else if (/expired|invalid|rejected|already connected/i.test(t)) UI.problem("Der Host hat die Einladung abgelehnt: " + t); }
           UI.update(); return st ? st.apply(this, arguments) : undefined;
         };
         inited = true;

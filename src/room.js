@@ -212,7 +212,11 @@
     T["p2p-fail"] = d.text || "Verbindung gescheitert.";
     T["p2p-norelay"] = "Hinweis: Kein Relais-Server erreichbar. Es wird nur eine direkte Verbindung versucht. Klappt die nicht, muss der Host unter „Relais-Server“ einen eintragen.";
     T["p2p-wait"] = "Der Host hat geantwortet, Verbindung wird aufgebaut …";
-    if (R.role === "guest" && d.step && /^p2p-/.test(d.step)) send({ t: "gst", step: d.step, text: T[d.step] });
+    T["seat-lost"] = (d.text || "Ein Mitspieler") + " hat die Verbindung verloren. Sein Platz bleibt frei, er kommt automatisch zurück ins Spiel.";
+    T["seat-back"] = (d.text || "Ein Mitspieler") + " ist wieder im Spiel.";
+    T["guest-lost"] = "Verbindung zum Host verloren. Ich verbinde automatisch neu, dein Platz bleibt frei.";
+    T["guest-back"] = "Wieder verbunden, du bist zurück im Spiel.";
+    if (R.role === "guest" && d.step && /^(p2p-|guest-)/.test(d.step)) send({ t: "gst", step: d.step, text: T[d.step] });
     if (d.step && T[d.step]) addChat("", T[d.step], true);
     else if (d.text && /unavailable|failed|expired|invalid|closed|disconnect/i.test(d.text)) addChat("", "Four Swords: " + d.text, true);
   });
