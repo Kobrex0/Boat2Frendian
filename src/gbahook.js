@@ -21,6 +21,112 @@ const { ipcRenderer } = require("electron");
     try { window.RTCPeerConnection = P; window.webkitRTCPeerConnection = P; } catch (e) {}
   }
 
+  // ---- 4. Verbindungsaufbau ohne den öffentlichen PeerJS-Server ----
+  // Die Seite nutzt PeerJS (Server 0.peerjs.com) nur, um zwei PCs einander vorzustellen. Dieser Server war bei Kai
+  // nicht zuverlässig. Wir ersetzen "Peer" durch eine kleine Nachbildung: Vorstellung über dieselben verschlüsselten
+  // Raum-Server wie die Online-Räume, danach eine normale WebRTC-Verbindung (direkt oder über TURN-Relais).
+  let RELAY = null;
+  try { const r = ipcRenderer.sendSync("gba-relay"); if (r && r.src) { window.__zlRelays = r.relays; (0, eval)(r.src); RELAY = window.ZLRelay || null; } } catch (e) { RELAY = null; }
+  const say = (step, text) => { try { ipcRenderer.send("gba-status", { step, text: text ? String(text).slice(0, 200) : null }); } catch (e) {} };
+  const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => ("0" + b.toString(16)).slice(-2)).join("");
+  const isBin = v => v instanceof ArrayBuffer || ArrayBuffer.isView(v);
+  const TE = new TextEncoder(), TD = new TextDecoder();
+  function pack(m) {
+    if (!m || typeof m !== "object") return JSON.stringify({ $v: m });
+    const keys = Object.keys(m).filter(k => isBin(m[k]));
+    if (!keys.length) return JSON.stringify(m);
+    const o = {}; Object.keys(m).forEach(k => { if (keys.indexOf(k) < 0) o[k] = m[k]; }); o.$b = keys;
+    const j = TE.encode(JSON.stringify(o)), bufs = keys.map(k => { const v = m[k]; return v instanceof ArrayBuffer ? new Uint8Array(v) : new Uint8Array(v.buffer, v.byteOffset, v.byteLength); });
+    let n = 4 + j.length; bufs.forEach(b => { n += 4 + b.length; });
+    const out = new Uint8Array(n), dv = new DataView(out.buffer); dv.setUint32(0, j.length); out.set(j, 4);
+    let i = 4 + j.length; bufs.forEach(b => { dv.setUint32(i, b.length); out.set(b, i + 4); i += 4 + b.length; });
+    return out.buffer;
+  }
+  function unpack(d) {
+    if (typeof d === "string") { const o = JSON.parse(d); return o && typeof o === "object" && "$v" in o ? o.$v : o; }
+    const u = new Uint8Array(d), dv = new DataView(d), jl = dv.getUint32(0), o = JSON.parse(TD.decode(u.subarray(4, 4 + jl)));
+    let i = 4 + jl; (o.$b || []).forEach(k => { const l = dv.getUint32(i); o[k] = d.slice(i + 4, i + 4 + l); i += 4 + l; }); delete o.$b; return o;
+  }
+  class Em {
+    constructor() { this._h = {}; }
+    on(e, f) { (this._h[e] = this._h[e] || []).push(f); return this; }
+    once(e, f) { const g = (...a) => { this.off(e, g); f(...a); }; return this.on(e, g); }
+    off(e, f) { if (this._h[e]) this._h[e] = f ? this._h[e].filter(x => x !== f) : []; return this; }
+    removeAllListeners(e) { if (e) delete this._h[e]; else this._h = {}; return this; }
+    emit(e, ...a) { (this._h[e] || []).slice().forEach(f => { try { f(...a); } catch (x) { console.error(x); } }); }
+  }
+  function waitIce(pc, ms) {
+    return new Promise(res => { if (pc.iceGatheringState === "complete") return res(); const t = setTimeout(res, ms);
+      pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); res(); } }); });
+  }
+  async function route(pc) { // "direkt" oder "über Relais"
+    try { const st = await pc.getStats(); let pair = null, loc = {};
+      st.forEach(r => { if (r.type === "candidate-pair" && r.state === "succeeded" && (r.nominated || r.selected)) pair = pair || r; if (r.type === "local-candidate") loc[r.id] = r; });
+      const c = pair && loc[pair.localCandidateId]; return c && c.candidateType === "relay" ? "über Relais-Server" : "direkt"; } catch (e) { return "direkt"; }
+  }
+  const candTypes = sdp => { const t = new Set(); String(sdp || "").split(/\r?\n/).forEach(l => { const m = /^a=candidate:.* typ (\w+)/.exec(l); if (m) t.add(m[1]); }); return t; };
+  class Conn extends Em {
+    constructor(remote, pc) { super(); this.peer = remote; this.pc = pc; this.open = false; this.dataChannel = null; this.reliable = true; this.label = "zl"; this.serialization = "binary"; }
+    _bind(dc) {
+      this.dataChannel = dc; dc.binaryType = "arraybuffer";
+      dc.onopen = () => { if (this.open || this._closed) return; this.open = true; clearTimeout(this._to); this.emit("open"); route(this.pc).then(r => say("p2p-ok", r)); };
+      dc.onmessage = ev => { let m; try { m = unpack(ev.data); } catch (e) { return; } this.emit("data", m); };
+      dc.onclose = () => this.close();
+      if (dc.readyState === "open") dc.onopen();
+    }
+    send(m) { if (!this.open || !this.dataChannel || this.dataChannel.readyState !== "open") return; try { this.dataChannel.send(pack(m)); } catch (e) { console.warn(e); } }
+    _fail(why) { if (this._closed) return; say("p2p-fail", why); this.emit("error", new Error(why)); this.close(); }
+    close() { if (this._closed) return; this._closed = true; this.open = false; clearTimeout(this._to); clearInterval(this._re); try { this.dataChannel && this.dataChannel.close(); } catch (e) {} try { this.pc.close(); } catch (e) {} this.emit("close"); }
+  }
+  class ZLPeer extends Em {
+    constructor() {
+      super(); this.id = rid(); this.open = false; this.destroyed = false; this.disconnected = false; this.connections = {}; this._ch = new Map(); this._in = new Map(); this._out = new Map();
+      if (!RELAY) { setTimeout(() => this.emit("error", new Error("Verbindungsdienst nicht verfügbar")), 0); return; }
+      this._chan(this.id);
+    }
+    _chan(code) {
+      if (!this._ch.has(code)) this._ch.set(code, RELAY.open("zl-fs-" + code, m => this._msg(m), n => { if (code === this.id && n && !this.open && !this.destroyed) { this.open = true; this.emit("open", this.id); } }));
+      return this._ch.get(code);
+    }
+    async _send(code, m) { try { const ch = await this._chan(code); await ch.send(Object.assign({ from: this.id }, m)); } catch (e) {} }
+    async _msg(m) {
+      if (this.destroyed || !m || m.to !== this.id || typeof m.from !== "string") return;
+      if (m.k === "offer" && typeof m.sdp === "string") { // Host-Seite
+        const old = this._in.get(m.from);
+        if (old) { if (old._answer) this._send(this.id, { k: "answer", to: m.from, sdp: old._answer }); return; }
+        const pc = new RTCPeerConnection({ iceServers: ICE }), conn = new Conn(m.from, pc); this._in.set(m.from, conn);
+        conn.on("close", () => { if (this._in.get(m.from) === conn) this._in.delete(m.from); });
+        pc.ondatachannel = e => conn._bind(e.channel);
+        try {
+          await pc.setRemoteDescription({ type: "offer", sdp: m.sdp }); await pc.setLocalDescription(await pc.createAnswer()); await waitIce(pc, 5000);
+          conn._answer = pc.localDescription.sdp; this.emit("connection", conn); this._send(this.id, { k: "answer", to: m.from, sdp: conn._answer });
+          conn._to = setTimeout(() => conn._fail("Keine Verbindung zum Mitspieler möglich (direkt und über Relais gescheitert)."), 45000);
+        } catch (e) { conn._fail("Verbindungsaufbau fehlgeschlagen: " + (e && e.message || e)); }
+      } else if (m.k === "answer" && typeof m.sdp === "string") { // Gast-Seite
+        const conn = this._out.get(m.from); if (!conn || conn._answered) return; conn._answered = true; clearInterval(conn._re);
+        try { await conn.pc.setRemoteDescription({ type: "answer", sdp: m.sdp }); say("p2p-wait", null); } catch (e) { conn._fail("Antwort vom Host ungültig: " + (e && e.message || e)); }
+      }
+    }
+    connect(hostId) {
+      const pc = new RTCPeerConnection({ iceServers: ICE }), conn = new Conn(hostId, pc); this._out.set(hostId, conn);
+      conn._bind(pc.createDataChannel("zl", { ordered: true }));
+      (async () => {
+        try {
+          await pc.setLocalDescription(await pc.createOffer()); await waitIce(pc, 5000);
+          const sdp = pc.localDescription.sdp, types = candTypes(sdp);
+          if (!types.has("relay")) say("p2p-norelay", null);
+          const go = () => this._send(hostId, { k: "offer", to: hostId, sdp }); go(); conn._re = setInterval(go, 2500);
+          conn._to = setTimeout(() => conn._fail(conn._answered ? "Keine Verbindung zum Host möglich (direkt und über Relais gescheitert)." : "Der Host antwortet nicht. Ist sein Four-Swords-Fenster noch offen?"), 45000);
+        } catch (e) { conn._fail("Verbindungsaufbau fehlgeschlagen: " + (e && e.message || e)); }
+      })();
+      return conn;
+    }
+    disconnect() { this.disconnected = true; }
+    reconnect() { this.disconnected = false; }
+    destroy() { if (this.destroyed) return; this.destroyed = true; this._in.forEach(c => c.close()); this._out.forEach(c => c.close()); this._ch.forEach(p => p.then(ch => ch.close(), () => {})); this.emit("close"); }
+  }
+  if (RELAY) { try { Object.defineProperty(window, "Peer", { configurable: false, get() { return ZLPeer; }, set() {} }); } catch (e) {} }
+
   // ---- 2a. Spieldatei aus dem Launcher liefern ----
   let romLoadedAt = 0;
   const origFetch = window.fetch;

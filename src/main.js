@@ -240,7 +240,22 @@ ipcMain.handle("clear-custom", async (_, title) => { delete cfg.custom[title]; a
 const COVER_IMG = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".avif"]);
 function folderName(title) { return String(title).replace(/[<>:"/\\|?*\u0000-\u001F]/g, " -").replace(/\s+/g, " ").replace(/[ .]+$/, "").trim().slice(0, 80) || "Spiel"; }
 function coverDir() { return DIRS.get("covers"); }
+// Spiel-Ordner, die von Hand ohne Sonderzeichen umbenannt wurden (z. B. "Links Awakening"), bekommen wieder ihren richtigen Namen
+// ("Link’s Awakening"). Die Dateien darin bleiben unverändert.
+const normName = n => String(n).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
+function fixGameFolders() {
+  for (const k of (typeof running === "number" && running > 0) ? ["covers"] : ["covers", "saves", "roms"]) {
+    let base; try { base = DIRS.get(k); } catch (e) { continue; }
+    let ents; try { ents = fs.readdirSync(base, { withFileTypes: true }).filter(x => x.isDirectory()).map(x => x.name); } catch (e) { continue; }
+    ZELDA.forEach(sec => sec.g.forEach(g => {
+      const want = folderName(g.t); if (ents.includes(want)) return;
+      const hit = ents.find(n => n !== want && normName(n) === normName(want)); if (!hit) return;
+      try { fs.renameSync(path.join(base, hit), path.join(base, want)); ents[ents.indexOf(hit)] = want; console.log("Ordner umbenannt:", hit, "->", want); } catch (e) { console.warn("Umbenennen fehlgeschlagen:", hit, e.message); }
+    }));
+  }
+}
 ipcMain.handle("covers", () => {
+  try { fixGameFolders(); } catch (e) {}
   const { pathToFileURL } = require("url"), base = coverDir(), out = { dir: base, games: {} };
   ZELDA.forEach(s => s.g.forEach(g => {
     let files = []; try { files = fs.readdirSync(path.join(base, folderName(g.t)), { withFileTypes: true }).filter(x => x.isFile() && COVER_IMG.has(path.extname(x.name).toLowerCase())).map(x => x.name).sort((a, b) => a.localeCompare(b, "de", { numeric: true, sensitivity: "base" })); } catch (e) {}
@@ -322,6 +337,8 @@ ipcMain.handle("gba-open", (_, o) => {
   gbaWin.loadURL(url);
   return true;
 });
+// Für das Four-Swords-Fenster: eigener Verbindungsaufbau über unsere Raum-Server statt über den PeerJS-Server
+ipcMain.on("gba-relay", e => { if (!gbaWin || e.sender !== gbaWin.webContents) { e.returnValue = null; return; } let src = ""; try { src = fs.readFileSync(path.join(__dirname, "relay.js"), "utf8"); } catch (x) {} e.returnValue = { src, relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null }; });
 ipcMain.handle("gba-rom", async e => {
   if (!gbaWin || e.sender !== gbaWin.webContents || !gbaRomFile) return null;
   const st = await fsp.stat(gbaRomFile); if (st.size > 64 * 1024 * 1024) return null;

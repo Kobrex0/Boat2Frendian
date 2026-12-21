@@ -75,7 +75,7 @@
   window.ZLRelay = {
     open: async function (code, onMsg, onStatus) {
       var k = await keys(code), me = rnd(8), seen = new Map(), conns = [], closed = false;
-      var urls = (window.api && api.relays && api.relays.length) ? api.relays : DEFAULT;
+      var urls = (window.__zlRelays && window.__zlRelays.length) ? window.__zlRelays : (window.api && api.relays && api.relays.length) ? api.relays : DEFAULT;
       function count() { return conns.filter(function (c) { return c.up; }).length; }
       async function onData(bytes) {
         if (closed || bytes.length < 13) return;

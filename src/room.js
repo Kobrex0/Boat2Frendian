@@ -19,15 +19,20 @@
     members: R.members.map(function (m) { return { name: m.name, seat: m.seat, ready: !!m.ready, host: !!m.host, info: m.info || {} }; }) }; }
   // Was hat dieser Launcher für das Online-Spiel? (Spieldatei, Region, Dolphin)
   function myInfo() {
-    var o = { dol: !!(D && D.cfg.emuPaths && D.cfg.emuPaths.dolphin) }, g = fsa(), k = g && g.t + "#0", f = k && D.cfg.files[k];
+    var o = { dol: !!(D && D.cfg.emuPaths && D.cfg.emuPaths.dolphin), lv: String(api.version || "") }, g = fsa(), k = g && g.t + "#0", f = k && D.cfg.files[k];
     if (f) { var c = ((D.cfg.cands || {})[k] || []).find(function (x) { return x.p === f; }); o.fsa = (c && c.reg) || "?"; }
     var gk = fsg() && fsg().t + "#0", gl = gk ? [D.cfg.files[gk]].concat(((D.cfg.cands || {})[gk] || []).map(function (x) { return x.p; })) : [];
     o.gba = gl.some(function (p) { return p && /\.gba$/i.test(p); });
     return o;
   }
-  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null }; }
-  function infoText(m) {
-    if (!R || !m.info) return "";
+  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "" }; }
+  // Launcher-Versionen vergleichen: Im Online-Raum sollen alle die neueste haben
+  function vcmp(a, b) { a = String(a || "0").split(".").map(Number); b = String(b || "0").split(".").map(Number); for (var i = 0; i < Math.max(a.length, b.length); i++) { var d = (a[i] || 0) - (b[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; }
+  function newestLv() { var n = ""; (R ? R.members : []).forEach(function (m) { var v = m.info && m.info.lv; if (v && (!n || vcmp(v, n) > 0)) n = v; }); return n; }
+  function lvText(m) { var n = newestLv(), v = m.info && m.info.lv; if (!n) return ""; if (!v) return "alte Launcher-Version (vor 0.9.6), bitte auf " + n + " updaten"; return vcmp(v, n) < 0 ? "Launcher " + v + ", bitte auf " + n + " updaten" : ""; }
+  function lvMismatch() { var n = newestLv(); return !!n && R.members.some(function (m) { return lvText(m); }); }
+  function infoText(m) { if (!R || !m.info) return ""; var a = lvText(m), b = infoText0(m); return a && b ? a + " · " + b : a || b; }
+  function infoText0(m) {
     if (R.game === "dolphin") { var x = []; if (!m.info.fsa) x.push("keine Spieldatei"); if (!m.info.dol && !m.host) x.push("Dolphin wird beim Start installiert");
       var h = R.members.find(function (y) { return y.host; }); if (m.info.fsa && h && h.info && h.info.fsa && m.info.fsa !== "?" && h.info.fsa !== "?" && m.info.fsa !== h.info.fsa) x.push("andere Version als der Host (" + regName(m.info.fsa) + ")");
       return x.join(" · "); }
@@ -94,6 +99,7 @@
     if (m.t === "ready") { mem.ready = !!m.on; if (m.info) mem.info = cleanInfo(m.info); sync(); }
     else if (m.t === "chat") { var tx = clean(m.text, 300); if (tx) { send({ t: "chat", from: mem.name, text: tx }); addChat(mem.name, tx); } }
     else if (m.t === "bye") { R.members.splice(R.members.indexOf(mem), 1); addChat("", mem.name + " hat den Raum verlassen.", true); sync(); }
+    else if (m.t === "gst" && typeof m.text === "string") { var gt = clean(m.text, 200); if (gt) addChat("", mem.name + ": " + gt, true); }
     else if (m.t === "need-invite" && mem.url) send({ t: "invite", to: mem.id, url: mem.url });
   }
 
@@ -169,6 +175,8 @@
     var mi = myInfo(); R.members[0].info = mi;
     if (R.game === "gba" && !mi.gba) return toast("Du brauchst als Host die Four-Swords-Datei (.gba). Leg sie in den Einsortier-Ordner.");
     if (R.game === "dolphin" && !mi.fsa) return toast("Du brauchst die Spieldatei von Four Swords Adventures. Leg sie in den Einsortier-Ordner.");
+    if (R.game === "gba") { var mx = 1; R.members.forEach(function (m) { mx = Math.max(mx, m.seat + 1); }); R.players = Math.max(2, Math.min(4, mx)); } // nur so viele Spieler wie wirklich da sind (sonst laufen leere Game Boys mit und alles ruckelt)
+    if (lvMismatch()) addChat("", "Achtung: Nicht alle haben dieselbe Launcher-Version (neueste: " + newestLv() + "). Wenn etwas nicht klappt, bitte zuerst alle updaten.", true);
     R.started = true; sync();
     if (R.game === "dolphin") { openDolphin(""); watchClip(); addChat("", "Dolphin öffnet sich. Dort: Werkzeuge → NetPlay starten → Hosten → Four Swords Adventures → Hosten. Dann beim Host-Code auf „Kopieren“ klicken, der Launcher schickt ihn automatisch an alle.", true); }
     else { api.gbaOpen({ players: R.players, assist: R.assist, host: true }).then(function () { addChat("", "Four Swords wird geladen. Die Online-Sitzung startet automatisch, die Einladungen gehen von selbst an deine Mitspieler.", true); }, function (e) { R.started = false; sync(); toast(errText(e)); }); }
@@ -176,6 +184,11 @@
   api.onGbaStatus(function (d) {
     if (!R || !d) return;
     var T = { rom: "Spieldatei geladen.", hosting: "Online-Sitzung läuft. Einladungen gehen raus …", "host-failed": "Die Online-Sitzung im Four-Swords-Fenster konnte nicht starten" + (d.text ? ": " + d.text : ".") + " Klick „Fenster wieder öffnen“.", timeout: "Das Four-Swords-Fenster hat zu lange gebraucht. Klick „Fenster wieder öffnen“." };
+    T["p2p-ok"] = R.role === "host" ? "Ein Mitspieler ist verbunden (" + (d.text || "direkt") + ")." : "Mit dem Host verbunden (" + (d.text || "direkt") + "). Bild und Ton kommen gleich.";
+    T["p2p-fail"] = d.text || "Verbindung gescheitert.";
+    T["p2p-norelay"] = "Hinweis: Der Relais-Server ist gerade nicht erreichbar. Es wird eine direkte Verbindung versucht.";
+    T["p2p-wait"] = "Der Host hat geantwortet, Verbindung wird aufgebaut …";
+    if (R.role === "guest" && d.step && /^p2p-/.test(d.step)) send({ t: "gst", step: d.step, text: T[d.step] });
     if (d.step && T[d.step]) addChat("", T[d.step], true);
     else if (d.text && /unavailable|failed|expired|invalid|closed|disconnect/i.test(d.text)) addChat("", "Four Swords: " + d.text, true);
   });
@@ -214,6 +227,8 @@
       ul.appendChild(li);
     }
     cp.appendChild(ul);
+    if (lvMismatch()) { var me0 = R.role === "host" ? R.members[0] : R.members.find(function (x) { return x.seat === R.seat; }), mine = me0 && lvText(me0);
+      cp.appendChild(el("p", "emsg warn", mine ? "Dein Launcher ist nicht auf dem neuesten Stand (du: " + (api.version || "?") + ", neueste im Raum: " + newestLv() + "). Bitte update, sonst kann das Online-Spiel Fehler machen." : "Nicht alle haben dieselbe Launcher-Version. Alle sollten auf der neuesten Version (" + newestLv() + ") sein, sonst kann das Online-Spiel Fehler machen.")); }
     if (R.role === "guest") { var me = R.members.find(function (x) { return x.seat === R.seat; }); var r2 = row(); r2.appendChild(btn("check", me && me.ready ? "Nicht mehr bereit" : "Bereit", me && me.ready ? "sm" : "sm go", function () { toHost({ t: "ready", on: !(me && me.ready), info: myInfo() }); })); cp.appendChild(r2); }
     grid.appendChild(cp);
 
