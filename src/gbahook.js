@@ -9,7 +9,7 @@ const { ipcRenderer } = require("electron");
   const q = new URLSearchParams(location.search), isHost = q.get("zlhost") === "1";
 
   // ---- 3. TURN-Relais zusätzlich zu STUN (dieselben öffentlichen Server, die PeerJS selbst mitbringt) ----
-  const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: ["turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"], username: "peerjs", credential: "peerjsp" }];
+  let ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: ["turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"], username: "peerjs", credential: "peerjsp" }];
   const Orig = window.RTCPeerConnection;
   if (Orig) {
     const P = function (cfg, ...rest) {
@@ -26,7 +26,7 @@ const { ipcRenderer } = require("electron");
   // nicht zuverlässig. Wir ersetzen "Peer" durch eine kleine Nachbildung: Vorstellung über dieselben verschlüsselten
   // Raum-Server wie die Online-Räume, danach eine normale WebRTC-Verbindung (direkt oder über TURN-Relais).
   let RELAY = null;
-  try { const r = ipcRenderer.sendSync("gba-relay"); if (r && r.src) { window.__zlRelays = r.relays; (0, eval)(r.src); RELAY = window.ZLRelay || null; } } catch (e) { RELAY = null; }
+  try { const r = ipcRenderer.sendSync("gba-relay"); if (r && r.src) { window.__zlRelays = r.relays; if (Array.isArray(r.ice) && r.ice.length) ICE = r.ice; (0, eval)(r.src); RELAY = window.ZLRelay || null; } } catch (e) { RELAY = null; }
   const say = (step, text) => { try { ipcRenderer.send("gba-status", { step, text: text ? String(text).slice(0, 200) : null }); } catch (e) {} };
   const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => ("0" + b.toString(16)).slice(-2)).join("");
   const isBin = v => v instanceof ArrayBuffer || ArrayBuffer.isView(v);
@@ -98,7 +98,7 @@ const { ipcRenderer } = require("electron");
         conn.on("close", () => { if (this._in.get(m.from) === conn) this._in.delete(m.from); });
         pc.ondatachannel = e => conn._bind(e.channel);
         try {
-          await pc.setRemoteDescription({ type: "offer", sdp: m.sdp }); await pc.setLocalDescription(await pc.createAnswer()); await waitIce(pc, 5000);
+          await pc.setRemoteDescription({ type: "offer", sdp: m.sdp }); await pc.setLocalDescription(await pc.createAnswer()); await waitIce(pc, 7000);
           conn._answer = pc.localDescription.sdp; this.emit("connection", conn); this._send(this.id, { k: "answer", to: m.from, sdp: conn._answer });
           conn._to = setTimeout(() => conn._fail("Keine Verbindung zum Mitspieler möglich (direkt und über Relais gescheitert)."), 45000);
         } catch (e) { conn._fail("Verbindungsaufbau fehlgeschlagen: " + (e && e.message || e)); }
@@ -112,7 +112,7 @@ const { ipcRenderer } = require("electron");
       conn._bind(pc.createDataChannel("zl", { ordered: true }));
       (async () => {
         try {
-          await pc.setLocalDescription(await pc.createOffer()); await waitIce(pc, 5000);
+          await pc.setLocalDescription(await pc.createOffer()); await waitIce(pc, 7000);
           const sdp = pc.localDescription.sdp, types = candTypes(sdp);
           if (!types.has("relay")) say("p2p-norelay", null);
           const go = () => this._send(hostId, { k: "offer", to: hostId, sdp }); go(); conn._re = setInterval(go, 2500);

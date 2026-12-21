@@ -40,6 +40,7 @@
     return "";
   }
   function regName(r) { return { E: "USA", P: "Europa", J: "Japan", D: "Deutschland" }[r] || r; }
+  function myTurn() { return (D && D.cfg && D.cfg.turn) || null; }
   function send(msg) { if (R && R.ch) R.ch.send(msg); }
   function sync() { if (R && R.role === "host") send({ t: "state", state: pub() }); redraw(); }
   function addChat(from, text, sys) { if (!R) return; R.chat.push({ from: from, text: text, sys: !!sys }); if (R.chat.length > 100) R.chat.shift(); redraw(); }
@@ -100,7 +101,7 @@
     else if (m.t === "chat") { var tx = clean(m.text, 300); if (tx) { send({ t: "chat", from: mem.name, text: tx }); addChat(mem.name, tx); } }
     else if (m.t === "bye") { R.members.splice(R.members.indexOf(mem), 1); addChat("", mem.name + " hat den Raum verlassen.", true); sync(); }
     else if (m.t === "gst" && typeof m.text === "string") { var gt = clean(m.text, 200); if (gt) addChat("", mem.name + ": " + gt, true); }
-    else if (m.t === "need-invite" && mem.url) send({ t: "invite", to: mem.id, url: mem.url });
+    else if (m.t === "need-invite" && mem.url) send({ t: "invite", to: mem.id, url: mem.url, turn: myTurn() });
   }
 
   /* ----- Gast ----- */
@@ -138,7 +139,7 @@
     if (m.t === "state") { var was = R.started; apply(m.state); if (was && R.game === "dolphin" && R.dolphinCode) guestDolphin(); if (!R.members.some(function (x) { return x.seat === R.seat; })) { toast("Du wurdest aus dem Raum entfernt."); return leave(true); } if (!was && R.started) onStartGuest(); redraw(); }
     else if (m.t === "chat") addChat(clean(m.from, 24), clean(m.text, 300));
     else if (m.t === "closed") { toast("Der Host hat den Raum geschlossen."); leave(true); }
-    else if (m.t === "invite" && typeof m.url === "string") { if (R.invite === m.url) return; R.invite = m.url; api.gbaOpen({ url: m.url }).then(function () { addChat("", "Four Swords wird geöffnet …", true); }, function (e) { toast(errText(e)); }); }
+    else if (m.t === "invite" && typeof m.url === "string") { if (R.invite === m.url) return; R.invite = m.url; R.turn = m.turn && typeof m.turn === "object" ? m.turn : null; api.gbaOpen({ url: m.url, turn: R.turn }).then(function () { addChat("", "Four Swords wird geöffnet …", true); }, function (e) { toast(errText(e)); }); }
     else if (m.t === "dolphin") { var nc = clean(m.code, 40); if (nc && nc !== R.dolphinCode) { R.dolphinCode = nc; addChat("", "Dolphin Host-Code: " + nc + " (schon in Dolphin eingetragen und kopiert)", true); } if (R.started && R.dolphinCode) guestDolphin(); }
   }
   function guestTick() {
@@ -186,7 +187,7 @@
     var T = { rom: "Spieldatei geladen.", hosting: "Online-Sitzung läuft. Einladungen gehen raus …", "host-failed": "Die Online-Sitzung im Four-Swords-Fenster konnte nicht starten" + (d.text ? ": " + d.text : ".") + " Klick „Fenster wieder öffnen“.", timeout: "Das Four-Swords-Fenster hat zu lange gebraucht. Klick „Fenster wieder öffnen“." };
     T["p2p-ok"] = R.role === "host" ? "Ein Mitspieler ist verbunden (" + (d.text || "direkt") + ")." : "Mit dem Host verbunden (" + (d.text || "direkt") + "). Bild und Ton kommen gleich.";
     T["p2p-fail"] = d.text || "Verbindung gescheitert.";
-    T["p2p-norelay"] = "Hinweis: Der Relais-Server ist gerade nicht erreichbar. Es wird eine direkte Verbindung versucht.";
+    T["p2p-norelay"] = "Hinweis: Kein Relais-Server erreichbar. Es wird nur eine direkte Verbindung versucht. Klappt die nicht, trag unter „Eigener Relais-Server“ einen eigenen ein.";
     T["p2p-wait"] = "Der Host hat geantwortet, Verbindung wird aufgebaut …";
     if (R.role === "guest" && d.step && /^p2p-/.test(d.step)) send({ t: "gst", step: d.step, text: T[d.step] });
     if (d.step && T[d.step]) addChat("", T[d.step], true);
@@ -194,7 +195,7 @@
   });
   api.onGbaInvites(function (list) {
     if (!R || R.role !== "host" || R.game !== "gba") return; var n = 0;
-    R.members.forEach(function (m) { if (m.host) return; var inv = list.find(function (x) { return x.player === m.seat; }); if (inv && inv.url && m.url !== inv.url) { m.url = inv.url; send({ t: "invite", to: m.id, url: inv.url }); n++; } });
+    R.members.forEach(function (m) { if (m.host) return; var inv = list.find(function (x) { return x.player === m.seat; }); if (inv && inv.url && m.url !== inv.url) { m.url = inv.url; send({ t: "invite", to: m.id, url: inv.url, turn: myTurn() }); n++; } });
     if (n) addChat("", n + " Einladung" + (n > 1 ? "en" : "") + " an deine Mitspieler geschickt.", true);
   });
 
@@ -275,7 +276,7 @@
         c.appendChild(r4);
       } else {
         c.appendChild(el("p", null, R.invite ? "Du bist verbunden. Das Four-Swords-Fenster ist offen." : "Warte auf die Einladung vom Host …"));
-        if (R.invite) { var r5 = row(); r5.appendChild(btn("window", "Fenster wieder öffnen", "sm", function () { api.gbaOpen({ url: R.invite }); })); c.appendChild(r5); }
+        if (R.invite) { var r5 = row(); r5.appendChild(btn("window", "Fenster wieder öffnen", "sm", function () { api.gbaOpen({ url: R.invite, turn: R.turn }); })); c.appendChild(r5); }
       }
     } else {
       if (host) {
@@ -295,11 +296,17 @@
   function lobby(grid) {
     var cn = card("pen", "Dein Name"), ni = input("Wie sollen dich die anderen sehen?", st.name, 24);
     ni.addEventListener("input", function () { st.name = clean(ni.value, 24); save(); }); cn.appendChild(ni); cn.appendChild(el("p", "emsg", "Wird im Raum und im Chat angezeigt.")); grid.appendChild(cn);
+    var ct = card("route", "Eigener Relais-Server (optional)"), tt = (D && D.cfg && D.cfg.turn) || {};
+    ct.appendChild(el("p", "emsg", "Nur nötig, wenn Four Swords (GBA) trotz eingebautem Relais keine Verbindung bekommt. Kostenlos z. B. bei expressturn.com oder metered.ca (Konto nötig). Der Host gibt die Daten automatisch an die Mitspieler weiter."));
+    var tu = input("TURN-Adresse, z. B. turn:relay1.expressturn.com:3478", (tt.urls || []).join(" "), 300), tn = input("Benutzername", tt.username || "", 200), tp = input("Passwort", tt.credential || "", 200); tp.type = "password";
+    [tu, tn, tp].forEach(function (x) { ct.appendChild(x); });
+    var rt = row(); rt.appendChild(btn("check", "Speichern", "sm go", function () { api.turnSet(tu.value.trim() ? { urls: tu.value, username: tn.value, credential: tp.value } : null).then(function (t) { if (D && D.cfg) D.cfg.turn = t; toast(t ? "Relais-Server gespeichert." : (tu.value.trim() ? "Die Adresse muss mit turn: oder turns: anfangen." : "Eigener Relais-Server entfernt.")); }); }));
+    ct.appendChild(rt);
     var cc = card("plus", "Raum erstellen"); var sel = st.roomGame || "gba", pl = st.roomPlayers || 4, as = !!st.roomAssist;
     var gr = el("div", "seg"); ["gba", "dolphin"].forEach(function (k) { var b = el("button", "segb" + (k === sel ? " on" : ""), GAMES[k]); b.type = "button"; b.onclick = function () { st.roomGame = k; save(); redraw(); }; gr.appendChild(b); }); cc.appendChild(gr);
     var pr = el("div", "seg"); [2, 3, 4].forEach(function (n) { var b = el("button", "segb" + (n === pl ? " on" : ""), n + " Spieler"); b.type = "button"; b.onclick = function () { st.roomPlayers = n; save(); redraw(); }; pr.appendChild(b); }); cc.appendChild(pr);
     if (sel === "gba") { var lab = el("label", "chk"), cb = el("input"); cb.type = "checkbox"; cb.checked = as; cb.onchange = function () { st.roomAssist = cb.checked; save(); }; lab.appendChild(cb); lab.appendChild(document.createTextNode(" Four-Swords-Verbindungshilfe (nur wenn das Spiel beim Verbinden hängt)")); cc.appendChild(lab); }
-    var r = row(); r.appendChild(btn("plus", "Raum erstellen", "sm go", function () { create(sel, pl, sel === "gba" && !!st.roomAssist); })); cc.appendChild(r); grid.appendChild(cc);
+    var r = row(); r.appendChild(btn("plus", "Raum erstellen", "sm go", function () { create(sel, pl, sel === "gba" && !!st.roomAssist); })); cc.appendChild(r); grid.appendChild(cc); grid.appendChild(ct);
     var cj = card("right", "Raum beitreten"), ji = input("Raum-Code, z. B. ABC-234", "", 9); ji.style.textTransform = "uppercase";
     ji.addEventListener("keydown", function (e) { if (e.key === "Enter") join(ji.value); }); cj.appendChild(ji);
     var r2 = row(); r2.appendChild(btn("right", "Beitreten", "sm go", function () { join(ji.value); })); cj.appendChild(r2); grid.appendChild(cj);

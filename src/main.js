@@ -321,7 +321,7 @@ function fsGbaRom() { // Four-Swords-Spieldatei (.gba) des Hosts
 }
 ipcMain.handle("gba-open", (_, o) => {
   o = o || {};
-  let url = o.url; gbaRomFile = null;
+  let url = o.url; gbaRomFile = null; gbaIceExtra = cleanTurn(o.turn);
   if (!url) {
     const q = new URLSearchParams(); q.set("players", String(Math.min(4, Math.max(2, Number(o.players) || 4)))); if (o.assist) q.set("fsassist", "1");
     if (o.host) { gbaRomFile = fsGbaRom(); if (!gbaRomFile) throw new Error("Keine Four-Swords-Datei (.gba) gefunden. Leg sie in den Einsortier-Ordner."); q.set("rom", GBA_BASE + "__zelda_launcher_rom__/four-swords.gba"); q.set("zlhost", "1"); }
@@ -337,8 +337,29 @@ ipcMain.handle("gba-open", (_, o) => {
   gbaWin.loadURL(url);
   return true;
 });
+// Relais-Server (TURN) für Verbindungen, die nicht direkt klappen.
+// 1. Open Relay (metered.ca) über dessen öffentlichen Zugang ohne Konto ("staticauth", Ports 80/443, auch TCP/TLS)
+// 2. PeerJS-Relais (Reserve)  3. optional ein eigener Server aus den Einstellungen (beim Host: wird an die Gäste weitergegeben)
+let gbaIceExtra = null;
+function cleanTurn(t) {
+  if (!t || typeof t !== "object") return null;
+  const urls = String(t.urls || "").split(/[\s,]+/).map(x => x.trim()).filter(x => /^turns?:[\w.\-\[\]:]+(\?transport=(udp|tcp))?$/i.test(x)).slice(0, 6);
+  if (!urls.length) return null;
+  return { urls, username: String(t.username || "").slice(0, 200), credential: String(t.credential || "").slice(0, 200) };
+}
+function iceList(extra) {
+  const user = (Math.floor(Date.now() / 1000) + 24 * 3600) + ":zelda-launcher";
+  const cred = require("crypto").createHmac("sha1", "openrelayprojectsecret").update(user).digest("base64");
+  const L = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:staticauth.openrelay.metered.ca:80" },
+    { urls: ["turn:staticauth.openrelay.metered.ca:80", "turn:staticauth.openrelay.metered.ca:80?transport=tcp", "turn:staticauth.openrelay.metered.ca:443", "turns:staticauth.openrelay.metered.ca:443?transport=tcp"], username: user, credential: cred },
+    { urls: ["turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"], username: "peerjs", credential: "peerjsp" }];
+  [cleanTurn(cfg.turn), cleanTurn(extra)].forEach(t => { if (t && !L.some(x => JSON.stringify(x.urls) === JSON.stringify(t.urls))) L.unshift(t); });
+  return L;
+}
+ipcMain.handle("turn-get", () => cfg.turn || null);
+ipcMain.handle("turn-set", async (_, t) => { cfg.turn = t ? cleanTurn(t) : null; await save(); return cfg.turn; });
 // Für das Four-Swords-Fenster: eigener Verbindungsaufbau über unsere Raum-Server statt über den PeerJS-Server
-ipcMain.on("gba-relay", e => { if (!gbaWin || e.sender !== gbaWin.webContents) { e.returnValue = null; return; } let src = ""; try { src = fs.readFileSync(path.join(__dirname, "relay.js"), "utf8"); } catch (x) {} e.returnValue = { src, relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null }; });
+ipcMain.on("gba-relay", e => { if (!gbaWin || e.sender !== gbaWin.webContents) { e.returnValue = null; return; } let src = ""; try { src = fs.readFileSync(path.join(__dirname, "relay.js"), "utf8"); } catch (x) {} e.returnValue = { src, relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null, ice: iceList(gbaIceExtra) }; });
 ipcMain.handle("gba-rom", async e => {
   if (!gbaWin || e.sender !== gbaWin.webContents || !gbaRomFile) return null;
   const st = await fsp.stat(gbaRomFile); if (st.size > 64 * 1024 * 1024) return null;

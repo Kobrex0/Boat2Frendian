@@ -14,7 +14,7 @@ contextBridge.exposeInMainWorld("api", {
   onRando: cb => ipcRenderer.on("rando-progress", (_, d) => cb(d)),
   padsSave: (p, i) => ipcRenderer.invoke("pads-save", p, i),
   emuOpen: inv("emu-open"), dirChange: inv("dir-change"), dirReset: inv("dir-reset"), dirOpen: (k, sub) => ipcRenderer.invoke("dir-open", k, sub),
-  onGbaStatus: (fn) => ipcRenderer.on("gba-status", (_, d) => fn(d)), clipRead: () => ipcRenderer.invoke("clip-read"), onGbaInvites: (fn) => ipcRenderer.on("gba-invites", (_, d) => fn(d)), onGbaClosed: (fn) => ipcRenderer.on("gba-closed", () => fn()),
+  onGbaStatus: (fn) => ipcRenderer.on("gba-status", (_, d) => fn(d)), clipRead: () => ipcRenderer.invoke("clip-read"), turnGet: () => ipcRenderer.invoke("turn-get"), turnSet: t => ipcRenderer.invoke("turn-set", t), onGbaInvites: (fn) => ipcRenderer.on("gba-invites", (_, d) => fn(d)), onGbaClosed: (fn) => ipcRenderer.on("gba-closed", () => fn()),
   onProgress: (fn) => ipcRenderer.on("emu-progress", (_, d) => fn(d)),
   onRun: (fn) => ipcRenderer.on("game-run", (_, d) => fn(d)),
   onError: (fn) => ipcRenderer.on("game-error", (_, d) => fn(d))
