@@ -1,0 +1,1 @@
+Hier eigene Spieldateien (ROMs, auch .zip/.7z/.rar) reinlegen. Der Launcher sortiert sie automatisch nach Resourcen\Spiele\<Spiel>. Nicht im Repository.

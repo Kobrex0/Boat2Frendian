@@ -22,6 +22,6 @@ dist/
 *.sav
 *.srm
 *.gci
-Cover/
-Saves/
-Spiele/
+/Cover/
+/Saves/
+/Spiele/

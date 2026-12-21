@@ -1,0 +1,1 @@
+Randomizer-Daten: Spiele\<Spiel>\Basis und \Ausgabe (Kopien der Spieldateien) und Programme\ (Python, .NET, Randomizer-Tools, lädt der Launcher selbst herunter). Nicht im Repository.

@@ -1,0 +1,1 @@
+Spieldateien, ein Ordner pro Spiel mit allen Versionen. Nicht im Repository.

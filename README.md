@@ -26,3 +26,7 @@ Das Ergebnis liegt danach in `dist/`.
 Lizenzen fremder Projekte: siehe [THIRD-PARTY.md](THIRD-PARTY.md).
 
 *Zelda ist eine Marke von Nintendo. Dies ist ein privates Fanprojekt ohne Verbindung zu Nintendo.*
+
+## Ordner „Zelda Launcher“ in den Dokumenten
+
+Der Ordner `Zelda Launcher/` hier im Repository zeigt den Aufbau von `Dokumente\Zelda Launcher` auf dem PC. Er enthält nur eine kurze Erklärung pro Ordner. Spiele, Cover, Spielstände, Randomizer-Daten und die fertige App werden bewusst nicht hochgeladen.

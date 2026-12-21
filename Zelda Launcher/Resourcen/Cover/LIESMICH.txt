@@ -1,0 +1,1 @@
+Cover-Bilder: Cover\<Spielname>\*.png. Nicht im Repository.

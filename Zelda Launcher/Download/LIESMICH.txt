@@ -1,0 +1,1 @@
+Hier landet jede neue Launcher-Version (Teile + ZUSAMMENSETZEN.bat). Die App selbst ist nicht im Repository.

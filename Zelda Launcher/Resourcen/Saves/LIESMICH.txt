@@ -1,0 +1,1 @@
+Spielstände, ein Ordner pro Spiel (Randomizer-Saves im Unterordner Randomizer). Nicht im Repository.
