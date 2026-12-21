@@ -1,0 +1,47 @@
+name: Release bauen
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Version lesen
+        id: v
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Gibt es das Release schon?
+        id: exists
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.v.outputs.version }}" >/dev/null 2>&1; then echo "yes=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Bauen
+        if: steps.exists.outputs.yes != '1'
+        shell: bash
+        run: |
+          npm ci
+          npx electron-builder --win zip --x64 --publish never
+      - name: Release anlegen
+        if: steps.exists.outputs.yes != '1'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          NOTES="release-notes/$V.md"
+          [ -f "$NOTES" ] || { echo "Zelda Launcher $V" > /tmp/n.md; NOTES=/tmp/n.md; }
+          cp dist/*.zip "Zelda-Launcher-$V.zip"
+          gh release create "v$V" "Zelda-Launcher-$V.zip" --target "$GITHUB_SHA" --title "Zelda Launcher $V" --notes-file "$NOTES"

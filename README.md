@@ -6,7 +6,7 @@ Privater Windows-Launcher (Electron) für die Zelda-Spiele: Bibliothek, Emulator
 
 ## Herunterladen
 
-Die fertige Version hängt unter **Releases** als ZIP. Entpacken und `The Legend of Zelda Launcher.exe` starten.
+Die fertige Version hängt unter **Releases** als ZIP. GitHub baut sie automatisch, sobald sich die Versionsnummer in `package.json` ändert (`.github/workflows/release.yml`). Entpacken und `The Legend of Zelda Launcher.exe` starten.
 
 ## Selbst bauen
 
@@ -29,4 +29,4 @@ Lizenzen fremder Projekte: siehe [THIRD-PARTY.md](THIRD-PARTY.md).
 
 ## Ordner „Zelda Launcher“ in den Dokumenten
 
-Der Ordner `Zelda Launcher/` hier im Repository zeigt den Aufbau von `Dokumente\Zelda Launcher` auf dem PC. Er enthält nur eine kurze Erklärung pro Ordner. Spiele, Cover, Spielstände, Randomizer-Daten und die fertige App werden bewusst nicht hochgeladen.
+Der Ordner `Zelda Launcher/` hier im Repository zeigt den Aufbau von `Dokumente\Zelda Launcher` auf dem PC. Er enthält nur eine kurze Erklärung pro Ordner. Spiele, Cover, Spielstände, Randomizer-Daten werden bewusst nicht hochgeladen; die fertige App gibt es unter Releases.
