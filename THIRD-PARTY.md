@@ -6,6 +6,7 @@
 |---|---|---|---|
 | [Four Swords Adventures Randomizer](https://github.com/EverydaySimpleDev/Four-Swords-Adventures-Randomizer) (eigene CLI aus dessen Code) | MIT | 6f26d88 | `tools/fsa/LICENSE-FSARandomizer.txt` |
 | [Twilight Princess Randomizer-Web-Generator](https://github.com/zsrtp/Randomizer-Web-Generator) | MIT | 2025e1f | `tools/tp/LICENSE-TPRandomizer.txt` |
+| [Cult-of-GBA BIOS](https://github.com/Cult-of-GBA/BIOS) (freies Ersatz-BIOS für den Game Boy Advance, kein Nintendo-Code) | MIT | 61158c3 | `tools/bios/LICENSE-Cult-of-GBA-BIOS.txt` |
 | [7zip-bin](https://github.com/develar/7zip-bin) | MIT | npm | über npm |
 | [Electron](https://github.com/electron/electron) | MIT | npm | in der gebauten App (`LICENSE.electron.txt`) |
 

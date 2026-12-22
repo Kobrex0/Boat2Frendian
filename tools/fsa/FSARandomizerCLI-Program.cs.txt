@@ -41,7 +41,7 @@ static class Cli
                 var graph = new LevelGraphService();
                 var baseline = graph.CheckAllLevels(game, locations, useOriginalIds: true).ToDictionary(r => r.LevelId, r => new HashSet<string>(r.Issues));
                 int Fresh(List<ReachabilityReport> cur) => cur.Sum(r => r.Issues.Count(x => !(baseline.TryGetValue(r.LevelId, out var b) && b.Contains(x))));
-                var rng = new Random();
+                var rng = new Random(s.Seed); // fest aus dem Seed, damit im Rennen alle denselben Ersatz-Seed bekommen
                 int bad = Fresh(graph.CheckAllLevels(game, locations));
                 for (int a = 1; a < 20 && bad > 0; a++)
                 {

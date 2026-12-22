@@ -62,16 +62,29 @@ function luaFor(title, doneFile) {
     ""
   ].join("\n");
 }
-// Mesen-Einstellungen fürs Rennen: Skript darf Dateien schreiben (nur dafür), Skript startet von selbst
-function mesenPrep(settingsFile) {
+// Mesen-Einstellungen fürs Rennen. [Bereich, Name, Wert]
+//  - Skript darf Dateien schreiben (nur dafür) und startet von selbst
+//  - SingleInstance aus: Sonst schließt sich ein zweites Mesen sofort wieder (zwei Launcher-Fenster auf einem PC)
+//  - Minish Cap: Der Randomizer stellt das Spiel auf SRAM um, Mesens Erkennung nimmt EEPROM. Das Spiel zeigt dann nur „Save type mismatch“.
+function mesenSet(title) {
+  const L = [["Debug.ScriptWindow", "AllowIoOsAccess", true], ["Debug.ScriptWindow", "AutoStartScriptOnLoad", true], ["Preferences", "SingleInstance", false]];
+  if (title === "The Minish Cap") L.push(["Gba", "SaveType", "Sram"]);
+  return L;
+}
+function readJson(f) { return JSON.parse(fs.readFileSync(f, "utf8").replace(/^\uFEFF/, "")); }
+function sect(j, p) { return p.split(".").reduce((o, k) => (o[k] = o[k] || {}), j); }
+// known: alter Stand aus einem Rennen, das noch nicht zurückgestellt ist (anderes Fenster). Sonst würde der Renn-Stand als „alt“ gelten.
+function mesenPrep(settingsFile, title, known) {
   if (!settingsFile || !fs.existsSync(settingsFile)) return { ok: false, why: "Mesen wurde noch nie gestartet. Starte es einmal ohne Rennen, dann klappt die Ziel-Erkennung." };
-  const j = JSON.parse(fs.readFileSync(settingsFile, "utf8").replace(/^\uFEFF/, "")); j.Debug = j.Debug || {}; j.Debug.ScriptWindow = j.Debug.ScriptWindow || {};
-  const sw = j.Debug.ScriptWindow, old = { AllowIoOsAccess: sw.AllowIoOsAccess, AutoStartScriptOnLoad: sw.AutoStartScriptOnLoad };
-  sw.AllowIoOsAccess = true; sw.AutoStartScriptOnLoad = true;
+  const j = readJson(settingsFile), old = {};
+  mesenSet(title).forEach(([p, k, v]) => { const o = sect(j, p), id = p + "." + k; old[id] = known && id in known ? known[id] : o[k] === undefined ? null : o[k]; o[k] = v; });
   fs.writeFileSync(settingsFile, JSON.stringify(j, null, 2));
-  return { ok: true, restore: () => { try { const k = JSON.parse(fs.readFileSync(settingsFile, "utf8").replace(/^\uFEFF/, "")); k.Debug = k.Debug || {}; k.Debug.ScriptWindow = k.Debug.ScriptWindow || {};
-    k.Debug.ScriptWindow.AllowIoOsAccess = old.AllowIoOsAccess === true; if (old.AutoStartScriptOnLoad !== undefined) k.Debug.ScriptWindow.AutoStartScriptOnLoad = old.AutoStartScriptOnLoad;
-    fs.writeFileSync(settingsFile, JSON.stringify(k, null, 2)); } catch (e) {} } };
+  return { ok: true, old };
+}
+function mesenRestore(settingsFile, old) {
+  const j = readJson(settingsFile);
+  Object.entries(old).forEach(([id, v]) => { const i = id.lastIndexOf("."), o = sect(j, id.slice(0, i)), k = id.slice(i + 1); if (v === null) delete o[k]; else o[k] = v; });
+  fs.writeFileSync(settingsFile, JSON.stringify(j, null, 2));
 }
 function watchFile(doneFile, on) {
   let state = "", stop = false;
@@ -138,4 +151,4 @@ function watchAzahar(title, on, log, port) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-module.exports = { GOALS, RACE_EMU, goal, info, luaFor, mesenPrep, watchFile, watchDolphin, watchAzahar, rpcClient };
+module.exports = { GOALS, RACE_EMU, goal, info, luaFor, mesenPrep, mesenRestore, watchFile, watchDolphin, watchAzahar, rpcClient };
