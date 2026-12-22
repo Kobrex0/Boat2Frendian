@@ -1,6 +1,5 @@
-// Koop in Ship of Harkinian (Ocarina of Time) über „Anchor“. Anchor ist im offiziellen Programm schon enthalten und
-// normalerweise aus. Für den Koop-Start trägt der Launcher Raum und Name in die Einstellungsdatei des Programms ein
-// (Abschnitt CVars.gRemote.Anchor), nach dem Spiel kommt genau dieser Abschnitt wieder auf den alten Stand.
+// Koop für Ocarina of Time und Majora’s Mask über „Anchor“, in eigenen Koop-Programmen. Für den Koop-Start
+// trägt der Launcher Raum und Name in die Einstellungsdatei des Programms ein (Abschnitt „Anchor“, siehe KEYS), nach dem Spiel kommt genau dieser Abschnitt wieder auf den alten Stand.
 // Koop hat einen eigenen Spielstand-Ordner (Saves\<Spiel>\Koop), weil Anchor Gegenstände der Mitspieler in den
 // geladenen Spielstand einträgt. Normale Spielstände bleiben so unberührt.
 // Quelle: soh/Network/Anchor (Menu.cpp, Anchor.cpp), OTRGlobals.cpp (Enabled = beim Start verbinden).
@@ -8,8 +7,14 @@
 const crypto = require("crypto");
 const SR = require("./shiprace.js");
 
+// sohkoop: Ship of Harkinian 9.3.3 mit Abgleich aller beweglichen Objekte (tools/koop-soh). Bis 1.12 lief der Koop im normalen Programm,
+// „soh“ steht deshalb nur noch hier, damit ein alter Rest dort aufgeräumt wird (clearStale).
 // 2s2hkoop: eigenes Programm für Majora’s Mask (Zweig „anchor“ von Garrett Cox), Abschnitt CVars.gNetwork.Anchor
-const KEYS = { soh: "CVars.gRemote.Anchor", "2s2hkoop": "CVars.gNetwork.Anchor" }, MARK = "b2f-";
+const KEYS = { soh: "CVars.gRemote.Anchor", sohkoop: "CVars.gRemote.Anchor", "2s2hkoop": "CVars.gNetwork.Anchor" }, MARK = "b2f-";
+// „Eingaben im Hintergrund“ aus: Wer beim Koop aus dem Fenster wechselt, während er eine Taste hält, läuft sonst im Spiel weiter.
+// In 2 Ship vergisst das Programm beim Fensterwechsel das Loslassen der Taste (Fehler in libultraship, ControllerStick/ControllerButton,
+// in sohkoop behoben). Außerdem soll der Controller nur das Spiel steuern, das vorne ist.
+const BG = "CVars.gAllowBackgroundInputs";
 // eine Farbe pro Platz im Raum, damit man sich im Spiel unterscheiden kann
 const COLORS = [[100, 255, 100], [90, 160, 255], [255, 100, 100], [255, 220, 80], [200, 120, 255], [255, 160, 70], [90, 235, 235], [255, 150, 210], [240, 240, 240], [170, 200, 90]];
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
@@ -23,14 +28,15 @@ function roomId(code) {
 function playerName(n) { return String(n || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 24) || "Spieler"; }
 
 function prepare(id, exe, o) {
-  const KEY = KEYS[id], file = SR.confFile(id, exe), j = SR.readConf(file); let old = clone(SR.getP(j, KEY));
+  const KEY = KEYS[id], file = SR.confFile(id, exe), j = SR.readConf(file); let old = clone(SR.getP(j, KEY)); const bg = SR.getP(j, BG);
   if (ours(old)) old = undefined; // Rest von einem früheren Koop-Start, der nicht aufgeräumt werden konnte
   const seat = Math.max(0, Number(o.seat) | 0), c = COLORS[seat % COLORS.length], a = clone(old) || {};
   Object.assign(a, { Enabled: 1, Host: "anchor.hm64.org", Port: 43383, RoomId: roomId(o.room), TeamId: "default", Name: playerName(o.name) });
-  if (id === "soh") a.Color = Object.assign({}, a.Color, { Value: { R: c[0], G: c[1], B: c[2], A: 255, Type: "RGBA" } });
+  if (id === "sohkoop") a.Color = Object.assign({}, a.Color, { Value: { R: c[0], G: c[1], B: c[2], A: 255, Type: "RGBA" } });
   else { a.Color = { R: c[0], G: c[1], B: c[2], Type: "RGB" }; a.RoomSettings = Object.assign({ PvpMode: 1 }, a.RoomSettings); } // 1 = Mitspieler im selben Team verletzen sich nicht
-  SR.setP(j, KEY, a); SR.writeConf(file, j);
-  return { how: "ship", file, keys: [KEY], old: old === undefined ? {} : { [KEY]: old } };
+  SR.setP(j, KEY, a); SR.setP(j, BG, 0); SR.writeConf(file, j);
+  const was = {}; if (old !== undefined) was[KEY] = old; if (bg !== undefined) was[BG] = clone(bg);
+  return { how: "ship", file, keys: [KEY, BG], old: was };
 }
 // Vor einem normalen Start: Hat das Programm nach dem Aufräumen noch den Koop-Raum gespeichert (z. B. weil der Launcher
 // vorher geschlossen wurde), darf das normale Spiel sich nicht damit verbinden.

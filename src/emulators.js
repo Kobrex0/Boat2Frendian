@@ -14,6 +14,8 @@ module.exports = {
   ukmm:   { name: "UKMM", systems: "Breath of the Wild (Mod-Manager)", opt: true, note: "Nur für Breath-of-the-Wild-Mods im Format .bnp nötig.", gh: "NiceneNerd/UKMM", asset: /windows-msvc\.zip$/i, exe: /^ukmm\.exe$/i, args: () => [], page: "https://github.com/NiceneNerd/UKMM/releases" },
   soh:    { name: "Ship of Harkinian", systems: "Ocarina of Time (PC-Port)", gh: "HarbourMasters/Shipwright", asset: /win.*\.zip$/i, exe: /^soh\.exe$/i, args: () => [], noRom: true, page: "https://github.com/HarbourMasters/Shipwright/releases" },
   "2s2h": { name: "2 Ship 2 Harkinian", systems: "Majora’s Mask (PC-Port)", gh: "HarbourMasters/2ship2harkinian", asset: /win.*\.zip$/i, exe: /^2ship\.exe$/i, args: () => [], noRom: true, page: "https://github.com/HarbourMasters/2ship2harkinian/releases" },
-  // Eigener Bau aus offenem Quellcode (.github/workflows/koop-2ship.yml), liegt als Archiv im Launcher. Nur für den Koop, getrennt vom normalen 2 Ship.
+  // Eigene Bauten aus offenem Quellcode (.github/workflows/koop-soh.yml und koop-2ship.yml), liegen als Archiv im Launcher. Nur für den Koop, getrennt
+  // von den normalen Programmen. „data“: Die Spieldaten (.o2r) des normalen Programms in dieser Version passen auch hier.
+  sohkoop: { name: "Ship of Harkinian Koop", systems: "Ocarina of Time Koop (im Launcher enthalten)", bundle: "soh-koop.7z", ver: "9.3.3 Koop 1", data: "9.3.3", exe: /^soh\.exe$/i, args: () => [], noRom: true, page: "https://github.com/HarbourMasters/Shipwright" },
   "2s2hkoop": { name: "2 Ship 2 Harkinian Koop", systems: "Majora’s Mask Koop (im Launcher enthalten)", bundle: "2ship-koop.7z", ver: "5.1.0 Koop bc54b04", exe: /^2ship\.exe$/i, args: () => [], noRom: true, page: "https://github.com/garrettjoecox/2ship2harkinian/tree/anchor" }
 };

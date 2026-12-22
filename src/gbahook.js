@@ -633,7 +633,8 @@ const { ipcRenderer } = require("electron");
       conn.__zlMedia = true; o.conn = conn; o.active = true; o.frames = 0;
       Promise.all([vt.sender.replaceTrack(o.vtrack), o.atrack ? at.sender.replaceTrack(o.atrack) : null]).then(() => {
         try { o.vtrack.contentHint = "motion"; } catch (e) {}
-        tune(vt.sender, { maxBitrate: 3000000, maxFramerate: 60, scaleResolutionDownBy: 1 }, "maintain-framerate"); // flüssig vor scharf, wenn die Leitung eng wird tune(at.sender, { maxBitrate: 128000 });
+        tune(vt.sender, { maxBitrate: 3000000, maxFramerate: 60, scaleResolutionDownBy: 1 }, "maintain-framerate"); // flüssig vor scharf, wenn die Leitung eng wird
+        tune(at.sender, { maxBitrate: 128000 });
         LOG("Spieler " + (s + 1) + " (" + NAMES[s] + "): Bild und Ton laufen als Stream");
       }).catch(e => LOG("Stream für Spieler " + (s + 1) + " fehlgeschlagen: " + e.message));
       conn.on("close", () => { if (o.conn === conn) { o.active = false; o.conn = null; LOG("Spieler " + (s + 1) + " getrennt"); } });

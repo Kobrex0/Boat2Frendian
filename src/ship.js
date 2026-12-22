@@ -19,9 +19,9 @@ const HASHES = {
   "2s2h": [["NTSC-U 1.0", "d6133ace5afaa0882cf214cf88daba39e266c078"], ["NTSC-U GC", "9743aa026e9269b339eb0e3044cd5830a440c1fd"]]
 };
 const LIST_URL = { soh: "https://raw.githubusercontent.com/HarbourMasters/Shipwright/develop/docs/supportedHashes.json", "2s2h": "https://raw.githubusercontent.com/HarbourMasters/2ship2harkinian/develop/docs/supportedHashes.json" };
-const ARCHIVES = { soh: ["oot.o2r", "oot-mq.o2r"], "2s2h": ["mm.o2r"], "2s2hkoop": ["mm.o2r"] };
-const NAME = { soh: "Ship of Harkinian", "2s2h": "2 Ship 2 Harkinian", "2s2hkoop": "2 Ship 2 Harkinian Koop" };
-const base = id => id === "2s2hkoop" ? "2s2h" : id; // gleiche ROM-Liste wie das normale 2 Ship
+const ARCHIVES = { soh: ["oot.o2r", "oot-mq.o2r"], sohkoop: ["oot.o2r", "oot-mq.o2r"], "2s2h": ["mm.o2r"], "2s2hkoop": ["mm.o2r"] };
+const NAME = { soh: "Ship of Harkinian", sohkoop: "Ship of Harkinian Koop", "2s2h": "2 Ship 2 Harkinian", "2s2hkoop": "2 Ship 2 Harkinian Koop" };
+const base = id => id === "2s2hkoop" ? "2s2h" : id === "sohkoop" ? "soh" : id; // gleiche ROM-Liste wie das normale Programm
 const SIZES = new Set([32, 54, 64].map(n => n * 1024 * 1024));
 
 function hashes(id, cfg) { const c = cfg && cfg.shipHashes && cfg.shipHashes[id]; return Array.isArray(c && c.list) && c.list.length ? c.list : HASHES[id]; }
@@ -69,7 +69,7 @@ async function prepare(id, exe, cands, cfg, save) {
   const list = hashes(base(id), cfg), seen = new Set(), res = [];
   for (const p of cands) { if (!p || seen.has(p.toLowerCase())) continue; seen.add(p.toLowerCase()); res.push(await check(p, list)); }
   const good = res.filter(r => r.ok), pick = [];
-  const v = good.find(r => !r.mq), mq = good.find(r => r.mq); if (v) pick.push(v); if (mq && id === "soh") pick.push(mq);
+  const v = good.find(r => !r.mq), mq = good.find(r => r.mq); if (v) pick.push(v); if (mq && base(id) === "soh") pick.push(mq);
   if (pick.length) {
     // Am sichersten ist eine echte .z64 (Big Endian). Viele ROMs sind byte-vertauscht (.v64/.n64, oft trotzdem „.z64“ genannt),
     // dann legt der Launcher für die Erstellung eine richtige .z64-Kopie in den Programmordner und löscht sie danach wieder.
@@ -80,10 +80,10 @@ async function prepare(id, exe, cands, cfg, save) {
       out.args.push(p);
     }
     out.extracting = true;
-    out.info = NAME[id] + " erstellt jetzt einmalig seine Spieldaten aus deiner ROM (" + pick.map(r => r.ver).join(" und ") + "). Das dauert ein bis zwei Minuten." + (id === "soh" ? " Wenn danach „Run SoH?“ kommt, auf „Yes“ klicken." : " Danach startet das Spiel von selbst.");
+    out.info = NAME[id] + " erstellt jetzt einmalig seine Spieldaten aus deiner ROM (" + pick.map(r => r.ver).join(" und ") + "). Das dauert ein bis zwei Minuten." + (base(id) === "soh" ? " Wenn danach „Run SoH?“ kommt, auf „Yes“ klicken." : " Danach startet das Spiel von selbst.");
     return out;
   }
-  const n64 = id === "soh" ? "Ocarina of Time" : "Majora’s Mask", vers = list.map(x => x[0]).filter((x, i, a) => a.indexOf(x) === i && !/Debug/.test(x)).join(", ");
+  const n64 = base(id) === "soh" ? "Ocarina of Time" : "Majora’s Mask", vers = list.map(x => x[0]).filter((x, i, a) => a.indexOf(x) === i && !/Debug/.test(x)).join(", ");
   if (!res.length) out.warn = NAME[id] + " braucht beim ersten Start eine N64-ROM von " + n64 + " (.z64, .n64 oder .v64). Leg sie in den Einsortier-Ordner, dann erstellt der Launcher die Spieldaten automatisch. Unterstützte Versionen: " + vers + ".";
   else out.warn = "Keine deiner " + n64 + "-Dateien passt für " + NAME[id] + ": " + res.map(r => path.basename(r.p) + " (" + r.why + ")").join(", ") + ". Unterstützt werden nur diese N64-Versionen: " + vers + ". Ohne passende ROM kann " + NAME[id] + " seine Spieldaten (.o2r) nicht erstellen.";
   return out;
