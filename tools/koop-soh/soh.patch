@@ -1,3 +1,1408 @@
+diff --git a/soh/soh/Network/Anchor/ActorLayouts.inc b/soh/soh/Network/Anchor/ActorLayouts.inc
+new file mode 100644
+index 000000000..d6f3ab375
+--- /dev/null
++++ b/soh/soh/Network/Anchor/ActorLayouts.inc
+@@ -0,0 +1,427 @@
++// Generated from debug information: size of each actor instance and the fields in it that only mean something in the
++// world they were created in. { offset, kind, length, count, distance }
++// clang-format off
++{ ACTOR_ARMS_HOOK, { 0x288, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x268, ACTOR }, { 0x280, CODE } } } },
++{ ACTOR_ARROW_FIRE, { 0x1B8, { { 0x1A8, CODE } } } },
++{ ACTOR_ARROW_ICE, { 0x1B8, { { 0x1B0, CODE } } } },
++{ ACTOR_ARROW_LIGHT, { 0x1B8, { { 0x1B0, CODE } } } },
++{ ACTOR_BG_BDAN_OBJECTS, { 0x230, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E0, ELEMENT }, { 0x228, LOCAL, 4 } } } },
++{ ACTOR_BG_BDAN_SWITCH, { 0x250, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, COLLIDER }, { 0x1E0, POINTER }, { 0x1E8, ELEMENT } } } },
++{ ACTOR_BG_BOMBWALL, { 0x348, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D8, POINTER }, { 0x1E0, ELEMENT, 0, 3, 0x70 }, { 0x330, CODE }, { 0x338, POINTER } } } },
++{ ACTOR_BG_BOM_GUARD, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_BOWL_WALL, { 0x1D8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1D0, ACTOR } } } },
++{ ACTOR_BG_BREAKWALL, { 0x260, { { 0x190, DYNA }, { 0x1A8, POINTER }, { 0x1B1, LOCAL, 1 }, { 0x1B8, COLLIDER }, { 0x1E0, ELEMENT }, { 0x258, CODE } } } },
++{ ACTOR_BG_DDAN_JD, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_DDAN_KD, { 0x238, { { 0x190, DYNA }, { 0x1A8, ACTOR }, { 0x1C0, COLLIDER }, { 0x1E8, ELEMENT }, { 0x230, CODE } } } },
++{ ACTOR_BG_DODOAGO, { 0x308, { { 0x190, DYNA }, { 0x1B0, COLLIDER }, { 0x1D8, ELEMENT }, { 0x220, COLLIDER }, { 0x248, ELEMENT }, { 0x290, COLLIDER }, { 0x2B8, ELEMENT }, { 0x300, CODE } } } },
++{ ACTOR_BG_DY_YOSEIZO, { 0x3C50, { { 0x190, CODE }, { 0x198, SKEL }, { 0x1E0, CODE }, { 0x3B0, ACTOR, 0, 2, 0x8 } } } },
++{ ACTOR_BG_GANON_OTYUKA, { 0x1D8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_GATE_SHUTTER, { 0x1C8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_GJYO_BRIDGE, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_GND_DARKMEIRO, { 0x1B8, { { 0x190, DYNA }, { 0x1B0, CODE } } } },
++{ ACTOR_BG_GND_FIREMEIRO, { 0x1C0, { { 0x190, DYNA }, { 0x1B8, CODE } } } },
++{ ACTOR_BG_GND_ICEBLOCK, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_GND_NISEKABE, { 0x190, {  } } },
++{ ACTOR_BG_GND_SOULMEIRO, { 0x210, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x208, CODE } } } },
++{ ACTOR_BG_HAKA, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_HAKA_GATE, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_HAKA_HUTA, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_HAKA_MEGANE, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B1, LOCAL, 1 } } } },
++{ ACTOR_BG_HAKA_MEGANEBG, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_HAKA_SGAMI, { 0x410, { { 0x190, CODE }, { 0x198, LOCAL, 1 }, { 0x19C, LOCAL, 4, 2, 0x4 }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT }, { 0x218, COLLIDER }, { 0x248, POINTER }, { 0x250, ELEMENT, 0, 4, 0x70 } } } },
++{ ACTOR_BG_HAKA_SHIP, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_HAKA_TRAP, { 0x348, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C0, COLLIDER }, { 0x1E8, ELEMENT }, { 0x230, COLLIDER }, { 0x260, POINTER }, { 0x268, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_BG_HAKA_TUBO, { 0x298, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E0, ELEMENT }, { 0x228, COLLIDER }, { 0x250, ELEMENT } } } },
++{ ACTOR_BG_HAKA_WATER, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_BG_HAKA_ZOU, { 0x228, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, LOCAL, 1 }, { 0x1B8, COLLIDER }, { 0x1E0, ELEMENT } } } },
++{ ACTOR_BG_HEAVY_BLOCK, { 0x1C0, { { 0x190, DYNA }, { 0x1B8, CODE } } } },
++{ ACTOR_BG_HIDAN_CURTAIN, { 0x210, { { 0x190, CODE }, { 0x1A0, COLLIDER }, { 0x1C8, ELEMENT } } } },
++{ ACTOR_BG_HIDAN_DALM, { 0x3B0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E8, POINTER }, { 0x1F0, ELEMENT, 0, 4, 0x70 } } } },
++{ ACTOR_BG_HIDAN_FIREWALL, { 0x210, { { 0x190, CODE }, { 0x1A0, COLLIDER }, { 0x1C8, ELEMENT } } } },
++{ ACTOR_BG_HIDAN_FSLIFT, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B2, LOCAL, 2 } } } },
++{ ACTOR_BG_HIDAN_FWBIG, { 0x210, { { 0x190, CODE }, { 0x1A0, COLLIDER }, { 0x1C8, ELEMENT } } } },
++{ ACTOR_BG_HIDAN_HAMSTEP, { 0x2D0, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D8, POINTER }, { 0x1E0, ELEMENT, 0, 2, 0x70 }, { 0x2C0, CODE } } } },
++{ ACTOR_BG_HIDAN_HROCK, { 0x2D0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E8, POINTER }, { 0x1F0, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_BG_HIDAN_KOUSI, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_HIDAN_KOWARERUKABE, { 0x230, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D8, POINTER }, { 0x1E0, ELEMENT } } } },
++{ ACTOR_BG_HIDAN_ROCK, { 0x238, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C8, COLLIDER }, { 0x1F0, ELEMENT } } } },
++{ ACTOR_BG_HIDAN_RSEKIZOU, { 0x3C8, { { 0x190, DYNA }, { 0x1B0, COLLIDER }, { 0x1E0, POINTER }, { 0x1E8, ELEMENT, 0, 6, 0x50 } } } },
++{ ACTOR_BG_HIDAN_SEKIZOU, { 0x3D8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C0, COLLIDER }, { 0x1F0, POINTER }, { 0x1F8, ELEMENT, 0, 6, 0x50 } } } },
++{ ACTOR_BG_HIDAN_SIMA, { 0x290, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E8, POINTER }, { 0x1F0, ELEMENT, 0, 2, 0x50 } } } },
++{ ACTOR_BG_HIDAN_SYOKU, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_ICE_OBJECTS, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_ICE_SHELTER, { 0x298, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, COLLIDER }, { 0x1D8, ELEMENT }, { 0x220, COLLIDER }, { 0x248, ELEMENT } } } },
++{ ACTOR_BG_ICE_SHUTTER, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_ICE_TURARA, { 0x228, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E0, ELEMENT } } } },
++{ ACTOR_BG_INGATE, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_JYA_1FLIFT, { 0x228, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT }, { 0x218, CODE } } } },
++{ ACTOR_BG_JYA_AMISHUTTER, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_JYA_BIGMIRROR, { 0x1D8, { { 0x190, ACTOR, 0, 2, 0x10 }, { 0x1B8, ACTOR, 0, 3, 0x8 } } } },
++{ ACTOR_BG_JYA_BLOCK, { 0x1A8, { { 0x190, DYNA } } } },
++{ ACTOR_BG_JYA_BOMBCHUIWA, { 0x228, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_BG_JYA_BOMBIWA, { 0x238, { { 0x190, DYNA }, { 0x1B0, COLLIDER }, { 0x1E0, POINTER }, { 0x1E8, ELEMENT } } } },
++{ ACTOR_BG_JYA_COBRA, { 0x11F0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_JYA_GOROIWA, { 0x230, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_BG_JYA_HAHENIRON, { 0x228, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_BG_JYA_IRONOBJ, { 0x220, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, COLLIDER }, { 0x1D8, ELEMENT } } } },
++{ ACTOR_BG_JYA_KANAAMI, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_JYA_LIFT, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_JYA_MEGAMI, { 0x3E0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, COLLIDER }, { 0x1E0, POINTER }, { 0x1E8, ELEMENT } } } },
++{ ACTOR_BG_JYA_ZURERUKABE, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_MENKURI_EYE, { 0x220, { { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_BG_MENKURI_KAITEN, { 0x1A8, { { 0x190, DYNA } } } },
++{ ACTOR_BG_MENKURI_NISEKABE, { 0x190, {  } } },
++{ ACTOR_BG_MIZU_BWALL, { 0x360, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D8, POINTER }, { 0x1E0, ELEMENT, 0, 3, 0x70 }, { 0x330, CODE }, { 0x358, POINTER } } } },
++{ ACTOR_BG_MIZU_MOVEBG, { 0x1D8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C8, POINTER } } } },
++{ ACTOR_BG_MIZU_SHUTTER, { 0x1E0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, POINTER } } } },
++{ ACTOR_BG_MIZU_UZU, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_MIZU_WATER, { 0x1A8, { { 0x190, CODE } } } },
++{ ACTOR_BG_MJIN, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, LOCAL, 1 }, { 0x1B0, CODE } } } },
++{ ACTOR_BG_MORI_BIGST, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B2, LOCAL, 1 } } } },
++{ ACTOR_BG_MORI_ELEVATOR, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B9, LOCAL, 1 } } } },
++{ ACTOR_BG_MORI_HASHIGO, { 0x240, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D8, POINTER }, { 0x1E0, ELEMENT }, { 0x230, CODE }, { 0x23C, LOCAL, 1 } } } },
++{ ACTOR_BG_MORI_HASHIRA4, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, LOCAL, 1 } } } },
++{ ACTOR_BG_MORI_HINERI, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, LOCAL, 1, 3, 0x1 } } } },
++{ ACTOR_BG_MORI_IDOMIZU, { 0x1A8, { { 0x190, CODE }, { 0x1A4, LOCAL, 1 } } } },
++{ ACTOR_BG_MORI_KAITENKABE, { 0x1D0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1CC, LOCAL, 1 } } } },
++{ ACTOR_BG_MORI_RAKKATENJO, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1BC, LOCAL, 1 } } } },
++{ ACTOR_BG_PO_EVENT, { 0x2D0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E8, POINTER }, { 0x1F0, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_BG_PO_SYOKUDAI, { 0x220, { { 0x198, POINTER }, { 0x1B0, COLLIDER }, { 0x1D8, ELEMENT } } } },
++{ ACTOR_BG_RELAY_OBJECTS, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT00_BREAK, { 0x1A8, { { 0x190, DYNA } } } },
++{ ACTOR_BG_SPOT00_HANEBASI, { 0x1D0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, POINTER } } } },
++{ ACTOR_BG_SPOT01_FUSYA, { 0x1A8, { { 0x190, CODE } } } },
++{ ACTOR_BG_SPOT01_IDOHASHIRA, { 0x1B8, { { 0x190, DYNA } } } },
++{ ACTOR_BG_SPOT01_IDOMIZU, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_BG_SPOT01_IDOSOKO, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT01_OBJECTS2, { 0x1C8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C4, LOCAL, 1 } } } },
++{ ACTOR_BG_SPOT02_OBJECTS, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT03_TAKI, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT05_SOKO, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT06_OBJECTS, { 0x240, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E8, POINTER }, { 0x1F0, ELEMENT } } } },
++{ ACTOR_BG_SPOT07_TAKI, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT08_BAKUDANKABE, { 0x2D0, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D8, POINTER }, { 0x1E0, ELEMENT, 0, 3, 0x50 } } } },
++{ ACTOR_BG_SPOT08_ICEBLOCK, { 0x1E8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT09_OBJ, { 0x1B0, { { 0x190, DYNA } } } },
++{ ACTOR_BG_SPOT11_BAKUDANKABE, { 0x218, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_BG_SPOT11_OASIS, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_BG_SPOT12_GATE, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT12_SAKU, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT15_RRBOX, { 0x1D0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C8, LOCAL, 4 } } } },
++{ ACTOR_BG_SPOT15_SAKU, { 0x1C8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT16_BOMBSTONE, { 0x2B0, { { 0x190, CODE }, { 0x198, POINTER }, { 0x1B0, COLLIDER }, { 0x1E0, POINTER }, { 0x1E8, ELEMENT }, { 0x238, COLLIDER }, { 0x260, ELEMENT }, { 0x2AC, LOCAL, 1 } } } },
++{ ACTOR_BG_SPOT16_DOUGHNUT, { 0x198, {  } } },
++{ ACTOR_BG_SPOT17_BAKUDANKABE, { 0x1A8, { { 0x190, DYNA } } } },
++{ ACTOR_BG_SPOT17_FUNEN, { 0x190, {  } } },
++{ ACTOR_BG_SPOT18_BASKET, { 0x2A0, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D8, POINTER }, { 0x1E0, ELEMENT, 0, 2, 0x50 }, { 0x280, CODE } } } },
++{ ACTOR_BG_SPOT18_FUTA, { 0x1A8, { { 0x190, DYNA } } } },
++{ ACTOR_BG_SPOT18_OBJ, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT18_SHUTTER, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SST_FLOOR, { 0x1B0, { { 0x190, DYNA } } } },
++{ ACTOR_BG_TOKI_HIKARI, { 0x1A0, { { 0x198, CODE } } } },
++{ ACTOR_BG_TOKI_SWD, { 0x208, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT } } } },
++{ ACTOR_BG_TREEMOUTH, { 0x1B8, { { 0x190, DYNA }, { 0x1B0, CODE } } } },
++{ ACTOR_BG_UMAJUMP, { 0x1A8, { { 0x190, DYNA } } } },
++{ ACTOR_BG_VB_SIMA, { 0x1C0, { { 0x190, DYNA } } } },
++{ ACTOR_BG_YDAN_HASI, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_YDAN_MARUTA, { 0x2D0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E8, POINTER }, { 0x1F0, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_BG_YDAN_SP, { 0x2D0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E8, POINTER }, { 0x1F0, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_BG_ZG, { 0x1B0, { { 0x190, DYNA } } } },
++{ ACTOR_BOSS_DODONGO, { 0x1B18, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x220, LOCAL, 2 }, { 0x4B0, COLLIDER }, { 0x4E0, POINTER }, { 0x4E8, ELEMENT, 0, 19, 0x50 } } } },
++{ ACTOR_BOSS_FD, { 0x4870, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x1F8, SKEL }, { 0x240, CODE }, { 0x260, SKEL }, { 0x2A8, CODE, 0, 2, 0x20 }, { 0x14B8, LOCAL, 2 }, { 0x1548, COLLIDER }, { 0x1578, POINTER }, { 0x1580, ELEMENT, 0, 19, 0x50 } } } },
++{ ACTOR_BOSS_FD2, { 0x1798, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x13FE, LOCAL, 2 }, { 0x1488, COLLIDER }, { 0x14B8, POINTER }, { 0x14C0, ELEMENT, 0, 9, 0x50 } } } },
++{ ACTOR_BOSS_GANON, { 0x7B0, { { 0x190, LOCAL, 4 }, { 0x198, SKEL }, { 0x1E0, CODE, 0, 2, 0x20 }, { 0x680, COLLIDER }, { 0x6A8, ELEMENT }, { 0x70E, LOCAL, 2 } } } },
++{ ACTOR_BOSS_GANON2, { 0xAA0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x40A, LOCAL, 2 }, { 0x490, COLLIDER }, { 0x4C0, POINTER }, { 0x4C8, COLLIDER }, { 0x4F8, POINTER }, { 0x500, ELEMENT, 0, 18, 0x50 } } } },
++{ ACTOR_BOSS_GANONDROF, { 0x630, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x3C8, LOCAL, 2 }, { 0x538, POINTER }, { 0x550, COLLIDER }, { 0x578, ELEMENT }, { 0x5C0, COLLIDER }, { 0x5E8, ELEMENT } } } },
++{ ACTOR_BOSS_GOMA, { 0xC70, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x228, LOCAL, 2 }, { 0x828, COLLIDER }, { 0x858, POINTER }, { 0x860, ELEMENT, 0, 13, 0x50 } } } },
++{ ACTOR_BOSS_MO, { 0x1748, { { 0x190, ACTOR }, { 0x198, CODE }, { 0xFAE, LOCAL, 2 }, { 0x1068, COLLIDER }, { 0x1098, POINTER }, { 0x10A0, ELEMENT, 0, 19, 0x50 }, { 0x1690, COLLIDER }, { 0x16B8, ELEMENT } } } },
++{ ACTOR_BOSS_SST, { 0xC38, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x440, COLLIDER }, { 0x470, POINTER }, { 0x478, ELEMENT, 0, 11, 0x50 }, { 0x7E8, COLLIDER }, { 0x810, ELEMENT } } } },
++{ ACTOR_BOSS_TW, { 0x748, { { 0x190, CODE }, { 0x5B0, SKEL }, { 0x5F8, CODE }, { 0x618, COLLIDER }, { 0x640, ELEMENT }, { 0x68C, LOCAL, 2 } } } },
++{ ACTOR_BOSS_VA, { 0x490, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2F8, COLLIDER }, { 0x320, ELEMENT }, { 0x368, COLLIDER }, { 0x398, POINTER }, { 0x3A0, ELEMENT }, { 0x3F0, COLLIDER }, { 0x418, ELEMENT } } } },
++{ ACTOR_DEMO_6K, { 0x2E8, { { 0x190, CODE }, { 0x1A8, POINTER }, { 0x2D0, CODE, 0, 2, 0x8 }, { 0x2E6, LOCAL, 1 } } } },
++{ ACTOR_DEMO_DU, { 0x220, { { 0x190, SKEL }, { 0x1D8, CODE } } } },
++{ ACTOR_DEMO_EC, { 0x210, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x208, LOCAL, 4, 2, 0x4 } } } },
++{ ACTOR_DEMO_EFFECT, { 0x210, { { 0x198, POINTER, 0, 2, 0x8 }, { 0x1B8, POINTER }, { 0x1C0, LOCAL, 1 }, { 0x1C8, POINTER, 0, 2, 0x8 }, { 0x1F8, CODE, 0, 3, 0x8 } } } },
++{ ACTOR_DEMO_EXT, { 0x1C8, {  } } },
++{ ACTOR_DEMO_GEFF, { 0x1B8, { { 0x198, LOCAL, 4 }, { 0x1A0, ACTOR } } } },
++{ ACTOR_DEMO_GJ, { 0x330, { { 0x190, DYNA }, { 0x1C0, ACTOR }, { 0x1D0, COLLIDER }, { 0x1F8, ELEMENT }, { 0x240, COLLIDER }, { 0x268, ELEMENT }, { 0x2B0, COLLIDER }, { 0x2D8, ELEMENT } } } },
++{ ACTOR_DEMO_GO, { 0x208, { { 0x190, SKEL }, { 0x1D8, CODE } } } },
++{ ACTOR_DEMO_GT, { 0x1F0, { { 0x190, DYNA } } } },
++{ ACTOR_DEMO_IK, { 0x220, { { 0x190, SKEL }, { 0x1D8, CODE } } } },
++{ ACTOR_DEMO_IM, { 0x390, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x2F0, COLLIDER }, { 0x318, ELEMENT } } } },
++{ ACTOR_DEMO_KANKYO, { 0x650, { { 0x190, LOCAL, 1 }, { 0x648, CODE } } } },
++{ ACTOR_DEMO_KEKKAI, { 0x290, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x288, CODE } } } },
++{ ACTOR_DEMO_SA, { 0x220, { { 0x190, SKEL }, { 0x1D8, CODE } } } },
++{ ACTOR_DEMO_SHD, { 0x1A0, { { 0x198, CODE } } } },
++{ ACTOR_DEMO_TRE_LGT, { 0x1D0, { { 0x198, POINTER, 0, 2, 0x8 }, { 0x1B8, POINTER } } } },
++{ ACTOR_DOOR_ANA, { 0x208, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, CODE } } } },
++{ ACTOR_DOOR_GERUDO, { 0x1B8, { { 0x190, DYNA }, { 0x1B0, CODE } } } },
++{ ACTOR_DOOR_KILLER, { 0x340, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x230, COLLIDER }, { 0x258, ELEMENT }, { 0x2A0, POINTER }, { 0x2AC, LOCAL, 1 }, { 0x2B0, COLLIDER }, { 0x2E0, POINTER }, { 0x2E8, ELEMENT }, { 0x338, CODE } } } },
++{ ACTOR_DOOR_SHUTTER, { 0x1C0, { { 0x190, DYNA }, { 0x1B1, LOCAL, 1 }, { 0x1B8, CODE } } } },
++{ ACTOR_DOOR_TOKI, { 0x1B0, { { 0x190, DYNA } } } },
++{ ACTOR_DOOR_WARP1, { 0x268, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x50 }, { 0x230, POINTER, 0, 2, 0x18 } } } },
++{ ACTOR_EFC_ERUPC, { 0x1AA8, { { 0x1AA0, CODE } } } },
++{ ACTOR_EFF_DUST, { 0x5B8, { { 0x5A8, CODE, 0, 2, 0x8 } } } },
++{ ACTOR_ELF_MSG, { 0x198, { { 0x190, CODE } } } },
++{ ACTOR_ELF_MSG2, { 0x198, { { 0x190, CODE } } } },
++{ ACTOR_END_TITLE, { 0x198, {  } } },
++{ ACTOR_EN_AM, { 0x468, { { 0x190, DYNA }, { 0x1A8, SKEL }, { 0x1F0, CODE, 0, 2, 0xD0 }, { 0x2E8, COLLIDER }, { 0x310, ELEMENT }, { 0x358, COLLIDER }, { 0x380, ELEMENT }, { 0x3C8, COLLIDER }, { 0x3F0, ELEMENT } } } },
++{ ACTOR_EN_ANI, { 0x348, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xF8 } } } },
++{ ACTOR_EN_ANUBICE, { 0x3C0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE0 }, { 0x320, ACTOR, 0, 5, 0x8 }, { 0x350, COLLIDER }, { 0x378, ELEMENT } } } },
++{ ACTOR_EN_ANUBICE_FIRE, { 0x268, { { 0x190, CODE }, { 0x1F0, COLLIDER }, { 0x218, ELEMENT } } } },
++{ ACTOR_EN_ANUBICE_TAG, { 0x1A8, { { 0x190, CODE }, { 0x198, ACTOR } } } },
++{ ACTOR_EN_AROW_TRAP, { 0x198, {  } } },
++{ ACTOR_EN_ARROW, { 0x2F8, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x1F8, COLLIDER }, { 0x220, ELEMENT }, { 0x2B0, LOCAL, 4 }, { 0x2D8, ACTOR }, { 0x2F0, CODE } } } },
++{ ACTOR_EN_ATTACK_NIW, { 0x358, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE0 } } } },
++{ ACTOR_EN_A_OBJ, { 0x238, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C8, COLLIDER }, { 0x1F0, ELEMENT } } } },
++{ ACTOR_EN_BA, { 0x450, { { 0x198, CODE }, { 0x370, COLLIDER }, { 0x3A0, POINTER }, { 0x3A8, ELEMENT, 0, 2, 0x50 } } } },
++{ ACTOR_EN_BB, { 0x3D0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE8 }, { 0x310, LOCAL, 4 }, { 0x318, COLLIDER }, { 0x348, POINTER }, { 0x350, ELEMENT }, { 0x3A0, POINTER, 0, 2, 0x8 }, { 0x3B8, POINTER }, { 0x3C8, ACTOR } } } },
++{ ACTOR_EN_BDFIRE, { 0x238, { { 0x190, CODE, 0, 2, 0x8 }, { 0x220, POINTER } } } },
++{ ACTOR_EN_BIGOKUTA, { 0x460, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2F8, COLLIDER }, { 0x328, POINTER }, { 0x330, ELEMENT }, { 0x380, COLLIDER }, { 0x3A8, ELEMENT }, { 0x3F0, COLLIDER }, { 0x418, ELEMENT } } } },
++{ ACTOR_EN_BILI, { 0x2B0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x240, COLLIDER }, { 0x268, ELEMENT } } } },
++{ ACTOR_EN_BIRD, { 0x248, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 } } } },
++{ ACTOR_EN_BLKOBJ, { 0x1B8, { { 0x190, DYNA }, { 0x1B0, CODE } } } },
++{ ACTOR_EN_BOM, { 0x2A0, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, COLLIDER }, { 0x230, POINTER }, { 0x238, ELEMENT }, { 0x298, CODE } } } },
++{ ACTOR_EN_BOMBF, { 0x2A8, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, COLLIDER }, { 0x230, POINTER }, { 0x238, ELEMENT }, { 0x290, CODE } } } },
++{ ACTOR_EN_BOM_BOWL_MAN, { 0x2E0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xA8 }, { 0x2D0, ACTOR, 0, 2, 0x8 } } } },
++{ ACTOR_EN_BOM_BOWL_PIT, { 0x3750, { { 0x190, CODE }, { 0x19A, LOCAL, 2 }, { 0x228, ACTOR } } } },
++{ ACTOR_EN_BOM_CHU, { 0x258, { { 0x190, CODE }, { 0x1C4, LOCAL, 4, 2, 0x4 }, { 0x1D0, COLLIDER }, { 0x200, POINTER }, { 0x208, ELEMENT } } } },
++{ ACTOR_EN_BOOM, { 0x270, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x230, ACTOR, 0, 2, 0x8 }, { 0x244, LOCAL, 4 }, { 0x268, CODE } } } },
++{ ACTOR_EN_BOX, { 0x2A8, { { 0x190, DYNA }, { 0x1A8, SKEL }, { 0x1F0, CODE }, { 0x214, LOCAL, 4 }, { 0x220, CODE, 0, 2, 0x70 }, { 0x298, POINTER, 0, 2, 0x8 } } } },
++{ ACTOR_EN_BROB, { 0x378, { { 0x190, DYNA }, { 0x1A8, SKEL }, { 0x1F0, CODE, 0, 2, 0x20 }, { 0x298, COLLIDER }, { 0x2C0, ELEMENT }, { 0x308, COLLIDER }, { 0x330, ELEMENT } } } },
++{ ACTOR_EN_BUBBLE, { 0x2E0, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT, 0, 2, 0x50 } } } },
++{ ACTOR_EN_BUTTE, { 0x300, { { 0x190, COLLIDER }, { 0x1C0, POINTER }, { 0x1C8, ELEMENT }, { 0x218, SKEL }, { 0x260, CODE, 0, 2, 0x80 } } } },
++{ ACTOR_EN_BW, { 0x3E0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xB8 }, { 0x300, COLLIDER }, { 0x328, ELEMENT }, { 0x370, COLLIDER }, { 0x398, ELEMENT } } } },
++{ ACTOR_EN_BX, { 0x328, { { 0x210, COLLIDER }, { 0x238, ELEMENT }, { 0x280, COLLIDER }, { 0x2A8, ELEMENT } } } },
++{ ACTOR_EN_CHANGER, { 0x1C0, { { 0x190, CODE }, { 0x198, ACTOR, 0, 3, 0x8 } } } },
++{ ACTOR_EN_CLEAR_TAG, { 0x270, { { 0x1D8, COLLIDER }, { 0x200, ELEMENT }, { 0x24A, LOCAL, 2 } } } },
++{ ACTOR_EN_COW, { 0x338, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x270, SKEL }, { 0x2B8, CODE, 0, 2, 0x78 } } } },
++{ ACTOR_EN_CROW, { 0x330, { { 0x1C0, SKEL }, { 0x208, CODE, 0, 2, 0x20 }, { 0x2A8, COLLIDER }, { 0x2D8, POINTER }, { 0x2E0, ELEMENT } } } },
++{ ACTOR_EN_CS, { 0x3D8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_DAIKU, { 0x3E0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x294, LOCAL, 4 } } } },
++{ ACTOR_EN_DAIKU_KAKARIKO, { 0x398, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_DEKUBABA, { 0x510, { { 0x1C0, SKEL }, { 0x208, CODE, 0, 2, 0x20 }, { 0x2A0, POINTER }, { 0x2A8, COLLIDER }, { 0x2D8, POINTER }, { 0x2E0, ELEMENT, 0, 7, 0x50 } } } },
++{ ACTOR_EN_DEKUNUTS, { 0x3A8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x338, COLLIDER }, { 0x360, ELEMENT } } } },
++{ ACTOR_EN_DH, { 0x3E0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE8 }, { 0x2D0, COLLIDER }, { 0x2F8, ELEMENT }, { 0x340, COLLIDER }, { 0x370, POINTER }, { 0x378, ELEMENT } } } },
++{ ACTOR_EN_DHA, { 0x438, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x58 }, { 0x270, COLLIDER }, { 0x2A0, POINTER }, { 0x2A8, ELEMENT, 0, 5, 0x50 } } } },
++{ ACTOR_EN_DIVING_GAME, { 0x428, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x110 }, { 0x30C, LOCAL, 2 }, { 0x3B8, COLLIDER }, { 0x3E0, ELEMENT } } } },
++{ ACTOR_EN_DNS, { 0x360, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF8 }, { 0x2D8, COLLIDER }, { 0x300, ELEMENT }, { 0x350, POINTER } } } },
++{ ACTOR_EN_DNT_DEMO, { 0x270, { { 0x190, CODE }, { 0x1A6, LOCAL, 2 }, { 0x220, ACTOR, 0, 10, 0x8 } } } },
++{ ACTOR_EN_DNT_JIJI, { 0x340, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xC0 }, { 0x2C8, ACTOR }, { 0x2D0, COLLIDER }, { 0x2F8, ELEMENT } } } },
++{ ACTOR_EN_DNT_NOMAL, { 0x418, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xA8 }, { 0x2E9, LOCAL, 1 }, { 0x308, COLLIDER }, { 0x330, ELEMENT }, { 0x3A8, COLLIDER }, { 0x3D0, ELEMENT } } } },
++{ ACTOR_EN_DODOJR, { 0x358, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x270, ACTOR } } } },
++{ ACTOR_EN_DODONGO, { 0x880, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x198 }, { 0x43C, LOCAL, 4 }, { 0x440, COLLIDER }, { 0x468, ELEMENT }, { 0x4E0, COLLIDER }, { 0x510, POINTER }, { 0x518, ELEMENT, 0, 3, 0x70 }, { 0x668, COLLIDER }, { 0x698, POINTER }, { 0x6A0, ELEMENT, 0, 6, 0x50 } } } },
++{ ACTOR_EN_DOG, { 0x328, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x270, POINTER } } } },
++{ ACTOR_EN_DOOR, { 0x250, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x1FB, LOCAL, 1 }, { 0x240, CODE } } } },
++{ ACTOR_EN_DS, { 0x260, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x80 } } } },
++{ ACTOR_EN_DU, { 0x2B0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_DY_EXTRA, { 0x1C0, { { 0x190, CODE } } } },
++{ ACTOR_EN_EG, { 0x198, {  } } },
++{ ACTOR_EN_EIYER, { 0x368, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2F8, COLLIDER }, { 0x320, ELEMENT } } } },
++{ ACTOR_EN_ELF, { 0x358, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x2E0, POINTER, 0, 2, 0x18 }, { 0x310, ACTOR }, { 0x348, CODE, 0, 2, 0x8 } } } },
++{ ACTOR_EN_ENCOUNT1, { 0x1C0, { { 0x190, CODE }, { 0x1B8, ACTOR } } } },
++{ ACTOR_EN_ENCOUNT2, { 0xB30, { { 0x190, CODE } } } },
++{ ACTOR_EN_EX_ITEM, { 0x200, { { 0x190, CODE }, { 0x1B4, LOCAL, 1 }, { 0x1C8, CODE, 0, 2, 0x8 }, { 0x1F8, CODE } } } },
++{ ACTOR_EN_EX_RUPPY, { 0x1B0, { { 0x190, CODE } } } },
++{ ACTOR_EN_FD, { 0x3648, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x230, POINTER }, { 0x238, ELEMENT, 0, 12, 0x50 } } } },
++{ ACTOR_EN_FD_FIRE, { 0x218, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT } } } },
++{ ACTOR_EN_FHG, { 0x310, { { 0x210, LOCAL, 2 }, { 0x240, CODE }, { 0x250, POINTER, 0, 2, 0x50 }, { 0x2A8, SKEL }, { 0x2F0, CODE } } } },
++{ ACTOR_EN_FHG_FIRE, { 0x278, { { 0x190, CODE }, { 0x1E8, POINTER }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_FIREFLY, { 0x410, { { 0x1B8, SKEL }, { 0x200, CODE, 0, 2, 0x20 }, { 0x388, COLLIDER }, { 0x3B8, POINTER }, { 0x3C0, ELEMENT } } } },
++{ ACTOR_EN_FIRE_ROCK, { 0x258, { { 0x1B0, CODE }, { 0x1E0, ACTOR }, { 0x1E8, COLLIDER }, { 0x210, ELEMENT } } } },
++{ ACTOR_EN_FISH, { 0x2F0, { { 0x190, COLLIDER }, { 0x1C0, POINTER }, { 0x1C8, ELEMENT }, { 0x218, SKEL }, { 0x260, CODE, 0, 2, 0x78 } } } },
++{ ACTOR_EN_FLOORMAS, { 0x3A8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x338, COLLIDER }, { 0x360, ELEMENT } } } },
++{ ACTOR_EN_FR, { 0x468, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x318, SKEL }, { 0x360, CODE, 0, 2, 0x80 }, { 0x3E8, POINTER }, { 0x3FE, LOCAL, 1 }, { 0x408, CODE }, { 0x440, ACTOR } } } },
++{ ACTOR_EN_FU, { 0x340, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xF0 } } } },
++{ ACTOR_EN_FW, { 0x7E8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x230, POINTER }, { 0x238, ELEMENT } } } },
++{ ACTOR_EN_FZ, { 0xD28, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT }, { 0x208, COLLIDER }, { 0x230, ELEMENT }, { 0x278, COLLIDER }, { 0x2A0, ELEMENT } } } },
++{ ACTOR_EN_GANON_MANT, { 0x1750, {  } } },
++{ ACTOR_EN_GB, { 0x548, { { 0x190, DYNA }, { 0x1A8, SKEL }, { 0x1F0, CODE, 0, 2, 0xB0 }, { 0x2A8, COLLIDER }, { 0x2D0, ELEMENT }, { 0x318, COLLIDER }, { 0x340, ELEMENT }, { 0x388, COLLIDER }, { 0x3B0, ELEMENT }, { 0x3F8, COLLIDER }, { 0x420, ELEMENT }, { 0x468, POINTER } } } },
++{ ACTOR_EN_GE1, { 0x358, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE }, { 0x340, POINTER }, { 0x348, CODE, 0, 2, 0x8 } } } },
++{ ACTOR_EN_GE2, { 0x3A0, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0x150 } } } },
++{ ACTOR_EN_GE3, { 0x3A8, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0x158 } } } },
++{ ACTOR_EN_GELDB, { 0x5D8, { { 0x1D0, SKEL }, { 0x218, CODE, 0, 2, 0x148 }, { 0x38C, LOCAL, 4 }, { 0x390, COLLIDER }, { 0x3B8, ELEMENT }, { 0x400, COLLIDER }, { 0x428, ELEMENT }, { 0x4A0, COLLIDER }, { 0x4D0, POINTER }, { 0x4D8, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_EN_GIRLA, { 0x268, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, LOCAL, 1 }, { 0x208, CODE, 0, 2, 0x18 }, { 0x228, CODE, 0, 2, 0x10 }, { 0x240, CODE, 0, 2, 0x8 }, { 0x258, CODE } } } },
++{ ACTOR_EN_GM, { 0x368, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF8 }, { 0x2D8, CODE }, { 0x2E0, COLLIDER }, { 0x308, ELEMENT }, { 0x350, LOCAL, 1 } } } },
++{ ACTOR_EN_GO, { 0x7A8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_GO2, { 0x688, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x228, COLLIDER }, { 0x250, ELEMENT }, { 0x298, POINTER }, { 0x656, LOCAL, 2 }, { 0x680, CODE } } } },
++{ ACTOR_EN_GOMA, { 0x460, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x140 }, { 0x378, POINTER }, { 0x380, COLLIDER }, { 0x3A8, ELEMENT }, { 0x3F0, COLLIDER }, { 0x418, ELEMENT } } } },
++{ ACTOR_EN_GOROIWA, { 0x248, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_EN_GS, { 0x278, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, CODE } } } },
++{ ACTOR_EN_GUEST, { 0x3A0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE0 }, { 0x2C0, COLLIDER }, { 0x2E8, ELEMENT }, { 0x39C, LOCAL, 1 } } } },
++{ ACTOR_EN_G_SWITCH, { 0x14F8, { { 0x190, CODE }, { 0x1C0, LOCAL, 1 }, { 0x1C8, COLLIDER }, { 0x1F0, ELEMENT } } } },
++{ ACTOR_EN_HATA, { 0x308, { { 0x190, DYNA }, { 0x1A8, SKEL }, { 0x1F0, CODE }, { 0x210, COLLIDER }, { 0x238, ELEMENT } } } },
++{ ACTOR_EN_HEISHI1, { 0x320, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF0 } } } },
++{ ACTOR_EN_HEISHI2, { 0x480, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF0 }, { 0x380, LOCAL, 2 }, { 0x388, ACTOR }, { 0x410, COLLIDER }, { 0x438, ELEMENT } } } },
++{ ACTOR_EN_HEISHI3, { 0x360, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF0 }, { 0x2F0, COLLIDER }, { 0x318, ELEMENT } } } },
++{ ACTOR_EN_HEISHI4, { 0x3A0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF0 }, { 0x330, COLLIDER }, { 0x358, ELEMENT } } } },
++{ ACTOR_EN_HINTNUTS, { 0x2F0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x280, COLLIDER }, { 0x2A8, ELEMENT } } } },
++{ ACTOR_EN_HONOTRAP, { 0x2D0, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_EN_HORSE, { 0x4F8, { { 0x1A0, LOCAL, 1 }, { 0x1A8, POINTER, 0, 2, 0x50 }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0x78 }, { 0x2F8, COLLIDER }, { 0x320, ELEMENT }, { 0x368, COLLIDER }, { 0x390, ELEMENT }, { 0x3D8, COLLIDER }, { 0x408, POINTER }, { 0x410, ELEMENT }, { 0x480, ACTOR } } } },
++{ ACTOR_EN_HORSE_GANON, { 0x368, { { 0x198, POINTER, 0, 2, 0x50 }, { 0x1F0, SKEL }, { 0x238, CODE }, { 0x270, COLLIDER }, { 0x298, ELEMENT }, { 0x2E0, COLLIDER }, { 0x310, POINTER }, { 0x318, ELEMENT } } } },
++{ ACTOR_EN_HORSE_LINK_CHILD, { 0x368, { { 0x198, POINTER, 0, 2, 0x50 }, { 0x1F0, SKEL }, { 0x238, CODE }, { 0x268, COLLIDER }, { 0x290, ELEMENT }, { 0x2D8, COLLIDER }, { 0x308, POINTER }, { 0x310, ELEMENT } } } },
++{ ACTOR_EN_HORSE_NORMAL, { 0x410, { { 0x198, POINTER, 0, 2, 0x50 }, { 0x1F0, SKEL }, { 0x238, CODE }, { 0x2A0, COLLIDER }, { 0x2C8, ELEMENT }, { 0x310, COLLIDER }, { 0x340, POINTER }, { 0x348, ELEMENT }, { 0x398, COLLIDER }, { 0x3C0, ELEMENT } } } },
++{ ACTOR_EN_HORSE_ZELDA, { 0x368, { { 0x198, POINTER, 0, 2, 0x50 }, { 0x1F0, SKEL }, { 0x238, CODE }, { 0x270, COLLIDER }, { 0x298, ELEMENT }, { 0x2E0, COLLIDER }, { 0x310, POINTER }, { 0x318, ELEMENT } } } },
++{ ACTOR_EN_HS, { 0x340, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xF0 } } } },
++{ ACTOR_EN_HS2, { 0x340, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xF0 } } } },
++{ ACTOR_EN_HY, { 0x3F0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x202, LOCAL, 1, 4, 0x1 }, { 0x208, COLLIDER }, { 0x230, ELEMENT }, { 0x2A0, POINTER }, { 0x3E8, CODE } } } },
++{ ACTOR_EN_ICE_HONO, { 0x230, { { 0x190, CODE }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT }, { 0x218, POINTER } } } },
++{ ACTOR_EN_IK, { 0x5E0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x198 }, { 0x378, POINTER, 0, 2, 0x8 }, { 0x390, POINTER }, { 0x3A0, COLLIDER }, { 0x3C8, ELEMENT }, { 0x410, COLLIDER }, { 0x438, ELEMENT }, { 0x4B0, COLLIDER }, { 0x4E0, POINTER }, { 0x4E8, ELEMENT, 0, 2, 0x70 }, { 0x5C8, LOCAL, 4 } } } },
++{ ACTOR_EN_IN, { 0x438, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x274, LOCAL, 1 }, { 0x280, LOCAL, 2, 2, 0x2 } } } },
++{ ACTOR_EN_INSECT, { 0x3C8, { { 0x190, COLLIDER }, { 0x1C0, POINTER }, { 0x1C8, ELEMENT }, { 0x218, SKEL }, { 0x260, CODE, 0, 2, 0x140 }, { 0x3B8, ACTOR } } } },
++{ ACTOR_EN_ISHI, { 0x208, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT } } } },
++{ ACTOR_EN_IT, { 0x208, { { 0x198, COLLIDER }, { 0x1C0, ELEMENT } } } },
++{ ACTOR_EN_ITEM00, { 0x250, { { 0x190, CODE }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT }, { 0x248, CODE } } } },
++{ ACTOR_EN_JJ, { 0x3B0, { { 0x190, DYNA }, { 0x1A8, SKEL }, { 0x1F0, CODE }, { 0x318, COLLIDER }, { 0x340, ELEMENT }, { 0x388, CODE }, { 0x390, ACTOR, 0, 2, 0x8 } } } },
++{ ACTOR_EN_JS, { 0x320, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xD0 } } } },
++{ ACTOR_EN_JSJUTAN, { 0x1C0, { { 0x190, DYNA } } } },
++{ ACTOR_EN_KAKASI, { 0x2A0, { { 0x190, CODE }, { 0x198, SKEL }, { 0x1E0, CODE }, { 0x228, COLLIDER }, { 0x250, ELEMENT }, { 0x298, LOCAL, 2 } } } },
++{ ACTOR_EN_KAKASI2, { 0x288, { { 0x190, CODE }, { 0x198, SKEL }, { 0x1E0, CODE }, { 0x218, COLLIDER }, { 0x240, ELEMENT } } } },
++{ ACTOR_EN_KAKASI3, { 0x2A0, { { 0x190, CODE }, { 0x198, SKEL }, { 0x1E0, CODE }, { 0x228, COLLIDER }, { 0x250, ELEMENT }, { 0x298, LOCAL, 2 } } } },
++{ ACTOR_EN_KANBAN, { 0x258, { { 0x1E8, COLLIDER }, { 0x210, ELEMENT } } } },
++{ ACTOR_EN_KAREBABA, { 0x348, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x260, POINTER }, { 0x268, COLLIDER }, { 0x290, ELEMENT }, { 0x2D8, COLLIDER }, { 0x300, ELEMENT } } } },
++{ ACTOR_EN_KO, { 0x3C0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, LOCAL, 1, 4, 0x1 }, { 0x208, COLLIDER }, { 0x230, ELEMENT }, { 0x278, POINTER } } } },
++{ ACTOR_EN_KUSA, { 0x210, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT }, { 0x20A, LOCAL, 1 } } } },
++{ ACTOR_EN_KZ, { 0x368, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x2A2, LOCAL, 2, 2, 0x2 } } } },
++{ ACTOR_EN_LIGHT, { 0x1B0, { { 0x198, POINTER } } } },
++{ ACTOR_EN_LIGHTBOX, { 0x1A8, { { 0x190, DYNA } } } },
++{ ACTOR_EN_MA1, { 0x2A0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_MA2, { 0x318, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_MA3, { 0x318, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_MAG, { 0x186F8, {  } } },
++{ ACTOR_EN_MB, { 0x600, { { 0x1D0, SKEL }, { 0x218, CODE, 0, 2, 0x178 }, { 0x3D8, COLLIDER }, { 0x400, ELEMENT }, { 0x448, COLLIDER }, { 0x470, ELEMENT }, { 0x4E8, COLLIDER }, { 0x518, POINTER }, { 0x520, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_EN_MD, { 0x3B8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_MK, { 0x318, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xC8 } } } },
++{ ACTOR_EN_MM, { 0x3B0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_MM2, { 0x350, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_MS, { 0x2E8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x90 }, { 0x270, COLLIDER }, { 0x298, ELEMENT } } } },
++{ ACTOR_EN_MU, { 0x2E0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_M_FIRE1, { 0x208, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT } } } },
++{ ACTOR_EN_M_THUNDER, { 0x240, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, POINTER }, { 0x230, CODE } } } },
++{ ACTOR_EN_NB, { 0x3B8, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x300, COLLIDER }, { 0x328, ELEMENT } } } },
++{ ACTOR_EN_NIW, { 0x898, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE0 }, { 0x378, COLLIDER }, { 0x3A0, ELEMENT } } } },
++{ ACTOR_EN_NIW_GIRL, { 0x398, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF0 }, { 0x2F8, ACTOR }, { 0x300, COLLIDER }, { 0x328, ELEMENT } } } },
++{ ACTOR_EN_NIW_LADY, { 0x3B8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE0 }, { 0x2EC, LOCAL, 1, 2, 0x1 }, { 0x320, COLLIDER }, { 0x348, ELEMENT }, { 0x3B0, CODE } } } },
++{ ACTOR_EN_NUTSBALL, { 0x210, { { 0x190, CODE }, { 0x198, LOCAL, 1 }, { 0x1A0, COLLIDER }, { 0x1C8, ELEMENT } } } },
++{ ACTOR_EN_NWC, { 0x858, { { 0x190, COLLIDER }, { 0x1C0, POINTER, 0, 2, 0x48 }, { 0x270, POINTER, 0, 15, 0x68 }, { 0x850, CODE } } } },
++{ ACTOR_EN_NY, { 0x330, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_EN_OE2, { 0x1E0, { { 0x1D8, CODE } } } },
++{ ACTOR_EN_OKARINA_EFFECT, { 0x1A0, { { 0x198, CODE } } } },
++{ ACTOR_EN_OKARINA_TAG, { 0x1A8, { { 0x190, CODE } } } },
++{ ACTOR_EN_OKUTA, { 0x450, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x3E0, COLLIDER }, { 0x408, ELEMENT } } } },
++{ ACTOR_EN_OSSAN, { 0x3A0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, CODE }, { 0x208, COLLIDER }, { 0x230, ELEMENT }, { 0x27C, LOCAL, 1, 3, 0x1 }, { 0x290, CODE }, { 0x2A0, ACTOR, 0, 9, 0x8 } } } },
++{ ACTOR_EN_OWL, { 0x4D8, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE }, { 0x368, SKEL }, { 0x3B0, CODE }, { 0x490, POINTER }, { 0x4BA, LOCAL, 2 }, { 0x4C8, CODE, 0, 2, 0x8 } } } },
++{ ACTOR_EN_PART, { 0x1A8, { { 0x198, POINTER } } } },
++{ ACTOR_EN_PEEHAT, { 0x508, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x148 }, { 0x370, COLLIDER }, { 0x398, ELEMENT }, { 0x3E0, COLLIDER }, { 0x410, POINTER }, { 0x418, ELEMENT }, { 0x468, COLLIDER }, { 0x490, ELEMENT } } } },
++{ ACTOR_EN_POH, { 0x468, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x202, LOCAL, 1 }, { 0x310, POINTER, 0, 2, 0x8 }, { 0x330, COLLIDER }, { 0x358, ELEMENT }, { 0x3A0, COLLIDER }, { 0x3D0, POINTER }, { 0x3D8, ELEMENT } } } },
++{ ACTOR_EN_PO_DESERT, { 0x318, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x290, POINTER }, { 0x2A8, COLLIDER }, { 0x2D0, ELEMENT } } } },
++{ ACTOR_EN_PO_FIELD, { 0x398, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2A0, POINTER }, { 0x2B8, COLLIDER }, { 0x2E0, ELEMENT }, { 0x328, COLLIDER }, { 0x350, ELEMENT } } } },
++{ ACTOR_EN_PO_RELAY, { 0x370, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2E8, POINTER }, { 0x300, COLLIDER }, { 0x328, ELEMENT } } } },
++{ ACTOR_EN_PO_SISTERS, { 0x3D8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x308, POINTER }, { 0x320, COLLIDER }, { 0x348, ELEMENT } } } },
++{ ACTOR_EN_PU_BOX, { 0x1B0, { { 0x190, DYNA } } } },
++{ ACTOR_EN_RD, { 0x408, { { 0x1D0, SKEL }, { 0x218, CODE, 0, 2, 0x160 }, { 0x398, COLLIDER }, { 0x3C0, ELEMENT } } } },
++{ ACTOR_EN_REEBA, { 0x370, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x100 }, { 0x300, COLLIDER }, { 0x328, ELEMENT } } } },
++{ ACTOR_EN_RIVER_SOUND, { 0x198, {  } } },
++{ ACTOR_EN_RL, { 0x218, { { 0x190, SKEL }, { 0x1D8, CODE } } } },
++{ ACTOR_EN_RR, { 0x2458, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT }, { 0x208, COLLIDER }, { 0x230, ELEMENT } } } },
++{ ACTOR_EN_RU1, { 0x458, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x2E0, ACTOR, 0, 2, 0x18 }, { 0x328, COLLIDER }, { 0x350, ELEMENT }, { 0x398, COLLIDER }, { 0x3C0, ELEMENT } } } },
++{ ACTOR_EN_RU2, { 0x3A8, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x330, COLLIDER }, { 0x358, ELEMENT }, { 0x3A0, LOCAL, 2 } } } },
++{ ACTOR_EN_SA, { 0x380, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_SB, { 0x2A8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x270, POINTER, 0, 2, 0x8 }, { 0x288, POINTER } } } },
++{ ACTOR_EN_SCENE_CHANGE, { 0x198, { { 0x190, CODE } } } },
++{ ACTOR_EN_SDA, { 0x190, {  } } },
++{ ACTOR_EN_SHOPNUTS, { 0x350, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2E0, COLLIDER }, { 0x308, ELEMENT } } } },
++{ ACTOR_EN_SI, { 0x238, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT }, { 0x230, CODE } } } },
++{ ACTOR_EN_SIOFUKI, { 0x1E8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_EN_SKB, { 0x400, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x118 }, { 0x300, POINTER, 0, 2, 0x8 }, { 0x318, POINTER }, { 0x328, COLLIDER }, { 0x358, POINTER }, { 0x360, ELEMENT, 0, 2, 0x50 } } } },
++{ ACTOR_EN_SKJ, { 0x398, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x108 }, { 0x2E8, COLLIDER }, { 0x310, ELEMENT } } } },
++{ ACTOR_EN_SKJNEEDLE, { 0x250, { { 0x1D8, COLLIDER }, { 0x200, ELEMENT } } } },
++{ ACTOR_EN_SSH, { 0x740, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x188 }, { 0x368, COLLIDER }, { 0x390, ELEMENT }, { 0x3D8, COLLIDER }, { 0x400, ELEMENT }, { 0x448, COLLIDER }, { 0x470, ELEMENT }, { 0x4B8, COLLIDER }, { 0x4E0, ELEMENT }, { 0x528, COLLIDER }, { 0x550, ELEMENT }, { 0x598, COLLIDER }, { 0x5C0, ELEMENT }, { 0x608, COLLIDER }, { 0x638, POINTER }, { 0x640, ELEMENT }, { 0x6A4, LOCAL, 4 } } } },
++{ ACTOR_EN_ST, { 0x6E8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x270, COLLIDER }, { 0x298, ELEMENT }, { 0x2E0, COLLIDER }, { 0x308, ELEMENT }, { 0x350, COLLIDER }, { 0x378, ELEMENT }, { 0x3C0, COLLIDER }, { 0x3E8, ELEMENT }, { 0x430, COLLIDER }, { 0x458, ELEMENT }, { 0x4A0, COLLIDER }, { 0x4D0, POINTER }, { 0x4D8, ELEMENT }, { 0x570, LOCAL, 4 } } } },
++{ ACTOR_EN_STH, { 0x358, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xE8 }, { 0x338, LOCAL, 1 }, { 0x350, CODE } } } },
++{ ACTOR_EN_STREAM, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_EN_SW, { 0x578, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x230, POINTER }, { 0x238, ELEMENT }, { 0x4C8, POINTER } } } },
++{ ACTOR_EN_SYATEKI_ITM, { 0x260, { { 0x190, CODE }, { 0x1E8, ACTOR, 0, 15, 0x8 } } } },
++{ ACTOR_EN_SYATEKI_MAN, { 0x2A8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x90 }, { 0x290, ACTOR }, { 0x298, CODE }, { 0x2A0, LOCAL, 2 } } } },
++{ ACTOR_EN_SYATEKI_NIW, { 0x508, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE0 }, { 0x368, COLLIDER }, { 0x390, ELEMENT } } } },
++{ ACTOR_EN_TA, { 0x398, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF0 }, { 0x2D0, CODE }, { 0x2D8, COLLIDER }, { 0x300, ELEMENT }, { 0x348, CODE }, { 0x358, ACTOR, 0, 3, 0x8 }, { 0x37C, LOCAL, 2, 2, 0x2 }, { 0x390, POINTER } } } },
++{ ACTOR_EN_TAKARA_MAN, { 0x2A8, { { 0x190, CODE }, { 0x198, SKEL }, { 0x1E0, CODE } } } },
++{ ACTOR_EN_TANA, { 0x190, {  } } },
++{ ACTOR_EN_TEST, { 0xA38, { { 0x1D0, SKEL }, { 0x218, CODE }, { 0x518, SKEL }, { 0x560, CODE, 0, 2, 0x300 }, { 0x888, POINTER, 0, 2, 0x8 }, { 0x8A0, POINTER }, { 0x8B4, LOCAL, 4 }, { 0x8B8, COLLIDER }, { 0x8E0, ELEMENT }, { 0x928, COLLIDER }, { 0x950, ELEMENT }, { 0x9C8, COLLIDER }, { 0x9F0, ELEMENT } } } },
++{ ACTOR_EN_TG, { 0x2A0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_TITE, { 0x420, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x150 }, { 0x330, POINTER, 0, 2, 0x8 }, { 0x348, POINTER }, { 0x368, COLLIDER }, { 0x398, POINTER }, { 0x3A0, ELEMENT } } } },
++{ ACTOR_EN_TK, { 0x858, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x2A0, ACTOR } } } },
++{ ACTOR_EN_TORCH, { 0x190, {  } } },
++{ ACTOR_EN_TORCH2, { 0xC90, { { 0x1A8, POINTER, 0, 4, 0x8 }, { 0x1D8, POINTER, 0, 3, 0x10 }, { 0x200, POINTER, 0, 3, 0x8 }, { 0x228, POINTER, 0, 3, 0x8 }, { 0x240, SKEL }, { 0x288, CODE }, { 0x460, ACTOR, 0, 2, 0x20 }, { 0x4F0, ACTOR, 0, 4, 0x10 }, { 0x548, LOCAL, 2 }, { 0x578, COLLIDER }, { 0x5A0, ELEMENT }, { 0x5E8, COLLIDER }, { 0x610, ELEMENT }, { 0x688, COLLIDER }, { 0x6B0, ELEMENT }, { 0x728, COLLIDER }, { 0x750, ELEMENT }, { 0x7C8, ACTOR }, { 0x7D8, LOCAL, 4 }, { 0x7E0, CODE }, { 0x7E8, POINTER }, { 0x7F8, ACTOR, 0, 3, 0x8 }, { 0x818, ACTOR, 0, 2, 0x18 }, { 0x858, SKEL }, { 0x8A0, CODE, 0, 2, 0x140 }, { 0xC30, CODE, 0, 2, 0x50 } } } },
++{ ACTOR_EN_TORYO, { 0x370, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_TP, { 0x250, { { 0x198, CODE }, { 0x1C0, COLLIDER }, { 0x1F0, POINTER }, { 0x1F8, ELEMENT }, { 0x248, ACTOR } } } },
++{ ACTOR_EN_TR, { 0x360, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x170 }, { 0x358, POINTER } } } },
++{ ACTOR_EN_TRAP, { 0x258, { { 0x1E8, COLLIDER }, { 0x210, ELEMENT } } } },
++{ ACTOR_EN_TUBO_TRAP, { 0x218, { { 0x190, CODE }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_EN_VALI, { 0x518, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x368, COLLIDER }, { 0x390, ELEMENT }, { 0x408, COLLIDER }, { 0x430, ELEMENT }, { 0x4A8, COLLIDER }, { 0x4D0, ELEMENT } } } },
++{ ACTOR_EN_VASE, { 0x190, {  } } },
++{ ACTOR_EN_VB_BALL, { 0x220, { { 0x1B0, COLLIDER }, { 0x1D8, ELEMENT } } } },
++{ ACTOR_EN_VIEWER, { 0x6C8, { { 0x190, POINTER, 0, 2, 0x50 }, { 0x1E8, SKEL }, { 0x230, CODE }, { 0x250, LOCAL, 1 }, { 0x258, CODE } } } },
++{ ACTOR_EN_VM, { 0x488, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xA8 }, { 0x2D8, COLLIDER }, { 0x300, ELEMENT }, { 0x348, COLLIDER }, { 0x370, ELEMENT }, { 0x3E8, COLLIDER }, { 0x410, ELEMENT } } } },
++{ ACTOR_EN_WALLMAS, { 0x3A8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x338, COLLIDER }, { 0x360, ELEMENT } } } },
++{ ACTOR_EN_WALL_TUBO, { 0x1C0, { { 0x190, CODE }, { 0x1A8, ACTOR } } } },
++{ ACTOR_EN_WEATHER_TAG, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_EN_WEIYER, { 0x360, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2F0, COLLIDER }, { 0x318, ELEMENT } } } },
++{ ACTOR_EN_WF, { 0x5F0, { { 0x1D0, SKEL }, { 0x218, CODE, 0, 2, 0x130 }, { 0x378, COLLIDER }, { 0x3A8, POINTER }, { 0x3B0, ELEMENT, 0, 4, 0x50 }, { 0x4F0, COLLIDER }, { 0x518, ELEMENT }, { 0x560, COLLIDER }, { 0x588, ELEMENT } } } },
++{ ACTOR_EN_WONDER_ITEM, { 0x240, { { 0x190, CODE }, { 0x1C8, COLLIDER }, { 0x1F0, ELEMENT } } } },
++{ ACTOR_EN_WONDER_TALK, { 0x1B0, { { 0x190, CODE } } } },
++{ ACTOR_EN_WONDER_TALK2, { 0x1B8, { { 0x190, CODE } } } },
++{ ACTOR_EN_WOOD02, { 0x210, { { 0x1A0, COLLIDER }, { 0x1C8, ELEMENT } } } },
++{ ACTOR_EN_XC, { 0x3D0, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x328, COLLIDER }, { 0x350, ELEMENT }, { 0x3A0, ACTOR } } } },
++{ ACTOR_EN_YABUSAME_MARK, { 0x278, { { 0x190, CODE }, { 0x1D8, COLLIDER }, { 0x200, ELEMENT } } } },
++{ ACTOR_EN_YUKABYUN, { 0x210, { { 0x190, CODE }, { 0x1A0, COLLIDER }, { 0x1C8, ELEMENT } } } },
++{ ACTOR_EN_ZF, { 0x620, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x278 }, { 0x480, LOCAL, 4 }, { 0x488, COLLIDER }, { 0x4B0, ELEMENT }, { 0x4F8, COLLIDER }, { 0x520, ELEMENT } } } },
++{ ACTOR_EN_ZL1, { 0x2B0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x278, LOCAL, 2 }, { 0x280, POINTER, 0, 2, 0x10 }, { 0x298, POINTER } } } },
++{ ACTOR_EN_ZL2, { 0x2E8, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x2DC, LOCAL, 4 } } } },
++{ ACTOR_EN_ZL3, { 0x4B8, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x378, POINTER }, { 0x388, LOCAL, 4 }, { 0x3E8, COLLIDER }, { 0x410, ELEMENT }, { 0x468, ACTOR } } } },
++{ ACTOR_EN_ZL4, { 0x380, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_ZO, { 0x778, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x228, COLLIDER }, { 0x250, ELEMENT } } } },
++{ ACTOR_FISHING, { 0x698, { { 0x220, SKEL }, { 0x268, CODE }, { 0x288, POINTER }, { 0x2A0, COLLIDER }, { 0x2D0, POINTER }, { 0x2D8, ELEMENT, 0, 12, 0x50 } } } },
++{ ACTOR_ITEM_B_HEART, { 0x1D8, { { 0x1D0, CODE } } } },
++{ ACTOR_ITEM_ETCETERA, { 0x1D8, { { 0x190, CODE }, { 0x19C, LOCAL, 1 }, { 0x1A0, CODE, 0, 2, 0x8 }, { 0x1D0, CODE } } } },
++{ ACTOR_ITEM_INBOX, { 0x198, { { 0x190, CODE } } } },
++{ ACTOR_ITEM_OCARINA, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_ITEM_SHIELD, { 0x278, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x270, CODE } } } },
++{ ACTOR_MAGIC_DARK, { 0x1A8, {  } } },
++{ ACTOR_MAGIC_FIRE, { 0x218, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT } } } },
++{ ACTOR_MAGIC_WIND, { 0x1D0, { { 0x198, POINTER, 0, 2, 0x8 }, { 0x1B8, POINTER }, { 0x1C8, CODE } } } },
++{ ACTOR_MIR_RAY, { 0x340, { { 0x190, COLLIDER }, { 0x1C0, POINTER }, { 0x1C8, ELEMENT }, { 0x218, COLLIDER }, { 0x240, ELEMENT }, { 0x328, POINTER } } } },
++{ ACTOR_OBJECT_KANKYO, { 0x17A8, { { 0x179C, LOCAL, 1 }, { 0x17A0, CODE } } } },
++{ ACTOR_OBJ_BEAN, { 0x268, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, COLLIDER }, { 0x1D8, ELEMENT }, { 0x228, CODE } } } },
++{ ACTOR_OBJ_BLOCKSTOP, { 0x190, {  } } },
++{ ACTOR_OBJ_BOMBIWA, { 0x200, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT } } } },
++{ ACTOR_OBJ_COMB, { 0x228, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_OBJ_DEKUJR, { 0x210, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT } } } },
++{ ACTOR_OBJ_ELEVATOR, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_OBJ_HAMISHI, { 0x210, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT } } } },
++{ ACTOR_OBJ_HANA, { 0x200, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT } } } },
++{ ACTOR_OBJ_HSBLOCK, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_OBJ_ICE_POLY, { 0x280, { { 0x190, CODE }, { 0x1A0, COLLIDER }, { 0x1C8, ELEMENT }, { 0x210, COLLIDER }, { 0x238, ELEMENT } } } },
++{ ACTOR_OBJ_KIBAKO, { 0x208, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT } } } },
++{ ACTOR_OBJ_KIBAKO2, { 0x228, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT }, { 0x218, CODE } } } },
++{ ACTOR_OBJ_LIFT, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_OBJ_LIGHTSWITCH, { 0x238, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_OBJ_MAKEKINSUTA, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_OBJ_MURE, { 0x230, { { 0x190, CODE }, { 0x1A0, ACTOR, 0, 15, 0x8 } } } },
++{ ACTOR_OBJ_MURE2, { 0x200, { { 0x190, CODE }, { 0x198, ACTOR, 0, 12, 0x8 } } } },
++{ ACTOR_OBJ_MURE3, { 0x1D8, { { 0x190, CODE }, { 0x198, ACTOR, 0, 7, 0x8 } } } },
++{ ACTOR_OBJ_OSHIHIKI, { 0x240, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C8, LOCAL, 4, 5, 0x4 }, { 0x1E0, POINTER, 0, 5, 0x8 }, { 0x220, ACTOR }, { 0x230, POINTER } } } },
++{ ACTOR_OBJ_ROOMTIMER, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_OBJ_SWITCH, { 0x2E8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C0, POINTER }, { 0x1D0, COLLIDER }, { 0x200, POINTER }, { 0x208, ELEMENT, 0, 2, 0x50 }, { 0x278, ELEMENT } } } },
++{ ACTOR_OBJ_SYOKUDAI, { 0x290, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x278, POINTER } } } },
++{ ACTOR_OBJ_TIMEBLOCK, { 0x1C8, { { 0x190, DYNA }, { 0x1A8, CODE, 0, 2, 0x8 } } } },
++{ ACTOR_OBJ_TSUBO, { 0x210, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT }, { 0x208, LOCAL, 1 } } } },
++{ ACTOR_OBJ_WARP2BLOCK, { 0x1C8, { { 0x190, DYNA }, { 0x1A8, CODE, 0, 2, 0x8 } } } },
++{ ACTOR_OCEFF_SPOT, { 0x1D0, { { 0x190, POINTER, 0, 2, 0x18 }, { 0x1C8, CODE } } } },
++{ ACTOR_OCEFF_STORM, { 0x1A0, { { 0x198, CODE } } } },
++{ ACTOR_OCEFF_WIPE, { 0x198, {  } } },
++{ ACTOR_OCEFF_WIPE2, { 0x198, {  } } },
++{ ACTOR_OCEFF_WIPE3, { 0x198, {  } } },
++{ ACTOR_OCEFF_WIPE4, { 0x198, {  } } },
++{ ACTOR_SHOT_SUN, { 0x218, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, CODE } } } },
++// clang-format on
+diff --git a/soh/soh/Network/Anchor/ActorMirror.cpp b/soh/soh/Network/Anchor/ActorMirror.cpp
+new file mode 100644
+index 000000000..f77918195
+--- /dev/null
++++ b/soh/soh/Network/Anchor/ActorMirror.cpp
+@@ -0,0 +1,871 @@
++#include "ActorMirror.h"
++#include "Anchor.h"
++#include "soh/ActorDB.h"
++
++#include <cmath>
++#include <cstddef>
++#include <cstring>
++#include <unordered_map>
++
++#if defined(_WIN32)
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#define NOMINMAX
++#include <windows.h>
++extern "C" IMAGE_DOS_HEADER __ImageBase;
++#elif defined(__linux__)
++extern "C" char __executable_start, etext, end;
++#endif
++
++extern "C" {
++#include "macros.h"
++#include "variables.h"
++#include "functions.h"
++extern PlayState* gPlayState;
++ActorDBEntry* ActorDB_Retrieve(const int id);
++
++u8 gKoopCopyUpdate = false;
++}
++
++namespace {
++
++// MARK: - Layouts
++
++enum FieldKind : uint8_t {
++    LOCAL,    // Value that only means something in this world, `length` bytes
++    POINTER,  // Pointer to a constant, into the instance, or to something this world allocated by itself
++    CODE,     // Function pointer
++    ACTOR,    // Pointer to an actor
++    SKEL,     // SkelAnime
++    COLLIDER, // Collider, the common part of all collider types
++    ELEMENT,  // ColliderInfo
++    DYNA,     // Fields of DynaPolyActor behind the actor
++};
++
++struct Field {
++    uint32_t offset;
++    FieldKind kind;
++    uint32_t length = 0;
++    uint32_t count = 1;
++    uint32_t distance = 0;
++};
++
++struct Layout {
++    uint32_t size;
++    std::vector<Field> fields;
++};
++
++const std::unordered_map<s16, Layout>& GetLayouts() {
++    static const std::unordered_map<s16, Layout> layouts = {
++#include "ActorLayouts.inc"
++    };
++    return layouts;
++}
++
++struct ExtraRange {
++    uint8_t* data;
++    size_t size;
++    ActorMirror::RangeKind kind;
++};
++
++// Only bits that the actor itself is responsible for are copied
++constexpr u32 LOCAL_ACTOR_FLAGS = ACTOR_FLAG_INSIDE_CULLING_VOLUME | ACTOR_FLAG_TALK | ACTOR_FLAG_HOOKSHOT_ATTACHED |
++                                  ACTOR_FLAG_ATTACHED_TO_ARROW | ACTOR_FLAG_SFX_FOR_PLAYER_BODY_HIT;
++constexpr u8 LOCAL_AT_FLAGS = AT_HIT | AT_BOUNCED;
++constexpr u8 LOCAL_AC_FLAGS = AC_HIT | AC_BOUNCED;
++constexpr u8 LOCAL_OC1_FLAGS = OC1_HIT;
++constexpr u8 LOCAL_OC2_FLAGS = OC2_HIT_PLAYER;
++constexpr u8 LOCAL_TOUCH_FLAGS = TOUCH_HIT | TOUCH_DREW_HITMARK;
++constexpr u8 LOCAL_BUMP_FLAGS = BUMP_HIT | BUMP_DRAW_HITMARK;
++constexpr u8 LOCAL_OCELEM_FLAGS = OCELEM_HIT;
++constexpr u16 DYNA_COLLISION_FLAGS = 4 | 8; // Collision or ceiling of a moving platform switched off
++
++struct Header {
++    uint8_t parts;
++    uint8_t category;
++    s16 actorId;
++    uint32_t spawnCount;
++};
++static_assert(sizeof(Header) == 8);
++
++// MARK: - Identity
++
++struct Identity {
++    uint64_t id = 0;
++    uint64_t parentId = 0;
++    uint32_t spawnCount = 0;
++};
++
++std::unordered_map<const Actor*, Identity> identities;
++std::unordered_map<uint64_t, Actor*> actorsById;
++std::unordered_map<s16, std::vector<ExtraRange>> extraRanges;
++std::vector<Actor*> running;
++uint32_t playerSpawnCount = 0;
++uint64_t forcedId = 0;
++uint64_t forcedParentId = 0;
++
++constexpr uint64_t ID_MASK = (1ULL << 48) - 1;
++
++uint64_t Hash(const void* data, size_t size, uint64_t hash = 0xCBF29CE484222325) {
++    for (size_t i = 0; i < size; i++) {
++        hash = (hash ^ ((const uint8_t*)data)[i]) * 0x100000001B3;
++    }
++    return hash;
++}
++
++uint64_t MakeId(uint64_t kind, uint64_t a, uint64_t b, uint64_t c = 0, uint64_t d = 0) {
++    uint64_t values[] = { kind, a, b, c, d };
++    uint64_t id = Hash(values, sizeof(values));
++    id = (id ^ (id >> 48)) & ID_MASK;
++    return id != 0 ? id : 1;
++}
++
++bool IsLocalPlayer(const Actor* actor) {
++    return gPlayState != nullptr && GET_PLAYER(gPlayState) != nullptr && actor == &GET_PLAYER(gPlayState)->actor;
++}
++
++Actor* FindPlayer(uint64_t id) {
++    if (gPlayState == nullptr || Anchor::Instance == nullptr) {
++        return nullptr;
++    }
++    if (id == ActorMirror::GetPlayerId(Anchor::Instance->ownClientId)) {
++        return (Actor*)GET_PLAYER(gPlayState);
++    }
++    for (auto& [clientId, client] : Anchor::Instance->clients) {
++        if (id == ActorMirror::GetPlayerId(clientId)) {
++            return (Actor*)client.player;
++        }
++    }
++    return nullptr;
++}
++
++// MARK: - Pointers
++
++// A pointer travels as a number with its meaning in the highest byte
++enum PointerTag : uint64_t {
++    TAG_NULL,
++    TAG_SELF,    // Offset into the instance
++    TAG_PROGRAM, // Offset into the program (functions, constants, static variables)
++    TAG_ACTOR,   // Id of an actor
++    TAG_LOCAL,   // Something else, the receiver keeps its own pointer
++};
++
++constexpr uint64_t VALUE_MASK = (1ULL << 56) - 1;
++
++struct Program {
++    uintptr_t start = 0;
++    uintptr_t end = 0;
++    uintptr_t codeStart = 0;
++    uintptr_t codeEnd = 0;
++};
++
++const Program& GetProgram() {
++    static const Program program = []() {
++        Program result;
++#if defined(_WIN32)
++        result.start = (uintptr_t)&__ImageBase;
++        auto* headers = (IMAGE_NT_HEADERS*)(result.start + __ImageBase.e_lfanew);
++        result.end = result.start + headers->OptionalHeader.SizeOfImage;
++        auto* section = IMAGE_FIRST_SECTION(headers);
++        for (int i = 0; i < headers->FileHeader.NumberOfSections; i++, section++) {
++            if (section->Characteristics & IMAGE_SCN_CNT_CODE) {
++                result.codeStart = result.start + section->VirtualAddress;
++                result.codeEnd = result.codeStart + section->Misc.VirtualSize;
++                break;
++            }
++        }
++#elif defined(__linux__)
++        result.start = result.codeStart = (uintptr_t)&__executable_start;
++        result.codeEnd = (uintptr_t)&etext;
++        result.end = (uintptr_t)&end;
++#endif
++        return result;
++    }();
++    return program;
++}
++
++bool IsInProgram(uintptr_t address) {
++    return address >= GetProgram().start && address < GetProgram().end;
++}
++
++bool IsCode(uintptr_t address) {
++    return address >= GetProgram().codeStart && address < GetProgram().codeEnd;
++}
++
++// States come from the network, so a function pointer must at least lead to the start of a function
++bool IsFunction(uintptr_t address) {
++    if (!IsCode(address)) {
++        return false;
++    }
++#if defined(_WIN32) && defined(_M_X64)
++    DWORD64 base = 0;
++    PRUNTIME_FUNCTION entry = RtlLookupFunctionEntry(address, &base, NULL);
++    if (entry != NULL) {
++        return base + entry->BeginAddress == address;
++    }
++    // Functions without a stack frame have no entry
++    return address % 16 == 0;
++#else
++    return true;
++#endif
++}
++
++uint64_t PackPointer(const void* pointer, const Actor* self, size_t size) {
++    uintptr_t address = (uintptr_t)pointer;
++    if (address == 0) {
++        return TAG_NULL;
++    }
++    if (address >= (uintptr_t)self && address < (uintptr_t)self + size) {
++        return (TAG_SELF << 56) | (address - (uintptr_t)self);
++    }
++    if (IsInProgram(address)) {
++        return (TAG_PROGRAM << 56) | (address - GetProgram().start);
++    }
++    uint64_t id = ActorMirror::GetId((const Actor*)pointer);
++    return id != 0 ? (TAG_ACTOR << 56) | id : TAG_LOCAL << 56;
++}
++
++void* UnpackPointer(uint64_t packed, void* current, Actor* self, size_t size, bool mustBeCode) {
++    uint64_t value = packed & VALUE_MASK;
++    uint64_t currentTag = PackPointer(current, self, size) >> 56;
++
++    switch (packed >> 56) {
++        case TAG_NULL:
++            // Memory this world allocated has to be freed by this world
++            return currentTag == TAG_LOCAL ? current : NULL;
++        case TAG_SELF:
++            return !mustBeCode && value < size ? (uint8_t*)self + value : current;
++        case TAG_PROGRAM: {
++            uintptr_t address = GetProgram().start + value;
++            if (!IsInProgram(address) || currentTag == TAG_LOCAL) {
++                return current;
++            }
++            return (mustBeCode || IsCode(address)) && !IsFunction(address) ? current : (void*)address;
++        }
++        case TAG_ACTOR: {
++            Actor* actor = ActorMirror::Find(value);
++            return !mustBeCode && actor != nullptr ? actor : current;
++        }
++        default:
++            return current;
++    }
++}
++
++uint64_t ReadNumber(const uint8_t* data) {
++    uint64_t number;
++    memcpy(&number, data, sizeof(number));
++    return number;
++}
++
++void WriteNumber(uint8_t* data, uint64_t number) {
++    memcpy(data, &number, sizeof(number));
++}
++
++// MARK: - Walking through an instance
++
++/**
++ * Used in both directions on a copy of an instance:
++ * - packing: replaces pointers by numbers and clears everything that stays in this world
++ * - unpacking: the copy holds a received state, everything that stays in this world is taken from the actor
++ */
++struct Walker {
++    uint8_t* copy;
++    Actor* self;
++    size_t size;
++    bool isPacking;
++
++    void Keep(size_t offset, size_t length) {
++        if (isPacking) {
++            memset(copy + offset, 0, length);
++        } else {
++            memcpy(copy + offset, (uint8_t*)self + offset, length);
++        }
++    }
++
++    template <typename T> void KeepBits(size_t offset, T bits) {
++        T value, own;
++        memcpy(&value, copy + offset, sizeof(T));
++        memcpy(&own, (uint8_t*)self + offset, sizeof(T));
++        value = (value & ~bits) | (isPacking ? 0 : own & bits);
++        memcpy(copy + offset, &value, sizeof(T));
++    }
++
++    void Pointer(size_t offset, bool mustBeCode = false) {
++        void* current;
++        memcpy(&current, (uint8_t*)self + offset, sizeof(current));
++        if (isPacking) {
++            WriteNumber(copy + offset, PackPointer(current, self, size));
++        } else {
++            WriteNumber(copy + offset,
++                        (uint64_t)UnpackPointer(ReadNumber(copy + offset), current, self, size, mustBeCode));
++        }
++    }
++
++    void ActorFields() {
++#define KEEP(first, last) \
++    Keep(offsetof(Actor, first), offsetof(Actor, last) + sizeof(((Actor*)0)->last) - offsetof(Actor, first))
++        KEEP(id, room);
++        KeepBits<u32>(offsetof(Actor, flags), LOCAL_ACTOR_FLAGS);
++        KEEP(objBankIndex, objBankIndex);
++        KEEP(sfx, sfx);
++        KEEP(wallPoly, floorBgId);
++        KEEP(yawTowardsPlayer, yDistToPlayer);
++        Pointer(offsetof(Actor, colChkInfo.damageTable));
++        KEEP(colChkInfo.displacement, colChkInfo.displacement);
++        KEEP(colChkInfo.damage, colChkInfo.acHitEffect);
++        Pointer(offsetof(Actor, shape.shadowDraw), true);
++        KEEP(projectedPos, projectedW);
++        KEEP(prevPos, textId);
++        KEEP(isDrawn, isDrawn);
++        Pointer(offsetof(Actor, parent));
++        Pointer(offsetof(Actor, child));
++        KEEP(prev, destroy);
++        Pointer(offsetof(Actor, update), true);
++        Pointer(offsetof(Actor, draw), true);
++        KEEP(reset, dbgPad);
++#undef KEEP
++        // Only Actor_Kill ends an actor
++        ActorFunc update;
++        memcpy(&update, copy + offsetof(Actor, update), sizeof(update));
++        if (!isPacking && update == NULL) {
++            Keep(offsetof(Actor, update), sizeof(update));
++        }
++    }
++
++    void FieldAt(const Field& field, size_t offset) {
++        switch (field.kind) {
++            case LOCAL:
++                Keep(offset, field.length);
++                break;
++            case POINTER:
++            case ACTOR:
++                Pointer(offset);
++                break;
++            case CODE:
++                Pointer(offset, true);
++                break;
++            case SKEL:
++                Keep(offset + offsetof(SkelAnime, limbCount), 1);
++                Keep(offset + offsetof(SkelAnime, dListCount), 1);
++                Keep(offset + offsetof(SkelAnime, skeleton), sizeof(void*));
++                Pointer(offset + offsetof(SkelAnime, animation));
++                Keep(offset + offsetof(SkelAnime, jointTable), sizeof(void*));
++                Keep(offset + offsetof(SkelAnime, morphTable), sizeof(void*));
++                Pointer(offset + offsetof(SkelAnime, update), true);
++                Keep(offset + offsetof(SkelAnime, skeletonHeader), sizeof(void*));
++                break;
++            case COLLIDER:
++                Keep(offset + offsetof(Collider, actor), 4 * sizeof(void*));
++                KeepBits<u8>(offset + offsetof(Collider, atFlags), LOCAL_AT_FLAGS);
++                KeepBits<u8>(offset + offsetof(Collider, acFlags), LOCAL_AC_FLAGS);
++                KeepBits<u8>(offset + offsetof(Collider, ocFlags1), LOCAL_OC1_FLAGS);
++                KeepBits<u8>(offset + offsetof(Collider, ocFlags2), LOCAL_OC2_FLAGS);
++                break;
++            case ELEMENT:
++                Keep(offset + offsetof(ColliderInfo, bumper.hitPos), sizeof(Vec3s));
++                KeepBits<u8>(offset + offsetof(ColliderInfo, toucherFlags), LOCAL_TOUCH_FLAGS);
++                KeepBits<u8>(offset + offsetof(ColliderInfo, bumperFlags), LOCAL_BUMP_FLAGS);
++                KeepBits<u8>(offset + offsetof(ColliderInfo, ocElemFlags), LOCAL_OCELEM_FLAGS);
++                Keep(offset + offsetof(ColliderInfo, atHit), 4 * sizeof(void*));
++                break;
++            case DYNA:
++                Keep(offsetof(DynaPolyActor, bgId),
++                     offsetof(DynaPolyActor, unk_158) + sizeof(s16) - offsetof(DynaPolyActor, bgId));
++                Keep(offsetof(DynaPolyActor, interactFlags), 1);
++                break;
++        }
++    }
++
++    void Everything(const Layout& layout) {
++        ActorFields();
++        for (const Field& field : layout.fields) {
++            for (uint32_t i = 0; i < field.count; i++) {
++                FieldAt(field, field.offset + i * field.distance);
++            }
++        }
++    }
++};
++
++const Layout* GetLayout(s16 actorId) {
++    auto it = GetLayouts().find(actorId);
++    if (it == GetLayouts().end() || ActorDB_Retrieve(actorId)->instanceSize != it->second.size) {
++        return nullptr;
++    }
++    return &it->second;
++}
++
++struct Table {
++    Vec3s* data;
++    size_t size;
++};
++
++// Joint and morph tables of all skeletons
++std::vector<Table> GetTables(const Actor* actor, const Layout& layout) {
++    std::vector<Table> tables;
++    for (const Field& field : layout.fields) {
++        for (uint32_t i = 0; field.kind == SKEL && i < field.count; i++) {
++            auto* skelAnime = (const SkelAnime*)((const uint8_t*)actor + field.offset + i * field.distance);
++            for (Vec3s* data : { skelAnime->jointTable, skelAnime->morphTable }) {
++                if (data != NULL) {
++                    tables.push_back({ data, skelAnime->limbCount * sizeof(Vec3s) });
++                }
++            }
++        }
++    }
++    return tables;
++}
++
++bool IsInside(const Table& table, const Actor* actor, size_t size) {
++    return (uintptr_t)table.data >= (uintptr_t)actor &&
++           (uintptr_t)table.data + table.size <= (uintptr_t)actor + size;
++}
++
++u16* GetCollisionFlags(const Actor* actor, const Layout& layout) {
++    for (const Field& field : layout.fields) {
++        if (field.kind == DYNA) {
++            s32 bgId = ((const DynaPolyActor*)actor)->bgId;
++            return bgId >= 0 && bgId < BG_ACTOR_MAX ? &gPlayState->colCtx.dyna.bgActorFlags[bgId] : nullptr;
++        }
++    }
++    return nullptr;
++}
++
++// MARK: - Text
++
++constexpr char BASE64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
++
++std::string ToText(const ActorMirror::Bytes& data) {
++    std::string text;
++    text.reserve((data.size() + 2) / 3 * 4);
++    for (size_t i = 0; i < data.size(); i += 3) {
++        uint32_t block = 0;
++        for (size_t k = 0; k < 3; k++) {
++            block = (block << 8) | (i + k < data.size() ? data[i + k] : 0);
++        }
++        for (size_t k = 0; k < 4; k++) {
++            if (i + k <= data.size()) {
++                text += BASE64[(block >> (18 - 6 * k)) & 63];
++            }
++        }
++    }
++    return text;
++}
++
++bool FromText(const std::string& text, ActorMirror::Bytes& data) {
++    uint32_t block = 0;
++    int bits = 0;
++    data.clear();
++    data.reserve(text.size() * 3 / 4);
++    for (char c : text) {
++        const char* found = c != 0 ? strchr(BASE64, c) : nullptr;
++        if (found == nullptr) {
++            return false;
++        }
++        block = (block << 6) | (uint32_t)(found - BASE64);
++        bits += 6;
++        if (bits >= 8) {
++            bits -= 8;
++            data.push_back((uint8_t)(block >> bits));
++        }
++    }
++    return true;
++}
++
++void PutNumber(ActorMirror::Bytes& data, uint32_t number) {
++    for (; number >= 0x80; number >>= 7) {
++        data.push_back((uint8_t)(number | 0x80));
++    }
++    data.push_back((uint8_t)number);
++}
++
++bool TakeNumber(const ActorMirror::Bytes& data, size_t& pos, uint32_t& number) {
++    number = 0;
++    for (int shift = 0; shift < 32 && pos < data.size(); shift += 7) {
++        uint8_t byte = data[pos++];
++        number |= (uint32_t)(byte & 0x7F) << shift;
++        if (byte < 0x80) {
++            return true;
++        }
++    }
++    return false;
++}
++
++uint32_t Checksum(const ActorMirror::Bytes& data) {
++    return (uint32_t)(Hash(data.data(), data.size()) >> 16) & 0xFFFFFFF;
++}
++
++constexpr uint32_t MAX_STATE_SIZE = 0x20000;
++
++} // namespace
++
++namespace ActorMirror {
++
++// MARK: - Identity
++
++uint64_t GetPlayerId(uint32_t clientId) {
++    return MakeId(1, clientId, 0);
++}
++
++uint64_t GetId(const Actor* actor) {
++    if (actor == nullptr) {
++        return 0;
++    }
++    if (IsLocalPlayer(actor)) {
++        return Anchor::Instance != nullptr ? GetPlayerId(Anchor::Instance->ownClientId) : 0;
++    }
++    auto it = identities.find(actor);
++    if (it == identities.end()) {
++        return 0;
++    }
++    if (actor->id == ACTOR_EN_OE2 && Anchor::Instance != nullptr) {
++        uint32_t clientId = Anchor::Instance->GetDummyPlayerClientId(actor);
++        if (clientId != 0) {
++            return GetPlayerId(clientId);
++        }
++    }
++    return it->second.id;
++}
++
++uint64_t GetParentId(const Actor* actor) {
++    auto it = identities.find(actor);
++    return it != identities.end() ? it->second.parentId : 0;
++}
++
++Actor* Find(uint64_t id) {
++    auto it = actorsById.find(id);
++    if (it != actorsById.end()) {
++        return it->second->update != NULL ? it->second : nullptr;
++    }
++    return FindPlayer(id);
++}
++
++Actor* Spawn(uint64_t id, Actor* parent, s16 actorId, const Vec3f& pos, const Vec3s& rot, s16 params) {
++    if (id == 0 || Find(id) != nullptr) {
++        return nullptr;
++    }
++
++    forcedId = id;
++    forcedParentId = GetId(parent);
++    Actor* actor = parent != nullptr
++                       ? Actor_SpawnAsChild(&gPlayState->actorCtx, parent, gPlayState, actorId, pos.x, pos.y, pos.z,
++                                            rot.x, rot.y, rot.z, params)
++                       : Actor_Spawn(&gPlayState->actorCtx, gPlayState, actorId, pos.x, pos.y, pos.z, rot.x, rot.y,
++                                     rot.z, params);
++    forcedId = 0;
++    forcedParentId = 0;
++    return actor != NULL && actor->update != NULL ? actor : nullptr;
++}
++
++Actor* GetCurrent() {
++    return running.empty() ? nullptr : running.back();
++}
++
++// MARK: - State
++
++bool IsSupported(const Actor* actor) {
++    return actor != nullptr && GetLayout(actor->id) != nullptr;
++}
++
++void AddRange(s16 actorId, void* data, size_t size, RangeKind kind) {
++    extraRanges[actorId].push_back({ (uint8_t*)data, size, kind });
++}
++
++bool Capture(const Actor* actor, int parts, Bytes& out) {
++    const Layout* layout = GetLayout(actor->id);
++    if (layout == nullptr) {
++        return false;
++    }
++
++    auto identity = identities.find(actor);
++    Header header = { (uint8_t)parts, actor->category, actor->id,
++                      identity != identities.end() ? identity->second.spawnCount : 0 };
++
++    out.resize(sizeof(Header) + layout->size);
++    memcpy(out.data(), &header, sizeof(Header));
++
++    uint8_t* copy = out.data() + sizeof(Header);
++    std::vector<Table> tables = GetTables(actor, *layout);
++
++    if (parts & PART_STATE) {
++        memcpy(copy, actor, layout->size);
++        Walker{ copy, (Actor*)actor, layout->size, true }.Everything(*layout);
++    }
++    for (const Table& table : tables) {
++        if (IsInside(table, actor, layout->size)) {
++            size_t offset = (uint8_t*)table.data - (uint8_t*)actor;
++            if (parts & PART_POSE) {
++                memcpy(copy + offset, table.data, table.size);
++            } else {
++                memset(copy + offset, 0, table.size);
++            }
++        }
++    }
++
++    for (const Table& table : tables) {
++        if ((parts & PART_POSE) && !IsInside(table, actor, layout->size)) {
++            out.insert(out.end(), (uint8_t*)table.data, (uint8_t*)table.data + table.size);
++        }
++    }
++
++    if (parts & PART_STATE) {
++        u16* collisionFlags = GetCollisionFlags(actor, *layout);
++        out.push_back(collisionFlags != nullptr ? *collisionFlags & DYNA_COLLISION_FLAGS : 0);
++
++        auto ranges = extraRanges.find(actor->id);
++        if (ranges != extraRanges.end()) {
++            for (const ExtraRange& range : ranges->second) {
++                size_t start = out.size();
++                out.insert(out.end(), range.data, range.data + range.size);
++                for (size_t i = 0; range.kind == RANGE_POINTERS && i + 8 <= range.size; i += 8) {
++                    WriteNumber(&out[start + i],
++                                PackPointer((void*)ReadNumber(range.data + i), actor, layout->size));
++                }
++            }
++        }
++    }
++    return true;
++}
++
++bool Apply(Actor* actor, int parts, const Bytes& state) {
++    const Layout* layout = GetLayout(actor->id);
++    Header header;
++    if (layout == nullptr || state.size() < sizeof(Header) + layout->size) {
++        return false;
++    }
++    memcpy(&header, state.data(), sizeof(Header));
++    if (header.actorId != actor->id) {
++        return false;
++    }
++
++    // Everything has to fit before anything is changed
++    std::vector<Table> tables = GetTables(actor, *layout);
++    auto ranges = extraRanges.find(actor->id);
++    size_t expected = sizeof(Header) + layout->size;
++    for (const Table& table : tables) {
++        if ((header.parts & PART_POSE) && !IsInside(table, actor, layout->size)) {
++            expected += table.size;
++        }
++    }
++    size_t rangesStart = expected + 1;
++    if (header.parts & PART_STATE) {
++        expected++;
++        for (size_t i = 0; ranges != extraRanges.end() && i < ranges->second.size(); i++) {
++            expected += ranges->second[i].size;
++        }
++    }
++    if (expected != state.size()) {
++        return false;
++    }
++    parts &= header.parts;
++
++    const uint8_t* source = state.data() + sizeof(Header);
++
++    if (parts & PART_STATE) {
++        Bytes copy(source, source + layout->size);
++        Walker walker = { copy.data(), actor, layout->size, false };
++        walker.Everything(*layout);
++        for (const Table& table : tables) {
++            if (IsInside(table, actor, layout->size)) {
++                walker.Keep((uint8_t*)table.data - (uint8_t*)actor, table.size);
++            }
++        }
++        memcpy(actor, copy.data(), layout->size);
++
++        auto identity = identities.find(actor);
++        if (identity != identities.end()) {
++            identity->second.spawnCount = header.spawnCount;
++        }
++
++        u16* collisionFlags = GetCollisionFlags(actor, *layout);
++        u8 flags = state[rangesStart - 1] & DYNA_COLLISION_FLAGS;
++        if (collisionFlags != nullptr && (*collisionFlags & DYNA_COLLISION_FLAGS) != flags) {
++            *collisionFlags = (*collisionFlags & ~DYNA_COLLISION_FLAGS) | flags;
++            gPlayState->colCtx.dyna.bitFlag |= DYNAPOLY_INVALIDATE_LOOKUP;
++        }
++
++        for (size_t i = 0, pos = rangesStart; ranges != extraRanges.end() && i < ranges->second.size(); i++) {
++            const ExtraRange& range = ranges->second[i];
++            if (range.kind == RANGE_RAW) {
++                memcpy(range.data, &state[pos], range.size);
++            }
++            for (size_t k = 0; range.kind == RANGE_POINTERS && k + 8 <= range.size; k += 8) {
++                void* current = (void*)ReadNumber(range.data + k);
++                WriteNumber(range.data + k, (uint64_t)UnpackPointer(ReadNumber(&state[pos + k]), current, actor,
++                                                                    layout->size, false));
++            }
++            pos += range.size;
++        }
++    }
++
++    if (parts & PART_POSE) {
++        size_t pos = sizeof(Header) + layout->size;
++        for (const Table& table : tables) {
++            if (IsInside(table, actor, layout->size)) {
++                memcpy(table.data, source + ((uint8_t*)table.data - (uint8_t*)actor), table.size);
++            } else {
++                memcpy(table.data, &state[pos], table.size);
++                pos += table.size;
++            }
++        }
++    }
++    return true;
++}
++
++u8 GetCategory(const Bytes& state) {
++    Header header = {};
++    memcpy(&header, state.data(), std::min(state.size(), sizeof(Header)));
++    return header.category;
++}
++
++const Actor* GetActorValues(const Bytes& state) {
++    return state.size() >= sizeof(Header) + sizeof(Actor) ? (const Actor*)(state.data() + sizeof(Header)) : nullptr;
++}
++
++bool HasSameCode(const Bytes& a, const Bytes& b) {
++    Header headerA, headerB;
++    if (a.size() < sizeof(Header) || b.size() < sizeof(Header)) {
++        return false;
++    }
++    memcpy(&headerA, a.data(), sizeof(Header));
++    memcpy(&headerB, b.data(), sizeof(Header));
++    const Layout* layout = GetLayout(headerA.actorId);
++    if (layout == nullptr || headerA.actorId != headerB.actorId || a.size() < sizeof(Header) + layout->size ||
++        b.size() < sizeof(Header) + layout->size) {
++        return false;
++    }
++    for (const Field& field : layout->fields) {
++        for (uint32_t i = 0; field.kind == CODE && i < field.count; i++) {
++            size_t offset = sizeof(Header) + field.offset + i * field.distance;
++            if (ReadNumber(&a[offset]) != ReadNumber(&b[offset])) {
++                return false;
++            }
++        }
++    }
++    return true;
++}
++
++// MARK: - Transfer
++
++// First byte: 0 = complete, 1 = difference. Then the size, for a difference the checksum of the base, and pairs of
++// (number of unchanged bytes, number of changed bytes, changed bytes)
++std::string Encode(const Bytes& base, const Bytes& state) {
++    bool isDifference = !base.empty() && base.size() == state.size();
++    Bytes data;
++    data.push_back(isDifference);
++    PutNumber(data, (uint32_t)state.size());
++    if (isDifference) {
++        PutNumber(data, Checksum(base));
++    }
++
++    auto isChanged = [&](size_t i) { return state[i] != (isDifference ? base[i] : 0); };
++    size_t pos = 0;
++    while (pos < state.size()) {
++        size_t start = pos;
++        while (start < state.size() && !isChanged(start)) {
++            start++;
++        }
++        if (start == state.size()) {
++            break;
++        }
++        // Two unchanged bytes in between are cheaper to send than a new pair
++        size_t stop = start + 1;
++        for (size_t i = stop; i < state.size() && i < stop + 3; i++) {
++            if (isChanged(i)) {
++                stop = i + 1;
++            }
++        }
++        PutNumber(data, (uint32_t)(start - pos));
++        PutNumber(data, (uint32_t)(stop - start));
++        data.insert(data.end(), state.begin() + start, state.begin() + stop);
++        pos = stop;
++    }
++    return ToText(data);
++}
++
++bool Decode(Bytes& base, const std::string& text) {
++    Bytes data;
++    uint32_t size, checksum;
++    size_t pos = 1;
++    if (!FromText(text, data) || data.empty() || !TakeNumber(data, pos, size) || size > MAX_STATE_SIZE) {
++        return false;
++    }
++    Bytes state;
++    if (data[0] == 1) {
++        if (!TakeNumber(data, pos, checksum) || base.size() != size || Checksum(base) != checksum) {
++            return false;
++        }
++        state = base;
++    } else {
++        state.assign(size, 0);
++    }
++    size_t target = 0;
++    while (pos < data.size()) {
++        uint32_t skip, length;
++        if (!TakeNumber(data, pos, skip) || !TakeNumber(data, pos, length) || skip > size || length > size ||
++            target + skip + length > size || pos + length > data.size()) {
++            return false;
++        }
++        target += skip;
++        memcpy(state.data() + target, data.data() + pos, length);
++        target += length;
++        pos += length;
++    }
++    base = std::move(state);
++    return true;
++}
++
++} // namespace ActorMirror
++
++// MARK: - Called by z_actor.c
++
++extern "C" void ActorMirror_OnSpawn(Actor* actor) {
++    Identity identity;
++    Actor* parent = ActorMirror::GetCurrent();
++
++    if (forcedId != 0) {
++        identity.id = forcedId;
++        identity.parentId = forcedParentId;
++        forcedId = 0;
++    } else if (parent != nullptr && ActorMirror::GetId(parent) != 0) {
++        auto it = identities.find(parent);
++        uint32_t& count = IsLocalPlayer(parent) || it == identities.end() ? playerSpawnCount : it->second.spawnCount;
++        identity.parentId = ActorMirror::GetId(parent);
++        identity.id = MakeId(2, identity.parentId, ++count);
++    } else {
++        const Vec3f& pos = actor->home.pos;
++        uint64_t what = ((uint64_t)(u16)actor->id << 16) | (u16)actor->params;
++        uint64_t where = ((uint64_t)(u32)lroundf(pos.x) << 32) | (u32)lroundf(pos.z);
++        for (int i = 0; i < 100; i++) {
++            identity.id = MakeId(3, what, where, (u32)lroundf(pos.y), i);
++            if (ActorMirror::Find(identity.id) == nullptr) {
++                break;
++            }
++        }
++    }
++
++    actorsById[identity.id] = actor;
++    identities[actor] = identity;
++}
++
++extern "C" void ActorMirror_OnDelete(Actor* actor) {
++    auto it = identities.find(actor);
++    if (it == identities.end()) {
++        return;
++    }
++    auto byId = actorsById.find(it->second.id);
++    if (byId != actorsById.end() && byId->second == actor) {
++        actorsById.erase(byId);
++    }
++    identities.erase(it);
++}
++
++extern "C" void ActorMirror_Enter(Actor* actor) {
++    running.push_back(actor);
++}
++
++extern "C" void ActorMirror_Leave(void) {
++    if (!running.empty()) {
++        running.pop_back();
++    }
++}
+diff --git a/soh/soh/Network/Anchor/ActorMirror.h b/soh/soh/Network/Anchor/ActorMirror.h
+new file mode 100644
+index 000000000..6b596211c
+--- /dev/null
++++ b/soh/soh/Network/Anchor/ActorMirror.h
+@@ -0,0 +1,89 @@
++#pragma once
++
++#include "z64.h"
++
++#ifdef __cplusplus
++#include <cstdint>
++#include <string>
++#include <vector>
++
++/**
++ * Copies the state of an actor from one world into the same actor of another world.
++ *
++ * Everyone in a room runs the same program, so an actor instance has the same layout everywhere. That makes it possible
++ * to transfer the instance as a whole, whatever kind of actor it is: position, animation, timers, action function. Only
++ * the pointers need translation, and a few fields only mean something in the world they were created in (list links,
++ * object slots, effect and camera ids, hits of the current frame). ActorLayouts.inc knows where these are.
++ */
++namespace ActorMirror {
++
++using Bytes = std::vector<uint8_t>;
++
++enum Part {
++    PART_STATE = 1, // The instance itself
++    PART_POSE = 2,  // Joint and morph tables of all skeletons
++    PART_ALL = PART_STATE | PART_POSE,
++};
++
++enum RangeKind {
++    RANGE_RAW,      // Plain values
++    RANGE_POINTERS, // Array of pointers (functions, constants, actors)
++};
++
++// MARK: - Identity
++
++// Same number for the same actor in every world, at most 48 bits, 0 if unknown.
++// Actors placed by the scene: actor id, params and home position. Actors spawned by another actor (in its init or
++// update): id of that actor and how many it had spawned before. Everything the local player spawns counts from the
++// player id, so it is unique to this client.
++uint64_t GetId(const Actor* actor);
++Actor* Find(uint64_t id); // NULL if it doesn't exist or was killed
++uint64_t GetPlayerId(uint32_t clientId);
++uint64_t GetParentId(const Actor* actor); // Actor it was spawned by, 0 for actors of the scene
++
++// Spawns an actor under the id it has in the world of another client. The parent may be NULL.
++Actor* Spawn(uint64_t id, Actor* parent, s16 actorId, const Vec3f& pos, const Vec3s& rot, s16 params);
++
++// The actor whose init or update is running right now, NULL outside of them
++Actor* GetCurrent();
++
++// MARK: - State
++
++bool IsSupported(const Actor* actor);
++
++// Adds memory outside of the instance that belongs to an actor, like the static variables of a boss
++void AddRange(s16 actorId, void* data, size_t size, RangeKind kind);
++
++bool Capture(const Actor* actor, int parts, Bytes& out);
++// False if the state doesn't fit the actor. The category is not changed, see GetCategory.
++bool Apply(Actor* actor, int parts, const Bytes& state);
++
++// Reading single values from a captured state
++u8 GetCategory(const Bytes& state);
++const Actor* GetActorValues(const Bytes& state); // Only the plain values are valid, no pointers
++// Compares the action functions (and all other function pointers) of a captured state with an actor or another state
++bool HasSameCode(const Bytes& a, const Bytes& b);
++
++// MARK: - Transfer
++
++// Text for a packet that turns `base` into `state`. An empty base gives a complete state.
++std::string Encode(const Bytes& base, const Bytes& state);
++// Brings `base` up to date, false if the text is damaged or needs another base
++bool Decode(Bytes& base, const std::string& text);
++
++} // namespace ActorMirror
++
++extern "C" {
++#endif
++
++// Set while the update of a copy is running that must not reach the local player (camera, text boxes)
++extern u8 gKoopCopyUpdate;
++
++void ActorMirror_OnSpawn(Actor* actor);
++void ActorMirror_OnDelete(Actor* actor);
++void ActorMirror_Enter(Actor* actor);
++void ActorMirror_Leave(void);
++
++#ifdef __cplusplus
++}
++#endif
 diff --git a/soh/soh/Network/Anchor/Anchor.cpp b/soh/soh/Network/Anchor/Anchor.cpp
 index 76a6e98f0..f36f64ae3 100644
 --- a/soh/soh/Network/Anchor/Anchor.cpp
@@ -1554,3 +2959,63 @@ index b43ae0a48..29f80360e 100644
          client.upperLimbRot = payload.value("upperLimbRot", Vec3s{ 0 });
          client.currentBoots = payload.value("currentBoots", (s8)0);
          client.currentShield = payload.value("currentShield", (s8)0);
+diff --git a/soh/src/code/z_actor.c b/soh/src/code/z_actor.c
+index 77c5abce3..fda643363 100644
+--- a/soh/src/code/z_actor.c
++++ b/soh/src/code/z_actor.c
+@@ -14,6 +14,7 @@
+ #include "soh/Enhancements/game-interactor/GameInteractor.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+ #include "soh/Enhancements/nametag.h"
++#include "soh/Network/Anchor/ActorMirror.h"
+ 
+ #include "soh/ActorDB.h"
+ #include "soh/OTRGlobals.h"
+@@ -1259,7 +1260,9 @@ void Actor_Init(Actor* actor, PlayState* play) {
+         Actor_SetObjectDependency(play, actor);
+ 
+         if (GameInteractor_ShouldActorInit(actor)) {
++            ActorMirror_Enter(actor);
+             actor->init(actor, play);
++            ActorMirror_Leave();
+             actor->init = NULL;
+ 
+             GameInteractor_ExecuteOnActorInit(actor);
+@@ -2643,7 +2646,9 @@ void Actor_UpdateAll(PlayState* play, ActorContext* actorCtx) {
+                     Actor_SetObjectDependency(play, actor);
+ 
+                     if (GameInteractor_ShouldActorInit(actor)) {
++                        ActorMirror_Enter(actor);
+                         actor->init(actor, play);
++                        ActorMirror_Leave();
+                         actor->init = NULL;
+ 
+                         GameInteractor_ExecuteOnActorInit(actor);
+@@ -2694,7 +2699,9 @@ void Actor_UpdateAll(PlayState* play, ActorContext* actorCtx) {
+                         actor->colorFilterTimer--;
+                     }
+                     if (GameInteractor_ShouldActorUpdate(actor)) {
++                        ActorMirror_Enter(actor);
+                         actor->update(actor, play);
++                        ActorMirror_Leave();
+                         GameInteractor_ExecuteOnActorUpdate(actor);
+                     }
+                     func_8003F8EC(play, &play->colCtx.dyna, actor);
+@@ -3408,6 +3415,8 @@ Actor* Actor_Spawn(ActorContext* actorCtx, PlayState* play, s16 actorId, f32 pos
+ 
+     Actor_AddToCategory(actorCtx, actor, dbEntry->category);
+ 
++    ActorMirror_OnSpawn(actor);
++
+     temp = gSegments[6];
+     Actor_Init(actor, play);
+     gSegments[6] = temp;
+@@ -3519,6 +3528,8 @@ Actor* Actor_Delete(ActorContext* actorCtx, Actor* actor, PlayState* play) {
+ 
+     newHead = Actor_RemoveFromCategory(play, actorCtx, actor);
+ 
++    ActorMirror_OnDelete(actor);
++
+     // #region SOH [ObjectExtension]
+     ObjectExtension_Free(actor);
+     // #endregion

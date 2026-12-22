@@ -89,8 +89,8 @@ jobs:
         env:
           VCPKG_ROOT: ${{ github.workspace }}/vcpkg
         run: |
-          # zuerst die eigene Datei, damit ein Fehler darin sofort auffällt
-          ninja -C build-windows soh/CMakeFiles/soh.dir/soh/Network/Anchor/ObjectSync.cpp.obj
+          # zuerst die eigenen Dateien, damit ein Fehler darin sofort auffällt
+          ninja -k 0 -C build-windows soh/CMakeFiles/soh.dir/soh/Network/Anchor/ObjectSync.cpp.obj soh/CMakeFiles/soh.dir/soh/Network/Anchor/ActorMirror.cpp.obj soh/CMakeFiles/soh.dir/src/code/z_actor.c.obj
           if ($LASTEXITCODE) { exit 1 }
           cmake --build build-windows --config Release --parallel 6
           if ($LASTEXITCODE) { exit 1 }
