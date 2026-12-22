@@ -39,7 +39,7 @@
     if (slot === undefined && g.slots.length > 1) { show("game", g); return toast("Wähle unten, welches Oracle-Spiel du starten willst."); }
     if (!hasFile(g)) { show("game", g); return toast("Ordne zuerst deine Spieldatei zu."); }
     if (m !== "rando" && !opt) { try { D = await api.state(); } catch (e) {} var key = g.t + "#" + (slot || 0), C = (D.cfg.cands || {})[key] || [];
-      if (C.length > 1 && !C.some(function (c) { return c.trans; })) { var pick = await chooseVersion(g, key, C); if (!pick) return; if (pick !== D.cfg.files[key]) { try { await api.setFile(key, pick); D.cfg.files[key] = pick; } catch (e) { return toast(msg(e)); } } } }
+      if (C.length > 1 && !noRom(g) && !C.some(function (c) { return c.trans; })) { var pick = await chooseVersion(g, key, C); if (!pick) return; if (pick !== D.cfg.files[key]) { try { await api.setFile(key, pick); D = await api.state(); } catch (e) { return toast(msg(e)); } } } }
     try { await api.launch(g.t, slot || 0, m === "rando" ? "rando" : undefined); toast(g.t + (m === "rando" ? " startet im Randomizer …" : " startet …")); } catch (e) { toast(msg(e)); }
   };
 

@@ -110,9 +110,9 @@
   }
   function catMap(c) { var o = {}; c.inputs.forEach(function (x) { o[x[0]] = x[1]; }); var u = (st.pads || {})[c.id] || {}; Object.keys(u).forEach(function (k) { o[k] = u[k]; }); return o; }
   function curInfo() { var ps = pads(), g = ps.find(function (x) { return !st.padOnly || x.id === st.padOnly; }) || ps[0]; return g ? { kind: kind(g.id), id: g.id } : (st.padInfo || null); }
-  function push(silent) {
+  function push(silent, cat) {
     var info = curInfo(); if (info) st.padInfo = info; save();
-    return api.padsSave(st.pads || {}, info).then(function (n) { D.cfg.pads = st.pads; if (!silent) toast(n.length ? "Belegung in " + n.join(" und ") + " gespeichert." : "Gespeichert. Sie wird beim nächsten Start übernommen, sobald der Emulator installiert ist."); });
+    return api.padsSave(st.pads || {}, info).then(function (n) { D.cfg.pads = st.pads; if (!silent) toast(cat === "wiiu" && info && (info.kind === "ps" || info.kind === "nx") ? "Gespeichert. Cemu übernimmt sie nur mit Xbox-Controllern, deinen Controller stellst du einmal in Cemu ein (Optionen → Eingabeeinstellungen)." : n.length ? "Belegung in " + n.join(" und ") + " gespeichert." : "Gespeichert. Sie wird beim nächsten Start übernommen, sobald der Emulator installiert ist."); });
   }
   function drawCats(box, k0) {
     box.appendChild(el("h3", "set-h", "Controller in den Spielen"));
@@ -134,7 +134,7 @@
       b.onclick = function () { recordIn(c, x[0], b); }; row.appendChild(b); card.appendChild(row);
     });
     var r = el("div", "row");
-    if (c.auto) r.appendChild(btn("check", "In " + emuNames + " übernehmen", "sm acc", function () { push(false); }));
+    if (c.auto) r.appendChild(btn("check", "In " + emuNames + " übernehmen", "sm acc", function () { push(false, c.id); }));
     r.appendChild(btn("undo", "Standard", "sm", function () { if (st.pads) delete st.pads[c.id]; push(true); draw(); }));
     c.emus.forEach(function (id) { if (D.cfg.emuPaths[id]) r.appendChild(btn("external", D.emus[id].name + " öffnen", "sm", function () { api.emuOpen(id).catch(function (x) { toast(String(x.message || x).replace(/^.*Error: /, "")); }); })); });
     card.appendChild(r); box.appendChild(card);

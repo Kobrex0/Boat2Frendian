@@ -25,6 +25,8 @@ const WUP = {
 };
 // Wii U Produktcode (WUP-P-XXXX) → Spieltitel
 const WUPCODES = { BCZ: "The Wind Waker HD", AZA: "Twilight Princess HD", ALZ: "Breath of the Wild" };
+// N64 (zwei Buchstaben bei 0x3C, danach die Region)
+const N64 = { ZL: "Ocarina of Time", ZS: "Majora’s Mask" };
 // Game Boy Color (Kennung bei 0x13F)
 const GBCODES = { AZ7: ["Oracle of Seasons & Oracle of Ages", 0], AZ8: ["Oracle of Seasons & Oracle of Ages", 1], AZL: ["Link’s Awakening", 0] };
 const REGION = { E: "USA", P: "Europa", J: "Japan", D: "Deutschland", F: "Frankreich", S: "Spanien", I: "Italien", H: "Niederlande", U: "Australien", K: "Korea", X: "Europa", Y: "Europa" };
@@ -48,6 +50,16 @@ function header(file) {
       const m = ascii(readAt(fd, 0, 4)); let off = 0;
       if (m === "WBFS") off = 0x200; else if (m === "CISO") off = 0x8000; else if (m === "RVZ\x01" || m === "WIA\x01") off = 0x58;
       return ascii(readAt(fd, off, 6));
+    }
+    if (ext === ".gcz") { // Dolphins altes Format: Blöcke sind einzeln gepackt, die Spielkennung steht im ersten
+      const h = readAt(fd, 0, 0x30); if (h.length < 0x30 || h.readUInt32LE(0) !== 0xB10BC001) return null;
+      const n = h.readUInt32LE(0x1C), p0 = h.readBigUInt64LE(0x20), raw = p0 >> 63n === 1n, b = readAt(fd, 0x20 + n * 12 + Number(p0 & 0x7FFFFFFFFFFFFFFFn), Math.min(h.readUInt32LE(0x18), 1 << 20));
+      return ascii((raw ? b : require("zlib").inflateSync(b, { finishFlush: 2 })).slice(0, 6));
+    }
+    if (ext === ".z64" || ext === ".n64" || ext === ".v64") { // drei mögliche Byte-Reihenfolgen, egal wie die Datei heißt
+      const b = readAt(fd, 0, 0x40); if (b.length < 0x40) return null; const m = b.readUInt32BE(0);
+      if (m === 0x37804012) b.swap16(); else if (m === 0x40123780) b.swap32(); else if (m !== 0x80371240) return null;
+      return { n64: b.toString("latin1", 0x3C, 0x3E), reg: String.fromCharCode(b[0x3E]) };
     }
     if (ext === ".gba") return ascii(readAt(fd, 0xAC, 4));
     if (ext === ".nds") return ascii(readAt(fd, 0x0C, 4));
@@ -126,7 +138,16 @@ function wiiuTitleId(file) {
   if (ext === ".wua") return wuaTid(file);
   return null;
 }
-const WIIU_EXT = new Set([".rpx", ".wua", ".wud", ".wux"]), CTR_EXT = new Set([".3ds", ".cci", ".cxi"]);
+const WIIU_EXT = new Set([".rpx", ".wua", ".wud", ".wux"]), CTR_EXT = new Set([".3ds", ".cci", ".cxi", ".cia"]);
+// .cia (Installationspaket): Title-ID aus dem TMD. Kopf, Zertifikate, Ticket und TMD liegen hintereinander, je auf 64 Bytes gerundet.
+function ciaTid(file) {
+  let fd; try { fd = fs.openSync(file, "r"); } catch (e) { return null; }
+  try { const h = readAt(fd, 0, 0x20), up = n => (n + 63) & ~63; if (h.length < 0x20 || h.readUInt32LE(0) !== 0x2020) return null;
+    const at = up(0x2020) + up(h.readUInt32LE(8)) + up(h.readUInt32LE(12)), t = readAt(fd, at, 4); if (t.length < 4) return null;
+    const sig = { 0x10003: 0x240, 0x10004: 0x140, 0x10005: 0x80 }[t.readUInt32BE(0)]; if (!sig) return null;
+    const id = readAt(fd, at + sig + 0x4C, 8); return id.length === 8 && /^0004/.test(id.toString("hex")) ? id.toString("hex").toUpperCase() : null;
+  } catch (e) { return null; } finally { fs.closeSync(fd); }
+}
 
 // → { title, slot, reg, region, langs, trans } (trans: Sprache einer Fan-Übersetzung; title nur, wenn am Inhalt erkannt); skip: Update/DLC, kein eigenes Spiel
 function identify(file) {
@@ -136,7 +157,9 @@ function identify(file) {
     if (h0 === ".rpx") { const r = wiiuRoot(file), m = r && wiiuMeta(r); if (m) { if (!m.tid.startsWith("00050000")) return { skip: true, langs: null }; hit = WUP[m.tid]; } }
     else if (h0 === ".wua") { const t = wuaTid(file); hit = t && WUP[t]; }
     else if (h0 === ".wud" || h0 === ".wux") { const c = wudCode(file); if (c && WUPCODES[c.slice(6, 9)]) hit = [WUPCODES[c.slice(6, 9)], c[9]]; }
-    else { const t = ctrTitleId(file); hit = t && CTR[t.toUpperCase()];
+    else { const c = h0 === ".cia" ? ciaTid(file) : null;
+      if (c && !c.startsWith("00040000")) return { skip: true, langs: null, of: (CTR["00040000" + c.slice(8)] || [])[0] || null }; // Update oder DLC
+      const t = ctrTitleId(file); hit = t && CTR[t.toUpperCase()];
       if (!hit) { const hh = header(file); if (typeof hh === "string" && /^CTR-[PN]-[A-Z0-9]{4}$/.test(hh)) o.reg = hh[9]; } }
     if (hit) { o.title = hit[0]; o.slot = 0; o.reg = hit[1]; }
     const t = fromName(file); if (!o.reg && t.reg) o.reg = t.reg; if (t.langs) o.langs = t.langs;
@@ -151,9 +174,12 @@ function identify(file) {
     if (CODES[c3]) { o.title = CODES[c3][0]; o.slot = CODES[c3][1]; }
     o.reg = code[3]; if (o.reg === "P" && MULTI[c3]) o.langs = MULTI[c3];
     if (c3 === "BCN" && ndsTranslated(file)) { o.trans = "en"; o.langs = ["en"]; }
+  } else if (h && h.n64) { if (N64[h.n64]) { o.title = N64[h.n64]; o.slot = 0; } if (REGION[h.reg]) o.reg = h.reg;
   } else if (h && h.code && GBCODES[h.code.slice(0, 3)]) { const c3 = h.code.slice(0, 3); o.title = GBCODES[c3][0]; o.slot = GBCODES[c3][1]; o.reg = h.code[3]; }
   else if (h && h.title) {
     if (/ZELDA/i.test(h.title) && /\.gbc?$/i.test(file) && !/DIN|NAYRU/.test(h.title)) { o.title = "Link’s Awakening"; o.slot = 0; o.reg = h.dest === 0 ? "J" : null; }
+    // SNES: US und Europa heißen im Kopf "THE LEGEND OF ZELDA", Japan "ZELDANODENSETSU". Randomizer-Seeds tragen dort einen anderen Text.
+    if (h.country != null && /^(THE LEGEND OF ZELDA|ZELDANODENSETSU)$/i.test(h.title)) { o.title = "A Link to the Past"; o.slot = 0; }
     if (h.country != null) o.reg = { 0: "J", 1: "E", 2: "P", 6: "F", 9: "D", 7: "H", 8: "S", 10: "I" }[h.country] || null;
   }
   const t = fromName(file); if (!o.reg && t.reg) o.reg = t.reg; if (t.langs) o.langs = t.langs;
@@ -162,8 +188,9 @@ function identify(file) {
   return o;
 }
 // Spiel-ID einer GameCube/Wii-Disc (z. B. "GZLE01") und Title-ID eines 3DS-Moduls (16 Hex-Zeichen)
-function discId(file) { const h = /\.(iso|gcm|rvz|wia|wbfs|ciso)$/i.test(file) ? header(file) : null; return typeof h === "string" && /^[A-Z0-9]{4}/.test(h) ? h : null; }
+function discId(file) { const h = /\.(iso|gcm|rvz|wia|wbfs|ciso|gcz)$/i.test(file) ? header(file) : null; return typeof h === "string" && /^[A-Z0-9]{4}/.test(h) ? h : null; }
 function ctrTitleId(file) {
+  if (/\.cia$/i.test(file)) { const c = ciaTid(file); return c && c.startsWith("00040000") ? c.toLowerCase() : null; }
   let fd; try { fd = fs.openSync(file, "r"); } catch (e) { return null; }
   try { const m = ascii(readAt(fd, 0x100, 4)); const off = m === "NCSD" ? 0x108 : m === "NCCH" ? 0x118 : -1; if (off < 0) return null;
     const b = readAt(fd, off, 8); if (b.length < 8) return null; const id = b.readBigUInt64LE(0).toString(16).padStart(16, "0"); return /^00040000/.test(id) ? id : null;
