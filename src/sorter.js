@@ -7,6 +7,7 @@
 const path = require("path"), fs = require("fs"), fsp = fs.promises, { execFile } = require("child_process");
 const ROMID = require("./romid.js");
 const DIRS = require("./dirs.js");
+const PATCHER = require("./patcher.js");
 
 const norm = s => s.toLowerCase().replace(/[’'_.\-]/g, " ").replace(/\s+/g, " ");
 function folderName(title) { return String(title).replace(/[<>:"/\\|?*\u0000-\u001F]/g, " -").replace(/\s+/g, " ").replace(/[ .]+$/, "").trim().slice(0, 80) || "Spiel"; }
@@ -25,7 +26,8 @@ function matchKeys(p, games) {
   }));
   return out;
 }
-function gameOf(p, games) { const k = matchKeys(p, games); const titles = [...new Set(k.map(x => x.split("#")[0]))]; return titles.length === 1 ? titles[0] : null; }
+function gameOf(p, games) { if (/\.xdelta$/i.test(p)) { const x = PATCHER.patchOf(p); return x && games.some(g => g.t === x.title) ? x.title : null; }
+  const k = matchKeys(p, games); const titles = [...new Set(k.map(x => x.split("#")[0]))]; return titles.length === 1 ? titles[0] : null; }
 
 // Entpackte Wii-U-Spiele sind Ordner (code, content, meta). Sie ziehen immer als Ganzes um, nie Datei für Datei.
 function isUnit(dir) { return fs.existsSync(path.join(dir, "code")) && fs.existsSync(path.join(dir, "meta", "meta.xml")); }
@@ -71,7 +73,8 @@ async function mv(src, dst) { await fsp.mkdir(path.dirname(dst), { recursive: tr
 
 // -> { moved: [{from,to,title}], unknown: n, dup: n, extracted: n }
 async function sortAll({ games, sevenZip, onMove }) {
-  const inbox = DIRS.get("inbox"), roms = DIRS.get("roms"), exts = new Set(games.flatMap(g => g.ext || []));
+  const inbox = DIRS.get("inbox"), roms = DIRS.get("roms"), exts = new Set(games.flatMap(g => g.ext || []).concat(".xdelta")); // .xdelta: Übersetzungs-Patch, kommt nach <Spiel>\Patch
+  const dirOf = (p, t) => /\.xdelta$/i.test(p) ? PATCHER.patchDir(t) : path.join(roms, folderName(t));
   const res = { moved: [], unknown: 0, dup: 0, extracted: 0, pending: 0 };
   await fsp.mkdir(inbox, { recursive: true }); await fsp.mkdir(roms, { recursive: true });
   // Spiele-Ordner pro Spiel anlegen
@@ -80,7 +83,7 @@ async function sortAll({ games, sevenZip, onMove }) {
   async function place(p, fromInbox) {
     const ext = path.extname(p).toLowerCase(); if (!exts.has(ext)) return false;
     const t = gameOf(p, games); if (!t) return false;
-    const dir = path.join(roms, folderName(t));
+    const dir = dirOf(p, t);
     if (path.resolve(path.dirname(p)).toLowerCase() === path.resolve(dir).toLowerCase()) return true;
     if (!(await stable(p))) { res.pending++; return true; } // später nochmal
     let dst = path.join(dir, path.basename(p));
@@ -142,7 +145,7 @@ async function sortAll({ games, sevenZip, onMove }) {
     await mv(p, await free(path.join(inbox, SUB.unknown, path.basename(p)))).catch(() => {}); res.unknown++;
   }
   async function placeNow(q) { const ext = path.extname(q).toLowerCase(); if (!exts.has(ext)) return false; const t = gameOf(q, games); if (!t) return false;
-    let dst = path.join(roms, folderName(t), path.basename(q));
+    let dst = path.join(dirOf(q, t), path.basename(q));
     if (fs.existsSync(dst)) { const a = await fsp.stat(q), b = await fsp.stat(dst); if (a.size === b.size) { res.dup++; return true; } dst = await free(dst); }
     await mv(q, dst); res.moved.push({ from: q, to: dst, title: t }); if (onMove) onMove(q, dst); return true; }
 

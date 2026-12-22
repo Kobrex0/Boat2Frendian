@@ -183,7 +183,7 @@ async function walk(dir, out, depth = 0) {
 }
 const ROMID = require("./romid.js");
 const REGPREF = { D: 0, P: 1, X: 1, Y: 1, E: 2, U: 3, F: 4, S: 4, I: 4, H: 4, J: 5, K: 6 };
-function candInfo(p) { const r = ROMID.identify(p); return { p, region: r.region || null, reg: r.reg || null, langs: r.langs || null }; }
+function candInfo(p) { const r = ROMID.identify(p); return { p, region: r.region || null, reg: r.reg || null, langs: r.langs || null, trans: r.trans || null }; }
 // Gleiche Datei nicht doppelt aufnehmen: gleicher Pfad (auch über überlappende Ordner, Groß/Klein, Verknüpfungen)
 // oder dieselbe Datei als Kopie an zwei Orten (gleicher Name und gleiche Größe)
 const realKey = p => { try { return fs.realpathSync.native(p).toLowerCase(); } catch (e) { return path.resolve(p).toLowerCase(); } };
@@ -201,19 +201,21 @@ async function scan() {
   // In Cemu installierte Wii-U-Spiele (mlc01\usr\title\00050000) werden mitgefunden, aber nie verschoben
   if (cfg.emuPaths.cemu && cfg.emuPaths.cemu.exe) { try { const t = path.join(SAVES.cemuPaths(cfg.emuPaths.cemu.exe, padEnv()).mlc, "usr", "title", "00050000"); if (fs.existsSync(t)) await walk(t, raw, 0); } catch (e) {} }
   const seen = new Set(), all = raw.filter(p => { const k = realKey(p); if (seen.has(k)) return false; seen.add(k); return true; });
-  cfg.cands = {};
+  const before = cfg.cands || {}; cfg.cands = {};
   const games = ZELDA.flatMap(s => s.g), exts = new Set(games.flatMap(g => g.ext || []));
   for (const p of all) {
     const ext = path.extname(p).toLowerCase(); if (!exts.has(ext)) continue;
-    const id = ROMID.identify(p), info = { p, region: id.region || null, reg: id.reg || null, langs: id.langs || null };
+    const id = ROMID.identify(p), info = { p, region: id.region || null, reg: id.reg || null, langs: id.langs || null, trans: id.trans || null };
     SORTER.matchKeys(p, games).forEach(k => addCand(k, info));
   }
   // Dateien, die du selbst gewählt hast, bleiben in der Auswahl
   Object.keys(cfg.files).forEach(key => { const f = cfg.files[key]; if (f && fs.existsSync(f)) { addCand(key, candInfo(f)); const c = cfg.cands[key].find(x => sameFile(x.p, f)); if (c && c.p !== f) cfg.files[key] = c.p; } });
   let found = 0;
   Object.keys(cfg.cands).forEach(key => {
-    const L = cfg.cands[key].sort((a, b) => (REGPREF[a.reg] ?? 9) - (REGPREF[b.reg] ?? 9) || a.p.localeCompare(b.p));
+    const L = cfg.cands[key].sort((a, b) => (b.trans ? 1 : 0) - (a.trans ? 1 : 0) || (REGPREF[a.reg] ?? 9) - (REGPREF[b.reg] ?? 9) || a.p.localeCompare(b.p));
     if (!(cfg.files[key] && fs.existsSync(cfg.files[key]))) { cfg.files[key] = L[0].p; found++; }
+    // Übersetzte Version neu dazugekommen: gleich diese nehmen. Eine spätere eigene Auswahl bleibt.
+    else if (L[0].trans && !(before[key] || []).some(c => c.trans)) cfg.files[key] = L[0].p;
   });
   await save(); return found;
 }
@@ -249,7 +251,47 @@ ipcMain.handle("add-dir", async () => {
   if (r.canceled) return 0; if (!cfg.romDirs.includes(r.filePaths[0])) cfg.romDirs.push(r.filePaths[0]); return scan();
 });
 ipcMain.handle("rm-dir", async (_, d) => { if (d === ROM_DEFAULT) return; cfg.romDirs = cfg.romDirs.filter(x => x !== d); await save(); });
-ipcMain.handle("scan", async () => { await sortRoms(); const n = await scan(); migrateSaves(); return n; });
+ipcMain.handle("scan", async () => { await sortRoms(); const n = await scan(); migrateSaves(); autoPatch(); return n; });
+// ----- Fan-Übersetzungen: Patch-Datei des Benutzers auf seine eigene Spieldatei anwenden -----
+const PATCHER = require("./patcher.js");
+const patching = new Set();
+function patchState(title) {
+  const L = ((cfg.cands || {})[title + "#0"] || []).filter(c => fs.existsSync(c.p)), f = PATCHER.find(title), P = PATCHER.PATCHES[title];
+  return { patch: f.main ? path.basename(f.main) : null, original: (L.find(c => !c.trans) || {}).p || null, translated: (L.find(c => c.trans) || {}).p || null, busy: patching.has(title), lang: P.lang, page: P.page };
+}
+async function runPatch(title) {
+  if (patching.has(title)) throw new Error("Die Übersetzung wird gerade erstellt.");
+  patching.add(title); const send = (pct, done) => { if (win && !win.isDestroyed()) win.webContents.send("patch-progress", { title, pct, done: !!done }); };
+  try {
+    const out = await PATCHER.run(title, patchState(title).original, p => send(p));
+    const key = title + "#0"; cfg.cands[key] = (cfg.cands[key] || []).filter(c => c.p !== out); cfg.cands[key].unshift(candInfo(out)); cfg.files[key] = out;
+    cfg.patched = Object.assign({}, cfg.patched, { [title]: true }); await save(); return out;
+  } finally { patching.delete(title); send(100, true); }
+}
+// Sind Original und Patch da, übersetzt der Launcher einmal von selbst. Danach (oder nach einem Fehler mit derselben Datei) nur noch auf Knopfdruck.
+async function autoPatch() {
+  if (INSTANCE !== 1) return;
+  for (const title of Object.keys(PATCHER.PATCHES)) {
+    try {
+      let s = patchState(title); if (s.busy || s.translated || !s.original || (cfg.patched || {})[title]) continue;
+      if (!s.patch) { let d = ""; try { d = app.getPath("downloads"); } catch (e) {} if (!d || !(await PATCHER.fromDownloads(title, d, sevenZip))) continue; s = patchState(title); }
+      const mark = s.original + "|" + sizeOf(s.original) + "|" + s.patch + "|" + (PATCHER.find(title).fix ? 1 : 0); if ((cfg.patchFail || {})[title] === mark) continue;
+      const tell = msg => { if (win && !win.isDestroyed()) win.webContents.send("game-error", { title, info: true, msg }); };
+      try { await runPatch(title); tell("Die Übersetzung (" + s.lang + ") ist fertig."); }
+      catch (e) { cfg.patchFail = Object.assign({}, cfg.patchFail, { [title]: mark }); await save(); tell(e.message); }
+    } catch (e) { console.error(e); }
+  }
+}
+const patchTitle = t => { if (!Object.prototype.hasOwnProperty.call(PATCHER.PATCHES, t)) throw new Error("Für dieses Spiel gibt es keine Übersetzung."); return t; };
+ipcMain.handle("patch-info", (_, t) => patchState(patchTitle(t)));
+ipcMain.handle("patch-run", (_, t) => runPatch(patchTitle(t)));
+ipcMain.handle("patch-add", async (_, t) => {
+  patchTitle(t); let dir; try { dir = app.getPath("downloads"); } catch (e) {}
+  const r = await dialog.showOpenDialog(win, { properties: ["openFile"], title: "Patch-Datei wählen", defaultPath: dir, filters: [{ name: "Patch-Dateien", extensions: ["xdelta", "zip", "7z", "rar"] }] });
+  if (r.canceled) return false;
+  if (!(await PATCHER.add(t, r.filePaths[0], sevenZip))) throw new Error("In dieser Datei ist kein passender Übersetzungs-Patch.");
+  return true;
+});
 // ----- ROMs einsortieren (Einsortier-Ordner und Spiele-Ordner) -----
 const SORTER = require("./sorter.js");
 let sorting = null;
@@ -274,7 +316,7 @@ function watchInbox() {
 }
 async function inboxRun() {
   const r = await sortRoms();
-  if (r && r.moved.length) { await scan(); migrateSaves(); if (win && !win.isDestroyed()) win.webContents.send("cfg-changed"); }
+  if (r && r.moved.length) { await scan(); migrateSaves(); if (win && !win.isDestroyed()) win.webContents.send("cfg-changed"); autoPatch(); }
   // Dateien, die noch kopiert wurden, später nochmal versuchen
   if (r && r.pending) { clearTimeout(inboxTimer); inboxTimer = setTimeout(inboxRun, 15000); }
 }

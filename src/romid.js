@@ -8,7 +8,7 @@ const CODES = {
   // GBA (0xAC)
   BZM: ["The Minish Cap", 0], AZL: ["Four Swords", 0],
   // DS (0x0C)
-  AZE: ["Phantom Hourglass", 0], BKI: ["Spirit Tracks", 0],
+  AZE: ["Phantom Hourglass", 0], BKI: ["Spirit Tracks", 0], ACH: ["Freshly-Picked Tingle’s Rosy Rupeeland", 0], BCN: ["Tingle’s Balloon Trip of Love", 0],
 };
 // 3DS: Title-ID (aus dem Datei-Kopf) → [Spieltitel, Region]. Nintendo vergibt pro Spiel drei IDs nebeneinander: Japan, USA, Europa.
 const CTR = {
@@ -32,7 +32,7 @@ const REGLANG = { E: ["en"], J: ["ja"], D: ["de"], F: ["fr"], S: ["es"], I: ["it
 // Europäische Versionen dieser Spiele haben mehrere Sprachen an Bord
 const MULTI = {
   GZL: ["en", "de", "fr", "es", "it"], G4S: ["en", "de", "fr", "es", "it"], GZ2: ["en", "de", "fr", "es", "it"], RZD: ["en", "de", "fr", "es", "it"], SOU: ["en", "de", "fr", "es", "it"],
-  BZM: ["en", "de", "fr", "es", "it"], AZL: ["en", "de", "fr", "es", "it"], AZE: ["en", "de", "fr", "es", "it"], BKI: ["en", "de", "fr", "es", "it", "nl"]
+  BZM: ["en", "de", "fr", "es", "it"], AZL: ["en", "de", "fr", "es", "it"], AZE: ["en", "de", "fr", "es", "it"], BKI: ["en", "de", "fr", "es", "it", "nl"], ACH: ["en", "de", "fr", "es", "it"]
 };
 const TAGLANG = { en: "en", de: "de", fr: "fr", es: "es", it: "it", nl: "nl", ja: "ja", pt: "pt", sv: "sv", da: "da", ko: "ko", ru: "ru" };
 const TAGREG = { europe: "P", germany: "D", usa: "E", "u": "E", "e": "P", japan: "J", "j": "J", "g": "D", france: "F", spain: "S", italy: "I", australia: "U", netherlands: "H", korea: "K" };
@@ -64,6 +64,15 @@ function header(file) {
     }
     return null;
   } catch (e) { return null; } finally { fs.closeSync(fd); }
+}
+
+// Fan-Übersetzung von Tingle’s Balloon Trip of Love: Die Spielkennung bleibt japanisch, aber der Patch schreibt den
+// englischen Titel in das DS-Banner (Adresse bei 0x68, Titel pro Sprache ab +0x240, je 0x100 Bytes UTF-16)
+function ndsTranslated(file) {
+  let fd; try { fd = fs.openSync(file, "r"); } catch (e) { return false; }
+  try { const at = readAt(fd, 0x68, 4); if (at.length < 4 || !at.readUInt32LE(0)) return false;
+    return /Balloon\s+Trip\s+of\s+Love/i.test(readAt(fd, at.readUInt32LE(0) + 0x240, 0x200).toString("utf16le"));
+  } catch (e) { return false; } finally { fs.closeSync(fd); }
 }
 
 function fromName(file) {
@@ -119,7 +128,7 @@ function wiiuTitleId(file) {
 }
 const WIIU_EXT = new Set([".rpx", ".wua", ".wud", ".wux"]), CTR_EXT = new Set([".3ds", ".cci", ".cxi"]);
 
-// → { title, slot, reg, region, langs } (title nur, wenn am Inhalt erkannt); skip: Update/DLC, kein eigenes Spiel
+// → { title, slot, reg, region, langs, trans } (trans: Sprache einer Fan-Übersetzung; title nur, wenn am Inhalt erkannt); skip: Update/DLC, kein eigenes Spiel
 function identify(file) {
   const h0 = path.extname(file).toLowerCase();
   if (WIIU_EXT.has(h0) || CTR_EXT.has(h0)) {
@@ -141,6 +150,7 @@ function identify(file) {
     const c3 = code.slice(0, 3);
     if (CODES[c3]) { o.title = CODES[c3][0]; o.slot = CODES[c3][1]; }
     o.reg = code[3]; if (o.reg === "P" && MULTI[c3]) o.langs = MULTI[c3];
+    if (c3 === "BCN" && ndsTranslated(file)) { o.trans = "en"; o.langs = ["en"]; }
   } else if (h && h.code && GBCODES[h.code.slice(0, 3)]) { const c3 = h.code.slice(0, 3); o.title = GBCODES[c3][0]; o.slot = GBCODES[c3][1]; o.reg = h.code[3]; }
   else if (h && h.title) {
     if (/ZELDA/i.test(h.title) && /\.gbc?$/i.test(file) && !/DIN|NAYRU/.test(h.title)) { o.title = "Link’s Awakening"; o.slot = 0; o.reg = h.dest === 0 ? "J" : null; }
