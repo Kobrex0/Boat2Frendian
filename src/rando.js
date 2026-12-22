@@ -447,8 +447,7 @@ async function makeTp(key, S) {
   // Bis 1.07 fehlten die .gci-Vorlagen im mitgelieferten Paket: schon eingerichtete Randomizer einmal neu auspacken
   if (!fs.existsSync(path.join(t.dir, "Assets", "gci"))) { await install("Twilight Princess", SEVEN); t = cfg.randoTools.tp; }
   const od = outDir(key); await fsp.mkdir(od, { recursive: true });
-  // Die ID muss genau 11 Zeichen haben. Sie steht mit in der Datei, deshalb aus Seed und Einstellungen berechnet:
-  // Im Rennen bekommen so alle genau dieselbe Datei.
+  // Die ID muss genau 11 Zeichen haben. Sie steht mit in der Datei, deshalb aus Seed und Einstellungen berechnet (gleich für alle im Rennen).
   const sd = seedStr(S) || stamp() + Math.floor(Math.random() * 1e6), set = tpSettingsString(S);
   const id = require("crypto").createHash("sha1").update(sd + "|" + set).digest("hex").slice(0, 11), seedDir = path.join(t.dir, "volume", "seeds", id);
   await fsp.rm(seedDir, { recursive: true, force: true }); // sonst bricht der Randomizer beim selben Seed ab („already exists“)
@@ -724,6 +723,14 @@ async function makeSeed(key, s) {
 // Prüfsumme der fertigen Randomizer-Version (Datei oder Ordner), damit im Rennen alle sehen, ob sie denselben Seed haben
 const raceBusy = {};
 let GAMES = () => [], SEVEN = null;
+// Twilight Princess: Der Randomizer verschlüsselt seine Texte in jeder Datei mit einem neuen Zufallsschlüssel, gleicher Seed ergibt also
+// nie genau dieselbe Datei. Fürs Vergleichen im Rennen den Schlüssel (16 Bytes) und den verschlüsselten Block ausblenden (Aufbau: Bmg0Builder.cs).
+function gciForHash(b) {
+  const at = b.indexOf("BMG0"); if (at < 0 || at + 0x30 > b.length) return b;
+  const start = at + b.readUInt16BE(at + 0x1A) + b.readUInt16BE(at + 0x1C), end = start + b.readUInt16BE(at + 0x1E) * 8;
+  if (end > b.length) return b;
+  b.fill(0, at + 0x20, at + 0x30); b.fill(0, start, end); return b;
+}
 async function raceHash(key) {
   const r = R()[key] || {}, p = r.mod || r.file; if (!p || !fs.existsSync(p)) return null;
   const h = require("crypto").createHash("sha256"), st = await fsp.stat(p);
@@ -732,7 +739,7 @@ async function raceHash(key) {
   async function walk(d, rel) { const list = (await fsp.readdir(d, { withFileTypes: true })).sort((a, b) => a.name < b.name ? -1 : 1);
     for (const f of list) { if (f.name === MARK || /spoiler|\.log$|\.txt$/i.test(f.name)) continue; const q = path.join(d, f.name), rr = rel + "/" + f.name;
       if (f.isDirectory()) await walk(q, rr); else if (f.isFile()) { h.update(rr.toLowerCase() + "\0"); await feed(q); } } }
-  if (st.isDirectory()) await walk(p, ""); else await feed(p);
+  if (st.isDirectory()) await walk(p, ""); else if (/\.gci$/i.test(p) && st.size < 4e6) h.update(gciForHash(await fsp.readFile(p))); else await feed(p);
   return h.digest("hex").slice(0, 16);
 }
 const ROMPRINT = new Map();
