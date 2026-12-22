@@ -343,11 +343,13 @@ html.muted #mute{color:var(--err)}
 /* =========================================================
    Layout + Navigation (rechts)
    ========================================================= */
-.layout{display:flex;align-items:flex-start;min-height:calc(100vh - var(--hh,53px))}
+.layout{--navw:236px;display:flex;align-items:flex-start;min-height:calc(100vh - var(--hh,53px));overflow-x:clip}
 main{flex:1 1 auto;min-width:0;padding:var(--sp5) var(--sp6) 48px}
 main>section{max-width:1180px}
-nav{flex:none;width:236px;position:sticky;top:var(--hh,53px);height:calc(100vh - var(--hh,53px));overflow-y:auto;display:flex;flex-direction:column;gap:1px;padding:var(--sp3) var(--sp2) var(--sp6);background:var(--side);border-left:1px solid var(--div)}
+nav{flex:none;width:var(--navw);transition:margin-right var(--t-med) var(--ease),visibility 0s;position:sticky;top:var(--hh,53px);height:calc(100vh - var(--hh,53px));overflow-y:auto;display:flex;flex-direction:column;gap:1px;padding:var(--sp3) var(--sp2) var(--sp6);background:var(--side);border-left:1px solid var(--div)}
 nav .sep{display:none}
+/* Rechte Leiste eingefahren (Knopf oben rechts, Strg+B): schiebt sich nach rechts raus und ist dann auch für Tab-Taste und Controller weg */
+html.navoff nav{margin-right:calc(-1 * var(--navw));visibility:hidden;transition:margin-right var(--t-med) var(--ease),visibility 0s var(--t-med)}
 nav button.tab{flex:none;display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:6px 10px;border:none;border-radius:var(--r-s);background:none;color:var(--tx2);font-size:13px;font-weight:500;text-align:left;line-height:1.25;position:relative;transition:background var(--t-fast),color var(--t-fast)}
 nav button.tab:hover{background:var(--hover);color:var(--tx)}
 nav button.tab.act{background:var(--sel);color:var(--tx)}
@@ -831,7 +833,8 @@ main>section{margin-left:auto;margin-right:auto}
 @media (min-width:1500px){
  main{padding:28px 40px 56px}
  main>section{max-width:1320px}
- nav{width:256px;padding:var(--sp4) var(--sp3) var(--sp6)}
+ .layout{--navw:256px}
+ nav{padding:var(--sp4) var(--sp3) var(--sp6)}
  .hwrap{padding:0 var(--sp4) 0 var(--sp6)}
  .hprog{max-width:640px}
  .hprog .bar{max-width:280px}
@@ -894,13 +897,14 @@ html[data-d-ov="alt"] .gcard .gimg{order:0;border-bottom-color:var(--bd)}
 /* =========================================================
    Schmale Fenster
    ========================================================= */
-@media (max-width:980px){nav{width:204px}main{padding:var(--sp4) var(--sp5) 40px}.hprog #tg{display:none}}
+@media (max-width:980px){.layout{--navw:204px}main{padding:var(--sp4) var(--sp5) 40px}.hprog #tg{display:none}}
 @media (max-width:760px){
  .hwrap{gap:var(--sp2);padding:0 var(--sp2) 0 var(--sp3)}
  .brand h1{font-size:14px}
  .hprog{margin-left:0;padding-left:var(--sp2)}
  .hprog .bar{max-width:120px}
- nav{width:156px;padding:var(--sp2) 6px var(--sp5)}
+ .layout{--navw:156px}
+ nav{padding:var(--sp2) 6px var(--sp5)}
  nav button.tab{padding:6px 8px;gap:8px;font-size:12px}
  nav .nh{font-size:11px;padding:6px 6px 4px}
  main{padding:var(--sp3) var(--sp3) 36px}
@@ -1403,7 +1407,7 @@ html[data-d-game="alt"] .tned{margin-left:28px}
  <symbol id="i-hdd" viewBox="0 0 24 24"><path d="M22 12H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11ZM6 16h.01M10 16h.01"/></symbol>
  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
- <symbol id="i-max" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+ <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol><symbol id="i-max" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
  <symbol id="i-min" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/></symbol>
  <symbol id="i-window" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20"/></symbol>
  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></symbol>
@@ -1472,6 +1476,7 @@ html[data-d-game="alt"] .tned{margin-left:28px}
  <div class="hwrap">
   <div class="brand"><div class="hnav"><button id="navBack" class="ib" type="button" title="Zurück (Alt+←)" disabled><svg class="ic s18" aria-hidden="true"><use href="#i-left"/></svg><span class="sr">Zurück</span></button><button id="navFwd" class="ib" type="button" title="Vor (Alt+→)" disabled><svg class="ic s18" aria-hidden="true"><use href="#i-right"/></svg><span class="sr">Vor</span></button></div><svg class="mark" viewBox="0 0 100 87" aria-hidden="true"><g fill="#D9AF58"><polygon points="50,2 74,43.5 26,43.5"/><polygon points="26,43.5 50,85 2,85"/><polygon points="74,43.5 98,85 50,85"/></g></svg><h1>Boat2Frendian</h1></div>
   <div class="hbtns">
+   <button id="navTgl" class="ib" type="button" aria-controls="tabs" aria-expanded="true"><svg class="ic s18" aria-hidden="true"><use href="#i-panel"/></svg><span class="sr">Rechte Leiste</span></button>
    <button id="settings" class="ib" type="button" title="Einstellungen" aria-haspopup="dialog"><svg class="ic s18" aria-hidden="true"><use href="#i-settings"/></svg></button>
    <button id="fullBtn" class="ib" type="button" title="Vollbild (F11)"><svg class="ic s18" aria-hidden="true"><use href="#i-max"/></svg></button>
    <span class="vsep" aria-hidden="true"></span>
