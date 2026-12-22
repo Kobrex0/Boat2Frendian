@@ -30,9 +30,9 @@ jobs:
             "ERGEBNIS $name ok=$ok exe=$exe batweg=$weg lnk=$da ziel=$ziel"
             if(-not $ok){$script:bad=1}
           }
-          $r="$env:TEMP\Kai's Dok (1)\Boat2Frendian"
+          $r="$env:RUNNER_TEMP\Kai's Dok (1)\Boat2Frendian"
           Lauf 'nein' $r "N`r`n" $false
           Lauf 'ja' $r "J`r`n`r`n" $true
           Lauf 'schon-da' $r "`r`n" $true
-          Lauf 'anderer-ordner' "$env:TEMP\zwei\Boat2Frendian" "`r`n" $true
+          Lauf 'anderer-ordner' "$env:RUNNER_TEMP\zwei\Boat2Frendian" "`r`n" $true
           exit $bad
