@@ -1,0 +1,38 @@
+name: Bat-Test (nur voruebergehend)
+on:
+  push:
+    branches: [claude/project-thread-xtpz4d]
+jobs:
+  t:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          $desk=[Environment]::GetFolderPath('Desktop'); $lnk="$desk\Boat2Frendian.lnk"
+          New-Item -ItemType Directory -Force $desk | Out-Null
+          $bad=0
+          function Lauf($name,$root,$in,$soll) {
+            $d="$root\Download"; New-Item -ItemType Directory -Force $d,"$env:TEMP\app" | Out-Null
+            Copy-Item C:\Windows\System32\where.exe "$env:TEMP\app\Boat2Frendian.exe"
+            tar -a -cf "$env:TEMP\a.zip" -C "$env:TEMP\app" Boat2Frendian.exe
+            $b=[IO.File]::ReadAllBytes("$env:TEMP\a.zip"); $n=[math]::Ceiling($b.Length/6)
+            0..5 | % { $o=$_*$n; $e=[math]::Min($o+$n,$b.Length)-1; [IO.File]::WriteAllBytes("$d\ZeldaLauncher.zip.part0$_",$b[$o..$e]) }
+            Copy-Item installer\ZUSAMMENSETZEN.bat $d
+            [IO.File]::WriteAllText("$env:TEMP\in.txt",$in)
+            cmd /c "`"$d\ZUSAMMENSETZEN.bat`" < `"$env:TEMP\in.txt`"" 2>&1 | Out-Host
+            $da=Test-Path -LiteralPath $lnk; $ziel=''
+            if($da){$ziel=(New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath}
+            $exe=Test-Path -LiteralPath "$d\Boat2Frendian\Boat2Frendian.exe"
+            $weg=-not (Test-Path -LiteralPath "$d\ZUSAMMENSETZEN.bat")
+            $ok=$exe -and $weg -and ($da -eq $soll) -and (-not $soll -or $ziel -eq "$d\Boat2Frendian\Boat2Frendian.exe")
+            "ERGEBNIS $name ok=$ok exe=$exe batweg=$weg lnk=$da ziel=$ziel"
+            if(-not $ok){$script:bad=1}
+          }
+          $r="$env:TEMP\Kai's Dok (1)\Boat2Frendian"
+          Lauf 'nein' $r "N`r`n" $false
+          Lauf 'ja' $r "J`r`n`r`n" $true
+          Lauf 'schon-da' $r "`r`n" $true
+          Lauf 'anderer-ordner' "$env:TEMP\zwei\Boat2Frendian" "`r`n" $true
+          exit $bad
