@@ -1,0 +1,39 @@
+# Test (nur vorübergehend): startet das mitgelieferte Koop-Programm auf Windows und prüft den Anchor-Server mit zwei Test-Spielern.
+name: Koop-Test (nur voruebergehend)
+on:
+  push:
+    paths: [.github/workflows/koop-test.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Anchor-Server
+        shell: bash
+        run: |
+          cat > srv.js <<'J'
+          const net=require("net"),room="b2f-test-"+Date.now();
+          function cl(n){const s=net.connect(43383,"anchor.hm64.org");let b="";s.on("connect",()=>{console.log(n,"verbunden");s.write(JSON.stringify({type:"HANDSHAKE",clientId:0,roomId:room,roomState:{ownerClientId:0,pvpMode:1,showLocationsMode:1,teleportMode:1,syncItemsAndFlags:1},clientState:{name:n,color:{r:1,g:2,b:3},clientVersion:"test",teamId:"default",online:true,seed:0,isSaveLoaded:false,isGameComplete:false,sceneId:0,entrance:0}})+"\0")});
+          s.on("data",d=>{b+=d;let i;while((i=b.indexOf("\0"))>=0){console.log(n,"<",b.slice(0,i).slice(0,600));b=b.slice(i+1)}});s.on("error",e=>console.log(n,"Fehler",e.message));s.on("close",()=>console.log(n,"zu"));return s}
+          const a=cl("Test1");let c;setTimeout(()=>c=cl("Test2"),2000);setTimeout(()=>{a.destroy();c.destroy();process.exit(0)},7000);
+          J
+          node srv.js
+      - name: Programm starten
+        shell: pwsh
+        run: |
+          7z x tools/2ship-koop.7z -okoop -y | Out-Null
+          $p = Start-Process koop\2ship.exe -WorkingDirectory koop -PassThru
+          Start-Sleep 15
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m=New-Object System.Drawing.Bitmap $b.Width,$b.Height
+          [System.Drawing.Graphics]::FromImage($m).CopyFromScreen(0,0,0,0,$m.Size); $m.Save("$pwd\bild.png")
+          $p.Refresh(); "Beendet: $($p.HasExited) Code: $($p.ExitCode) Fenster: $($p.MainWindowTitle)"
+          Get-ChildItem koop -File | Select-Object Name,Length | Format-Table
+          Get-ChildItem koop\logs -ErrorAction SilentlyContinue | Get-Content -Tail 40
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: bild, path: bild.png, retention-days: 3 }
