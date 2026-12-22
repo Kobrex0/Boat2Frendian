@@ -1,0 +1,136 @@
+diff --git a/soh/soh/Network/Anchor/Anchor.h b/soh/soh/Network/Anchor/Anchor.h
+index 44c4ae1c..0c80703a 100644
+--- a/soh/soh/Network/Anchor/Anchor.h
++++ b/soh/soh/Network/Anchor/Anchor.h
+@@ -159,6 +159,8 @@ class Anchor : public Network {
+     bool IsSaveLoaded();
+     bool CanTeleportTo(uint32_t clientId);
+     uint32_t GetDummyPlayerClientId(const Actor* actor);
++    Color_RGB8 GetOwnTunicColor();
++    void ProcessTunicColor();
+ 
+     void SendPacket_ClearTeamState(std::string teamId);
+     void SendPacket_DamagePlayer(u32 clientId, u8 damageEffect, u8 damage);
+diff --git a/soh/soh/Network/Anchor/HookHandlers.cpp b/soh/soh/Network/Anchor/HookHandlers.cpp
+index f8ce6e44..0cfecbb0 100644
+--- a/soh/soh/Network/Anchor/HookHandlers.cpp
++++ b/soh/soh/Network/Anchor/HookHandlers.cpp
+@@ -101,6 +101,7 @@ void Anchor::RegisterHooks() {
+     COND_HOOK(OnGameFrameUpdate, isConnected, [&]() {
+         ProcessIncomingPacketQueue();
+         ProcessObjectSync();
++        ProcessTunicColor();
+     });
+ 
+     COND_HOOK(OnPlayerSfx, isConnected, [&](u16 sfxId) { SendPacket_PlayerSfx(sfxId); });
+@@ -183,16 +184,14 @@ void Anchor::RegisterHooks() {
+         Actor* actor = va_arg(args, Actor*);
+         Color_RGB8* color = va_arg(args, Color_RGB8*);
+ 
+-        if (actor == myPlayer) {
+-            Color_RGBA8 ownColor = CVarGetColor(CVAR_REMOTE_ANCHOR("Color.Value"), { 100, 255, 100 });
+-            color->r = ownColor.r;
+-            color->g = ownColor.g;
+-            color->b = ownColor.b;
++        uint32_t clientId = Anchor::Instance->GetDummyPlayerClientId(actor);
++
++        // No client id: my own Link, also the one in the pause menu
++        if (actor == myPlayer || clientId == 0) {
++            *color = Anchor::Instance->GetOwnTunicColor();
+             return;
+         }
+ 
+-        uint32_t clientId = Anchor::Instance->GetDummyPlayerClientId(actor);
+-
+         if (!Anchor::Instance->clients.contains(clientId)) {
+             return;
+         }
+@@ -467,7 +466,7 @@ void Anchor::RegisterHooks() {
+         // The local player's compass icon is always last so it gets drawn above the others
+         Player* player = GET_PLAYER(gPlayState);
+         compassIcons.push_back(CompassIcon{ player->actor.world.pos, player->actor.shape.rot, 0.4f,
+-                                            CVarGetColor24(CVAR_REMOTE_ANCHOR("Color.Value"), { 100, 255, 100 }) });
++                                            Anchor::Instance->GetOwnTunicColor() });
+ 
+         // Adapted internals of Minimap_DrawCompassIcons()
+         s16 leftMinimapMargin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.L"), 0);
+diff --git a/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp b/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp
+index 2e05d686..d993a2bb 100644
+--- a/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp
++++ b/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp
+@@ -5,6 +5,7 @@
+ #include "soh/Enhancements/randomizer/SeedContext.h"
+ 
+ extern "C" {
++#include "macros.h"
+ #include "variables.h"
+ extern PlayState* gPlayState;
+ }
+@@ -20,10 +21,51 @@ extern PlayState* gPlayState;
+  * providing it, consider doing a `contains` check before accessing any version specific data
+  */
+ 
++static Color_RGB8 sentTunicColor = { 0, 0, 0 };
++
++// The tunic color picked in the Cosmetics Editor wins. Without one for the tunic Link is wearing, the Anchor color is
++// used, so players can still be told apart.
++Color_RGB8 Anchor::GetOwnTunicColor() {
++    s32 tunic = PLAYER_TUNIC_KOKIRI;
++    if (IsSaveLoaded() && GET_PLAYER(gPlayState) != nullptr) {
++        tunic = GET_PLAYER(gPlayState)->currentTunic;
++    }
++
++    if (tunic == PLAYER_TUNIC_KOKIRI && CVarGetInteger(CVAR_COSMETIC("Link.KokiriTunic.Changed"), 0)) {
++        return CVarGetColor24(CVAR_COSMETIC("Link.KokiriTunic.Value"), { 30, 105, 27 });
++    }
++    if (tunic == PLAYER_TUNIC_GORON && CVarGetInteger(CVAR_COSMETIC("Link.GoronTunic.Changed"), 0)) {
++        return CVarGetColor24(CVAR_COSMETIC("Link.GoronTunic.Value"), { 100, 20, 0 });
++    }
++    if (tunic == PLAYER_TUNIC_ZORA && CVarGetInteger(CVAR_COSMETIC("Link.ZoraTunic.Changed"), 0)) {
++        return CVarGetColor24(CVAR_COSMETIC("Link.ZoraTunic.Value"), { 0, 60, 100 });
++    }
++
++    return CVarGetColor24(CVAR_REMOTE_ANCHOR("Color.Value"), { 100, 255, 100 });
++}
++
++// Client state is otherwise only sent on scene changes. Send it when the color changed too (picked in the menu, other
++// tunic equipped, rainbow), at most once per second.
++void Anchor::ProcessTunicColor() {
++    static u32 framesSinceSent = 0;
++    framesSinceSent++;
++
++    if (framesSinceSent < 20 || !IsSaveLoaded()) {
++        return;
++    }
++
++    Color_RGB8 color = GetOwnTunicColor();
++    if (color.r != sentTunicColor.r || color.g != sentTunicColor.g || color.b != sentTunicColor.b) {
++        framesSinceSent = 0;
++        SendPacket_UpdateClientState();
++    }
++}
++
+ nlohmann::json Anchor::PrepClientState() {
+     nlohmann::json payload;
+     payload["name"] = CVarGetString(CVAR_REMOTE_ANCHOR("Name"), "");
+-    payload["color"] = CVarGetColor24(CVAR_REMOTE_ANCHOR("Color.Value"), { 100, 255, 100 });
++    sentTunicColor = GetOwnTunicColor();
++    payload["color"] = sentTunicColor;
+     payload["clientVersion"] = clientVersion;
+     payload["teamId"] = CVarGetString(CVAR_REMOTE_ANCHOR("TeamId"), "default");
+     payload["online"] = true;
+diff --git a/soh/src/code/z_player_lib.c b/soh/src/code/z_player_lib.c
+index e5ab5e23..65fdca73 100644
+--- a/soh/src/code/z_player_lib.c
++++ b/soh/src/code/z_player_lib.c
+@@ -1070,7 +1070,9 @@ void Player_DrawImpl(PlayState* play, void** skeleton, Vec3s* jointTable, s32 dL
+ #endif
+ 
+     Color_RGB8 sTemp;
+-    color = &sTunicColors[tunic];
++    // Copy, because VB_APPLY_TUNIC_COLOR may change the color and must not change the defaults
++    sTemp = sTunicColors[tunic];
++    color = &sTemp;
+     if (tunic == PLAYER_TUNIC_KOKIRI && CVarGetInteger(CVAR_COSMETIC("Link.KokiriTunic.Changed"), 0)) {
+         sTemp = CVarGetColor24(CVAR_COSMETIC("Link.KokiriTunic.Value"), sTunicColors[PLAYER_TUNIC_KOKIRI]);
+         color = &sTemp;

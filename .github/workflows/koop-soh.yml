@@ -71,6 +71,7 @@ jobs:
         run: |
           git -C libultraship apply --verbose "$PWD/boat2frendian/tools/koop-soh/libultraship.patch"
           git apply --index --verbose boat2frendian/tools/koop-soh/soh.patch
+          git apply --index --verbose boat2frendian/tools/koop-soh/tunic.patch
           git -c user.name=koop -c user.email=koop@localhost commit -q -m "Koop: Objekte abgleichen"
           git rev-parse HEAD
       - uses: ilammy/msvc-dev-cmd@v1
@@ -96,7 +97,7 @@ jobs:
           cd build-windows; cpack; cd ..
           Expand-Archive -Path (Get-ChildItem _packages/*.zip | Select-Object -First 1).FullName -DestinationPath out
           Copy-Item boat2frendian/tools/koop-soh/*.patch out/
-          Set-Content out/HERKUNFT.txt "Ship of Harkinian 9.3.3 mit Koop-Abgleich, gebaut aus https://github.com/$env:SRC_REPO Stand $env:SRC_REF mit soh.patch und libultraship.patch (liegen bei)"
+          Set-Content out/HERKUNFT.txt "Ship of Harkinian 9.3.3 mit Koop-Abgleich, gebaut aus https://github.com/$env:SRC_REPO Stand $env:SRC_REF mit soh.patch, tunic.patch und libultraship.patch (liegen bei)"
           Get-ChildItem out -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
       - uses: actions/upload-artifact@v4
         with:
