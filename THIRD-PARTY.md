@@ -18,3 +18,5 @@ Randomizer: [ZORA](https://github.com/tetraly/zora), [Z2Randomizer](https://gith
 Randomizer-Rennen: `tools/race/memwatch.exe` ist eigener Code (Quelle in `tools/race/quelle`). Die Speicher-Adressen für die Ziel-Erkennung stammen aus den öffentlichen Clients von [Archipelago](https://github.com/ArchipelagoMW/Archipelago) und MultiworldGG, aus dem [OoT3D Randomizer](https://github.com/gamestabled/OoT3D_Randomizer) und dem [Z2Randomizer](https://github.com/Ellendar/Z2Randomizer). Es wird kein Code daraus übernommen.
 
 Four Swords (GBA) online läuft über die Web-App [mgba-splitscreen](https://github.com/spuds0588/mgba-splitscreen).
+
+Fan-Übersetzung von Tingle’s Balloon Trip of Love: Der Patch stammt von [Team Tingle](https://tingletranslation.blogspot.com/). Er ist nicht enthalten, der Launcher wendet nur die Patch-Datei des Benutzers auf dessen eigene Spieldatei an (`src/vcdiff.js` ist eigener Code nach RFC 3284).
