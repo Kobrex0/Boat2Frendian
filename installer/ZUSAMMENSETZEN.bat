@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "VER=1.11"
+set "VER=1.12"
 title Boat2Frendian %VER% zusammensetzen
 tasklist /fi "imagename eq The Legend of Zelda Launcher.exe" 2>nul | find /i "Zelda" >nul && (
   echo Bitte schliesse zuerst den alten Launcher und starte diese Datei dann noch einmal.
@@ -29,7 +29,7 @@ set "BK=%ROOT%\Backups\Version %VER%"
 mkdir "%BK%" 2>nul
 set "ZIP=%BK%\Boat2Frendian-%VER%.zip"
 rem genau die Teile dieser Version (ein uebrig gebliebener Teil einer aelteren Version wird nicht mitgenommen)
-set "LIST=ZeldaLauncher.zip.part00+ZeldaLauncher.zip.part01+ZeldaLauncher.zip.part02+ZeldaLauncher.zip.part03+ZeldaLauncher.zip.part04+ZeldaLauncher.zip.part05"
+set "LIST=ZeldaLauncher.zip.part00+ZeldaLauncher.zip.part01+ZeldaLauncher.zip.part02+ZeldaLauncher.zip.part03+ZeldaLauncher.zip.part04+ZeldaLauncher.zip.part05+ZeldaLauncher.zip.part06"
 copy /y /b %LIST% "%ZIP%" >nul || ( echo Zusammensetzen fehlgeschlagen. & pause & exit /b 1 )
 if exist "zelda-launcher-quellcode.tar.gz" copy /y "zelda-launcher-quellcode.tar.gz" "%BK%\Boat2Frendian-%VER%-Quellcode.tar.gz" >nul
 rem Alte Launcher-Ordner (mit der .exe) in den Muell verschieben
