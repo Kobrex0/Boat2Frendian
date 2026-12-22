@@ -1,0 +1,88 @@
+# Baut 2 Ship 2 Harkinian mit Koop (Anchor) aus dem offenen Quellcode von Garrett Cox, Zweig "anchor", fester Stand.
+# Läuft nur, wenn sich diese Datei ändert. Das Ergebnis liegt danach als Artefakt "2ship-koop" am Lauf (kein Release).
+# Ablauf wie .github/workflows/main.yml im Quellprojekt. Es sind keine Spieldaten von Nintendo enthalten.
+name: 2Ship mit Koop bauen
+
+on:
+  push:
+    paths: [.github/workflows/koop-2ship.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SRC_REPO: garrettjoecox/2ship2harkinian
+  SRC_REF: bc54b04bd9ee0d496ce7bf82fb0c437683aa7433
+
+jobs:
+  otr:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SRC_REPO }}
+          ref: ${{ env.SRC_REF }}
+          submodules: true
+          persist-credentials: false
+      - name: Abhängigkeiten
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq $(cat .github/workflows/apt-deps.txt) libzip-dev zipcmp zipmerge ziptool
+          sudo apt-get remove -y libtinyxml2-dev
+          wget -q https://github.com/libsdl-org/SDL/releases/download/release-2.30.3/SDL2-2.30.3.tar.gz
+          tar -xzf SDL2-2.30.3.tar.gz -C /tmp
+          (cd /tmp/SDL2-2.30.3 && ./configure --quiet --enable-hidapi-libusb && make -s -j4 && sudo make -s install && sudo cp -a /usr/local/lib/libSDL* /lib/x86_64-linux-gnu/)
+          wget -q https://github.com/leethomason/tinyxml2/archive/refs/tags/10.0.0.tar.gz
+          tar -xzf 10.0.0.tar.gz -C /tmp
+          (cd /tmp/tinyxml2-10.0.0 && cmake -S . -B build && cmake --build build -j4 && sudo cmake --install build)
+          rm -f SDL2-2.30.3.tar.gz 10.0.0.tar.gz
+      - name: 2ship.o2r (eigene Grafiken des Projekts)
+        run: |
+          cmake --no-warn-unused-cli -S . -B build-cmake -GNinja -DCMAKE_BUILD_TYPE:STRING=Release -DSKIP_NETWORKING=1
+          cmake --build build-cmake --config Release --target Generate2ShipOtr -j4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 2ship.o2r
+          path: 2ship.o2r
+          if-no-files-found: error
+          retention-days: 3
+
+  windows:
+    needs: otr
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Ninja
+        run: choco install ninja -y
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SRC_REPO }}
+          ref: ${{ env.SRC_REF }}
+          submodules: true
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: 2ship.o2r
+          path: build-windows/mm
+      - name: Bauen
+        env:
+          VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+        run: |
+          cmake -S . -B build-windows -G Ninja -DCMAKE_MAKE_PROGRAM=ninja -DCMAKE_BUILD_TYPE:STRING=Release
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build build-windows --config Release --parallel 4
+          if ($LASTEXITCODE) { exit 1 }
+          cd build-windows; cpack; cd ..
+          Expand-Archive -Path (Get-ChildItem _packages/*.zip | Select-Object -First 1).FullName -DestinationPath out
+          Copy-Item LICENSE out/LICENSE-2ship.txt
+          Set-Content out/HERKUNFT.txt "2 Ship 2 Harkinian mit Koop (Anchor), gebaut aus https://github.com/$env:SRC_REPO Stand $env:SRC_REF"
+          Get-ChildItem out -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 2ship-koop
+          path: out
+          if-no-files-found: error
+          retention-days: 30
