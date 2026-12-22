@@ -1,5 +1,5 @@
 diff --git a/soh/soh/Network/Anchor/Anchor.cpp b/soh/soh/Network/Anchor/Anchor.cpp
-index 76a6e98f..f36f64ae 100644
+index 76a6e98f0..f36f64ae3 100644
 --- a/soh/soh/Network/Anchor/Anchor.cpp
 +++ b/soh/soh/Network/Anchor/Anchor.cpp
 @@ -139,6 +139,8 @@ void Anchor::ProcessIncomingPacketQueue() {
@@ -12,10 +12,27 @@ index 76a6e98f..f36f64ae 100644
                  HandlePacket_OcarinaSfx(payload);
              else if (packetType == PLAYER_UPDATE)
 diff --git a/soh/soh/Network/Anchor/Anchor.h b/soh/soh/Network/Anchor/Anchor.h
-index 9cd7608b..44c4ae1c 100644
+index 9cd7608be..25b66ffbb 100644
 --- a/soh/soh/Network/Anchor/Anchor.h
 +++ b/soh/soh/Network/Anchor/Anchor.h
-@@ -85,6 +85,8 @@ class Anchor : public Network {
+@@ -39,7 +39,6 @@ typedef struct {
+     PosRot posRot;
+     Vec3s jointTable[24];
+     u8 movementFlags;
+-    Vec3s prevTransl;
+     Vec3s upperLimbRot;
+     s8 currentBoots;
+     s8 currentShield;
+@@ -74,6 +73,8 @@ class Anchor : public Network {
+   private:
+     uint32_t spawningDummyPlayerForClientId = 0;
+     bool shouldRefreshActors = false;
++    bool sceneAnnouncementPending = false;
++    bool playerUpdatePending = false;
+     bool justLoadedSave = false;
+     bool isHandlingUpdateTeamState = false;
+     bool isProcessingIncomingPacket = false;
+@@ -85,6 +86,8 @@ class Anchor : public Network {
      nlohmann::json PrepClientState();
      nlohmann::json PrepRoomState();
      void RegisterHooks();
@@ -24,7 +41,7 @@ index 9cd7608b..44c4ae1c 100644
      void RefreshClientActors();
      void SetDummyPlayerClientId(const Actor* actor, uint32_t clientId);
  
-@@ -95,6 +97,7 @@ class Anchor : public Network {
+@@ -95,6 +98,7 @@ class Anchor : public Network {
      void HandlePacket_EntranceDiscovered(nlohmann::json payload);
      void HandlePacket_GameComplete(nlohmann::json payload);
      void HandlePacket_GiveItem(nlohmann::json payload);
@@ -32,7 +49,7 @@ index 9cd7608b..44c4ae1c 100644
      void HandlePacket_OcarinaSfx(nlohmann::json payload);
      void HandlePacket_PlayerSfx(nlohmann::json payload);
      void HandlePacket_PlayerUpdate(nlohmann::json payload);
-@@ -123,6 +126,7 @@ class Anchor : public Network {
+@@ -123,6 +127,7 @@ class Anchor : public Network {
      inline static const std::string GAME_COMPLETE = "GAME_COMPLETE";
      inline static const std::string GIVE_ITEM = "GIVE_ITEM";
      inline static const std::string HANDSHAKE = "HANDSHAKE";
@@ -40,23 +57,99 @@ index 9cd7608b..44c4ae1c 100644
      inline static const std::string OCARINA_SFX = "OCARINA_SFX";
      inline static const std::string PLAYER_SFX = "PLAYER_SFX";
      inline static const std::string PLAYER_UPDATE = "PLAYER_UPDATE";
+diff --git a/soh/soh/Network/Anchor/DummyPlayer.cpp b/soh/soh/Network/Anchor/DummyPlayer.cpp
+index 71943745c..82923b3db 100644
+--- a/soh/soh/Network/Anchor/DummyPlayer.cpp
++++ b/soh/soh/Network/Anchor/DummyPlayer.cpp
+@@ -126,7 +126,6 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
+     Math_Vec3f_Copy(&actor->world.pos, &client.posRot.pos);
+     player->skelAnime.jointTable = client.jointTable;
+     player->skelAnime.movementFlags = client.movementFlags;
+-    Math_Vec3s_Copy(&player->skelAnime.prevTransl, &client.prevTransl);
+     player->currentBoots = client.currentBoots;
+     player->currentShield = client.currentShield;
+     player->heldItemId = client.buttonItem0;
+@@ -141,28 +140,6 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
+     player->unk_85C = client.unk_85C;
+     player->av1.actionVar1 = client.actionVar1;
+ 
+-    // Apply animation movement (Copied from Player_ApplyAnimMovementScaledByAge)
+-    Vec3f diff;
+-    SkelAnime_UpdateTranslation(&player->skelAnime, &diff, player->actor.shape.rot.y);
+-
+-    if (player->skelAnime.movementFlags & 1) {
+-        if (!LINK_IS_ADULT) {
+-            diff.x *= 0.64f;
+-            diff.z *= 0.64f;
+-        }
+-
+-        player->actor.world.pos.x += diff.x * player->actor.scale.x;
+-        player->actor.world.pos.z += diff.z * player->actor.scale.z;
+-    }
+-
+-    if (player->skelAnime.movementFlags & 2) {
+-        if (!(player->skelAnime.movementFlags & 4)) {
+-            diff.y *= player->ageProperties->unk_08;
+-        }
+-
+-        player->actor.world.pos.y += diff.y * player->actor.scale.y;
+-    }
+-
+     if (player->modelGroup != client.modelGroup) {
+         // Hack to account for usage of gSaveContext
+         s32 originalAge = gSaveContext.linkAge;
 diff --git a/soh/soh/Network/Anchor/HookHandlers.cpp b/soh/soh/Network/Anchor/HookHandlers.cpp
-index a2084e81..f8ce6e44 100644
+index a2084e816..42b475bb8 100644
 --- a/soh/soh/Network/Anchor/HookHandlers.cpp
 +++ b/soh/soh/Network/Anchor/HookHandlers.cpp
-@@ -98,7 +98,10 @@ void Anchor::RegisterHooks() {
-         SendPacket_PlayerUpdate();
+@@ -57,7 +57,10 @@ void Anchor::RegisterHooks() {
+ 
+     // #region Hooks that are required for basic Anchor functionality
+ 
++    COND_HOOK(OnSceneInit, isConnected, [&](s16 sceneNum) { sceneAnnouncementPending = true; });
++
+     COND_HOOK(OnSceneSpawnActors, isConnected, [&]() {
++        sceneAnnouncementPending = false;
+         SendPacket_UpdateClientState();
+ 
+         if (IsSaveLoaded()) {
+@@ -90,15 +93,33 @@ void Anchor::RegisterHooks() {
+             SendPacket_RequestTeamState();
+         }
+ 
++        // OnSceneSpawnActors never runs in a scene setup without any actors (some houses). Without this the others would
++        // still believe we are in the previous scene, and nobody would see each other in there.
++        if (sceneAnnouncementPending) {
++            sceneAnnouncementPending = false;
++            shouldRefreshActors = true;
++            SendPacket_UpdateClientState();
++        }
++
+         if (shouldRefreshActors) {
+             shouldRefreshActors = false;
+             RefreshClientActors();
+         }
+ 
+-        SendPacket_PlayerUpdate();
++        playerUpdatePending = true;
      });
  
 -    COND_HOOK(OnGameFrameUpdate, isConnected, [&]() { ProcessIncomingPacketQueue(); });
 +    COND_HOOK(OnGameFrameUpdate, isConnected, [&]() {
++        // Not in OnPlayerUpdate: the upper body (carrying, aiming, shielding) is only merged into the joint table by
++        // AnimationContext_Update, after all actors have been updated. Before that it holds the plain idle/walk pose.
++        if (playerUpdatePending) {
++            playerUpdatePending = false;
++            SendPacket_PlayerUpdate();
++        }
++
 +        ProcessIncomingPacketQueue();
 +        ProcessObjectSync();
 +    });
  
      COND_HOOK(OnPlayerSfx, isConnected, [&](u16 sfxId) { SendPacket_PlayerSfx(sfxId); });
      COND_HOOK(OnOcarinaNote, isConnected,
-@@ -207,7 +210,10 @@ void Anchor::RegisterHooks() {
+@@ -207,7 +228,10 @@ void Anchor::RegisterHooks() {
      COND_ID_HOOK(OnActorUpdate, ACTOR_EN_ITEM00, isConnected, [&](void* refActor) {
          EnItem00* actor = static_cast<EnItem00*>(refActor);
  
@@ -68,7 +161,7 @@ index a2084e81..f8ce6e44 100644
              Actor_Kill(&actor->actor);
          }
      });
-@@ -415,6 +421,8 @@ void Anchor::RegisterHooks() {
+@@ -415,6 +439,8 @@ void Anchor::RegisterHooks() {
  
      // #endregion
  
@@ -79,7 +172,7 @@ index a2084e81..f8ce6e44 100644
      struct CompassIcon {
 diff --git a/soh/soh/Network/Anchor/ObjectSync.cpp b/soh/soh/Network/Anchor/ObjectSync.cpp
 new file mode 100644
-index 00000000..d13d60d6
+index 000000000..d13d60d67
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/ObjectSync.cpp
 @@ -0,0 +1,1339 @@
@@ -1423,7 +1516,7 @@ index 00000000..d13d60d6
 +    OnFrameEnd();
 +}
 diff --git a/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp b/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
-index b43ae0a4..ced0653f 100644
+index b43ae0a48..29f80360e 100644
 --- a/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
 +++ b/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
 @@ -38,6 +38,7 @@ void Anchor::SendPacket_PlayerUpdate() {
@@ -1434,7 +1527,18 @@ index b43ae0a4..ced0653f 100644
      payload["entranceIndex"] = gSaveContext.entranceIndex;
      payload["linkAge"] = gSaveContext.linkAge;
      payload["posRot"]["pos"] = player->actor.world.pos;
-@@ -87,6 +88,7 @@ void Anchor::HandlePacket_PlayerUpdate(nlohmann::json payload) {
+@@ -49,7 +50,9 @@ void Anchor::SendPacket_PlayerUpdate() {
+         jointArray.push_back(joint.y);
+         jointArray.push_back(joint.z);
+     }
+-    payload["prevTransl"] = player->skelAnime.prevTransl;
++    // The animation movement is already part of the position. Older versions apply the difference between the root joint
++    // and prevTransl once more, so both have to be the same for them.
++    payload["prevTransl"] = player->skelAnime.jointTable[0];
+     payload["movementFlags"] = player->skelAnime.movementFlags;
+     payload["jointTable"] = jointArray;
+     payload["upperLimbRot"] = player->upperLimbRot;
+@@ -87,6 +90,7 @@ void Anchor::HandlePacket_PlayerUpdate(nlohmann::json payload) {
          }
  
          client.sceneNum = payload.value("sceneNum", (s16)SCENE_ID_MAX);
@@ -1442,3 +1546,11 @@ index b43ae0a4..ced0653f 100644
          client.entranceIndex = payload.value("entranceIndex", (s32)0);
          client.linkAge = payload.value("linkAge", (s32)LINK_AGE_ADULT);
          client.posRot = payload.value("posRot", PosRot{ 0 });
+@@ -98,7 +102,6 @@ void Anchor::HandlePacket_PlayerUpdate(nlohmann::json payload) {
+             client.jointTable[i].z = jointArray[i * 3 + 2];
+         }
+         client.movementFlags = payload.value("movementFlags", (u8)0);
+-        client.prevTransl = payload.value("prevTransl", Vec3s{ 0 });
+         client.upperLimbRot = payload.value("upperLimbRot", Vec3s{ 0 });
+         client.currentBoots = payload.value("currentBoots", (s8)0);
+         client.currentShield = payload.value("currentShield", (s8)0);

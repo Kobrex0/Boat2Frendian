@@ -1,8 +1,8 @@
 diff --git a/soh/soh/Network/Anchor/Anchor.h b/soh/soh/Network/Anchor/Anchor.h
-index 44c4ae1c..0c80703a 100644
+index 25b66ffbb..224ab1a06 100644
 --- a/soh/soh/Network/Anchor/Anchor.h
 +++ b/soh/soh/Network/Anchor/Anchor.h
-@@ -159,6 +159,8 @@ class Anchor : public Network {
+@@ -160,6 +160,8 @@ class Anchor : public Network {
      bool IsSaveLoaded();
      bool CanTeleportTo(uint32_t clientId);
      uint32_t GetDummyPlayerClientId(const Actor* actor);
@@ -12,18 +12,18 @@ index 44c4ae1c..0c80703a 100644
      void SendPacket_ClearTeamState(std::string teamId);
      void SendPacket_DamagePlayer(u32 clientId, u8 damageEffect, u8 damage);
 diff --git a/soh/soh/Network/Anchor/HookHandlers.cpp b/soh/soh/Network/Anchor/HookHandlers.cpp
-index f8ce6e44..0cfecbb0 100644
+index 42b475bb8..6ee649b52 100644
 --- a/soh/soh/Network/Anchor/HookHandlers.cpp
 +++ b/soh/soh/Network/Anchor/HookHandlers.cpp
-@@ -101,6 +101,7 @@ void Anchor::RegisterHooks() {
-     COND_HOOK(OnGameFrameUpdate, isConnected, [&]() {
+@@ -119,6 +119,7 @@ void Anchor::RegisterHooks() {
+ 
          ProcessIncomingPacketQueue();
          ProcessObjectSync();
 +        ProcessTunicColor();
      });
  
      COND_HOOK(OnPlayerSfx, isConnected, [&](u16 sfxId) { SendPacket_PlayerSfx(sfxId); });
-@@ -183,16 +184,14 @@ void Anchor::RegisterHooks() {
+@@ -201,16 +202,14 @@ void Anchor::RegisterHooks() {
          Actor* actor = va_arg(args, Actor*);
          Color_RGB8* color = va_arg(args, Color_RGB8*);
  
@@ -45,7 +45,7 @@ index f8ce6e44..0cfecbb0 100644
          if (!Anchor::Instance->clients.contains(clientId)) {
              return;
          }
-@@ -467,7 +466,7 @@ void Anchor::RegisterHooks() {
+@@ -485,7 +484,7 @@ void Anchor::RegisterHooks() {
          // The local player's compass icon is always last so it gets drawn above the others
          Player* player = GET_PLAYER(gPlayState);
          compassIcons.push_back(CompassIcon{ player->actor.world.pos, player->actor.shape.rot, 0.4f,
@@ -55,7 +55,7 @@ index f8ce6e44..0cfecbb0 100644
          // Adapted internals of Minimap_DrawCompassIcons()
          s16 leftMinimapMargin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.L"), 0);
 diff --git a/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp b/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp
-index 2e05d686..d993a2bb 100644
+index 2e05d6869..d993a2bb5 100644
 --- a/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp
 +++ b/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp
 @@ -5,6 +5,7 @@
@@ -120,7 +120,7 @@ index 2e05d686..d993a2bb 100644
      payload["teamId"] = CVarGetString(CVAR_REMOTE_ANCHOR("TeamId"), "default");
      payload["online"] = true;
 diff --git a/soh/src/code/z_player_lib.c b/soh/src/code/z_player_lib.c
-index e5ab5e23..65fdca73 100644
+index e5ab5e230..65fdca732 100644
 --- a/soh/src/code/z_player_lib.c
 +++ b/soh/src/code/z_player_lib.c
 @@ -1070,7 +1070,9 @@ void Player_DrawImpl(PlayState* play, void** skeleton, Vec3s* jointTable, s32 dL
