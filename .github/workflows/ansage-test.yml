@@ -10,6 +10,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm ci --ignore-scripts; node node_modules/electron/install.js; npm i --no-save aedes ws
-      - run: node test-tmp/run.js .
-        timeout-minutes: 3
+      - run: npm ci --ignore-scripts; node node_modules/electron/install.js
+      - shell: powershell
+        run: |
+          Start-Process node_modules\electron\dist\electron.exe -ArgumentList 'test-tmp\v.js' -Wait
+          Get-Content v.txt
+          "Soundgeraete: " + @(Get-CimInstance Win32_SoundDevice).Count
+          Get-Service Audiosrv | Out-String
+          Add-Type -AssemblyName System.Speech
+          $s=New-Object System.Speech.Synthesis.SpeechSynthesizer
+          try { $s.SetOutputToDefaultAudioDevice(); $s.Speak('Kai'); 'System.Speech Lautsprecher ok' } catch { "System.Speech Lautsprecher: $($_.Exception.InnerException.Message) $($_.Exception.Message)" }
+          $s.SetOutputToWaveFile("$pwd\a.wav"); $s.Speak('Kai hat gewonnen'); $s.Dispose(); "WAV Bytes: " + (Get-Item a.wav).Length
