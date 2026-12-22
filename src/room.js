@@ -4,7 +4,7 @@
 (function () {
   var R = null; // aktueller Raum
   var ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-  var GAMES = { gba: "Four Swords (GBA)", dolphin: "Four Swords Adventures (GameCube)", tfh: "Tri Force Heroes (3DS)", coop: "Ocarina of Time Koop", race: "Randomizer-Rennen" };
+  var GAMES = { gba: "Four Swords (GBA)", dolphin: "Four Swords Adventures (GameCube)", tfh: "Tri Force Heroes (3DS)", coop: "Ocarina of Time Koop", coopmm: "Majora’s Mask Koop", race: "Randomizer-Rennen" };
   var TUNGAME = { dolphin: 1, tfh: 1 }; // laufen über den eigenen Verbindungs-Tunnel
   var HEART = 4000, LOST = 25000;
   function myName() { return (st.name || "").trim() || "Spieler"; }
@@ -15,8 +15,10 @@
   function fsa() { return ALL.find(function (g) { return g.online === "dolphin"; }); }
   function fsg() { return ALL.find(function (g) { return g.online === "gba"; }); }
   function tfhG() { return ALL.find(function (g) { return g.online === "tfh"; }); }
-  function ootG() { return ALL.find(function (g) { return g.emu === "soh"; }); }
-  function gameOf(k) { return k === "coop" ? ootG() : k === "tfh" ? tfhG() : k === "gba" ? fsg() : fsa(); }
+  // Koop über Anchor: Ocarina of Time im normalen Ship of Harkinian, Majora’s Mask in einem eigenen Programm (liegt im Launcher)
+  var COOPS = { coop: { emu: "soh", inst: "soh", name: "Ship of Harkinian" }, coopmm: { emu: "2s2h", inst: "2s2hkoop", name: "2 Ship 2 Harkinian Koop", own: true } };
+  function coopG(k) { return ALL.find(function (g) { return g.emu === COOPS[k].emu; }); }
+  function gameOf(k) { return COOPS[k] ? coopG(k) : k === "tfh" ? tfhG() : k === "gba" ? fsg() : fsa(); }
   function errText(e) { return String(e && e.message || e).replace(/^.*Error: /, ""); }
 
   function pub() { return { code: R.code, game: R.game, players: R.players, assist: !!R.assist, started: !!R.started, dolphinCode: R.dolphinCode || "", race: R.race ? raceP() : null,
@@ -29,7 +31,7 @@
     o.gba = gl.some(function (p) { return p && /\.gba$/i.test(p); });
     var tg = tfhG(), tk = tg && tg.t + "#0", tf = tk && D.cfg.files[tk]; o.az = !!(D && D.cfg.emuPaths && D.cfg.emuPaths.azahar);
     if (tf) { var tc = ((D.cfg.cands || {})[tk] || []).find(function (x) { return x.p === tf; }); o.tfh = (tc && tc.reg) || "?"; }
-    var og = ootG(), sp = D && D.cfg.emuPaths && D.cfg.emuPaths.soh; o.soh = sp && og && !D.cfg.custom[og.t] ? clean(sp.version, 24) || "?" : "";
+    var og = coopG("coop"), sp = D && D.cfg.emuPaths && D.cfg.emuPaths.soh; o.soh = sp && og && !D.cfg.custom[og.t] ? clean(sp.version, 24) || "?" : "";
     if (R && R.myRc) o.rc = R.myRc;
     if (R && R.myRom) o.rr = R.myRom;
     if (R && R.shipSeed && R.race && R.shipSeed.run === R.race.run) o.sh = R.shipSeed;
@@ -42,7 +44,7 @@
   // Launcher-Versionen vergleichen: Im Online-Raum sollen alle die neueste haben
   function vcmp(a, b) { a = String(a || "0").split(".").map(Number); b = String(b || "0").split(".").map(Number); for (var i = 0; i < Math.max(a.length, b.length); i++) { var d = (a[i] || 0) - (b[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; }
   var MAXP = 10; // höchstens 10 Spieler (nur Rennen; Four Swords und FSA bis 4, Tri Force Heroes bis 3)
-  function maxPlayers(game) { return game === "race" || game === "coop" ? MAXP : game === "tfh" ? 3 : 4; }
+  function maxPlayers(game) { return game === "race" || COOPS[game] ? MAXP : game === "tfh" ? 3 : 4; }
   function seatNames() { var a = ["", "", "", ""]; (R ? R.members : []).forEach(function (m) { if (m.seat >= 0 && m.seat < 4) a[m.seat] = m.name || ""; }); return a; }
   function themeVars() { try { var cs = getComputedStyle(document.documentElement), g = function (k) { return (cs.getPropertyValue(k) || "").trim(); }; return { bg: g("--bg"), surf: g("--surf"), elev: g("--elev"), acc: g("--acc"), onAcc: g("--on-acc"), tx: g("--tx"), tx2: g("--tx2"), bd: g("--bd") }; } catch (e) { return null; } }
   function gbaOpts(o) { o.names = seatNames(); o.theme = themeVars(); return o; }
@@ -52,6 +54,7 @@
   function infoText(m) { if (!R || !m.info) return ""; var a = lvText(m), b = infoText0(m); return a && b ? a + " · " + b : a || b; }
   function infoText0(m) {
     if (R.game === "race") return raceInfoText(m);
+    if (R.game === "coopmm") return "";
     if (R.game === "coop") { if (!m.info.soh) return "Ship of Harkinian wird beim Start installiert"; var hc = R.members.find(function (y) { return y.host; }), hv = hc && hc.info && hc.info.soh;
       return hv && hv !== m.info.soh ? "andere Version von Ship of Harkinian als der Host (" + m.info.soh + " statt " + hv + ")" : ""; }
     if (R.game === "dolphin") { var x = []; if (!m.info.fsa) x.push("keine Spieldatei"); if (!m.info.dol && !m.host) x.push("Dolphin wird beim Start installiert");
@@ -139,7 +142,7 @@
       if (mem) { mem.seen = Date.now(); return send({ t: "welcome", to: m._f, seat: mem.seat, state: pub() }); }
       var seat = freeSeat(), nm = clean(m.name, 24) || "Spieler", back = R.started && R.lostSeats && R.lostSeats[nm] != null && !R.members.some(function (x) { return x.seat === R.lostSeats[nm]; });
       if (back) seat = R.lostSeats[nm];
-      if (seat < 0 || (R.started && !back && R.game !== "coop")) return send({ t: "full", to: m._f, why: R.started ? "Das Spiel läuft schon." : "Der Raum ist voll." });
+      if (seat < 0 || (R.started && !back && !COOPS[R.game])) return send({ t: "full", to: m._f, why: R.started ? "Das Spiel läuft schon." : "Der Raum ist voll." });
       if (back) { delete R.lostSeats[nm]; mem = { id: m._f, name: nm, seat: seat, ready: true, seen: Date.now(), info: cleanInfo(m.info) }; R.members.push(mem); send({ t: "welcome", to: m._f, seat: seat, state: pub() }); if (TUNGAME[R.game]) send({ t: "tun", to: m._f, turn: myTurn() }); addChat("", nm + " ist zurück (Spieler " + (seat + 1) + ").", true); sync(); return; }
       mem = { id: m._f, name: clean(m.name, 24) || "Spieler", seat: seat, ready: false, seen: Date.now(), info: cleanInfo(m.info) };
       R.members.push(mem);
@@ -213,13 +216,13 @@
     if (R.race && R.myFin && R.myFin.run === R.race.run && !R.race.res[R.seat] && R.race.phase !== "setup") send(R.myFin);
   }
   function toHost(msg) { send(msg); }
-  // Ocarina of Time Koop: Ship of Harkinian verbindet sich selbst mit dem Anchor-Server, alle mit derselben Raum-ID
+  // Koop: Das Spiel verbindet sich selbst mit dem Anchor-Server, alle mit derselben Raum-ID
   function launchCoop() {
-    if (!R || R.game !== "coop") return; var me = R, g = ootG(), seat = R.role === "host" ? 0 : R.seat;
-    return (emuReady(g) ? Promise.resolve() : install("soh")).then(function () { if (R === me) return api.launch(g.t, 0, "coop", { room: me.code, name: myName(), seat: seat }); }).catch(function (e) { toast(errText(e)); LG("Koop-Start: " + errText(e)); });
+    if (!R || !COOPS[R.game]) return; var me = R, C = COOPS[R.game], g = coopG(R.game), seat = R.role === "host" ? 0 : R.seat;
+    return (C.own || emuReady(g) ? Promise.resolve() : install("soh")).then(function () { if (R === me) return api.launch(g.t, 0, "coop", { room: me.code, name: myName(), seat: seat }); }).catch(function (e) { toast(errText(e)); LG("Koop-Start: " + errText(e)); });
   }
   function onStartGuest() {
-    if (R.game === "coop") { launchCoop(); addChat("", "Ship of Harkinian startet und verbindet sich von selbst mit dem Koop-Raum.", true); return; }
+    if (COOPS[R.game]) { launchCoop(); addChat("", COOPS[R.game].name + " startet und verbindet sich von selbst mit dem Koop-Raum.", true); return; }
     if (TUNGAME[R.game] && R.rejoined && R.tunInfo) { R.launched = true; tunOn(); addChat("", "Du bist wieder im Raum, die Verbindung zum Host wird neu aufgebaut. Läuft dein " + (R.game === "tfh" ? "Azahar" : "Dolphin") + " noch, spielst du einfach weiter. Sonst unten „nochmal öffnen“.", true); return; }
     if (TUNGAME[R.game]) { if (R.tunInfo) { launchTun(); addChat("", R.game === "tfh" ? "Azahar startet Tri Force Heroes. Sobald der Host seinen Raum erstellt hat: Multiplayer → Direktverbindung zum Raum → Verbinden (Adresse und Port sind schon eingetragen)." : "Dolphin öffnet sich. Sobald der Host hostet: Werkzeuge → NetPlay starten → Reiter „Verbinden“ → Verbinden (Adresse und Port sind schon eingetragen).", true); } else { send({ t: "need-tun" }); addChat("", "Das Spiel startet, die Verbindung zum Host wird vorbereitet …", true); } }
     else addChat("", "Das Spiel startet. Das Four-Swords-Fenster öffnet sich von selbst, sobald der Host bereit ist.", true);
@@ -318,7 +321,7 @@
     if (lvMismatch()) addChat("", "Achtung: Nicht alle haben dieselbe Launcher-Version (neueste: " + showVer(newestLv()) + "). Wenn etwas nicht klappt, bitte zuerst alle updaten.", true);
     if (TUNGAME[R.game]) send({ t: "tun", turn: myTurn() });
     R.started = true; sync();
-    if (R.game === "coop") { launchCoop(); addChat("", "Ship of Harkinian startet bei allen und verbindet sich von selbst mit dem Koop-Raum.", true); }
+    if (COOPS[R.game]) { launchCoop(); addChat("", COOPS[R.game].name + " startet bei allen und verbindet sich von selbst mit dem Koop-Raum.", true); }
     else if (R.game === "dolphin") { launchTun(); addChat("", "Dolphin öffnet sich. Dort: Werkzeuge → NetPlay starten → Reiter „Hosten“ → Four Swords Adventures → Hosten. Alles andere (Verbindungsart, Port) ist schon eingestellt.", true); }
     else if (R.game === "tfh") { launchTun(); addChat("", "Azahar startet Tri Force Heroes. Dort: Multiplayer → Raum erstellen → Raum erstellen (Name, Port und „Nicht gelistet“ sind schon eingetragen). Danach verbinden sich deine Mitspieler.", true); }
     else { api.gbaOpen(gbaOpts({ players: R.players, assist: R.assist, host: true })).then(function () { addChat("", "Four Swords wird geladen. Die Online-Sitzung startet automatisch, die Einladungen gehen von selbst an deine Mitspieler.", true); }, function (e) { R.started = false; sync(); toast(errText(e)); }); }
@@ -727,7 +730,7 @@
     var V = $("onsec"), keep = V.querySelector(".chatin"), draft = keep ? keep.value : "", focused = keep && document.activeElement === keep;
     var chatScroll = V.querySelector(".chatlog"), atBottom = !chatScroll || chatScroll.scrollTop + chatScroll.clientHeight >= chatScroll.scrollHeight - 8;
     V.innerHTML = "";
-    var top = el("div", "ptop"), tl = el("div"); tl.appendChild(el("h2", null, "Online-Räume")); tl.appendChild(el("p", null, "Erstelle einen Raum, schick den 6-stelligen Raum-Code an deine Freunde und spielt Four Swords, Four Swords Adventures, Tri Force Heroes oder Ocarina of Time zusammen über das Internet, oder fahrt ein Randomizer-Rennen gegeneinander.")); top.appendChild(tl); V.appendChild(top);
+    var top = el("div", "ptop"), tl = el("div"); tl.appendChild(el("h2", null, "Online-Räume")); tl.appendChild(el("p", null, "Erstelle einen Raum, schick den 6-stelligen Raum-Code an deine Freunde und spielt Four Swords, Four Swords Adventures, Tri Force Heroes, Ocarina of Time oder Majora’s Mask zusammen über das Internet, oder fahrt ein Randomizer-Rennen gegeneinander.")); top.appendChild(tl); V.appendChild(top);
     var grid = el("div", "lgrid"); V.appendChild(grid);
     if (!R) return lobby(grid);
     if (R.connecting) { var c0 = card("sword", R.role === "host" ? "Raum wird erstellt …" : "Verbinde mit Raum " + fmtCode(R.code) + " …"); c0.appendChild(el("p", "emsg", R.servers ? "Mit " + R.servers + " Server" + (R.servers > 1 ? "n" : "") + " verbunden" + (R.role === "guest" ? ", suche den Raum …" : " …") : "Verbinde mit den Online-Servern …")); var r0 = row(); r0.appendChild(btn("x", "Abbrechen", "sm", function () { leave(); })); c0.appendChild(r0); grid.appendChild(c0); return; }
@@ -770,22 +773,22 @@
     if (focused) { ci.focus(); }
   };
   function coopCard(c) {
-    var host = R.role === "host", mi = myInfo(), ready = R.members.every(function (m) { return m.ready; });
+    var host = R.role === "host", mi = myInfo(), ready = R.members.every(function (m) { return m.ready; }), C = COOPS[R.game], G = coopG(R.game), cust = D.cfg.custom[G.t];
     if (!R.started) {
       c.appendChild(el("p", null, host ? (R.members.length < 2 ? "Warte auf Mitspieler …" : ready ? "Alle sind bereit. Du kannst starten." : "Warte, bis alle auf „Bereit“ gedrückt haben.") : "Warte, bis der Host das Spiel startet."));
-      c.appendChild(el("p", "emsg", "Jeder spielt auf seinem PC in derselben Welt: Ihr seht euch gegenseitig, Gegenstände und Fortschritt werden geteilt. Alle brauchen dieselbe Version von Ship of Harkinian und eine eigene Spieldatei von Ocarina of Time."));
-      c.appendChild(el("p", "emsg", "Koop hat eigene Spielstände (Ordner „Koop“). Dein normales Spiel bleibt unverändert."));
-      c.appendChild(el("p", "emsg", "Die Verbindung läuft über den Anchor-Server von Ship of Harkinian (anchor.hm64.org). Dein Raum-Name ist dort für die Mitspieler sichtbar."));
-      if (!mi.soh) c.appendChild(el("p", "emsg warn", D.cfg.custom[ootG().t] ? "Für Ocarina of Time ist ein eigenes Programm eingestellt. Koop geht nur mit Ship of Harkinian." : "Ship of Harkinian ist noch nicht installiert. Der Launcher lädt es beim Start."));
+      c.appendChild(el("p", "emsg", "Jeder spielt auf seinem PC in derselben Welt: Ihr seht euch gegenseitig, Gegenstände und Fortschritt werden geteilt. " + (C.own ? "Alle brauchen dieselbe Launcher-Version und eine eigene N64-Spieldatei von Majora’s Mask (USA)." : "Alle brauchen dieselbe Version von Ship of Harkinian und eine eigene Spieldatei von Ocarina of Time.")));
+      c.appendChild(el("p", "emsg", (C.own ? "Der Koop läuft in einem eigenen Programm, das schon im Launcher steckt, und ist noch eine Beta. " : "") + "Koop hat eigene Spielstände (Ordner „Koop“). Dein normales Spiel bleibt unverändert."));
+      c.appendChild(el("p", "emsg", "Die Verbindung läuft über den Anchor-Server der Entwickler (anchor.hm64.org). Dein Raum-Name ist dort für die Mitspieler sichtbar."));
+      if (cust || (!C.own && !mi.soh)) c.appendChild(el("p", "emsg warn", cust ? "Für " + G.t + " ist ein eigenes Programm eingestellt. Koop geht nur mit " + C.name + "." : "Ship of Harkinian ist noch nicht installiert. Der Launcher lädt es beim Start."));
       if (host) { var r = row(), b = btn("play", "Spiel starten", "sm go", start); b.disabled = R.members.length < 2 || !ready; r.appendChild(b); c.appendChild(r); }
       return;
     }
-    c.appendChild(el("p", null, "Der Koop läuft. Ship of Harkinian verbindet sich von selbst.")); var ol = el("ol");
-    ["Beim ersten Mal legt jeder im Spielmenü eine neue Datei an.", "Beim Weiterspielen lädt zuerst der Spieler mit dem meisten Fortschritt seine Datei, danach die anderen.", "Fehlt dir etwas? Im Spiel F1 → Network → Anchor → „Request Team State“. Dort steht auch, ob die Verbindung steht."].forEach(function (t) { ol.appendChild(el("li", null, t)); });
+    c.appendChild(el("p", null, "Der Koop läuft. " + C.name + " verbindet sich von selbst.")); var ol = el("ol");
+    ["Beim ersten Mal legt jeder im Spielmenü eine neue Datei an.", "Beim Weiterspielen lädt zuerst der Spieler mit dem meisten Fortschritt seine Datei, danach die anderen.", "Fehlt dir etwas? Im Spiel " + (C.own ? "Esc" : "F1") + " → Network → Anchor → „Request Team State“. Dort steht auch, ob die Verbindung steht."].forEach(function (t) { ol.appendChild(el("li", null, t)); });
     c.appendChild(ol); var r2 = row(); r2.appendChild(btn("play", "Spiel nochmal öffnen", "sm", launchCoop)); c.appendChild(r2);
   }
   function gameCard(c) {
-    if (R.game === "coop") return coopCard(c);
+    if (COOPS[R.game]) return coopCard(c);
     var host = R.role === "host";
     if (!R.started) {
       if (host) {
@@ -861,7 +864,7 @@
     if (st.turnTest) ct.appendChild(el("p", /^Funktioniert/.test(st.turnTest) ? "emsg" : "emsg warn", st.turnTest));
     ct.appendChild(el("p", tt.urls && tt.urls.length ? "emsg" : "emsg warn", tt.urls && tt.urls.length ? "Aktiv: " + tt.urls.join(", ") : "Noch kein eigener Relais-Server gespeichert."));
     var cc = card("plus", "Raum erstellen"); var sel = st.roomGame || "gba", pl = st.roomPlayers || 4, as = !!st.roomAssist;
-    var gr = el("div", "seg"); ["gba", "dolphin", "tfh", "coop", "race"].forEach(function (k) { var b = el("button", "segb" + (k === sel ? " on" : ""), GAMES[k]); b.type = "button"; b.onclick = function () { st.roomGame = k; save(); redraw(); }; gr.appendChild(b); }); cc.appendChild(gr);
+    var gr = el("div", "seg"); ["gba", "dolphin", "tfh", "coop", "coopmm", "race"].forEach(function (k) { var b = el("button", "segb" + (k === sel ? " on" : ""), GAMES[k]); b.type = "button"; b.onclick = function () { st.roomGame = k; save(); redraw(); }; gr.appendChild(b); }); cc.appendChild(gr);
     pl = Math.max(2, Math.min(maxPlayers(sel), pl | 0));
     var rsel = null;
     if (sel === "race") { // Spiel für das Rennen
@@ -875,7 +878,8 @@
         var G0 = RG && RG[rsel.t]; cc.appendChild(el("p", "emsg", "Alle bekommen denselben Seed mit deinen Randomizer-Einstellungen für dieses Spiel. " + (G0 && G0.auto ? "Das Ziel erkennt der Launcher selbst." : "Für dieses Spiel gibt es noch keine automatische Ziel-Erkennung, dann drückt jeder „Ziel erreicht“."))); }
     }
     if (sel === "coop") cc.appendChild(el("p", "emsg", "Ocarina of Time zusammen in Ship of Harkinian, mit geteilten Gegenständen und eigenen Koop-Spielständen. Das normale Spiel ändert sich nicht."));
-    if (sel === "race" || sel === "coop") { // Rennen und Koop: 2 bis 10 Spieler als Auswahlliste (so viele Knöpfe passen nicht in eine Reihe)
+    if (sel === "coopmm") cc.appendChild(el("p", "emsg", "Majora’s Mask zusammen, mit geteilten Gegenständen. Läuft in einem eigenen Koop-Programm mit eigenen Spielständen, das normale 2 Ship 2 Harkinian ändert sich nicht. Der Koop ist noch eine Beta."));
+    if (sel === "race" || COOPS[sel]) { // Rennen und Koop: 2 bis 10 Spieler als Auswahlliste (so viele Knöpfe passen nicht in eine Reihe)
       var pw = el("span", "selw sm"), ps = el("select"); pw.innerHTML = ic("crown"); ps.setAttribute("aria-label", "Anzahl Spieler");
       for (var n0 = 2; n0 <= MAXP; n0++) { var op0 = el("option", null, n0 + " Spieler"); op0.value = n0; ps.appendChild(op0); }
       ps.value = String(pl); ps.onchange = function () { st.roomPlayers = Number(ps.value) || 2; save(); redraw(); }; pw.appendChild(ps); var pr0 = row(); pr0.appendChild(pw); cc.appendChild(pr0);
@@ -886,7 +890,7 @@
     ji.addEventListener("keydown", function (e) { if (e.key === "Enter") join(ji.value); }); cj.appendChild(ji);
     var r2 = row(); r2.appendChild(btn("right", "Beitreten", "sm go", function () { join(ji.value); })); cj.appendChild(r2); grid.appendChild(cj);
     var ci = card("info", "So funktioniert’s"); var ol = el("ol");
-    ["Randomizer-Rennen: 2 bis 10 Spieler, alle bekommen denselben Seed und erstellen ihn mit ihrer eigenen Spieldatei. Gemeinsamer Countdown, der Launcher stoppt die Zeit, sobald jemand das Ziel erreicht hat.", "Four Swords (GBA): Nur der Host braucht die Spieldatei. Das Spiel läuft über die mgba-splitscreen-Web-Version in einem eigenen Fenster.", "Four Swords Adventures: Läuft über Dolphin-Netplay. Alle brauchen Dolphin und dieselbe Spieldatei.", "Tri Force Heroes: Läuft über Azahar-Räume, für die Abenteuer zu dritt. Alle brauchen ihre eigene Spieldatei (dieselbe Version).", "Ocarina of Time Koop: Läuft über Ship of Harkinian (Anchor) mit 2 bis 10 Spielern. Alle brauchen dieselbe Programm-Version und ihre eigene Spieldatei.", "Four Swords Adventures und Tri Force Heroes verbinden sich über den Launcher (direkt oder über den Relais-Server des Hosts). Niemand muss im Router Ports freigeben.", "Der Raum läuft verschlüsselt über mehrere Online-Server. Ihr braucht keine Portfreigabe, das klappt auch hinter strengen Routern."].forEach(function (t) { ol.appendChild(el("li", null, t)); });
+    ["Randomizer-Rennen: 2 bis 10 Spieler, alle bekommen denselben Seed und erstellen ihn mit ihrer eigenen Spieldatei. Gemeinsamer Countdown, der Launcher stoppt die Zeit, sobald jemand das Ziel erreicht hat.", "Four Swords (GBA): Nur der Host braucht die Spieldatei. Das Spiel läuft über die mgba-splitscreen-Web-Version in einem eigenen Fenster.", "Four Swords Adventures: Läuft über Dolphin-Netplay. Alle brauchen Dolphin und dieselbe Spieldatei.", "Tri Force Heroes: Läuft über Azahar-Räume, für die Abenteuer zu dritt. Alle brauchen ihre eigene Spieldatei (dieselbe Version).", "Ocarina of Time Koop: Läuft über Ship of Harkinian (Anchor) mit 2 bis 10 Spielern. Alle brauchen dieselbe Programm-Version und ihre eigene Spieldatei.", "Majora’s Mask Koop: Läuft in einem eigenen Koop-Programm, das im Launcher steckt (Beta). Alle brauchen ihre eigene N64-Spieldatei.", "Four Swords Adventures und Tri Force Heroes verbinden sich über den Launcher (direkt oder über den Relais-Server des Hosts). Niemand muss im Router Ports freigeben.", "Der Raum läuft verschlüsselt über mehrere Online-Server. Ihr braucht keine Portfreigabe, das klappt auch hinter strengen Routern."].forEach(function (t) { ol.appendChild(el("li", null, t)); });
     ci.appendChild(ol); grid.appendChild(ci);
   }
   window.__room = { create: create, join: join, leave: leave, now: function () { return R; }, raceMeta: function () { return loadRaceMeta(true); }, chat: function (t) { if (!R) return; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); }, ready: function (on) { toHost({ t: "ready", on: on, info: myInfo() }); }, dolphin: function (c) { R.dolphinCode = c; send({ t: "dolphin", code: c }); sync(); } };

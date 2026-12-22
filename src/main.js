@@ -131,13 +131,16 @@ const USER_ITEMS = ["portable", "User", "user", "portable.txt", "portable.ini", 
 async function install(id) {
   const e = EMU[id], send = (msg, pct) => win.webContents.send("emu-progress", { id, msg, pct });
   send("Suche neueste Version …", 0);
-  const d = await findDownload(id);
+  const d = e.bundle ? { version: e.ver } : await findDownload(id);
   // Erst in einen leeren Ordner entpacken und dann über den alten kopieren: Einstellungen, Schlüssel,
   // portable Benutzerordner und Spielstand-Verknüpfungen im Emulator-Ordner bleiben beim Update erhalten
   const dest = path.join(DIRS.get("emus"), id), tmp = dest + ".neu";
   await fsp.rm(tmp, { recursive: true, force: true });
   await fsp.mkdir(tmp, { recursive: true });
-  const file = path.join(DIRS.get("emus"), d.name);
+  // Mitgeliefertes Programm: liegt schon als Archiv im Launcher
+  const file = e.bundle ? path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", e.bundle) : path.join(DIRS.get("emus"), d.name);
+  if (e.bundle && !fs.existsSync(file)) { await fsp.rm(tmp, { recursive: true, force: true }); throw new Error(e.name + " fehlt im Launcher-Ordner (tools\\" + e.bundle + ")."); }
+  if (!e.bundle) {
   const r = await fetch(d.url, { headers: { "User-Agent": "zelda-launcher" } });
   if (!r.ok) throw new Error("Download fehlgeschlagen (HTTP " + r.status + ")");
   const total = +r.headers.get("content-length") || 0; let got = 0;
@@ -148,9 +151,10 @@ async function install(id) {
     if (total) send("Lade " + d.name, Math.round(got / total * 90));
   }
   await new Promise(res => out.end(res));
+  }
   send("Entpacke …", 92);
   await new Promise((res, rej) => execFile(sevenZip(), ["x", "-y", "-o" + tmp, file], err => err ? rej(err) : res()));
-  await fsp.rm(file, { force: true });
+  if (!e.bundle) await fsp.rm(file, { force: true });
   const exeTmp = await findExe(tmp, e.exe);
   if (!exeTmp) { await fsp.rm(tmp, { recursive: true, force: true }); throw new Error("Programmdatei nach dem Entpacken nicht gefunden."); }
   await fsp.mkdir(dest, { recursive: true });
@@ -723,10 +727,17 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   const g0 = ZELDA.flatMap(s => s.g).find(x => x.t === title); if (!g0) throw new Error("Unbekanntes Spiel.");
   const race = mode === "race" ? (np && typeof np === "object" ? np : {}) : null;
   if (!race) undoOpenRaces();
-  const coop = mode === "coop"; if (coop && (g0.emu !== "soh" || cfg.custom[g0.t])) throw new Error(cfg.custom[g0.t] ? "Koop geht nur mit Ship of Harkinian. Für dieses Spiel ist ein eigenes Programm eingestellt." : "Für dieses Spiel gibt es keinen Koop.");
+  const coop = mode === "coop", COOPEMU = { soh: "soh", "2s2h": "2s2hkoop" }; if (coop && (!COOPEMU[g0.emu] || cfg.custom[g0.t])) throw new Error(cfg.custom[g0.t] ? "Koop geht nur mit " + (EMU[g0.emu] || {}).name + ". Für dieses Spiel ist ein eigenes Programm eingestellt." : "Für dieses Spiel gibt es keinen Koop.");
   // Im Rennen läuft Minish Cap in Mesen (mGBA kann kein Skript von außen laden)
-  const g = race && RACEW.RACE_EMU[g0.t] && !cfg.custom[g0.t] ? Object.assign({}, g0, { emu: RACEW.RACE_EMU[g0.t] }) : g0;
+  const g = race && RACEW.RACE_EMU[g0.t] && !cfg.custom[g0.t] ? Object.assign({}, g0, { emu: RACEW.RACE_EMU[g0.t] }) : coop ? Object.assign({}, g0, { emu: COOPEMU[g0.emu] }) : g0;
   if (race && g !== g0 && !cfg.emuPaths[g.emu]) await install(g.emu);
+  // Majora’s Mask Koop: eigenes Programm aus dem Launcher, wird bei Bedarf eingerichtet oder erneuert
+  if (coop && EMU[g.emu].bundle && !(cfg.emuPaths[g.emu] && cfg.emuPaths[g.emu].version === EMU[g.emu].ver && fs.existsSync(cfg.emuPaths[g.emu].exe))) {
+    if (shipCh[g.emu] && alive(shipCh[g.emu])) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
+    await install(g.emu);
+    // Steuerung und Grafik beim ersten Mal vom normalen 2 Ship übernehmen
+    try { const n = cfg.emuPaths[g0.emu], a = n && SR.confFile(g0.emu, n.exe), b = SR.confFile(g.emu, cfg.emuPaths[g.emu].exe); if (a && fs.existsSync(a) && !fs.existsSync(b)) fs.copyFileSync(a, b); } catch (x) { console.warn(x.message); }
+  }
   const e = emuFor(g);
   if (!e) throw new Error("Für dieses Spiel ist noch kein Programm installiert.");
   if (!fs.existsSync(e.exe)) throw new Error(cfg.custom[g.t] ? "Das gewählte Programm gibt es nicht mehr: " + e.exe : (EMU[g.emu] ? EMU[g.emu].name : "Der Emulator") + " wurde nicht gefunden (" + e.exe + "). Bitte unter „Emulatoren“ neu installieren.");
@@ -784,7 +795,7 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   }
   // Ship of Harkinian / 2 Ship 2 Harkinian: fehlt die .o2r-Datei, bekommt das Programm gleich eine passende ROM mit
   let shipOut = null;
-  if ((g.emu === "soh" || g.emu === "2s2h") && !cfg.custom[g.t] && mode !== "netplay") {
+  if ((g.emu === "soh" || g.emu === "2s2h" || g.emu === "2s2hkoop") && !cfg.custom[g.t] && mode !== "netplay") {
     try {
       const k0 = g.t + "#0", cands = [cfg.files[k0]].concat(((cfg.cands || {})[k0] || []).map(c => c.p)).filter(Boolean);
       shipOut = await SHIP.prepare(g.emu, e.exe, cands, cfg, save); args = args.concat(shipOut.args);
@@ -794,16 +805,16 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   }
   if (!cfg.custom[g.t]) applyPads(g.emu);
   let coopEnd = null;
-  if (g.emu === "soh" && !cfg.custom[g.t] && mode !== "netplay") {
+  if (COOP.KEYS[g.emu] && !cfg.custom[g.t] && mode !== "netplay") {
     if (coop) {
       try { coopEnd = keepRestore(COOP.prepare(g.emu, e.exe, np && typeof np === "object" ? np : {}), null); }
       catch (x) { if (sv.after) sv.after(); throw new Error("Koop konnte nicht eingerichtet werden: " + x.message); }
-      olog("Launcher", "Ship of Harkinian startet im Koop (Anchor), Spielstände im Ordner Koop");
+      olog("Launcher", EMU[g.emu].name + " startet im Koop (Anchor), Spielstände im Ordner Koop");
     } else { try { COOP.clearStale(g.emu, e.exe); } catch (x) { console.warn("Koop-Rest:", x.message); } }
   }
   running++; let ended = false; const end = () => { if (!ended) { ended = true; running = Math.max(0, running - 1); } };
   const t0 = Date.now(), ch = spawn(e.exe, args, { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" });
-  if (g.emu === "soh" || g.emu === "2s2h") { shipCh[g.emu] = ch; ch.__coop = coop; }
+  if (g.emu === "soh" || g.emu === "2s2h" || g.emu === "2s2hkoop") { shipCh[g.emu] = ch; ch.__coop = coop; }
   if (coopEnd) { let done = false; const fin = () => { if (!done) { done = true; coopEnd(); } }; ch.on("exit", fin); ch.on("error", () => { fin(); if (sv.after) sv.after(); }); }
   ch.on("error", err => { end(); if (rw && raceCur === rw) raceStop(); if (win) { win.webContents.send("game-error", { title, msg: err.message }); if (mode !== "netplay") win.webContents.send("game-run", { title, on: false, play: cfg.play[title] }); } });
   ch.on("exit", end);

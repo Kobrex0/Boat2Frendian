@@ -186,7 +186,10 @@ function ship(folder) { return (g, mode, exe) => { const place = path.join(path.
   if (mode !== "race" && mode !== "coop") { linkDir(place, gameDir(g)); return { args: [] }; }
   linkDir(place, gameDir(g, mode)); return { args: [], after: () => { try { linkDir(place, gameDir(g)); } catch (e) { console.error(e); } } }; }; }
 
-const BY_EMU = { mesen, mgba, melonds, dolphin, azahar, cemu, soh: ship("Save"), "2s2h": ship("saves") };
+// Das getrennte Koop-Programm für Majora’s Mask kennt nur den Koop-Ordner, nie die normalen Spielstände
+function coopOnly(folder) { return (g, mode, exe) => { linkDir(path.join(path.dirname(exe), folder), gameDir(g, "coop")); return { args: [] }; }; }
+
+const BY_EMU = { mesen, mgba, melonds, dolphin, azahar, cemu, soh: ship("Save"), "2s2h": ship("saves"), "2s2hkoop": coopOnly("saves") };
 
 // -> { args: [...], after?: fn, note?: string, gciDir? }
 function prepare(g, mode, exe, rom, env, cfg) {
@@ -221,7 +224,7 @@ function migrateAll(games, cfg, env, emuPaths) {
 // alten Ordner zeigen, sofort auf den neuen umbiegen, damit die Emulatoren auch ohne den Launcher die Spielstände finden.
 function relinkAll(cfg, env, emuPaths, from, to) {
   const fl = path.resolve(from).toLowerCase(), places = [];
-  ["soh", "2s2h"].forEach(id => { const e = emuPaths[id]; if (e && e.exe) places.push(path.join(path.dirname(e.exe), id === "soh" ? "Save" : "saves")); });
+  ["soh", "2s2h", "2s2hkoop"].forEach(id => { const e = emuPaths[id]; if (e && e.exe) places.push(path.join(path.dirname(e.exe), id === "soh" ? "Save" : "saves")); });
   const ids = Object.values(cfg.saveIds || {}).filter(Boolean);
   if (emuPaths.azahar && emuPaths.azahar.exe) { const u = azaharUser(emuPaths.azahar.exe, env); ids.filter(t => /^00040000/i.test(t)).forEach(t => places.push(ctrDataDir(u, t))); }
   if (emuPaths.cemu && emuPaths.cemu.exe) { const m = cemuPaths(emuPaths.cemu.exe, env).mlc; ids.filter(t => /^0005000010/i.test(t)).forEach(t => places.push(cemuSaveDir(m, t))); }
