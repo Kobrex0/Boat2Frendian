@@ -436,7 +436,10 @@ function tpSettingsString(S) {
 function tpFcString(S) {
   const reg = { USA: 1, EUR: 2, JAP: 3 }[valOf(DEFS.tp, S, "region")] || 1, lang = { English: 0, "Français": 1, Deutsch: 2, Italiano: 3, "Español": 4 }[valOf(DEFS.tp, S, "language")] || 0;
   let b = nb(reg, 3) + nb(lang, 3) + "0" + "0" + "00" + "00000"; // keine Patch-Datei, kein Spoiler im Paket, Musik und Kamera normal
-  b += "0".repeat(24) + "00000" + "00000" + "0" + "0"; // Farben unverändert
+  // Farben: genau die Standardwerte der Webseite. Kleidung und Gegenstände (16) dürfen fehlen, die übrigen Werte müssen da sein (sonst Absturz)
+  const rgb = hex => "1" + nb(parseInt(hex.slice(0, 4), 16), 16) + nb(parseInt(hex.slice(4), 16), 16);
+  b += "0".repeat(16) + rgb("00502814") + rgb("00F0C818") + rgb("ffffffff").repeat(6); // Laterne, Lichtschwert, Herzen, Knöpfe A B X Y Z
+  b += "00000" + "00000" + rgb("ffffffff") + "0"; // Midnas Haare (normal), ihr Kuppelring, Links Haare
   return bits6(b);
 }
 async function makeTp(key, S) {
@@ -452,7 +455,7 @@ async function makeTp(key, S) {
   let r = await runLog(t.dotnet, [t.dll, "generate2", "id" + id, set, "false", sd], { cwd: t.dir, env }, key);
   if (r.code !== 0) throw new Error("Twilight Princess Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
   send(key, "Erstelle die Speicherdatei …", 70);
-  const buf = await new Promise((res, rej) => { const ch = spawn(t.dotnet, [t.dll, "generate_final_output2", id, tpFcString(S)], { cwd: t.dir, env, windowsHide: true }); const parts = []; let err = ""; ch.stdout.on("data", d => parts.push(d)); ch.stderr.on("data", d => err += d); ch.on("error", rej); ch.on("close", c => c === 0 ? res(Buffer.concat(parts)) : rej(new Error("Speicherdatei fehlgeschlagen: " + err.trim().split(/\r?\n/).slice(-2).join(" ")))); });
+  const buf = await new Promise((res, rej) => { const ch = spawn(t.dotnet, [t.dll, "generate_final_output2", id, tpFcString(S)], { cwd: t.dir, env, windowsHide: true }); const parts = []; let err = ""; ch.stdout.on("data", d => parts.push(d)); ch.stderr.on("data", d => err += d); ch.on("error", rej); ch.on("close", c => { if (c === 0) return res(Buffer.concat(parts)); lastLog = err; const L = err.trim().split(/\r?\n/); rej(new Error("Speicherdatei fehlgeschlagen: " + (L.find(x => /^Unhandled exception/.test(x)) || L.slice(-2).join(" ")))); }); });
   const at = buf.indexOf("BYTES:"); if (at < 0) throw new Error("Der Randomizer hat keine Datei geliefert.");
   const len = parseInt(buf.slice(at + 6, at + 14).toString(), 16); const defs = JSON.parse(buf.slice(at + 14, at + 14 + len).toString("utf8"));
   let pos = at + 14 + len, file = null;
