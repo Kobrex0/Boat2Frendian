@@ -434,25 +434,35 @@ function tpFcString(S) {
 async function makeTp(key, S) {
   const t = cfg.randoTools && cfg.randoTools.tp; if (!t || !fs.existsSync(t.dll) || !fs.existsSync(t.dotnet)) throw new Error("Der Twilight Princess Randomizer ist noch nicht eingerichtet.");
   const od = outDir(key); await fsp.mkdir(od, { recursive: true });
-  const id = "zl" + Date.now().toString(36), sd = seedStr(S), env = Object.assign({}, process.env, { DOTNET_ROOT: path.dirname(t.dotnet) });
+  // Die ID muss genau 11 Zeichen haben. Sie steht mit in der Datei, deshalb aus Seed und Einstellungen berechnet:
+  // Im Rennen bekommen so alle genau dieselbe Datei.
+  const sd = seedStr(S) || stamp() + Math.floor(Math.random() * 1e6), set = tpSettingsString(S);
+  const id = require("crypto").createHash("sha1").update(sd + "|" + set).digest("hex").slice(0, 11), seedDir = path.join(t.dir, "volume", "seeds", id);
+  await fsp.rm(seedDir, { recursive: true, force: true }); // sonst bricht der Randomizer beim selben Seed ab („already exists“)
+  const env = Object.assign({}, process.env, { DOTNET_ROOT: path.dirname(t.dotnet) });
   send(key, "Twilight Princess Randomizer verteilt die Items …", 10);
-  let r = await runLog(t.dotnet, [t.dll, "generate2", id, tpSettingsString(S), "false"].concat(sd ? [sd] : []), { cwd: t.dir, env }, key);
+  let r = await runLog(t.dotnet, [t.dll, "generate2", "id" + id, set, "false", sd], { cwd: t.dir, env }, key);
   if (r.code !== 0) throw new Error("Twilight Princess Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
   send(key, "Erstelle die Speicherdatei …", 70);
   const buf = await new Promise((res, rej) => { const ch = spawn(t.dotnet, [t.dll, "generate_final_output2", id, tpFcString(S)], { cwd: t.dir, env, windowsHide: true }); const parts = []; let err = ""; ch.stdout.on("data", d => parts.push(d)); ch.stderr.on("data", d => err += d); ch.on("error", rej); ch.on("close", c => c === 0 ? res(Buffer.concat(parts)) : rej(new Error("Speicherdatei fehlgeschlagen: " + err.trim().split(/\r?\n/).slice(-2).join(" ")))); });
   const at = buf.indexOf("BYTES:"); if (at < 0) throw new Error("Der Randomizer hat keine Datei geliefert.");
   const len = parseInt(buf.slice(at + 6, at + 14).toString(), 16); const defs = JSON.parse(buf.slice(at + 14, at + 14 + len).toString("utf8"));
   let pos = at + 14 + len, file = null;
-  for (const d of defs) { const name = String(d.name).replace(/[<>:"/\\|?*]/g, "_"), p = path.join(od, name); await fsp.writeFile(p, buf.slice(pos, pos + d.length)); pos += d.length; if (/\.gci$/i.test(name)) file = p; }
+  for (const d of defs) { const name = String(d.name).replace(/[<>:"/\\|?*]/g, "_"), p = path.join(od, name), b = buf.slice(pos, pos + d.length); pos += d.length;
+    // Uhrzeit im Kopf der .gci (0x28) fest setzen, sonst wäre dieselbe Datei auf jedem PC anders und das Rennen meldet verschiedene Seeds
+    if (/\.gci$/i.test(name)) { file = p; if (b.length > 0x2C) b.writeUInt32BE(0x30000000, 0x28); }
+    await fsp.writeFile(p, b); }
   if (!file) throw new Error("Keine .gci-Datei erhalten.");
-  await fsp.rm(path.join(t.dir, "volume", "seeds", id), { recursive: true, force: true }).catch(() => {});
-  return { file, seed: sd || null };
+  await fsp.rm(seedDir, { recursive: true, force: true }).catch(() => {});
+  return { file, seed: sd };
 }
 // Beim Randomizer-Start: .gci in Dolphins Speicherkarten-Ordner (Slot A als Ordner) legen
 // Randomizer-.gci in den GCI-Ordner legen, den Dolphin für diesen Start bekommt (Saves\Twilight Princess\Randomizer\GameCube)
 async function tpCard(g, slot, gciDir) {
   const r = R()[g.t + "#" + slot]; if (!gciDir || !r || !r.file || !/\.gci$/i.test(r.file) || !fs.existsSync(r.file)) return [];
   await fsp.mkdir(gciDir, { recursive: true });
+  // Kopien älterer Seeds herausnehmen (die Originale bleiben in Ausgabe), sonst liegen mehrere Seeds auf der Speicherkarte. Der Spielstand bleibt.
+  for (const n of await fsp.readdir(gciDir)) if (/^Tpr-.*\.gci$/i.test(n)) await fsp.rm(path.join(gciDir, n), { force: true });
   await fsp.copyFile(r.file, path.join(gciDir, path.basename(r.file)));
   return [];
 }
