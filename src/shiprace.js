@@ -76,7 +76,10 @@ function prepare(id, exe, seed, settings, defs, port) {
 function restore(o) {
   if (!o || !o.file || !fs.existsSync(o.file)) return false;
   const j = readConf(o.file);
-  const old = o.old || {};
+  const old = clone(o.old) || {};
+  // Koop: im Spiel selbst gewählte Farbe behalten
+  const A = "CVars.gRemote.Anchor", col = Array.isArray(o.autoColors) && getP(j, A + ".Color"), v = col && col.Value;
+  if (v && !o.autoColors.includes([v.R | 0, v.G | 0, v.B | 0].join())) old[A] = Object.assign({}, old[A], { Color: clone(col) });
   for (const k of (Array.isArray(o.keys) ? o.keys : Object.keys(old))) if (KEYS.soh.includes(k) || KEYS["2s2h"].includes(k) || k === "CVars.gRemote.Anchor" || k === "CVars.gNetwork.Anchor" || k === "CVars.gAllowBackgroundInputs") setP(j, k, clone(old[k]));
   writeConf(o.file, j); return true;
 }
