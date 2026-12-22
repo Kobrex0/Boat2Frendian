@@ -169,7 +169,7 @@ async function sortAll({ games, sevenZip, onMove }) {
 // want: { reg: ["E"], disc: /^GZ2/, noRev: true }
 function pickFor(cands, want) {
   if (!cands || !cands.length) return null;
-  if (!want) { const c = cands.find(x => fs.existsSync(x.p)); return c ? { p: c.p, ok: true } : null; }
+  if (!want) { const c = cands.find(x => fs.existsSync(x.p)); return c ? { p: c.p, ok: true, reg: c.reg || null } : null; }
   let best = null, bs = 1e9;
   cands.forEach(c => {
     if (!fs.existsSync(c.p)) return;
@@ -181,7 +181,7 @@ function pickFor(cands, want) {
     if (want.noRev && /\b(rev|v1\.[1-9])\b/i.test(path.basename(c.p))) s += 5;
     if (s < bs) { bs = s; best = c; }
   });
-  return best ? { p: best.p, ok: bs < 100 } : null;
+  return best ? { p: best.p, ok: bs < 100, reg: best.reg || null } : null;
 }
 
 module.exports = { sortAll, matchKeys, pickFor, folderName, SUB, isUnit };

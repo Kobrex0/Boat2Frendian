@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld("api", {
   randoMake: k => ipcRenderer.invoke("rando-make", k), randoCheck: k => ipcRenderer.invoke("rando-check", k), randoPick: (k, f) => ipcRenderer.invoke("rando-pick", k, f),
   randoOpen: (k, w) => ipcRenderer.invoke("rando-open", k, w), randoToolOpen: t => ipcRenderer.invoke("rando-tool-open", t),
   onRando: cb => ipcRenderer.on("rando-progress", (_, d) => cb(d)),
-  raceInfo: t => ipcRenderer.invoke("race-info", t), raceMake: (k, s) => ipcRenderer.invoke("race-make", k, s), raceHash: k => ipcRenderer.invoke("race-hash", k), raceGoals: () => ipcRenderer.invoke("race-goals"), raceStop: () => ipcRenderer.invoke("race-stop"), raceLast: () => ipcRenderer.invoke("race-last"),
+  raceInfo: t => ipcRenderer.invoke("race-info", t), raceMake: (k, s) => ipcRenderer.invoke("race-make", k, s), raceHash: k => ipcRenderer.invoke("race-hash", k), raceRom: k => ipcRenderer.invoke("race-rom", k), raceGoals: () => ipcRenderer.invoke("race-goals"), raceStop: () => ipcRenderer.invoke("race-stop"), raceLast: () => ipcRenderer.invoke("race-last"),
   onRaceGoal: cb => ipcRenderer.on("race-goal", (_, d) => cb(d)),
   padsSave: (p, i) => ipcRenderer.invoke("pads-save", p, i),
   emuOpen: inv("emu-open"), dirChange: inv("dir-change"), dirReset: inv("dir-reset"), dirOpen: (k, sub) => ipcRenderer.invoke("dir-open", k, sub),

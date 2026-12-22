@@ -147,19 +147,20 @@
     det.appendChild(el("summary", null, name)); return det;
   }
   // ---------- Einstellungen ----------
-  function settingsBox(g, key, I) {
+  function settingsBox(g, key, I, opt) {
+    opt = opt || {}; var redraw = opt.redraw || function () { drawGame(g); };
     var box = el("div", "rset"), S = Object.assign({}, rstate(key).settings || {});
     var defs = I.tool === "ladxr" ? RI.ladxr.map(function (o) { return { key: o.key, label: o.label, cat: o.cat, def: o.def, opts: o.opts, vis: o.vis }; })
       : I.tool === "albw" ? (RI.albw ? [{ key: "seed", label: "Seed", cat: "Allgemein", def: "" }].concat(RI.albw.defs.map(function (o) { return { key: o.key, label: ALBWDE[o.key] || o.key.replace(/_/g, " "), desc: o.desc, cat: "Einstellungen", def: o.def, opts: o.opts ? o.opts.map(function (x) { return [x, x]; }) : null }; })) : [])
       : ((RI.defs && RI.defs[I.tool]) || []);
     if (!defs.length) { box.appendChild(el("p", "note", "Einstellungen werden geladen, sobald der Randomizer installiert ist.")); return box; }
     var cats = []; defs.forEach(function (o) { if (cats.indexOf(o.cat) < 0) cats.push(o.cat); });
-    var store = function () { clearTimeout(timers[key]); timers[key] = setTimeout(function () { api.randoSettings(key, S); if (RI.state[key]) RI.state[key].settings = S; else RI.state[key] = { settings: S }; }, 300); };
+    var store = function () { clearTimeout(timers[key]); timers[key] = setTimeout(function () { api.randoSettings(key, S); if (RI.state[key]) RI.state[key].settings = S; else RI.state[key] = { settings: S }; if (opt.onChange) opt.onChange(); }, 300); };
     var val = function (o) { return S[o.key] !== undefined ? S[o.key] : o.def; };
     var rows = [];
     cats.forEach(function (cat, ci) {
       var det = grp(key, cat, ci === 0);
-      defs.filter(function (o) { return o.cat === cat; }).forEach(function (o) {
+      defs.filter(function (o) { return o.cat === cat && !(opt.hideSeed && o.key === "seed"); }).forEach(function (o) {
         var r = el("label", "rrow"), l = el("span", "rl", o.label); if (o.desc) l.title = o.desc; r.appendChild(l); var inp;
         if (o.key === "seed") { inp = el("input"); inp.type = "text"; inp.placeholder = "leer = zufällig"; inp.value = S.seed || ""; inp.oninput = function () { S.seed = inp.value.trim(); store(); }; }
         else if (typeof o.def === "boolean") { inp = el("input"); inp.type = "checkbox"; inp.className = "chk"; inp.checked = !!val(o); inp.onchange = function () { S[o.key] = inp.checked; store(); refresh(); }; }
@@ -172,22 +173,23 @@
     });
     function refresh() { rows.forEach(function (x) { var v = x.o.vis; if (!v) return; var cur = S[v[0]] !== undefined ? S[v[0]] : (defs.find(function (d) { return d.key === v[0]; }) || {}).def; x.r.style.display = v.slice(1).indexOf(cur) >= 0 ? "" : "none"; }); }
     refresh();
-    var rs = el("div", "row"); rs.appendChild(btn("undo", "Einstellungen zurücksetzen", "sm", function () { S = {}; api.randoSettings(key, {}); if (RI.state[key]) RI.state[key].settings = {}; drawGame(g); })); box.appendChild(rs);
+    var rs = el("div", "row"); rs.appendChild(btn("undo", "Einstellungen zurücksetzen", "sm", function () { S = {}; api.randoSettings(key, {}); if (RI.state[key]) RI.state[key].settings = {}; if (opt.onChange) opt.onChange(); redraw(); })); box.appendChild(rs);
     return box;
   }
 
   // ---------- ZORA: Einstellungen direkt aus ZORA ----------
   var ZM = null;
-  function zoraBox(g, key) {
+  function zoraBox(g, key, opt) {
+    opt = opt || {}; var redraw = opt.redraw || function () { if (view === "game" && curGame === g) drawGame(g); };
     var box = el("div", "rset"), S = Object.assign({}, rstate(key).settings || {});
-    var persist = function () { api.randoSettings(key, S); if (RI.state[key]) RI.state[key].settings = S; else RI.state[key] = { settings: S }; };
+    var persist = function () { api.randoSettings(key, S); if (RI.state[key]) RI.state[key].settings = S; else RI.state[key] = { settings: S }; if (opt.onChange) opt.onChange(); };
     var holder = el("div"); box.appendChild(holder);
-    if (!ZM) { holder.appendChild(el("p", "note", "Lade die Einstellungen aus ZORA …")); api.randoZora({ cmd: "meta" }).then(function (m) { ZM = m; if (view === "game" && curGame === g) drawGame(g); }).catch(function (e) { holder.textContent = "ZORA-Einstellungen konnten nicht geladen werden: " + msg(e); }); return box; }
+    if (!ZM) { holder.appendChild(el("p", "note", "Lade die Einstellungen aus ZORA …")); api.randoZora({ cmd: "meta" }).then(function (m) { ZM = m; redraw(); }).catch(function (e) { holder.textContent = "ZORA-Einstellungen konnten nicht geladen werden: " + msg(e); }); return box; }
     var state = null, busy = false;
     function render() {
       holder.innerHTML = "";
       var top = grp(key, "Allgemein", true);
-      var r1 = el("label", "rrow"); r1.appendChild(el("span", "rl", "Seed (Zahl, leer = zufällig)")); var si = el("input"); si.type = "text"; si.placeholder = "leer = zufällig"; si.value = S.seed || ""; si.oninput = function () { S.seed = si.value.trim(); persist(); }; r1.appendChild(si); top.appendChild(r1);
+      var r1 = el("label", "rrow"); r1.appendChild(el("span", "rl", "Seed (Zahl, leer = zufällig)")); var si = el("input"); si.type = "text"; si.placeholder = "leer = zufällig"; si.value = S.seed || ""; si.oninput = function () { S.seed = si.value.trim(); persist(); }; r1.appendChild(si); if (!opt.hideSeed) top.appendChild(r1);
       var r2 = el("label", "rrow"); r2.appendChild(el("span", "rl", "Voreinstellung")); var ps = el("select"); var o0 = el("option", null, "Eigene Einstellungen"); o0.value = ""; ps.appendChild(o0);
       (ZM.presets || []).forEach(function (p, i) { var o = el("option", null, p.label + (p.available ? "" : " (nicht verfügbar)")); o.value = String(i); o.disabled = !p.available; ps.appendChild(o); });
       ps.value = state && state.preset ? String((ZM.presets || []).findIndex(function (p) { return p.name === state.preset; })) : "";
@@ -267,5 +269,15 @@
     if (changed) { await load(); toast("Neue Randomizer-Version gefunden."); if (view === "game" && curGame) drawGame(curGame); }
   }
   window.addEventListener("focus", collect);
+  // Für den Rennraum: dieselben Einstellungen wie auf der Spielseite, ohne Seed (den gibt der Raum vor)
+  window.randoPanel = function (t, slot, opt) {
+    opt = opt || {}; var g = ALL.find(function (x) { return x.t === t; }); if (!g) return null;
+    if (!RI) { load().then(function () { if (opt.redraw) opt.redraw(); }); return el("p", "note", "Lade die Randomizer-Einstellungen …"); }
+    var I = info(g), key = t + "#" + (slot | 0); if (!I) return null;
+    var o = { hideSeed: true, onChange: opt.onChange, redraw: opt.redraw };
+    if (I.type === "cli" && I.tool !== "ctr" && (!I.installed || I.hasCli)) return I.tool === "zora" ? zoraBox(g, key, o) : settingsBox(g, key, I, o);
+    return el("p", "note", I.type === "builtin" ? "Die Einstellungen stellt jeder im Spiel selbst ein (Randomizer-Menü), mit dem Seed aus dem Raum." : "Bei " + I.name + " stellt man die Einstellungen im Randomizer-Programm selbst ein.");
+  };
+  window.randoCurSettings = function (key) { var x = RI && RI.state && RI.state[key] && RI.state[key].settings; return x ? JSON.parse(JSON.stringify(x)) : {}; };
   load().then(function () { if (view === "game" && curGame) drawGame(curGame); });
 })();

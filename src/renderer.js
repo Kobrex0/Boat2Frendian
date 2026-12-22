@@ -20,9 +20,37 @@ window.addEventListener("resize", setHH);
 
 var D = null, COV = {}, RUN = {}, view = "lib", curGame = null, query = "";
 var SYS = { mesen: "Mesen 2", mgba: "mGBA", dolphin: "Dolphin", melonds: "melonDS", azahar: "Azahar", cemu: "Cemu", soh: "Ship of Harkinian", "2s2h": "2 Ship 2 Harkinian" };
-var ALL = []; ZELDA.forEach(function (s, si) { s.g.forEach(function (g) { g.si = si; ALL.push(g); }); });
+var ALL = []; ZELDA.forEach(function (s, si) { s.g.forEach(function (g, gi) { g.si = si; g.ti = ALL.length; ALL.push(g); }); });
+/* ---------- Sortierung der Bibliothek (und der Liste rechts) ----------
+   Erstveröffentlichung (frühestes Datum weltweit) und Sicht: 2D = von oben oder von der Seite gespielt, auch wenn die Grafik
+   3D ist (Phantom Hourglass, Spirit Tracks, A Link Between Worlds, Tri Force Heroes); 3D = frei bewegliche Kamera. */
+var META = {
+  "Skyward Sword": ["2011-11-18", 3], "The Minish Cap": ["2004-11-04", 2], "Four Swords": ["2002-12-02", 2], "Ocarina of Time": ["1998-11-21", 3],
+  "Ocarina of Time 3D": ["2011-06-16", 3], "Majora’s Mask": ["2000-04-27", 3], "Majora’s Mask 3D": ["2015-02-13", 3], "Twilight Princess": ["2006-11-19", 3],
+  "Twilight Princess HD": ["2016-03-04", 3], "Four Swords Adventures": ["2004-03-18", 2], "The Wind Waker": ["2002-12-13", 3], "The Wind Waker HD": ["2013-09-20", 3],
+  "Phantom Hourglass": ["2007-06-23", 2], "Spirit Tracks": ["2009-12-07", 2], "A Link to the Past": ["1991-11-21", 2], "Link’s Awakening": ["1993-06-06", 2],
+  "Oracle of Seasons & Oracle of Ages": ["2001-02-27", 2], "A Link Between Worlds": ["2013-11-22", 2], "Tri Force Heroes": ["2015-10-22", 2],
+  "The Legend of Zelda": ["1986-02-21", 2], "Zelda II: The Adventure of Link": ["1987-01-14", 2]
+};
+function gDate(g) { return (META[g.t] || ["9999"])[0]; }
+function gDim(g) { return (META[g.t] || [0, 3])[1]; }
+var SORTS = [["tl", "Zeitlinie"], ["date", "Erscheinungsdatum"], ["dim", "2D und 3D"]];
+function sortMode() { return SORTS.some(function (x) { return x[0] === st.sort; }) ? st.sort : "tl"; }
+var byDate = function (a, b) { return gDate(a) < gDate(b) ? -1 : gDate(a) > gDate(b) ? 1 : a.ti - b.ti; };
+// Gruppen für die gewählte Sortierung: [{k, h, n, g:[Spiele]}]
+function groups() {
+  var m = sortMode();
+  if (m === "date") {
+    var dec = {}; ALL.slice().sort(byDate).forEach(function (g) { var d = gDate(g).slice(0, 3) + "0"; (dec[d] = dec[d] || []).push(g); });
+    return Object.keys(dec).sort().map(function (d) { return { k: "date:" + d, h: d + "er", n: "", g: dec[d] }; });
+  }
+  if (m === "dim") return [[2, "2D-Spiele", "Von oben oder von der Seite gespielt, auch wenn die Grafik teils 3D ist."], [3, "3D-Spiele", "Frei bewegliche Kamera in 3D-Welten."]].map(function (x) {
+    return { k: "dim:" + x[0], h: x[1], n: x[2], g: ALL.filter(function (g) { return gDim(g) === x[0]; }).sort(byDate) }; });
+  return ZELDA.map(function (sec, si) { return { k: si, h: sec.h, n: sec.n, g: sec.g }; });
+}
+function setSort(m) { st.sort = m; save(); buildTabs(); refreshTabs(); if (view === "lib") drawLib(); }
 var $ = function (id) { return document.getElementById(id); };
-function toast(m) { var t = $("toast"); t.textContent = m; t.classList.remove("hide"); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.add("hide"); }, 3400); }
+function toast(m) { var t = $("toast"); t.textContent = m; t.classList.remove("hide"); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.add("hide"); }, Math.max(3400, Math.min(20000, String(m).length * 70))); }
 var LANGN = { de: "Deutsch", en: "English", fr: "Français", es: "Español", it: "Italiano", nl: "Nederlands", ja: "日本語", ko: "한국어", pt: "Português", sv: "Svenska", da: "Dansk" };
 var LANGHINT = { mgba: "Diese Version fragt beim ersten Start im Spiel nach der Sprache.", melonds: "Das Spiel nutzt die Sprache des DS. Stell sie in melonDS unter Config → Emu settings → Firmware ein (Override firmware settings).", azahar: "Das Spiel nutzt die Systemsprache. Stell sie in Azahar unter Emulation → Konfigurieren → System ein.", cemu: "Das Spiel nutzt die Konsolensprache. Stell sie in Cemu unter Optionen → Konsolensprache ein." };
 // Anzeigename einer Spieldatei. Entpackte Wii-U-Spiele (Ordner mit code, content, meta) zeigen den Ordnernamen.
@@ -65,12 +93,13 @@ function buildTabs() {
     var b = el("button", "tab"); b.innerHTML = ic(x[1], "s18") + '<span class="tlab">' + x[2] + "<small>" + x[3] + "</small></span>";
     b.onclick = function () { show(x[0]); }; tabs.appendChild(b); tabEls[x[0]] = b;
   });
-  ZELDA.forEach(function (sec, si) {
-    tabs.appendChild(el("span", "sep"));
+  secs = [];
+  groups().forEach(function (sec, si) {
+    var fk = sec.k; tabs.appendChild(el("span", "sep"));
     var nh = el("button", "nh"); nh.type = "button"; nh.innerHTML = '<span class="chev">' + ic("chev", "s14") + "</span>";
     nh.appendChild(el("span", null, sec.h)); nh.appendChild(el("span", "nc", "(" + sec.g.length + ")")); tabs.appendChild(nh);
-    secs[si] = { btn: nh, tabs: [] };
-    nh.onclick = function () { if (st.nf[si]) delete st.nf[si]; else st.nf[si] = 1; save(); fold(si); };
+    secs[si] = { btn: nh, tabs: [], k: fk };
+    nh.onclick = function () { if (st.nf[fk]) delete st.nf[fk]; else st.nf[fk] = 1; save(); fold(si); };
     sec.g.forEach(function (g) {
       var tb = el("button", "tab"); tb.appendChild(document.createTextNode(g.s)); var sm = el("small"); tb.appendChild(sm); g._ts = sm;
       tb.onclick = function () { show("game", g); }; tabs.appendChild(tb); tabEls[g.t] = tb; secs[si].tabs.push(tb);
@@ -78,7 +107,7 @@ function buildTabs() {
     fold(si);
   });
 }
-function fold(si) { var f = !!st.nf[si], x = secs[si]; x.btn.classList.toggle("folded", f); x.btn.setAttribute("aria-expanded", f ? "false" : "true"); x.tabs.forEach(function (t) { t.classList.toggle("fh", f); }); }
+function fold(si) { var x = secs[si], f = !!st.nf[x.k]; x.btn.classList.toggle("folded", f); x.btn.setAttribute("aria-expanded", f ? "false" : "true"); x.tabs.forEach(function (t) { t.classList.toggle("fh", f); }); }
 function refreshTabs() {
   ALL.forEach(function (g) { var s = status(g); g._ts.innerHTML = s[1] === "ok" ? '<span class="dot"></span>' + (s[0] === "Läuft gerade" ? " läuft" : "") : ""; });
   Object.keys(tabEls).forEach(function (k) { tabEls[k].classList.toggle("act", (view === "game" && curGame && curGame.t === k) || (view !== "game" && view === k)); });
@@ -126,21 +155,25 @@ function drawLib() {
   var top = el("div", "ptop"), tl = el("div"); tl.appendChild(el("h2", null, "Bibliothek")); tl.appendChild(el("p", null, "Wähle ein Spiel. Enter öffnet es, ein Doppelklick startet es sofort."));
   var sr = el("label", "srch"); sr.innerHTML = ic("search", "s14"); var inp = el("input"); inp.placeholder = "Spiel suchen …"; inp.value = query; sr.appendChild(inp);
   inp.oninput = function () { query = inp.value; drawGrid(); };
-  top.appendChild(tl); top.appendChild(sr); L.appendChild(top);
+  var tr = el("div", "ptools"), sw = el("span", "selw sortsel"), se = el("select"); sw.innerHTML = ic("grid", "s14"); se.setAttribute("aria-label", "Bibliothek sortieren"); se.title = "Bibliothek sortieren";
+  SORTS.forEach(function (x) { var op = el("option", null, "Sortieren: " + x[1]); op.value = x[0]; se.appendChild(op); }); se.value = sortMode();
+  se.onchange = function () { setSort(se.value); }; sw.appendChild(se); tr.appendChild(sw); tr.appendChild(sr);
+  top.appendChild(tl); top.appendChild(tr); L.appendChild(top);
   var box = el("div"); box.id = "libbox"; L.appendChild(box); drawGrid();
 }
 function drawGrid() {
   var box = $("libbox"); if (!box) return; box.innerHTML = ""; var q = query.trim().toLowerCase();
-  ZELDA.forEach(function (sec) {
+  var mode = sortMode();
+  groups().forEach(function (sec) {
     var list = sec.g.filter(function (g) { return !q || (g.t + " " + g.s + " " + g.p).toLowerCase().indexOf(q) >= 0; });
     if (!list.length) return;
-    box.appendChild(el("h2", "lib-h", sec.h));
+    var hh = el("h2", "lib-h", sec.h); if (mode !== "tl" && sec.n) hh.appendChild(el("small", "lib-hn", sec.n)); box.appendChild(hh);
     var grid = el("div", "libgrid"); box.appendChild(grid);
     list.forEach(function (g) {
       var cd = el("button", "gcard"), gi = el("span", "gimg"), im = el("img"); im.alt = ""; im.draggable = false; gi.appendChild(im); cd.appendChild(gi);
       var c = cover(g); if (c) { im.src = c; cd.classList.add("has-img"); } im.onerror = function () { cd.classList.remove("has-img"); };
       var tp = el("span", "gtop"); tp.appendChild(el("b", null, g.t)); var s = status(g), ss = el("span", "lst" + (s[1] ? " " + s[1] : "")); ss.innerHTML = s[1] === "ok" ? ic("check", "s12") : ""; ss.appendChild(document.createTextNode(s[0]));
-      cd.appendChild(tp); cd.appendChild(el("span", "meta", g.p)); ss.classList.add("lrow"); cd.appendChild(ss);
+      cd.appendChild(tp); cd.appendChild(el("span", "meta", mode === "tl" ? g.p : g.p + " · " + ZELDA[g.si].h.replace(/^\d+ · /, ""))); ss.classList.add("lrow"); cd.appendChild(ss);
       if (RUN[g.t]) cd.classList.add("run");
       cd.onclick = function () { show("game", g); }; cd.ondblclick = function () { play(g); };
       cd.dataset.t = g.t; grid.appendChild(cd);

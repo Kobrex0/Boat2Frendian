@@ -3,8 +3,11 @@
 // Ohne Tunnel müsste der Host einen Port im Router freigeben, und bei Kai und seinen Freunden klappt der direkte Weg
 // nicht (strenge Router). Mit Tunnel:
 //   Gast-Emulator -> 127.0.0.1:<Port beim Gast> -> WebRTC -> Launcher des Hosts -> 127.0.0.1:<Port des Host-Emulators>
-// und genauso zurück. Pakete gehen über einen unzuverlässigen, ungeordneten Kanal: ENet wiederholt selbst, was wichtig ist.
-// So hält ein verlorenes Paket nichts auf (kein Stau wie bei TCP).
+// und genauso zurück.
+// Seit 1.04 endet ENet in jedem Launcher (enetproxy.js): der Launcher bestätigt seinem Emulator alles sofort selbst, und die
+// Pakete laufen zwischen den Launchern über einen eigenen zuverlässigen Datenstrom. Bricht die Leitung weg, merkt kein Emulator
+// etwas, niemand fliegt raus; die Pakete warten und kommen nach dem Wiederverbinden in der richtigen Reihenfolge an.
+// Erst wenn die Leitung länger als 3 Minuten weg ist, wird die Spiel-Verbindung sauber getrennt.
 //
 // Gegen Aussetzer:
 //  - Zwei Wege gleichzeitig: der beste Weg (meist direkt) und, wenn der Host einen Relais-Server hat, ein zweiter Weg nur
@@ -15,7 +18,10 @@
 "use strict";
 const { ipcRenderer } = require("electron");
 const dgram = require("dgram");
+const EP = require("./enetproxy.js");
+let GIVE_UP = 180000; const MAX_WAIT_B = 32 * 1024 * 1024; // so lange / so viel wird bei einem Ausfall höchstens gewartet
 const C = ipcRenderer.sendSync("tun-conf") || {};
+if (Number(C.giveUpMs) > 0) GIVE_UP = Number(C.giveUpMs); // nur eigene Tests
 const LOG = t => { try { ipcRenderer.send("olog", "Tunnel", String(t)); } catch (e) {} };
 const STATUS = o => { try { ipcRenderer.send("tun-status", o); } catch (e) {} };
 const isHost = C.role === "host";
@@ -23,12 +29,15 @@ const ICE = Array.isArray(C.ice) ? C.ice : [];
 const HAS_TURN = ICE.some(x => [].concat(x.urls || []).some(u => /^turns?:/i.test(String(u))));
 const TEST = { drop: 0, delay: 0, freeze: false, freezePath: null }; // nur eigene Tests
 const STATS = { up: 0, down: 0, upB: 0, downB: 0, dropFull: 0, dups: 0, saved: 0 };
-window.__tun = { TEST, stats: () => STATS };
+window.__tun = { TEST, stats: () => STATS, conns: () => isHost ? Array.from(SEATS.values()).reduce((n, S) => n + S.conns.size, 0) : G.peers.size };
 
 window.__zlRelays = C.relays || null;
 const RELAY = window.ZLRelay || null; // relay.js wird von tunnel.html vorher geladen
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => ("0" + b.toString(16)).slice(-2)).join("");
 const ME = rid(), SESS = rid();
+const sid = x => parseInt(String(x || "").slice(0, 8), 16) >>> 0; // Kennung des Datenstroms aus der Sitzung
+const canSendOn = ways => () => ways().some(w => w.udp && w.udp.readyState === "open" && !frozen(w.path) && w.udp.bufferedAmount < 128 * 1024);
+const secs = ms => Math.round(ms / 100) / 10;
 const PATHNAME = { main: "Hauptweg", relay: "Reserveweg über Relais" };
 const SILENT = 2000; // so lange darf ein Weg still sein, dann wird er neu aufgebaut
 function waitIce(pc, ms) {
@@ -103,23 +112,46 @@ const SEATS = new Map();
 function seatOf(seat, name) {
   let S = SEATS.get(seat);
   if (S) { clearTimeout(S.kill); S.name = name || S.name; return S; }
-  S = { seat, name, sock: dgram.createSocket("udp4"), ways: [], link: mkLink(), sess: null, kill: null, wasOpen: false };
-  S.sock.on("message", msg => { if (linkSend(S.link, openWays(S.ways), msg)) { STATS.down++; STATS.downB += msg.length; } });
-  S.sock.on("error", e => LOG("UDP-Fehler (Spieler " + (seat + 1) + "): " + e.message));
-  S.sock.bind(0, "127.0.0.1"); SEATS.set(seat, S); return S;
+  S = { seat, name, ways: [], link: mkLink(), sess: null, kill: null, wasOpen: false, conns: new Map(), gaveUp: false, lostAt: 0 };
+  S.stream = new EP.Stream({ myId: sid(SESS), send: b => linkSend(S.link, openWays(S.ways), b), canSend: canSendOn(() => openWays(S.ways)), onMessage: m => hostMsg(S, m) });
+  SEATS.set(seat, S); return S;
+}
+// Nachricht vom Launcher des Mitspielers: sein Emulator hat sich verbunden (OPEN), schickt etwas (PKT) oder trennt (CLOSE)
+function hostMsg(S, m) {
+  const x = EP.parse(m); if (!x) return;
+  if (x.t === EP.MSG.OPEN) {
+    const old = S.conns.get(x.cid); if (old) return;
+    const sock = dgram.createSocket("udp4"), peer = new EP.Peer(sock, "127.0.0.1", C.hostPort, "client"), cn = { sock, peer, up: false };
+    S.conns.set(x.cid, cn);
+    sock.on("message", b => peer.input(b)); sock.on("error", e => LOG("UDP-Fehler (Spieler " + (S.seat + 1) + "): " + e.message));
+    sock.bind(0, "127.0.0.1");
+    peer.onConnect = () => { cn.up = true; LOG(S.name + ": Spiel-Verbindung zum Host-Emulator steht"); };
+    peer.onPacket = (ch, fl, d) => { STATS.down++; STATS.downB += d.length; S.stream.write(EP.mPkt(x.cid, ch, fl, d), x.cid); };
+    peer.onClose = (why, data) => {
+      if (S.conns.get(x.cid) === cn) S.conns.delete(x.cid); setTimeout(() => { try { sock.close(); } catch (e) {} }, 200);
+      if (why) LOG(S.name + ": " + (cn.up ? "Spiel-Verbindung beendet (" + why + ")" : "Host-Emulator nimmt die Verbindung nicht an (läuft „Hosten“ bzw. der Raum?)"));
+      S.stream.write(EP.mClose(x.cid, data));
+    };
+    LOG(S.name + ": Emulator verbindet sich"); peer.connect(x.channels || 1, x.data);
+  } else if (x.t === EP.MSG.PKT) { const cn = S.conns.get(x.cid); if (cn) { STATS.up++; STATS.upB += x.data.length; cn.peer.send(x.ch, Buffer.from(x.data)); } }
+  else if (x.t === EP.MSG.CLOSE) { const cn = S.conns.get(x.cid); if (cn) { S.conns.delete(x.cid); cn.peer.onClose = () => { try { cn.sock.close(); } catch (e) {} }; cn.peer.disconnect(x.data); LOG(S.name + ": Emulator hat die Verbindung beendet"); } }
+}
+function hostCloseAll(S, why) {
+  S.conns.forEach((cn, cid) => { S.stream.write(EP.mClose(cid, 0)); cn.peer.onClose = () => setTimeout(() => { try { cn.sock.close(); } catch (e) {} }, 200); cn.peer.disconnect(0); });
+  if (S.conns.size && why) LOG(S.name + ": " + why); S.conns.clear();
 }
 function seatCheck(S) {
   const open = openWays(S.ways).length > 0;
-  if (open && !S.wasOpen) { S.wasOpen = true; LOG(S.name + " (Spieler " + (S.seat + 1) + ") ist im Tunnel, " + routeText(S.ways)); STATUS({ ev: "peer-on", seat: S.seat, name: S.name, route: routeText(S.ways) }); }
-  if (!open && S.wasOpen) { S.wasOpen = false; LOG(S.name + ": keine Verbindung mehr"); STATUS({ ev: "peer-off", seat: S.seat, name: S.name }); }
-  if (!S.ways.length) { clearTimeout(S.kill); S.kill = setTimeout(() => { if (!S.ways.length) { try { S.sock.close(); } catch (e) {} SEATS.delete(S.seat); } }, 180000); }
+  if (open && !S.wasOpen) { S.wasOpen = true; S.stream.kick(); if (S.lostAt) { if (S.conns.size && !S.gaveUp) LOG(S.name + ": Ausfall von " + secs(Date.now() - S.lostAt) + " s überbrückt, das Spiel läuft weiter"); S.lostAt = 0; } S.gaveUp = false; LOG(S.name + " (Spieler " + (S.seat + 1) + ") ist im Tunnel, " + routeText(S.ways)); STATUS({ ev: "peer-on", seat: S.seat, name: S.name, route: routeText(S.ways) }); }
+  if (!open && S.wasOpen) { S.wasOpen = false; S.lostAt = Date.now(); LOG(S.name + ": keine Verbindung mehr"); STATUS({ ev: "peer-off", seat: S.seat, name: S.name }); }
+  if (!S.ways.length) { clearTimeout(S.kill); S.kill = setTimeout(() => { if (!S.ways.length) { hostCloseAll(S, "seit 3 Minuten weg, Spiel-Verbindung getrennt"); SEATS.delete(S.seat); } }, GIVE_UP + 5000); }
   report();
 }
 function hostOffer(m) {
   const seat = Math.max(1, Math.min(7, Number(m.seat) | 0)), name = String(m.name || "Spieler " + (seat + 1)).slice(0, 24), path = m.path === "relay" ? "relay" : "main";
   const S = seatOf(seat, name);
   // neue Sitzung (Launcher des Mitspielers neu gestartet): Paketnummern neu, alte Wege werden ersetzt
-  if (m.sess && S.sess !== m.sess) { if (S.sess) LOG(name + " kommt mit neuem Launcher-Fenster zurück"); S.sess = m.sess; S.link = mkLink(); }
+  if (m.sess && S.sess !== m.sess) { if (S.sess) { LOG(name + " kommt mit neuem Launcher-Fenster zurück"); hostCloseAll(S, "alte Spiel-Verbindung beendet (Launcher neu gestartet)"); } S.sess = m.sess; S.link = mkLink(); S.stream.reset(sid(m.sess)); }
   const dupOffer = S.ways.find(w => w.offer === m.sdp); if (dupOffer) { if (dupOffer.answer) sendSig({ k: "answer", to: m.from, path, sess: SESS, sdp: dupOffer.answer }); return; }
   const olds = S.ways.filter(w => (w.path === path && w.from === m.from) || w.sess !== S.sess);
   if (olds.some(w => w.open)) LOG(name + ": " + PATHNAME[path] + " wird neu aufgebaut");
@@ -128,7 +160,7 @@ function hostOffer(m) {
   S.ways.push(W);
   pc.ondatachannel = e => {
     const dc = e.channel; dc.binaryType = "arraybuffer";
-    if (dc.label === "udp") { W.udp = dc; dc.onmessage = ev => linkRecv(S.link, W, ev.data, b => { STATS.up++; STATS.upB += b.length; S.sock.send(b, C.hostPort, "127.0.0.1"); }); }
+    if (dc.label === "udp") { W.udp = dc; dc.onmessage = ev => linkRecv(S.link, W, ev.data, b => S.stream.input(b)); }
     else if (dc.label === "ctl") { W.ctl = dc; dc.onopen = onOpen; dc.onmessage = ev => { if (frozen(path)) return; W.lastRx = Date.now(); let o; try { o = JSON.parse(ev.data); } catch (x) { return; } ctlMsg(o, S.link, W, name); }; if (dc.readyState === "open") onOpen(); }
   };
   async function onOpen() { if (W.open || W.closed || W.opening) return; W.opening = true; W.route = await route(pc); if (W.closed) return; W.open = true; W.lastRx = Date.now(); olds.forEach(o => { if (o !== W) o.close(); }); LOG(name + ": " + PATHNAME[path] + " steht (" + ROUTE(W.route) + ")"); seatCheck(S); }
@@ -169,13 +201,28 @@ async function emuWatch() {
 // =====================================================================================================
 // Gast: lokaler UDP-Anschluss für den eigenen Emulator, ein oder zwei Wege zum Host (mit automatischem Neuaufbau)
 // =====================================================================================================
-const G = { sock: null, port: 0, emu: null, link: mkLink(), ways: [], up: false, ever: false, since: 0, stopped: false, hostSess: null, relayOff: false, next: { main: 0, relay: 0 } };
+const G = { sock: null, port: 0, srv: null, cid: 0, peers: new Map(), link: mkLink(), ways: [], up: false, ever: false, since: 0, stopped: false, hostSess: null, relayOff: false, next: { main: 0, relay: 0 }, gaveUp: false };
+G.stream = new EP.Stream({ myId: sid(SESS), send: b => linkSend(G.link, openWays(G.ways), b), canSend: canSendOn(() => openWays(G.ways)), onMessage: m => guestMsg(m) });
+function guestMsg(m) {
+  const x = EP.parse(m); if (!x) return; const p = G.peers.get(x.cid); if (!p) return;
+  if (x.t === EP.MSG.PKT) { STATS.down++; STATS.downB += x.data.length; p.send(x.ch, Buffer.from(x.data)); }
+  else if (x.t === EP.MSG.CLOSE) { G.peers.delete(x.cid); p.onClose = null; p.disconnect(x.data); LOG("Der Host hat die Spiel-Verbindung beendet"); }
+}
+function guestPeer(p) {
+  const cid = ++G.cid; G.peers.set(cid, p);
+  LOG("Eigener Emulator verbindet sich (Verbindung " + cid + ")");
+  G.stream.write(EP.mOpen(cid, p.channelCount, p.connectData));
+  p.onPacket = (ch, fl, d) => { STATS.up++; STATS.upB += d.length; G.stream.write(EP.mPkt(cid, ch, fl, d), cid); };
+  p.onClose = (why, data) => { if (G.peers.get(cid) !== p) return; G.peers.delete(cid); G.stream.drop(t => t === cid); G.stream.write(EP.mClose(cid, data)); LOG("Eigener Emulator: Verbindung beendet" + (why ? " (" + why + ")" : "")); };
+}
+function guestCloseAll(why) { G.peers.forEach((p, cid) => { G.stream.write(EP.mClose(cid, 0)); p.onClose = null; p.disconnect(0); }); if (G.peers.size && why) LOG(why); G.peers.clear(); }
 function guestBind() {
   return new Promise(res => {
     const s = dgram.createSocket("udp4"); let tried = false;
     s.on("error", e => { if (!tried && e.code === "EADDRINUSE") { tried = true; s.bind(0, "127.0.0.1"); } else LOG("UDP-Fehler: " + e.message); });
     s.on("listening", () => { G.sock = s; G.port = s.address().port; res(G.port); });
-    s.on("message", (msg, rinfo) => { G.emu = rinfo; if (linkSend(G.link, openWays(G.ways), msg)) { STATS.up++; STATS.upB += msg.length; } });
+    G.srv = new EP.Server(s); G.srv.onPeer = guestPeer;
+    s.on("message", (msg, rinfo) => G.srv.input(msg, rinfo));
     s.bind(Number(C.localPort) || 0, "127.0.0.1");
   });
 }
@@ -183,7 +230,9 @@ const alive = () => { const now = Date.now(); return openWays(G.ways).some(w => 
 function guestState() {
   const a = alive();
   if (a && !G.up) { G.up = true; const back = G.ever; G.ever = true; const r = routeText(G.ways);
-    LOG((back ? "Tunnel wieder verbunden nach " + Math.round((Date.now() - G.since) / 100) / 10 + " s, " : "Tunnel zum Host steht, ") + r);
+    G.stream.kick();
+    LOG((back ? "Tunnel wieder verbunden nach " + secs(Date.now() - G.since) + " s, " : "Tunnel zum Host steht, ") + r + (back && G.peers.size && !G.gaveUp ? " · Ausfall überbrückt, das Spiel läuft weiter" : ""));
+    G.gaveUp = false;
     STATUS({ ev: back ? "back" : "up", route: r, port: G.port }); report(); }
   else if (!a && G.up) { G.up = false; G.since = Date.now(); LOG("Tunnel zum Host unterbrochen, baue neu auf …"); STATUS({ ev: "lost" }); report(); }
 }
@@ -197,7 +246,7 @@ function guestWay(path) {
   G.ways.push(W);
   const udp = pc.createDataChannel("udp", { ordered: false, maxRetransmits: 0 }), ctl = pc.createDataChannel("ctl", { ordered: true });
   udp.binaryType = "arraybuffer";
-  udp.onmessage = ev => linkRecv(G.link, W, ev.data, b => { STATS.down++; STATS.downB += b.length; if (G.emu) G.sock.send(b, G.emu.port, G.emu.address); });
+  udp.onmessage = ev => linkRecv(G.link, W, ev.data, b => G.stream.input(b));
   ctl.onopen = async () => {
     if (W.closed || W.opening) return; W.opening = true; W.route = await route(pc); if (W.closed) return;
     W.udp = udp; W.ctl = ctl; W.open = true; W.lastRx = Date.now(); clearTimeout(W.giveUp);
@@ -224,7 +273,8 @@ async function guestAnswer(m) {
   const path = m.path === "relay" ? "relay" : "main";
   const W = G.ways.find(w => w.path === path && !w.open && !w.answered && !w.closed && w.pc.signalingState === "have-local-offer");
   if (!W || typeof m.sdp !== "string") return;
-  if (m.sess && G.hostSess && m.sess !== G.hostSess) { LOG("Der Host hat seinen Launcher neu gestartet"); G.link = mkLink(); }
+  if (m.sess && G.hostSess && m.sess !== G.hostSess) { LOG("Der Host hat seinen Launcher neu gestartet"); G.link = mkLink(); guestCloseAll("Alte Spiel-Verbindung beendet, bitte im Emulator neu verbinden"); G.stream.reset(sid(m.sess)); }
+  if (m.sess && !G.hostSess) G.stream.reset(sid(m.sess));
   if (m.sess) G.hostSess = m.sess;
   W.answered = true; try { await W.pc.setRemoteDescription({ type: "answer", sdp: m.sdp }); } catch (e) { W.answered = false; LOG("Antwort des Hosts ungültig: " + e.message); }
 }
@@ -251,10 +301,15 @@ setInterval(() => {
   const now = Date.now(), ping = JSON.stringify({ t: "ping", ts: now }), sec = TICK % 2 === 0;
   const pingAll = ways => ways.forEach(w => { if (w.open && w.ctl && w.ctl.readyState === "open" && !frozen(w.path)) try { w.ctl.send(ping); } catch (e) {} });
   if (isHost) SEATS.forEach(S => {
+    S.stream.pump();
+    if (!S.gaveUp && S.conns.size && (S.stream.stalledFor(now) > GIVE_UP || S.stream.waitingBytes > MAX_WAIT_B)) { S.gaveUp = true; S.stream.drop(() => true); hostCloseAll(S, "Leitung seit über " + Math.round(GIVE_UP / 60000) + " Minuten weg, Spiel-Verbindung getrennt"); }
     pingAll(S.ways); if (sec) { const b = best(S.ways); if (b && !frozen(b.path)) linkTick(S.link, b.ctl); }
     S.ways.slice().forEach(w => { if (w.open && now - w.lastRx > 15000) { LOG(S.name + ": " + PATHNAME[w.path] + " seit 15 s still, wird geschlossen"); w.close(); } });
   });
-  else { pingAll(G.ways); if (sec) { const b = best(G.ways); if (b && !frozen(b.path)) linkTick(G.link, b.ctl); } guestMaintain(); }
+  else {
+    G.stream.pump();
+    if (!G.gaveUp && G.peers.size && (G.stream.stalledFor(now) > GIVE_UP || G.stream.waitingBytes > MAX_WAIT_B)) { G.gaveUp = true; G.stream.drop(() => true); guestCloseAll("Leitung seit über " + Math.round(GIVE_UP / 60000) + " Minuten weg, Spiel-Verbindung getrennt"); }
+    pingAll(G.ways); if (sec) { const b = best(G.ways); if (b && !frozen(b.path)) linkTick(G.link, b.ctl); } guestMaintain(); }
   if (++TICK % 4 === 0) report();
 }, 500);
 if (!isHost) setInterval(guestState, 250);
@@ -262,7 +317,8 @@ setInterval(() => { // alle 10 s ins Protokoll
   const lz = L => " · Verlust " + Math.round(L.myLoss * 100) + "/" + Math.round(L.peerLoss * 100) + " %" + (L.dup ? ", doppelt" : "");
   const wt = ways => openWays(ways).map(w => PATHNAME[w.path] + " " + (w.rtt != null ? w.rtt + " ms" : "?") + " " + ROUTE(w.route)).join(", ");
   const t = isHost ? Array.from(SEATS.values()).filter(S => openWays(S.ways).length).map(S => S.name + ": " + wt(S.ways) + lz(S.link)).join(" | ") : (G.up ? wt(G.ways) + lz(G.link) : "nicht verbunden");
-  LOG("Tunnel: " + (t || "noch niemand verbunden") + " · Pakete hin " + STATS.up + " / zurück " + STATS.down + (STATS.saved ? " · doppelt angekommen (2. Weg) " + STATS.saved : "") + (STATS.dropFull ? " · wegen Stau verworfen " + STATS.dropFull : ""));
+  const wq = isHost ? Array.from(SEATS.values()).reduce((n, S) => n + S.stream.waiting, 0) : G.stream.waiting;
+  LOG("Tunnel: " + (t || "noch niemand verbunden") + " · Pakete hin " + STATS.up + " / zurück " + STATS.down + (wq > 50 ? " · warten auf die Leitung " + wq : "") + (STATS.saved ? " · doppelt angekommen (2. Weg) " + STATS.saved : "") + (STATS.dropFull ? " · wegen Stau verworfen " + STATS.dropFull : ""));
 }, 10000);
 
 (async () => {
@@ -280,4 +336,4 @@ setInterval(() => { // alle 10 s ins Protokoll
     }
   } catch (e) { LOG("Tunnel konnte nicht starten: " + e.message); STATUS({ ev: "error", text: e.message }); }
 })();
-window.addEventListener("beforeunload", () => { G.stopped = true; try { ch && ch.close(); } catch (e) {} SEATS.forEach(S => S.ways.slice().forEach(w => w.close())); G.ways.slice().forEach(w => w.close()); try { G.sock && G.sock.close(); } catch (e) {} });
+window.addEventListener("beforeunload", () => { G.stopped = true; try { ch && ch.close(); } catch (e) {} SEATS.forEach(S => { S.conns.forEach(cn => cn.peer.destroy()); S.ways.slice().forEach(w => w.close()); }); G.peers.forEach(p => p.destroy()); G.ways.slice().forEach(w => w.close()); try { G.sock && G.sock.close(); } catch (e) {} });

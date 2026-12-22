@@ -52,6 +52,7 @@ let ROOT_MOVED = 0;
 // Standard-Ordner für die Spieldateien: Dokumente\Boat2Frendian\Resourcen\Spiele (immer dabei, steht ganz oben)
 const DIRS = require("./dirs.js"); DIRS.init(() => cfg);
 const SAVES = require("./saves.js");
+const SHIP = require("./ship.js");
 // Nach dem Umbenennen des Datenordners zeigen Spielstand-Verknüpfungen (Azahar, Cemu, SoH, 2S2H) noch in den alten Ordner
 try { const docs = (() => { try { return app.getPath("documents"); } catch (e) { return app.getPath("home"); } })(), OLD = path.join(docs, "Zelda Launcher"), NEU = path.join(docs, "Boat2Frendian");
   if (INSTANCE === 1 && !fs.existsSync(OLD) && fs.existsSync(NEU)) { const env = {}; try { env.appData = app.getPath("appData"); } catch (x) {} env.documents = docs; SAVES.relinkAll(cfg, env, cfg.emuPaths || {}, OLD, NEU); } } catch (e) { console.error(e); }
@@ -125,7 +126,7 @@ async function findExe(dir, re, depth = 0) {
 }
 
 // Dateien und Ordner neben der Programmdatei, die dem Benutzer gehören (Einstellungen, Schlüssel, portable Daten)
-const USER_ITEMS = ["portable", "User", "user", "portable.txt", "portable.ini", "config.ini", "qt-config.ini", "settings.xml", "settings.json", "keys.txt", "mlc01", "controllerProfiles", "gameProfiles", "melonDS.toml", "melonDS.ini", "shipofharkinian.json", "2ship2harkinian.json", "oot.otr", "oot-mq.otr", "mm.otr", "Save", "saves", "sdmc", "nand", "Debugger"];
+const USER_ITEMS = ["portable", "User", "user", "portable.txt", "portable.ini", "config.ini", "qt-config.ini", "settings.xml", "settings.json", "keys.txt", "mlc01", "controllerProfiles", "gameProfiles", "melonDS.toml", "melonDS.ini", "shipofharkinian.json", "2ship2harkinian.json", "oot.otr", "oot-mq.otr", "mm.otr", "oot.o2r", "oot-mq.o2r", "mm.o2r", "mods", "Save", "saves", "sdmc", "nand", "Debugger"];
 async function install(id) {
   const e = EMU[id], send = (msg, pct) => win.webContents.send("emu-progress", { id, msg, pct });
   send("Suche neueste Version …", 0);
@@ -317,6 +318,8 @@ ipcMain.handle("covers", () => {
   try { fixGameFolders(); } catch (e) {}
   const { pathToFileURL } = require("url"), base = coverDir(), out = { dir: base, games: {} };
   ZELDA.forEach(s => s.g.forEach(g => {
+    // fehlt der Ordner eines Spiels (z. B. neu dazugekommene Spiele), wird er angelegt, damit man nur noch Bilder hineinlegen muss
+    try { fs.mkdirSync(path.join(base, folderName(g.t)), { recursive: true }); } catch (e) {}
     let files = []; try { files = fs.readdirSync(path.join(base, folderName(g.t)), { withFileTypes: true }).filter(x => x.isFile() && COVER_IMG.has(path.extname(x.name).toLowerCase())).map(x => x.name).sort((a, b) => a.localeCompare(b, "de", { numeric: true, sensitivity: "base" })); } catch (e) {}
     out.games[g.t] = files.map(n => pathToFileURL(path.join(base, folderName(g.t), n)).href);
   }));
@@ -681,11 +684,24 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
       if (!r.ok && win) win.webContents.send("game-error", { title, info: true, msg: "Azahar: Bitte unter Emulation → Konfigurieren → System einen eigenen Benutzernamen eintragen (z. B. „" + un + "“). Mit demselben Namen wie ein Mitspieler lässt dich der Raum nicht rein." }); }
     olog("Launcher", "Azahar startet für Tri Force Heroes online (" + (np.tun === "host" ? "Host, Raum auf Port " + TUN_PORT.tfh : "Mitspieler, Direktverbindung zu 127.0.0.1:" + mp.port) + ")");
   }
+  // Ship of Harkinian / 2 Ship 2 Harkinian: fehlt die .o2r-Datei, bekommt das Programm gleich eine passende ROM mit
+  let shipOut = null;
+  if ((g.emu === "soh" || g.emu === "2s2h") && !cfg.custom[g.t] && mode !== "netplay") {
+    try {
+      const k0 = g.t + "#0", cands = [cfg.files[k0]].concat(((cfg.cands || {})[k0] || []).map(c => c.p)).filter(Boolean);
+      shipOut = await SHIP.prepare(g.emu, e.exe, cands, cfg, save); args = args.concat(shipOut.args);
+      const note = shipOut.info || shipOut.warn; if (note && win) win.webContents.send("game-error", { title, info: true, msg: note });
+      if (note) console.log("[" + g.emu + "] " + note);
+    } catch (x) { console.warn("SoH/2S2H-Vorbereitung:", x.message); }
+  }
   if (!cfg.custom[g.t]) applyPads(g.emu);
   running++; let ended = false; const end = () => { if (!ended) { ended = true; running = Math.max(0, running - 1); } };
   const t0 = Date.now(), ch = spawn(e.exe, args, { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" });
   ch.on("error", err => { end(); if (rw && raceCur === rw) raceStop(); if (win) { win.webContents.send("game-error", { title, msg: err.message }); if (mode !== "netplay") win.webContents.send("game-run", { title, on: false, play: cfg.play[title] }); } });
   ch.on("exit", end);
+  if (shipOut) ch.on("exit", () => { SHIP.cleanup(shipOut);
+    // ältere Versionen beenden sich nach dem Erstellen der Spieldaten: dann einfach nochmal starten lassen
+    if (shipOut.extracting && SHIP.haveArchive(g.emu, path.dirname(e.exe)) && Date.now() - t0 < 10 * 60000 && win) win.webContents.send("game-error", { title, info: true, msg: "Die Spieldaten sind fertig erstellt. Falls sich das Spiel danach geschlossen hat: einfach nochmal auf „Spielen“ klicken." }); });
   if (race) { raceChild = ch; ch.__tag = String(race.tag || ""); }
   if (rw) raceStart(rw, g, e, ch);
   const p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save();

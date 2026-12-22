@@ -29,11 +29,15 @@
     var tg = tfhG(), tk = tg && tg.t + "#0", tf = tk && D.cfg.files[tk]; o.az = !!(D && D.cfg.emuPaths && D.cfg.emuPaths.azahar);
     if (tf) { var tc = ((D.cfg.cands || {})[tk] || []).find(function (x) { return x.p === tf; }); o.tfh = (tc && tc.reg) || "?"; }
     if (R && R.myRc) o.rc = R.myRc;
+    if (R && R.myRom) o.rr = R.myRom;
     return o;
   }
-  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, az: !!i.az, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, tfh: typeof i.tfh === "string" ? i.tfh.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "", rc: cleanRc(i.rc) }; }
+  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, az: !!i.az, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, tfh: typeof i.tfh === "string" ? i.tfh.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "", rc: cleanRc(i.rc), rr: cleanRr(i.rr) }; }
+  function cleanRr(x) { if (!x || typeof x !== "object") return null; return { k: clean(x.k, 120), has: !!x.has, ok: !!x.ok, reg: clean(x.reg, 4), fp: /^[0-9a-f]{12}$/.test(x.fp) ? x.fp : "" }; }
   // Launcher-Versionen vergleichen: Im Online-Raum sollen alle die neueste haben
   function vcmp(a, b) { a = String(a || "0").split(".").map(Number); b = String(b || "0").split(".").map(Number); for (var i = 0; i < Math.max(a.length, b.length); i++) { var d = (a[i] || 0) - (b[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; }
+  var MAXP = 10; // höchstens 10 Spieler (nur Rennen; Four Swords und FSA bis 4, Tri Force Heroes bis 3)
+  function maxPlayers(game) { return game === "race" ? MAXP : game === "tfh" ? 3 : 4; }
   function seatNames() { var a = ["", "", "", ""]; (R ? R.members : []).forEach(function (m) { if (m.seat >= 0 && m.seat < 4) a[m.seat] = m.name || ""; }); return a; }
   function themeVars() { try { var cs = getComputedStyle(document.documentElement), g = function (k) { return (cs.getPropertyValue(k) || "").trim(); }; return { bg: g("--bg"), surf: g("--surf"), elev: g("--elev"), acc: g("--acc"), onAcc: g("--on-acc"), tx: g("--tx"), tx2: g("--tx2"), bd: g("--bd") }; } catch (e) { return null; } }
   function gbaOpts(o) { o.names = seatNames(); o.theme = themeVars(); return o; }
@@ -88,6 +92,7 @@
 
   /* ----- Host ----- */
   function create(game, players, assist, race) {
+    players = Math.max(2, Math.min(maxPlayers(game), Number(players) | 0));
     if (R) leave(true);
     var code = newCode(); api.ologNew(); LG("Raum erstellt: " + GAMES[game] + ", " + players + " Spieler, Launcher " + api.version + ", meine Daten " + JSON.stringify(myInfo()));
     R = { role: "host", code: code, game: game, players: players, assist: assist, members: [{ name: myName(), seat: 0, ready: true, host: true, info: myInfo() }], chat: [], connecting: true, servers: 0 };
@@ -137,6 +142,7 @@
     if (!mem) return;
     mem.seen = Date.now();
     if (m.t === "ready") { mem.ready = !!m.on; if (m.info) mem.info = cleanInfo(m.info); if (R.game === "race" && mem.ready && !raceRcOk(mem.info.rc)) mem.ready = false; sync(); }
+    else if (m.t === "rrom") { mem.info = mem.info || {}; mem.info.rr = cleanRr(m.rr); sync(); }
     else if (m.t === "rst") { mem.info = mem.info || {}; mem.info.rc = cleanRc(m.rc); if (!raceRcOk(mem.info.rc)) mem.ready = false; sync(); }
     else if ((m.t === "fin" || m.t === "ff") && R.race) raceResult(mem, m);
     else if (m.t === "chat") { var tx = clean(m.text, 300); if (tx) { send({ t: "chat", from: mem.name, text: tx }); addChat(mem.name, tx); } }
@@ -164,8 +170,8 @@
     send({ t: "hello", name: myName(), v: 3, info: myInfo() });
     clearTimeout(R.helloT); R.helloT = setTimeout(function () { if (R === me && R.connecting) hello(); }, 2500);
   }
-  function apply(s) { if (!R || !s) return; R.game = GAMES[s.game] ? s.game : "dolphin"; var pr = R.race; R.race = R.game === "race" ? cleanRace(s.race, pr) : null; if (R.race) raceNews(pr, R.race, s.members); R.players = Number(s.players) || 2; R.assist = !!s.assist; R.started = !!s.started; R.dolphinCode = clean(s.dolphinCode, 40);
-    R.members = (s.members || []).slice(0, 4).map(function (m) { return { name: clean(m.name, 24), seat: Number(m.seat) || 0, ready: !!m.ready, host: !!m.host, info: cleanInfo(m.info) }; }); }
+  function apply(s) { if (!R || !s) return; R.game = GAMES[s.game] ? s.game : "dolphin"; var pr = R.race; R.race = R.game === "race" ? cleanRace(s.race, pr) : null; if (R.race) raceNews(pr, R.race, s.members); R.players = Math.max(2, Math.min(MAXP, Number(s.players) || 2)); R.assist = !!s.assist; R.started = !!s.started; R.dolphinCode = clean(s.dolphinCode, 40);
+    R.members = (s.members || []).slice(0, MAXP).map(function (m) { return { name: clean(m.name, 24), seat: Number(m.seat) || 0, ready: !!m.ready, host: !!m.host, info: cleanInfo(m.info) }; }); }
   function guestMsg(m) {
     if (!R || !m || typeof m.t !== "string") return; if (!QUIET[m.t] && (!m.to || m.to === R.ch.id)) LG("empfange " + m.t + (m.t === "invite" ? " (Einladung" + (m.turn ? ", mit eigenem Relais des Hosts" : "") + ")" : ""));
     if (m.to && m.to !== R.ch.id) return;
@@ -251,10 +257,10 @@
   api.onTunStatus(function (d) {
     if (!R || !d || !TUNGAME[R.game]) return; var T = R.tun = R.tun || { up: false, peers: [], emu: null }, host = R.role === "host";
     if (d.ev === "peer-on") { addChat("", clean(d.name, 24) + " ist im Spiel-Tunnel (" + clean(d.route, 30) + ").", true); }
-    else if (d.ev === "peer-off") addChat("", clean(d.name, 24) + ": Tunnel-Verbindung weg. Sein Launcher verbindet sich automatisch neu.", true);
+    else if (d.ev === "peer-off") addChat("", clean(d.name, 24) + ": Tunnel-Verbindung weg. Der Launcher verbindet sich automatisch neu, das Spiel wartet so lange (bis zu 3 Minuten).", true);
     else if (d.ev === "up") { T.up = true; addChat("", "Verbindung zum Host steht (" + clean(d.route, 30) + ").", true); toHost({ t: "gst", text: "Tunnel zum Host steht (" + clean(d.route, 30) + ")" }); }
-    else if (d.ev === "lost") { T.up = false; addChat("", "Verbindung zum Host unterbrochen, wird automatisch neu aufgebaut …", true); }
-    else if (d.ev === "back") { T.up = true; addChat("", "Verbindung zum Host ist wieder da (" + clean(d.route, 30) + ").", true); toHost({ t: "gst", text: "Tunnel wieder verbunden (" + clean(d.route, 30) + ")" }); }
+    else if (d.ev === "lost") { T.up = false; addChat("", "Verbindung zum Host unterbrochen, wird automatisch neu aufgebaut … Das Spiel wartet so lange, du fliegst nicht raus.", true); }
+    else if (d.ev === "back") { T.up = true; addChat("", "Verbindung zum Host ist wieder da (" + clean(d.route, 30) + "). Das Spiel läuft weiter.", true); toHost({ t: "gst", text: "Tunnel wieder verbunden (" + clean(d.route, 30) + ")" }); }
     else if (d.ev === "emu" && host) { var was0 = T.emu; T.emu = !!d.on; send({ t: "emu", on: !!d.on }); if (d.on || was0) addChat("", d.on ? (R.game === "tfh" ? "Dein Azahar-Raum ist offen. Deine Mitspieler können jetzt verbinden." : "Dolphin hostet. Deine Mitspieler können jetzt verbinden.") : (R.game === "tfh" ? "Dein Azahar-Raum ist zu." : "Dolphin hostet nicht mehr."), true); }
     else if (d.ev === "error") toast("Tunnel: " + clean(d.text, 120));
     else if (d.ev === "stat") {
@@ -344,7 +350,7 @@
   function cleanRace(s, prev) {
     if (!s || typeof s !== "object" || !gByT(s.t)) return null;
     var set = s.settings && typeof s.settings === "object" ? s.settings : {}; try { if (JSON.stringify(set).length > 60000) set = {}; } catch (e) { set = {}; }
-    var res = {}; if (s.res && typeof s.res === "object") Object.keys(s.res).slice(0, 4).forEach(function (k) { var x = s.res[k], n = Number(k); if (n >= 0 && n < 4 && x && typeof x === "object") res[n] = x.ff ? { ff: true } : { ms: Math.max(0, Number(x.ms) || 0), man: !!x.man }; });
+    var res = {}; if (s.res && typeof s.res === "object") Object.keys(s.res).slice(0, MAXP).forEach(function (k) { var x = s.res[k], n = Number(k); if (n >= 0 && n < MAXP && x && typeof x === "object") res[n] = x.ff ? { ff: true } : { ms: Math.max(0, Number(x.ms) || 0), man: !!x.man }; });
     var r = { t: s.t, slot: Math.max(0, Math.min(3, Number(s.slot) | 0)), seed: String(s.seed || "").replace(/[^0-9A-Za-z_-]/g, "").slice(0, 32), cfg: Number(s.cfg) | 0, run: Number(s.run) | 0, phase: PHASES[s.phase] ? s.phase : "setup", settings: set, res: res };
     if (r.phase === "count" || r.phase === "run" || r.phase === "done") {
       if (prev && prev.run === r.run && prev.goLocal) r.goLocal = prev.goLocal;
@@ -361,26 +367,56 @@
     if (a.phase !== "done" && b.phase === "done") setTimeout(function () { addChat("", "Rennen beendet.", true); }, 0);
     if (a.phase === "count" && b.phase === "run") setTimeout(function () { addChat("", "Los!", true); }, 0);
   }
+  // Spieldatei des Spielers für das Rennen: da? passende Version? dieselbe wie beim Host?
+  function romText(m) {
+    var r = R.race, rr = m.info && m.info.rr; if (!rr || rr.k !== raceKey()) return "prüft die Spieldatei …";
+    if (!rr.has) return "keine Spieldatei für " + r.t;
+    if (!rr.ok) return "falsche Version der Spieldatei" + (rr.reg ? " (" + regName(rr.reg) + ")" : "") + ", der Randomizer braucht eine andere";
+    var reg = rr.reg ? " (" + regName(rr.reg) + ")" : "", h = R.members.find(function (y) { return y.host; }), hr = h && h.info && h.info.rr;
+    if (m.host || !hr || hr.k !== rr.k || !hr.has) return "Spieldatei da" + reg;
+    if (rr.fp && hr.fp && rr.fp === hr.fp) return "gleiche Spieldatei wie der Host" + reg;
+    return "andere Spieldatei als der Host" + (rr.reg && hr.reg && rr.reg !== hr.reg ? " (" + regName(rr.reg) + ", Host " + regName(hr.reg) + ")" : reg);
+  }
+  // passt der Seed dieses Spielers zu dem des Hosts? true / false / null (noch offen)
+  function seedMatch(m) {
+    var rc = m.host ? (R.role === "host" ? R.myRc : m.info && m.info.rc) : m.info && m.info.rc; if (!raceRcOk(rc)) return null;
+    if (rc.st === "man") return true;
+    var h = R.members.find(function (y) { return y.host; }), hr = h && (R.role === "host" ? R.myRc : h.info && h.info.rc); if (m.host) return true;
+    if (!raceRcOk(hr)) return null; if (hr.st === "man") return true;
+    if (hr.h && rc.h) return hr.h === rc.h; return null;
+  }
   function raceInfoText(m) {
     var r = R.race, rc = m.info && m.info.rc, x = []; if (!r) return "";
     var res = r.res[m.seat]; if (res) return res.ff ? "hat aufgegeben" : "im Ziel: " + fmtMs(res.ms) + (res.man ? " (von Hand gemeldet)" : "");
     if (r.phase !== "setup") return "";
-    if (!rc || rc.c !== r.cfg) return "Seed wird vorbereitet …";
-    if (rc.st === "build") return "erstellt den Seed …";
-    if (rc.st === "wait") return "erstellt den Seed im Randomizer-Programm …";
-    if (rc.st === "err") return "Fehler: " + (rc.why || "Seed konnte nicht erstellt werden");
-    if (rc.st === "man") return "Seed von Hand im Spiel";
-    var h = R.members.find(function (y) { return y.host; }), hr = h && h.info && h.info.rc;
-    if (!m.host && hr && raceRcOk(hr)) { if (hr.h && rc.h && hr.h !== rc.h) x.push("anderer Seed als der Host (andere Spieldatei oder Randomizer-Version?)"); if (hr.v && rc.v && hr.v !== rc.v) x.push("andere Randomizer-Version (" + rc.v + ", Host " + hr.v + ")"); }
-    if (!x.length) x.push("Seed fertig" + (rc.h ? " · Prüfsumme " + rc.h.slice(0, 6) : ""));
+    var rt = romText(m), I = RGI && RGI.games[r.t]; if (!(I && I.type === "builtin")) x.push(rt);
+    if (/^keine|^falsche/.test(rt)) return x.join(" · ");
+    if (!rc || rc.c !== r.cfg) x.push("Seed wird vorbereitet …");
+    else if (rc.st === "build") x.push("erstellt den Seed …");
+    else if (rc.st === "wait") x.push("erstellt den Seed im Randomizer-Programm …");
+    else if (rc.st === "err") x.push("Fehler: " + (rc.why || "Seed konnte nicht erstellt werden"));
+    else if (rc.st === "man") x.push("Seed von Hand im Spiel");
+    else {
+      var h = R.members.find(function (y) { return y.host; }), hr = h && h.info && h.info.rc, sm = seedMatch(m);
+      if (!m.host && hr && raceRcOk(hr) && hr.v && rc.v && hr.v !== rc.v) x.push("andere Randomizer-Version (" + rc.v + ", Host " + hr.v + ")");
+      x.push(m.host ? "Seed fertig" + (rc.h ? " · Prüfsumme " + rc.h.slice(0, 6) : "") : sm === true ? "Seed gleich wie beim Host, passt zusammen" : sm === false ? "anderer Seed als der Host, passt nicht zusammen" : "Seed fertig");
+    }
     return x.join(" · ");
+  }
+  // eigene Spieldatei für das Rennen prüfen und den anderen mitteilen
+  function raceRomCheck(force) {
+    if (!R || !R.race || !api.raceRom) return; var key = raceKey(), me = R; if (!force && R.romKey === key) return; R.romKey = key;
+    api.raceRom(key).then(function (x) {
+      if (R !== me || !R.race || raceKey() !== key) return; R.myRom = Object.assign({ k: key }, x || { has: false });
+      if (R.role === "host") { R.members[0].info = myInfo(); sync(); } else { send({ t: "rrom", rr: R.myRom }); redraw(); }
+    }).catch(function () {});
   }
   function setRc(x) {
     if (!R || !R.race) return; R.myRc = x;
     if (R.role === "host") { R.members[0].info = myInfo(); R.members[0].ready = raceRcOk(x); sync(); } else { send({ t: "rst", rc: x }); redraw(); }
   }
   function raceBuild() {
-    var r = R.race, cfg = r.cfg, key = raceKey(), me = R; R.building = cfg; setRc({ st: "build", c: cfg });
+    var r = R.race, cfg = r.cfg, key = raceKey(), me = R; R.building = cfg; setRc({ st: "build", c: cfg }); raceRomCheck(true);
     LG("Rennen: erstelle Seed " + r.seed + " für " + raceTitle());
     loadRaceMeta(true).then(function () { return api.raceInfo(r.t); }).then(function (I) {
       if (!I) throw new Error("Unbekanntes Spiel.");
@@ -404,6 +440,7 @@
   }
   function raceAfterState() {
     var r = R && R.race; if (!r) return;
+    raceRomCheck();
     if (r.phase === "setup" && (!R.myRc || R.myRc.c !== r.cfg) && !R.building) raceBuild();
     if ((r.phase === "count" || r.phase === "run") && r.goLocal && R.launchedRun !== r.run && !myRes()) {
       R.launchedRun = r.run; var sv = st.raceRun, me = R;
@@ -486,6 +523,22 @@
     }
     redraw();
   });
+  // Hat der Host seine Einstellungen seit dem letzten Schicken geändert?
+  function canon(o) { o = o || {}; var k = Object.keys(o).filter(function (x) { return x !== "seed"; }).sort(), r = {}; k.forEach(function (x) { r[x] = o[x]; }); return JSON.stringify(r); }
+  function applyState() {
+    var u = R && R.applyUI, r = R && R.race; if (!u || !r || !u.b.isConnected) return;
+    var cur = window.randoCurSettings ? window.randoCurSettings(raceKey()) : null, ch = !!cur && canon(cur) !== canon(r.settings);
+    u.b.disabled = !ch; u.b.classList.toggle("go", ch);
+    u.p.textContent = ch ? "Du hast Einstellungen geändert. „Einstellungen an alle schicken“ gibt allen einen neuen Seed mit diesen Einstellungen." : "Alle haben deine aktuellen Einstellungen. Änderungen oben gelten erst, wenn du sie an alle schickst.";
+    u.p.classList.toggle("warn", ch); u.start.disabled = ch || !u.others || !u.allOk;
+  }
+  // Passen alle zusammen? (gleicher Seed wie beim Host)
+  function raceMatchText() {
+    var ms = R.members.map(seedMatch); if (R.members.length < 2) return null;
+    if (ms.some(function (x) { return x === false; })) { var bad = R.members.filter(function (m, i) { return ms[i] === false; }).map(function (m) { return m.name; }); return { warn: true, t: "Passt nicht zusammen: " + bad.join(", ") + (bad.length > 1 ? " haben" : " hat") + " einen anderen Seed als der Host. Meist liegt das an einer anderen Version der Spieldatei." }; }
+    if (ms.every(function (x) { return x === true; })) return { warn: false, t: "Passt zusammen: alle haben denselben Seed." };
+    return null;
+  }
   function raceCard(c) {
     var r = R.race, host = R.role === "host", g = r && gByT(r.t); if (!RG || !RGI) loadRaceMeta();
     if (!r || !g) { c.appendChild(el("p", null, "Warte auf die Rennen-Daten vom Host …")); return; }
@@ -499,6 +552,7 @@
       if (I && I.type === "builtin") c.appendChild(el("p", "emsg warn", "Dieses Spiel erstellt den Seed selbst: Im Spiel unter Randomizer den Seed „" + r.seed + "“ und dieselben Einstellungen wie der Host eintragen, dann neue Randomizer-Datei anlegen."));
       if (rc && rc.c === r.cfg && rc.st === "wait") c.appendChild(el("p", "emsg warn", I && I.tool === "ctr" ? "Azahar hat den Randomizer geöffnet. Stellt dort alle dieselben Einstellungen ein (und den Seed " + r.seed + ", falls das Programm das anbietet), erstellt den Seed und schließt Azahar. Ob alle denselben Seed haben, zeigt der Launcher danach." : "Der Randomizer ist offen, Einstellungen und Seed sind schon eingetragen. Klick dort auf „Randomize“ und schließ ihn danach."));
       if (rc && rc.c === r.cfg && rc.st === "err") { c.appendChild(el("p", "emsg warn", "Dein Seed: " + (rc.why || "Fehler"))); var re = row(); re.appendChild(btn("refresh", "Nochmal versuchen", "sm", function () { R.myRc = null; raceAfterState(); })); c.appendChild(re); }
+      var mt = raceMatchText(); if (mt) c.appendChild(el("p", "emsg" + (mt.warn ? " warn" : " okmsg"), mt.t));
       if (host) {
         var others = R.members.length > 1, allOk = R.members.every(function (m) { return m.ready && raceRcOk(m.host ? R.myRc : m.info && m.info.rc); });
         c.appendChild(el("p", null, !others ? "Warte auf Mitspieler …" : allOk ? "Alle sind bereit. Du kannst das Rennen starten." : "Warte, bis alle ihren Seed haben und auf „Bereit“ gedrückt haben."));
@@ -506,10 +560,22 @@
         raceGames().forEach(function (x) { (x.slots && x.slots.length > 1 ? x.slots.map(function (s0, i) { return i; }) : [0]).forEach(function (i) { var o = el("option", null, x.t + (slotName(x, i) ? " (" + slotName(x, i) + ")" : "")); o.value = x.t + "#" + i; se.appendChild(o); }); });
         se.value = r.t + "#" + r.slot; se.onchange = function () { var p = se.value.split("#"); st.raceGame = p[0]; st.raceSlot = Number(p[1]) | 0; save(); raceNew({ t: p[0], slot: Number(p[1]) | 0 }); }; sw.appendChild(se);
         var r1 = row(); r1.appendChild(sw); c.appendChild(r1);
+        // Randomizer-Einstellungen direkt im Raum (dieselben wie auf der Spielseite). Das Feld bleibt beim Neuzeichnen dasselbe,
+        // damit beim Tippen nichts verloren geht, wenn gerade ein Mitspieler etwas meldet.
+        var key = raceKey();
+        if (!R.setPanel || R.setPanel.key !== key) {
+          var det = el("details", "rfold racefold"); det.open = !!st.raceSetOpen; det.appendChild(el("summary", null, "Randomizer-Einstellungen für " + raceTitle()));
+          det.addEventListener("toggle", function (e) { if (e.target === det) { st.raceSetOpen = det.open; save(); } });
+          var inner = window.randoPanel ? window.randoPanel(r.t, r.slot, { onChange: applyState, redraw: function () { R.setPanel = null; redraw(); } }) : null;
+          if (inner) det.appendChild(inner); else det.appendChild(el("p", "emsg", "Für dieses Spiel gibt es keine Einstellungen im Launcher."));
+          R.setPanel = { key: key, el: det };
+        }
+        c.appendChild(R.setPanel.el);
         var r2 = row(); r2.appendChild(btn("refresh", "Neuer Seed", "sm", function () { raceNew(); }));
-        r2.appendChild(btn("undo", "Einstellungen neu übernehmen", "sm", function () { loadRaceMeta(true).then(function () { raceNew(null); toast("Einstellungen von der Spielseite übernommen."); }); }));
+        var ab = btn("undo", "Einstellungen an alle schicken", "sm", function () { loadRaceMeta(true).then(function () { raceNew(null); toast("Neue Einstellungen an alle geschickt, alle bekommen einen neuen Seed."); }); });
+        r2.appendChild(ab);
         var b = btn("timer", "Rennen starten", "sm go", raceGo); b.disabled = !others || !allOk; r2.appendChild(b); c.appendChild(r2);
-        c.appendChild(el("p", "emsg", "Die Einstellungen änderst du auf der Spielseite von " + r.t + " (Randomizer). Danach hier „Einstellungen neu übernehmen“."));
+        var an = el("p", "emsg"); c.appendChild(an); R.applyUI = { b: ab, p: an, start: b, others: others, allOk: allOk }; applyState();
       } else if (!(rc && rc.c === r.cfg && rc.st === "err")) c.appendChild(el("p", null, raceRcOk(R.myRc) ? "Dein Seed ist fertig. Drück „Bereit“, dann startet der Host das Rennen." : rc && rc.c === r.cfg && rc.st === "wait" ? "Warte auf deinen Seed …" : "Dein Seed wird erstellt …"));
       return;
     }
@@ -557,7 +623,7 @@
     for (var s = 0; s < R.players; s++) {
       var m = R.members.find(function (x) { return x.seat === s; }), li = el("div", "pl" + (m ? "" : " empty"));
       li.appendChild(el("span", "pseat p" + (s + 1), "P" + (s + 1)));
-      var pn = el("span", "pname", m ? m.name + (m.host ? " (Host)" : "") + (R.role === "guest" && s === R.seat ? " · du" : "") : "Freier Platz"); var it = m ? infoText(m) : ""; if (it) { pn.appendChild(el("small", R.game === "race" && !/Fehler|anderer|andere|bitte/.test(it) ? "pwarn pinfo" : "pwarn", it)); } li.appendChild(pn);
+      var pn = el("span", "pname", m ? m.name + (m.host ? " (Host)" : "") + (R.role === "guest" && s === R.seat ? " · du" : "") : "Freier Platz"); var it = m ? infoText(m) : ""; if (it) { pn.appendChild(el("small", R.game === "race" && !/Fehler|passt nicht|^keine|falsche|bitte|andere Randomizer/.test(it) ? "pwarn pinfo" + (/passt zusammen/.test(it) ? " pgood" : "") : "pwarn", it)); } li.appendChild(pn);
       if (m) { var rd = el("span", "pready" + (m.ready ? " ok" : "")); rd.innerHTML = m.ready ? ic("check", "s14") : ""; rd.appendChild(document.createTextNode(m.ready ? "Bereit" : "Wartet")); li.appendChild(rd); }
       ul.appendChild(li);
     }
@@ -658,7 +724,7 @@
     ct.appendChild(el("p", tt.urls && tt.urls.length ? "emsg" : "emsg warn", tt.urls && tt.urls.length ? "Aktiv: " + tt.urls.join(", ") : "Noch kein eigener Relais-Server gespeichert."));
     var cc = card("plus", "Raum erstellen"); var sel = st.roomGame || "gba", pl = st.roomPlayers || 4, as = !!st.roomAssist;
     var gr = el("div", "seg"); ["gba", "dolphin", "tfh", "race"].forEach(function (k) { var b = el("button", "segb" + (k === sel ? " on" : ""), GAMES[k]); b.type = "button"; b.onclick = function () { st.roomGame = k; save(); redraw(); }; gr.appendChild(b); }); cc.appendChild(gr);
-    if (sel === "tfh" && pl > 3) pl = 3;
+    pl = Math.max(2, Math.min(maxPlayers(sel), pl | 0));
     var rsel = null;
     if (sel === "race") { // Spiel für das Rennen
       if (!RGI || !RG) loadRaceMeta();
@@ -670,14 +736,18 @@
         se.value = rsel.t + "#" + rsel.slot; se.onchange = function () { var p = se.value.split("#"); st.raceGame = p[0]; st.raceSlot = Number(p[1]) | 0; save(); redraw(); }; sw.appendChild(se); var rr0 = row(); rr0.appendChild(sw); cc.appendChild(rr0);
         var G0 = RG && RG[rsel.t]; cc.appendChild(el("p", "emsg", "Alle bekommen denselben Seed mit deinen Randomizer-Einstellungen für dieses Spiel. " + (G0 && G0.auto ? "Das Ziel erkennt der Launcher selbst." : "Für dieses Spiel gibt es noch keine automatische Ziel-Erkennung, dann drückt jeder „Ziel erreicht“."))); }
     }
-    var pr = el("div", "seg"); (sel === "tfh" ? [2, 3] : [2, 3, 4]).forEach(function (n) { var b = el("button", "segb" + (n === pl ? " on" : ""), n + " Spieler"); b.type = "button"; b.onclick = function () { st.roomPlayers = n; save(); redraw(); }; pr.appendChild(b); }); cc.appendChild(pr);
+    if (sel === "race") { // Rennen: 2 bis 10 Spieler als Auswahlliste (so viele Knöpfe passen nicht in eine Reihe)
+      var pw = el("span", "selw sm"), ps = el("select"); pw.innerHTML = ic("crown"); ps.setAttribute("aria-label", "Anzahl Spieler");
+      for (var n0 = 2; n0 <= MAXP; n0++) { var op0 = el("option", null, n0 + " Spieler"); op0.value = n0; ps.appendChild(op0); }
+      ps.value = String(pl); ps.onchange = function () { st.roomPlayers = Number(ps.value) || 2; save(); redraw(); }; pw.appendChild(ps); var pr0 = row(); pr0.appendChild(pw); cc.appendChild(pr0);
+    } else { var pr = el("div", "seg"); for (var n1 = 2; n1 <= maxPlayers(sel); n1++) (function (n) { var b = el("button", "segb" + (n === pl ? " on" : ""), n + " Spieler"); b.type = "button"; b.onclick = function () { st.roomPlayers = n; save(); redraw(); }; pr.appendChild(b); })(n1); cc.appendChild(pr); }
     if (sel === "gba") { var lab = el("label", "chk"), cb = el("input"); cb.type = "checkbox"; cb.checked = as; cb.onchange = function () { st.roomAssist = cb.checked; save(); }; lab.appendChild(cb); lab.appendChild(document.createTextNode(" Four-Swords-Verbindungshilfe (nur wenn das Spiel beim Verbinden hängt)")); cc.appendChild(lab); }
     var r = row(), cb0 = btn("plus", "Raum erstellen", "sm go", function () { if (sel === "race" && !rsel) return toast("Erst ein Spiel wählen."); create(sel, pl, sel === "gba" && !!st.roomAssist, rsel); }); if (sel === "race" && !rsel) cb0.disabled = true; r.appendChild(cb0); cc.appendChild(r); grid.appendChild(cc); grid.appendChild(ct);
     var cj = card("right", "Raum beitreten"), ji = input("Raum-Code, z. B. ABC-234", "", 9); ji.style.textTransform = "uppercase";
     ji.addEventListener("keydown", function (e) { if (e.key === "Enter") join(ji.value); }); cj.appendChild(ji);
     var r2 = row(); r2.appendChild(btn("right", "Beitreten", "sm go", function () { join(ji.value); })); cj.appendChild(r2); grid.appendChild(cj);
     var ci = card("info", "So funktioniert’s"); var ol = el("ol");
-    ["Randomizer-Rennen: 2 bis 4 Spieler, alle bekommen denselben Seed und erstellen ihn mit ihrer eigenen Spieldatei. Gemeinsamer Countdown, der Launcher stoppt die Zeit, sobald jemand das Ziel erreicht hat.", "Four Swords (GBA): Nur der Host braucht die Spieldatei. Das Spiel läuft über die mgba-splitscreen-Web-Version in einem eigenen Fenster.", "Four Swords Adventures: Läuft über Dolphin-Netplay. Alle brauchen Dolphin und dieselbe Spieldatei.", "Tri Force Heroes: Läuft über Azahar-Räume, für die Abenteuer zu dritt. Alle brauchen ihre eigene Spieldatei (dieselbe Version).", "Four Swords Adventures und Tri Force Heroes verbinden sich über den Launcher (direkt oder über den Relais-Server des Hosts). Niemand muss im Router Ports freigeben.", "Der Raum läuft verschlüsselt über mehrere Online-Server. Ihr braucht keine Portfreigabe, das klappt auch hinter strengen Routern."].forEach(function (t) { ol.appendChild(el("li", null, t)); });
+    ["Randomizer-Rennen: 2 bis 10 Spieler, alle bekommen denselben Seed und erstellen ihn mit ihrer eigenen Spieldatei. Gemeinsamer Countdown, der Launcher stoppt die Zeit, sobald jemand das Ziel erreicht hat.", "Four Swords (GBA): Nur der Host braucht die Spieldatei. Das Spiel läuft über die mgba-splitscreen-Web-Version in einem eigenen Fenster.", "Four Swords Adventures: Läuft über Dolphin-Netplay. Alle brauchen Dolphin und dieselbe Spieldatei.", "Tri Force Heroes: Läuft über Azahar-Räume, für die Abenteuer zu dritt. Alle brauchen ihre eigene Spieldatei (dieselbe Version).", "Four Swords Adventures und Tri Force Heroes verbinden sich über den Launcher (direkt oder über den Relais-Server des Hosts). Niemand muss im Router Ports freigeben.", "Der Raum läuft verschlüsselt über mehrere Online-Server. Ihr braucht keine Portfreigabe, das klappt auch hinter strengen Routern."].forEach(function (t) { ol.appendChild(el("li", null, t)); });
     ci.appendChild(ol); grid.appendChild(ci);
   }
   window.__room = { create: create, join: join, leave: leave, now: function () { return R; }, raceMeta: function () { return loadRaceMeta(true); }, chat: function (t) { if (!R) return; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); }, ready: function (on) { toHost({ t: "ready", on: on, info: myInfo() }); }, dolphin: function (c) { R.dolphinCode = c; send({ t: "dolphin", code: c }); sync(); } };

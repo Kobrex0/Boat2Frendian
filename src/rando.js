@@ -601,6 +601,14 @@ function init(o) {
     finally { delete raceBusy[key]; }
   });
   ipcMain.handle("race-hash", async (_, key) => raceHash(key));
+  // Welche Spieldatei würde der Randomizer für das Rennen nehmen? Mit Fingerabdruck, damit der Raum zeigen kann,
+  // ob alle dieselbe Datei haben (Größe + SHA-256 über Anfang, Mitte und Ende, schnell auch bei 4-GB-ISOs).
+  ipcMain.handle("race-rom", async (_, key) => {
+    key = String(key || ""); const title = key.split("#")[0]; if (!RANDO[title]) return null;
+    const pick = randoSource(key); if (!pick || !pick.p || !fs.existsSync(pick.p)) return { has: false };
+    let fp = ""; try { fp = await romPrint(pick.p); } catch (e) {}
+    return { has: true, ok: !!pick.ok, reg: pick.reg || "", fp, need: RANDO[title].need || "" };
+  });
   ipcMain.handle("rando-tool-open", async (_, title) => { const t = toolOf(title); if (!t || !t.exe) throw new Error("Nicht installiert."); spawn(t.exe, [], { cwd: path.dirname(t.exe), detached: true, stdio: "ignore" }).unref(); return true; });
 }
 
@@ -627,6 +635,15 @@ async function raceHash(key) {
       if (f.isDirectory()) await walk(q, rr); else if (f.isFile()) { h.update(rr.toLowerCase() + "\0"); await feed(q); } } }
   if (st.isDirectory()) await walk(p, ""); else await feed(p);
   return h.digest("hex").slice(0, 16);
+}
+const ROMPRINT = new Map();
+async function romPrint(p) {
+  const st = await fsp.stat(p); if (!st.isFile()) return "";
+  const k = p + "|" + st.size + "|" + st.mtimeMs; if (ROMPRINT.has(k)) return ROMPRINT.get(k);
+  const h = require("crypto").createHash("sha256"), fh = await fsp.open(p, "r"), N = 1 << 20;
+  try { h.update(String(st.size)); for (const at of [0, Math.max(0, Math.floor(st.size / 2) - N / 2), Math.max(0, st.size - N)]) { const b = Buffer.alloc(Math.min(N, st.size)); const r = await fh.read(b, 0, b.length, at); h.update(b.subarray(0, r.bytesRead)); } }
+  finally { await fh.close(); }
+  const v = h.digest("hex").slice(0, 12); ROMPRINT.set(k, v); return v;
 }
 // Für den Spielstart: welche Datei, und Vorbereitungen
 function needsPrep(g) { const d = RANDO[g.t]; return !!d && (d.tool === "albw" || d.tool === "ctr"); }
