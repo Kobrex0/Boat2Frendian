@@ -30,7 +30,7 @@ var META = {
   "Twilight Princess HD": ["2016-03-04", 3], "Four Swords Adventures": ["2004-03-18", 2], "The Wind Waker": ["2002-12-13", 3], "The Wind Waker HD": ["2013-09-20", 3],
   "Phantom Hourglass": ["2007-06-23", 2], "Spirit Tracks": ["2009-12-07", 2], "A Link to the Past": ["1991-11-21", 2], "Link’s Awakening": ["1993-06-06", 2],
   "Oracle of Seasons & Oracle of Ages": ["2001-02-27", 2], "A Link Between Worlds": ["2013-11-22", 2], "Tri Force Heroes": ["2015-10-22", 2],
-  "The Legend of Zelda": ["1986-02-21", 2], "Zelda II: The Adventure of Link": ["1987-01-14", 2]
+  "The Legend of Zelda": ["1986-02-21", 2], "Zelda II: The Adventure of Link": ["1987-01-14", 2], "Breath of the Wild": ["2017-03-03", 3]
 };
 function gDate(g) { return (META[g.t] || ["9999"])[0]; }
 function gDim(g) { return (META[g.t] || [0, 3])[1]; }
@@ -51,7 +51,7 @@ function groups() {
 function setSort(m) { st.sort = m; save(); buildTabs(); refreshTabs(); if (view === "lib") drawLib(); }
 var $ = function (id) { return document.getElementById(id); };
 function toast(m) { var t = $("toast"); t.textContent = m; t.classList.remove("hide"); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.add("hide"); }, Math.max(3400, Math.min(20000, String(m).length * 70))); }
-var LANGN = { de: "Deutsch", en: "English", fr: "Français", es: "Español", it: "Italiano", nl: "Nederlands", ja: "日本語", ko: "한국어", pt: "Português", sv: "Svenska", da: "Dansk" };
+var LANGN = { de: "Deutsch", en: "English", fr: "Français", es: "Español", it: "Italiano", nl: "Nederlands", ja: "日本語", ko: "한국어", pt: "Português", sv: "Svenska", da: "Dansk", ru: "Русский" };
 var LANGHINT = { mgba: "Diese Version fragt beim ersten Start im Spiel nach der Sprache.", melonds: "Das Spiel nutzt die Sprache des DS. Stell sie in melonDS unter Config → Emu settings → Firmware ein (Override firmware settings).", azahar: "Das Spiel nutzt die Systemsprache. Stell sie in Azahar unter Emulation → Konfigurieren → System ein.", cemu: "Das Spiel nutzt die Konsolensprache. Stell sie in Cemu unter Optionen → Konsolensprache ein." };
 // Anzeigename einer Spieldatei. Entpackte Wii-U-Spiele (Ordner mit code, content, meta) zeigen den Ordnernamen.
 function fileLabel(p) { var a = String(p || "").split(/[\\/]/); var n = a.pop(); if (/\.rpx$/i.test(n) && a.length >= 2 && /^code$/i.test(a[a.length - 1])) return a[a.length - 2] + " (Ordner)"; return n; }
@@ -213,7 +213,7 @@ function drawGame(g) {
       sw.appendChild(se); cf.appendChild(el("p", "note", C.length + " Versionen gefunden. Wähle, welche gestartet wird:")); cf.appendChild(sw);
     }
     cf.appendChild(el("div", "path", f || (noRom(g) ? "Nicht nötig: Der PC-Port fragt beim ersten Start einmal nach deiner Spieldatei." : "Noch keine Datei zugeordnet.")));
-    if (g.emu === "cemu" && !D.cfg.custom[g.t]) cf.appendChild(el("p", "note", "Cemu spielt .wua-Dateien, entpackte Spielordner (mit code, content und meta, darin wählst du code → .rpx) und .wud/.wux-Abbilder. Für .wud/.wux braucht Cemu die keys.txt von deiner eigenen Konsole."));
+    if (g.emu === "cemu" && !D.cfg.custom[g.t]) cf.appendChild(el("p", "note", "Cemu spielt .wua-Dateien, entpackte Spielordner (mit code, content und meta, darin wählst du code → .rpx) und .wud/.wux-Abbilder. Für .wud/.wux braucht Cemu die keys.txt von deiner eigenen Konsole. Updates und DLC (z. B. Erweiterungspässe) installierst du einmal in Cemu unter Datei → „Installiere Spiel, Update oder DLC“."));
     if (cur && (cur.region || (cur.langs && cur.langs.length > 1))) cf.appendChild(el("p", "note", [cur.region, cur.langs && cur.langs.length > 1 ? cur.langs.map(function (l) { return LANGN[l] || l; }).join(", ") : ""].filter(Boolean).join(" · ")));
     var r = el("div", "row");
     r.appendChild(btn("folderplus", "Datei wählen", "sm", async function () { var x = await api.pickFile(key); if (x) { D = await api.state(); drawGame(g); refreshTabs(); } }));
