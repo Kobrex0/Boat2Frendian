@@ -316,13 +316,13 @@ function drawEmu() {
   var V = $("emusec"); V.innerHTML = "";
   var top = el("div", "ptop"), tl = el("div"); tl.appendChild(el("h2", null, "Emulatoren")); tl.appendChild(el("p", null, "Der Launcher lädt jedes Programm direkt von der offiziellen Seite des Projekts. Spiele und BIOS-Dateien sicherst du selbst von deinen Konsolen."));
   top.appendChild(tl);
-  var all = btn("download", "Alle installieren", "go", async function () { all.disabled = true; for (var id in D.emus) if (!D.cfg.emuPaths[id]) { try { await install(id, rows[id].pi, rows[id].pm); } catch (e) {} } all.disabled = false; drawEmu(); });
+  var all = btn("download", "Alle installieren", "go", async function () { all.disabled = true; for (var id in D.emus) if (!D.cfg.emuPaths[id] && !D.emus[id].opt) { try { await install(id, rows[id].pi, rows[id].pm); } catch (e) {} } all.disabled = false; drawEmu(); });
   top.appendChild(all); V.appendChild(top);
   var grid = el("div", "lgrid"), rows = {}; V.appendChild(grid);
   Object.keys(D.emus).forEach(function (id) {
     var e = D.emus[id], inst = D.cfg.emuPaths[id], c = card("hdd", e.name);
     c.appendChild(el("p", null, e.systems));
-    var used = ALL.filter(function (g) { return g.emu === id; }).map(function (g) { return g.s; }); if (used.length) c.appendChild(el("p", "emsg", "Für: " + used.join(", ")));
+    var used = ALL.filter(function (g) { return g.emu === id; }).map(function (g) { return g.s; }); if (used.length || e.opt) c.appendChild(el("p", "emsg", e.opt ? "Wird beim Einrichten von Archipelago mit installiert." : "Für: " + used.join(", ")));
     var pr = el("div", "eprog"), pi = el("i"); pr.appendChild(pi); var pm = el("div", "emsg", inst ? "Installiert: " + inst.version : "Nicht installiert"); c.appendChild(pr); c.appendChild(pm);
     if (inst) pi.style.width = "100%";
     var r = el("div", "row");

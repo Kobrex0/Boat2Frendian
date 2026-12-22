@@ -78,17 +78,18 @@ const DOOR_COMMIT = "512407184e92d8b1f3c43ef273684fff5da6f206";
 const ZORA_COMMIT = "87babd28e001cd01410d3a1cdbfe4a171944cfa2";
 const BUNDLED = () => app.isPackaged ? path.join(process.resourcesPath, "tools") : path.join(__dirname, "..", "tools");
 // .NET 8 Laufzeit für die mitgelieferten FSA- und TP-Randomizer: vorhandene Installation oder offizielles Zip von Microsoft
-function ensureDotnet(key, sevenZip) { return withLock("dotnet", key, () => loadDotnet(key, sevenZip)); }
-async function loadDotnet(key, sevenZip) {
-  const own = path.join(TOOLS(), "dotnet"), ownExe = path.join(own, "dotnet.exe");
-  const has8 = d => { try { return fs.readdirSync(path.join(d, "shared", "Microsoft.NETCore.App")).some(v => /^8\./.test(v)); } catch (e) { return false; } };
+// ver: 8 (eigene Randomizer) oder 10 (FSA AP Patcher für Archipelago), je ein eigener Ordner
+function ensureDotnet(key, sevenZip, ver = 8) { return withLock("dotnet", key, () => loadDotnet(key, sevenZip, ver)); }
+async function loadDotnet(key, sevenZip, ver) {
+  const own = path.join(TOOLS(), ver === 8 ? "dotnet" : "dotnet" + ver), ownExe = path.join(own, "dotnet.exe");
+  const has8 = d => { try { return fs.readdirSync(path.join(d, "shared", "Microsoft.NETCore.App")).some(v => v.startsWith(ver + ".")); } catch (e) { return false; } };
   if (fs.existsSync(ownExe) && has8(own)) return ownExe;
   const sys = path.join(process.env.ProgramFiles || "C:\\Program Files", "dotnet"); if (fs.existsSync(path.join(sys, "dotnet.exe")) && has8(sys)) return path.join(sys, "dotnet.exe");
-  send(key, "Lade .NET 8 Laufzeit von Microsoft …", 2);
-  const meta = await getJSON("https://builds.dotnet.microsoft.com/dotnet/release-metadata/8.0/releases.json");
+  send(key, "Lade .NET " + ver + " Laufzeit von Microsoft …", 2);
+  const meta = await getJSON("https://builds.dotnet.microsoft.com/dotnet/release-metadata/" + ver + ".0/releases.json");
   const rel = (meta.releases || []).find(r => r.runtime && r.runtime.version === meta["latest-runtime"]) || meta.releases[0];
-  const f = (rel.runtime.files || []).find(x => x.name === "dotnet-runtime-win-x64.zip"); if (!f) throw new Error(".NET 8 Laufzeit nicht gefunden.");
-  await fromZipUrl(key, f.url, own, sevenZip, ".NET 8 Laufzeit"); if (!fs.existsSync(ownExe)) throw new Error(".NET 8 Laufzeit konnte nicht entpackt werden.");
+  const f = (rel.runtime.files || []).find(x => x.name === "dotnet-runtime-win-x64.zip"); if (!f) throw new Error(".NET " + ver + " Laufzeit nicht gefunden.");
+  await fromZipUrl(key, f.url, own, sevenZip, ".NET " + ver + " Laufzeit"); if (!fs.existsSync(ownExe)) throw new Error(".NET " + ver + " Laufzeit konnte nicht entpackt werden.");
   return ownExe;
 }
 const FSA_VER = "Launcher-CLI 2";
@@ -592,11 +593,12 @@ async function makeAlbw(key, settings) {
 }
 async function copyDir(a, b) { await fsp.mkdir(b, { recursive: true }); for (const f of await fsp.readdir(a, { withFileTypes: true })) { const s = path.join(a, f.name), d = path.join(b, f.name); if (f.isDirectory()) await copyDir(s, d); else await fsp.copyFile(s, d); } }
 // Vor dem Start: Randomizer-Mod für Azahar ein- oder ausbauen. Nur Mods, die der Launcher selbst gelegt hat, werden entfernt.
-async function albwMod(on) {
+// src: Mod-Ordner von Archipelago statt des eigenen Randomizer-Seeds
+async function albwMod(on, src) {
   const dst = azaharModDir(), mine = fs.existsSync(path.join(dst, ".zelda-launcher"));
   if (fs.existsSync(dst) && !mine) { if (on) throw new Error("In Azahar liegt schon ein anderer Mod für A Link Between Worlds (" + dst + "). Entferne ihn zuerst."); return; }
   if (fs.existsSync(dst)) await fsp.rm(dst, { recursive: true, force: true });
-  if (on) { const r = R()["A Link Between Worlds#0"]; if (!r || !r.mod || !fs.existsSync(r.mod)) throw new Error("Noch kein Randomizer-Seed erstellt."); await copyDir(r.mod, dst); await fsp.writeFile(path.join(dst, ".zelda-launcher"), "Von Boat2Frendian angelegt. Wird beim normalen Start wieder entfernt.\r\n"); }
+  if (on) { const r = src ? { mod: src } : R()["A Link Between Worlds#0"]; if (!r || !r.mod || !fs.existsSync(r.mod)) throw new Error("Noch kein Randomizer-Seed erstellt."); await copyDir(r.mod, dst); await fsp.writeFile(path.join(dst, ".zelda-launcher"), "Von Boat2Frendian angelegt. Wird beim normalen Start wieder entfernt.\r\n"); }
 }
 
 // ---------- OoT3D / MM3D: Randomizer-App (.3dsx) läuft in Azahar ----------
@@ -831,4 +833,4 @@ async function prepareLaunch(g, slot, mode, rom) {
   return r.file;
 }
 
-module.exports = { init, prepareLaunch, needsPrep, tpCard, RANDO };
+module.exports = { init, prepareLaunch, needsPrep, tpCard, albwMod, ensureDotnet, RANDO };
