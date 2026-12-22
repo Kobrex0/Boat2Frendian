@@ -68,7 +68,7 @@ function fixRomDirs() {
   cfg.romDefault = ROM_DEFAULT;
 }
 fixRomDirs();
-["saves", "covers", "patches", "rando", "ap", "inbox"].forEach(k => { try { fs.mkdirSync(DIRS.get(k), { recursive: true }); } catch (e) {} });
+["saves", "covers", "patches", "mods", "rando", "ap", "inbox"].forEach(k => { try { fs.mkdirSync(DIRS.get(k), { recursive: true }); } catch (e) {} });
 const BIOS = require("./bios.js"); try { BIOS.folder(); } catch (e) { console.error(e); }
 // Alle Fenster teilen sich config.json: vor dem Speichern nichts überschreiben, was ein anderes Fenster gerade geschrieben hat
 let lastCfg = "";
@@ -249,7 +249,7 @@ ipcMain.handle("pads-save", async (_, pads, info) => {
   cfg.pads = pads && typeof pads === "object" ? pads : {}; if (info && typeof info === "object") cfg.padInfo = { kind: String(info.kind || ""), id: String(info.id || "").slice(0, 200) };
   await save(); return ["dolphin", "mgba", "cemu"].filter(applyPads).map(id => EMU[id].name);
 });
-ipcMain.handle("state", () => ({ version: VERSION, dirs: DIRS.info(), cats: PADS.CATS, cfg, emus: Object.fromEntries(Object.entries(EMU).map(([k, v]) => [k, { name: v.name, systems: v.systems, page: v.page, noRom: !!v.noRom, opt: !!v.opt }])) }));
+ipcMain.handle("state", () => ({ version: VERSION, dirs: DIRS.info(), cats: PADS.CATS, cfg, emus: Object.fromEntries(Object.entries(EMU).map(([k, v]) => [k, { name: v.name, systems: v.systems, page: v.page, noRom: !!v.noRom, opt: !!v.opt, note: v.note || "" }])) }));
 ipcMain.handle("install", (_, id) => install(id));
 ipcMain.handle("add-dir", async () => {
   const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"], title: "Ordner mit deinen Spielen wählen", defaultPath: ROM_DEFAULT });
@@ -725,14 +725,31 @@ ipcMain.handle("race-stop", () => { raceStop(); return true; });
 ipcMain.handle("race-last", () => raceLast);
 // Modus "ap" (Archipelago) startet nur ap.js, mit eigener Spieldatei und eigenem Spielstand-Ordner
 ipcMain.handle("launch", (_, title, slot, mode, np) => launchGame(title, slot, mode === "ap" ? undefined : mode, np));
+// ----- Mods: jedes Spiel über seinen eigenen Mod-Loader (mods.js) -----
+const MODS = require("./mods.js");
+const modCh = {}; // zuletzt mit Mods gestartete Programme
+const progRuns = id => [modCh[id], shipCh[id]].some(c => c && alive(c));
+MODS.init({ cfg: () => cfg, save, sevenZip, env: padEnv, azaharIni: (...a) => azaharIni(...a), running: g => progRuns(MODS.emu(g)), log: t => console.log(t),
+  tell: (title, msg) => { if (win && !win.isDestroyed()) win.webContents.send("game-error", { title, info: true, msg }); } });
+ipcMain.handle("mods-info", (_, t) => MODS.info(String(t)));
+ipcMain.handle("mods-set", (_, key, o) => MODS.set(String(key), o && typeof o === "object" ? o : {}));
+ipcMain.handle("mods-del", async (_, key, name) => { const p = await MODS.pathOf(String(key), String(name)); await shell.trashItem(p); return true; });
+ipcMain.handle("mods-open", async (_, key) => { const { g, slot } = MODS.parse(String(key)), d = MODS.modDir(g, slot); await fsp.mkdir(d, { recursive: true }); return shell.openPath(d); });
+ipcMain.handle("mods-add", async (_, key, folder) => {
+  const { g } = MODS.parse(String(key)); let dir; try { dir = app.getPath("downloads"); } catch (e) {}
+  const x = MODS.LOADER[MODS.kindOf(g)].ext, r = await dialog.showOpenDialog(win, folder ? { properties: ["openDirectory"], title: "Mod-Ordner wählen", defaultPath: dir }
+    : { properties: ["openFile", "multiSelections"], title: "Mods wählen", defaultPath: dir, filters: [{ name: "Mods", extensions: [...new Set(x.concat(MODS.kindOf(g) === "rom" ? g.ext.map(e => e.slice(1)) : [], ["zip", "7z", "rar"]))] }] });
+  if (r.canceled || !r.filePaths.length) return null; return MODS.add(String(key), r.filePaths);
+});
 async function launchGame(title, slot, mode, np) {
   const g0 = ZELDA.flatMap(s => s.g).find(x => x.t === title); if (!g0) throw new Error("Unbekanntes Spiel.");
   const race = mode === "race" ? (np && typeof np === "object" ? np : {}) : null;
   if (!race) undoOpenRaces();
   const coop = mode === "coop", COOPEMU = { soh: "soh", "2s2h": "2s2hkoop" }; if (coop && (!COOPEMU[g0.emu] || cfg.custom[g0.t])) throw new Error(cfg.custom[g0.t] ? "Koop geht nur mit " + (EMU[g0.emu] || {}).name + ". Für dieses Spiel ist ein eigenes Programm eingestellt." : "Für dieses Spiel gibt es keinen Koop.");
   // Im Rennen läuft Minish Cap in Mesen (mGBA kann kein Skript von außen laden)
-  const g = race && RACEW.RACE_EMU[g0.t] && !cfg.custom[g0.t] ? Object.assign({}, g0, { emu: RACEW.RACE_EMU[g0.t] }) : coop ? Object.assign({}, g0, { emu: COOPEMU[g0.emu] }) : g0;
-  if (race && g !== g0 && !cfg.emuPaths[g.emu]) await install(g.emu);
+  const mods = mode === "mods"; if (mods && (!MODS.kindOf(g0) || cfg.custom[g0.t])) throw new Error(cfg.custom[g0.t] ? "Für dieses Spiel ist ein eigenes Programm eingestellt. Mods gehen nur mit dem Standard-Programm." : "Für dieses Spiel gibt es keine Mods.");
+  const g = mods ? Object.assign({}, g0, { emu: MODS.emu(g0) }) : race && RACEW.RACE_EMU[g0.t] && !cfg.custom[g0.t] ? Object.assign({}, g0, { emu: RACEW.RACE_EMU[g0.t] }) : coop ? Object.assign({}, g0, { emu: COOPEMU[g0.emu] }) : g0;
+  if ((race || mods) && g !== g0 && !cfg.emuPaths[g.emu]) await install(g.emu);
   // Majora’s Mask Koop: eigenes Programm aus dem Launcher, wird bei Bedarf eingerichtet oder erneuert
   if (coop && EMU[g.emu].bundle && !(cfg.emuPaths[g.emu] && cfg.emuPaths[g.emu].version === EMU[g.emu].ver && fs.existsSync(cfg.emuPaths[g.emu].exe))) {
     if (shipCh[g.emu] && alive(shipCh[g.emu])) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
@@ -756,9 +773,19 @@ async function launchGame(title, slot, mode, np) {
     raceChild = null; raceStop(); }
   // Koop und normales Spiel nutzen dasselbe Programm: nie beide gleichzeitig, sonst landen Spielstände im falschen Ordner
   const sc = !cfg.custom[g.t] && shipCh[g.emu]; if (sc && alive(sc) && (coop || sc.__coop)) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
+  // Mods vom letzten Mal wegräumen: Normales Spiel, Randomizer, Rennen und Koop laufen immer ohne
+  if (mods && progRuns(g.emu)) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
+  if (!cfg.custom[g.t] && mode !== "netplay") { try { await MODS.clean(g, e.exe); } catch (x) { if (mods || race) throw x; console.error(x); } }
   if (mode === "ap") { SAVES.setApTag(np.tag); rom = np.rom; }
   if (mode === "rando" || race || RANDO.needsPrep(g)) { const rf = await RANDO.prepareLaunch(g, slot, race ? "rando" : mode, rom); if (rf) rom = rf; }
   if (mode === "ap" && np.mod) await RANDO.albwMod(true, np.mod);
+  let md = null;
+  if (mods) {
+    if (!rom && !EMU[g.emu].noRom) throw new Error("Keine Spieldatei zugeordnet.");
+    try { md = await MODS.prepare(g0, slot || 0, e.exe, rom, ((cfg.cands || {})[title + "#" + (slot || 0)] || []).map(c => c.p)); } catch (x) { await MODS.clean(g, e.exe).catch(() => {}); throw x; }
+    rom = md.rom; if (!md.own) mode = "normal";
+    if (md.warn.length && win) win.webContents.send("game-error", { title, info: true, msg: md.warn.join(". ") + "." });
+  }
   const needsRom = !(EMU[g.emu] && EMU[g.emu].noRom) || cfg.custom[g.t];
   // Tri Force Heroes online: ganz normal mit Spieldatei und Spielständen starten, Azahar-Raumfelder sind vorausgefüllt
   const tfhNet = mode === "netplay" && g.emu === "azahar";
@@ -768,7 +795,7 @@ async function launchGame(title, slot, mode, np) {
   let sv = { args: [] };
   if (!cfg.custom[g.t] && mode !== "netplay") { const env = padEnv(); if (g.emu === "dolphin") { try { env.dolphinUser = path.dirname(PADS.dolphinConf(e.exe, env)); } catch (x) {} } sv = SAVES.prepare(g, mode, e.exe, rom, env, cfg); if (sv.note && win) win.webContents.send("game-error", { title, msg: sv.note, info: true }); }
   if ((mode === "rando" || race) && g.t === "Twilight Princess" && g.emu === "dolphin" && !cfg.custom[g.t]) extra = await RANDO.tpCard(g, slot, sv.gciDir);
-  let args = mode === "netplay" ? [] : langArgs(g).concat(extra, sv.args || [], e.args(rom));
+  let args = mode === "netplay" ? [] : langArgs(g).concat(extra, sv.args || [], md ? md.args : [], md && md.full ? md.full : e.args(md ? md.run : rom));
   const shipRace = race && (g.emu === "soh" || g.emu === "2s2h") && !cfg.custom[g.t];
   const rw = shipRace ? await shipRacePrep(g, e, race) : race ? racePrep(g, e, args, race, rom) : null;
   if (shipRace) progStart(rw, g, e, race, rom);
@@ -824,6 +851,7 @@ async function launchGame(title, slot, mode, np) {
   running++; let ended = false; const end = () => { if (!ended) { ended = true; running = Math.max(0, running - 1); } };
   const t0 = Date.now(), ch = spawn(e.exe, args, { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" });
   if (g.emu === "soh" || g.emu === "2s2h" || g.emu === "2s2hkoop") { shipCh[g.emu] = ch; ch.__coop = coop; }
+  if (mods) modCh[g.emu] = ch;
   if (coopEnd) { let done = false; const fin = () => { if (!done) { done = true; coopEnd(); } }; ch.on("exit", fin); ch.on("error", () => { fin(); if (sv.after) sv.after(); }); }
   ch.on("error", err => { end(); if (rw && raceCur === rw) raceStop(); if (win) { win.webContents.send("game-error", { title, msg: err.message }); if (mode !== "netplay") win.webContents.send("game-run", { title, on: false, play: cfg.play[title] }); } });
   ch.on("exit", end); if (apUndo) ch.on("exit", () => setTimeout(apUndo, 1000));

@@ -169,4 +169,4 @@ function ctrTitleId(file) {
     const b = readAt(fd, off, 8); if (b.length < 8) return null; const id = b.readBigUInt64LE(0).toString(16).padStart(16, "0"); return /^00040000/.test(id) ? id : null;
   } catch (e) { return null; } finally { fs.closeSync(fd); }
 }
-module.exports = { identify, discId, ctrTitleId, wiiuTitleId, wiiuRoot, wiiuMeta, WUP };
+module.exports = { identify, discId, ctrTitleId, wiiuTitleId, wiiuRoot, wiiuMeta, WUP, CTR };
