@@ -101,9 +101,27 @@ async function ensurePython(key, sevenZip) {
   if (!fs.existsSync(exe)) throw new Error("Python konnte nicht entpackt werden.");
   return exe;
 }
-async function fromZipUrl(key, url, dest, sevenZip, label) {
+// LADXR enthält Verknüpfungen (symlinks). 7-Zip bricht dabei ab, weil Windows sie nur mit Administratorrecht oder Entwicklermodus anlegt.
+// Pythons zipfile legt stattdessen normale Dateien an, die Verknüpfungen werden hier durch eine Kopie der Zieldatei ersetzt.
+const UNZIP_LINKS = `
+import os, posixpath, stat, sys, zipfile
+z, dest = zipfile.ZipFile(sys.argv[1]), sys.argv[2]
+names = {i.filename: i for i in z.infolist()}
+for i in names.values():
+    out = z.extract(i, dest)
+    if stat.S_ISLNK(i.external_attr >> 16):
+        t = names.get(posixpath.normpath(posixpath.join(posixpath.dirname(i.filename), z.read(i).decode())))
+        if t is not None and not t.is_dir():
+            with open(out, "wb") as f:
+                f.write(z.read(t))
+`;
+async function unzipPy(py, file, dest) {
+  const r = await runLog(py, ["-I", "-c", UNZIP_LINKS, file, dest], {}, null);
+  if (r.code !== 0) throw new Error("Entpacken fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-1)[0]);
+}
+async function fromZipUrl(key, url, dest, sevenZip, label, py) {
   const f = path.join(TOOLS(), "dl-" + Date.now() + ".zip"); await download(url, f, p => send(key, "Lade " + label + " …", 40 + Math.round(p / 2)));
-  await fsp.rm(dest, { recursive: true, force: true }); await unzip(f, dest, sevenZip); await fsp.rm(f, { force: true });
+  await fsp.rm(dest, { recursive: true, force: true }); if (py) await unzipPy(py, f, dest); else await unzip(f, dest, sevenZip); await fsp.rm(f, { force: true });
 }
 
 // ---------- Installation der Randomizer ----------
@@ -114,7 +132,7 @@ async function install(title, sevenZip) {
   cfg.randoTools = cfg.randoTools || {};
   if (d.tool === "ladxr") {
     const py = await ensurePython(key, sevenZip);
-    await fromZipUrl(key, `https://codeload.github.com/daid/LADXR/zip/${LADXR_COMMIT}`, dest, sevenZip, "LADXR");
+    await fromZipUrl(key, `https://codeload.github.com/daid/LADXR/zip/${LADXR_COMMIT}`, dest, sevenZip, "LADXR", py);
     const main = await findFile(dest, n => n === "main.py"); if (!main) throw new Error("LADXR: main.py nicht gefunden.");
     cfg.randoTools.ladxr = { dir: path.dirname(main), py, version: LADXR_COMMIT.slice(0, 7) };
   } else if (d.tool === "alttp") {
