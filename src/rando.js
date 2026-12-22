@@ -443,7 +443,9 @@ function tpFcString(S) {
   return bits6(b);
 }
 async function makeTp(key, S) {
-  const t = cfg.randoTools && cfg.randoTools.tp; if (!t || !fs.existsSync(t.dll) || !fs.existsSync(t.dotnet)) throw new Error("Der Twilight Princess Randomizer ist noch nicht eingerichtet.");
+  let t = cfg.randoTools && cfg.randoTools.tp; if (!t || !fs.existsSync(t.dll) || !fs.existsSync(t.dotnet)) throw new Error("Der Twilight Princess Randomizer ist noch nicht eingerichtet.");
+  // Bis 1.07 fehlten die .gci-Vorlagen im mitgelieferten Paket: schon eingerichtete Randomizer einmal neu auspacken
+  if (!fs.existsSync(path.join(t.dir, "Assets", "gci"))) { await install("Twilight Princess", SEVEN); t = cfg.randoTools.tp; }
   const od = outDir(key); await fsp.mkdir(od, { recursive: true });
   // Die ID muss genau 11 Zeichen haben. Sie steht mit in der Datei, deshalb aus Seed und Einstellungen berechnet:
   // Im Rennen bekommen so alle genau dieselbe Datei.
