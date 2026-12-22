@@ -628,8 +628,11 @@ const RACEW = require("./racewatch.js"), PROG = require("./raceprogress.js");
 let raceCur = null;
 let raceLast = null, raceChild = null;
 // läuft der Prozess noch? (exitCode bleibt null, wenn er durch ein Signal beendet wurde, z. B. Absturz)
-function alive(ch) { return ch.exitCode === null && ch.signalCode === null; }
-function raceSend(o) { o.at = Date.now(); if (o.state !== "wait" || !raceLast || raceLast.title !== o.title) raceLast = o; if (win) win.webContents.send("race-goal", o); if (o.log) olog("Rennen", o.log); }
+function alive(ch) { return ch.pid !== undefined && ch.exitCode === null && ch.signalCode === null; } // ohne pid: Start ist fehlgeschlagen
+// raceLast: letzte Meldung für alle, die mitten im Rennen wieder in den Raum kommen. „done“ bleibt bis zum nächsten Rennen stehen,
+// auch wenn danach der Emulator geschlossen wird. tag: zu welchem Rennen die Meldung gehört.
+let raceTagNow = "";
+function raceSend(o) { o.at = Date.now(); o.tag = raceTagNow; if (!raceLast || raceLast.state !== "done" || raceLast.title !== o.title || raceLast.tag !== o.tag) raceLast = o; if (win) win.webContents.send("race-goal", o); if (o.log) olog("Rennen", o.log); }
 // Einstellungen erst zurückstellen, wenn der Emulator zu ist: Mesen und Azahar schreiben ihre Einstellungen beim Beenden selbst
 // und würden ein früheres Zurückstellen wieder überschreiben.
 // Fortschritt fürs Ranglisten-Fenster: { have, need, unit, last, note } oder { why } (nicht messbar)
@@ -723,6 +726,10 @@ function raceStart(rw, g, e, ch) {
 ipcMain.handle("race-goals", () => { const o = {}; Object.keys(RACEW.GOALS).forEach(t => o[t] = RACEW.info(t)); o._emu = RACEW.RACE_EMU; return o; });
 ipcMain.handle("race-stop", () => { raceStop(); return true; });
 ipcMain.handle("race-last", () => raceLast);
+// Vor dem Rennen: Mesen legt seine Einstellungen erst beim ersten Öffnen an. Ohne sie gäbe es keine Ziel-Erkennung, und Minish Cap startet nicht.
+ipcMain.handle("race-emu-ready", (_, id) => { const e = cfg.emuPaths[id];
+  if (!e || !fs.existsSync(e.exe)) return (EMU[id] ? EMU[id].name : "Der Emulator") + " fehlt. Bitte auf der Seite „Emulatoren“ installieren.";
+  return id === "mesen" && !SAVES.mesenSettings(e.exe, padEnv()) ? "Mesen 2 wurde noch nie geöffnet. Öffne es einmal (Seite „Emulatoren“), bestätige die Einrichtung und schließ es wieder. Danach „Nochmal versuchen“." : ""; });
 // Modus "ap" (Archipelago) startet nur ap.js, mit eigener Spieldatei und eigenem Spielstand-Ordner
 ipcMain.handle("launch", (_, title, slot, mode, np) => launchGame(title, slot, mode === "ap" ? undefined : mode, np));
 async function launchGame(title, slot, mode, np) {
@@ -753,11 +760,11 @@ async function launchGame(title, slot, mode, np) {
       if (raceChild.__tag === tag) throw new Error("Das Spiel läuft noch. Falls es hängt, schließ es zuerst und öffne es dann nochmal.");
       olog("Rennen", "Spiel aus dem letzten Rennen wird geschlossen"); try { raceChild.kill(); } catch (x) {} await new Promise(r => setTimeout(r, 1500));
     }
-    raceChild = null; raceStop(); }
+    raceChild = null; raceStop(); raceTagNow = tag; }
   // Koop und normales Spiel nutzen dasselbe Programm: nie beide gleichzeitig, sonst landen Spielstände im falschen Ordner
   const sc = !cfg.custom[g.t] && shipCh[g.emu]; if (sc && alive(sc) && (coop || sc.__coop)) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
   if (mode === "ap") { SAVES.setApTag(np.tag); rom = np.rom; }
-  if (mode === "rando" || race || RANDO.needsPrep(g)) { const rf = await RANDO.prepareLaunch(g, slot, race ? "rando" : mode, rom); if (rf) rom = rf; }
+  if (mode === "rando" || race || RANDO.needsPrep(g)) { const rf = await RANDO.prepareLaunch(g, slot, race ? "race" : mode, rom); if (rf) rom = rf; }
   if (mode === "ap" && np.mod) await RANDO.albwMod(true, np.mod);
   const needsRom = !(EMU[g.emu] && EMU[g.emu].noRom) || cfg.custom[g.t];
   // Tri Force Heroes online: ganz normal mit Spieldatei und Spielständen starten, Azahar-Raumfelder sind vorausgefüllt
@@ -767,7 +774,7 @@ async function launchGame(title, slot, mode, np) {
   // Spielstände in den Saves-Ordner umlenken
   let sv = { args: [] };
   if (!cfg.custom[g.t] && mode !== "netplay") { const env = padEnv(); if (g.emu === "dolphin") { try { env.dolphinUser = path.dirname(PADS.dolphinConf(e.exe, env)); } catch (x) {} } sv = SAVES.prepare(g, mode, e.exe, rom, env, cfg); if (sv.note && win) win.webContents.send("game-error", { title, msg: sv.note, info: true }); }
-  if ((mode === "rando" || race) && g.t === "Twilight Princess" && g.emu === "dolphin" && !cfg.custom[g.t]) extra = await RANDO.tpCard(g, slot, sv.gciDir);
+  if ((mode === "rando" || race) && g.t === "Twilight Princess" && g.emu === "dolphin" && !cfg.custom[g.t]) extra = await RANDO.tpCard(g, slot, sv.gciDir, !!race);
   let args = mode === "netplay" ? [] : langArgs(g).concat(extra, sv.args || [], e.args(rom));
   const shipRace = race && (g.emu === "soh" || g.emu === "2s2h") && !cfg.custom[g.t];
   const rw = shipRace ? await shipRacePrep(g, e, race) : race ? racePrep(g, e, args, race, rom) : null;
