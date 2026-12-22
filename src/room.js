@@ -140,7 +140,7 @@
     var mem = R.members.find(function (x) { return x.id === m._f; });
     if (m.t === "hello") {
       if (mem) { mem.seen = Date.now(); return send({ t: "welcome", to: m._f, seat: mem.seat, state: pub() }); }
-      var seat = freeSeat(), nm = clean(m.name, 24) || "Spieler", back = R.started && R.lostSeats && R.lostSeats[nm] != null && !R.members.some(function (x) { return x.seat === R.lostSeats[nm]; });
+      var seat = freeSeat(), nm = clean(m.name, 24) || "Spieler", back = (R.started || R.race && R.race.phase === "done") && R.lostSeats && R.lostSeats[nm] != null && !R.members.some(function (x) { return x.seat === R.lostSeats[nm]; });
       if (back) seat = R.lostSeats[nm];
       if (seat < 0 || (R.started && !back && !COOPS[R.game])) return send({ t: "full", to: m._f, why: R.started ? "Das Spiel läuft schon." : "Der Raum ist voll." });
       if (back) { delete R.lostSeats[nm]; mem = { id: m._f, name: nm, seat: seat, ready: true, seen: Date.now(), info: cleanInfo(m.info) }; R.members.push(mem); send({ t: "welcome", to: m._f, seat: seat, state: pub() }); if (TUNGAME[R.game]) send({ t: "tun", to: m._f, turn: myTurn() }); addChat("", nm + " ist zurück (Spieler " + (seat + 1) + ").", true); sync(); return; }
@@ -158,7 +158,7 @@
     else if ((m.t === "fin" || m.t === "ff") && R.race) raceResult(mem, m);
     else if (m.t === "prg" && R.race) { var pg = cleanPrg(m.p); if (pg && (Number(m.run) | 0) === R.race.run && R.race.phase !== "setup") { R.race.prg = R.race.prg || {}; if (JSON.stringify(R.race.prg[mem.seat]) !== JSON.stringify(pg)) { R.race.prg[mem.seat] = pg; sync(); } } }
     else if (m.t === "chat") { var tx = clean(m.text, 300); if (tx) { send({ t: "chat", from: mem.name, text: tx }); addChat(mem.name, tx); } }
-    else if (m.t === "bye") { R.members.splice(R.members.indexOf(mem), 1); addChat("", mem.name + " hat den Raum verlassen.", true); raceCheckDone(); sync(); }
+    else if (m.t === "bye") { R.members.splice(R.members.indexOf(mem), 1); if (R.started && R.race) { R.lostSeats = R.lostSeats || {}; R.lostSeats[mem.name] = mem.seat; } addChat("", mem.name + " hat den Raum verlassen.", true); raceCheckDone(); sync(); }
     else if (m.t === "glog" && Array.isArray(m.lines)) { m.lines.slice(0, 60).forEach(function (l) { try { api.olog(mem.name, clean(l, 500)); } catch (e) {} }); }
     else if (m.t === "gst" && typeof m.text === "string") { var gt = clean(m.text, 200); if (gt) addChat("", mem.name + ": " + gt, true); }
     else if (m.t === "need-invite" && mem.url) send({ t: "invite", to: mem.id, url: mem.url, turn: myTurn() });
@@ -353,7 +353,7 @@
   var RC_ST = { idle: 1, build: 1, ok: 1, err: 1, wait: 1, man: 1, ship: 1 }, PHASES = { setup: 1, count: 1, run: 1, done: 1 };
   function loadRaceMeta(force) {
     if (!RG || force) api.raceGoals().then(function (o) { RG = o || {}; redraw(); }, function () { RG = RG || {}; });
-    if (!RGI || force) return api.randoInfo().then(function (o) { RGI = o; redraw(); return o; }, function () { return RGI; });
+    if (!RGI || force) return (window.randoFlush ? window.randoFlush().catch(function () {}) : Promise.resolve()).then(function () { return api.randoInfo(); }).then(function (o) { RGI = o; redraw(); return o; }, function () { return RGI; });
     return Promise.resolve(RGI);
   }
   function gByT(t) { return ALL.find(function (g) { return g.t === t; }); }
@@ -364,7 +364,7 @@
   function raceKey() { return R.race.t + "#" + R.race.slot; }
   function hostSettings(t, slot) { var key = t + "#" + slot, s = (RGI && RGI.state && RGI.state[key] && RGI.state[key].settings) || {}; s = JSON.parse(JSON.stringify(s)); delete s.seed; return s; }
   function raceInit(o) { o = o || {}; R.race = { t: o.t, slot: o.slot | 0, seed: newSeed(), cfg: 1, run: 0, phase: "setup", settings: hostSettings(o.t, o.slot | 0), res: {} }; R.myRc = null; R.members[0].ready = false; }
-  function raceP() { var r = R.race; return { t: r.t, slot: r.slot, seed: r.seed, cfg: r.cfg, run: r.run, phase: r.phase, settings: r.settings, res: r.res, prg: r.prg || {}, left: r.goAt && (r.phase === "count" || r.phase === "run") ? r.goAt - Date.now() : null }; }
+  function raceP() { var r = R.race; return { t: r.t, slot: r.slot, seed: r.seed, cfg: r.cfg, run: r.run, phase: r.phase, settings: r.settings, res: r.res, who: r.who || null, prg: r.prg || {}, left: r.goAt && (r.phase === "count" || r.phase === "run") ? r.goAt - Date.now() : null }; }
   function cleanRc(rc) { if (!rc || typeof rc !== "object" || !RC_ST[rc.st]) return null; return { st: rc.st, h: /^[0-9a-f]{16}$/.test(rc.h) ? rc.h : "", v: clean(rc.v, 40), c: Number(rc.c) | 0, why: clean(rc.why, 160), src: rc.src !== false }; }
   // Fortschritt eines Spielers: h von n geschafft (u = was, l = letzter Schritt, o = Hinweis, x = Prozent geht nicht, weil …) oder w = nicht messbar, weil …
   function cleanPrg(p) {
@@ -379,6 +379,7 @@
     var set = s.settings && typeof s.settings === "object" ? s.settings : {}; try { if (JSON.stringify(set).length > 60000) set = {}; } catch (e) { set = {}; }
     var res = {}; if (s.res && typeof s.res === "object") Object.keys(s.res).slice(0, MAXP).forEach(function (k) { var x = s.res[k], n = Number(k); if (n >= 0 && n < MAXP && x && typeof x === "object") res[n] = x.ff ? { ff: true } : { ms: Math.max(0, Number(x.ms) || 0), man: !!x.man }; });
     var r = { t: s.t, slot: Math.max(0, Math.min(3, Number(s.slot) | 0)), seed: String(s.seed || "").replace(/[^0-9A-Za-z_-]/g, "").slice(0, 32), cfg: Number(s.cfg) | 0, run: Number(s.run) | 0, phase: PHASES[s.phase] ? s.phase : "setup", settings: set, res: res, prg: {} };
+    if (s.who && typeof s.who === "object") { r.who = {}; Object.keys(s.who).slice(0, MAXP).forEach(function (k) { var n = Number(k); if (n >= 0 && n < MAXP) r.who[n] = clean(s.who[k], 24); }); }
     if (s.prg && typeof s.prg === "object") Object.keys(s.prg).slice(0, MAXP).forEach(function (k) { var n = Number(k), p = n >= 0 && n < MAXP ? cleanPrg(s.prg[k]) : null; if (p) r.prg[n] = p; });
     if (r.phase === "count" || r.phase === "run" || r.phase === "done") {
       if (prev && prev.run === r.run && prev.goLocal) r.goLocal = prev.goLocal;
@@ -387,7 +388,9 @@
     return r;
   }
   function fmtMs(ms) { ms = Math.max(0, ms | 0); var h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sx = Math.floor(ms / 1000) % 60, t = Math.floor(ms / 100) % 10; return (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(sx).padStart(2, "0") + "." + t; }
-  function myRes() { var s = R.role === "host" ? 0 : R.seat, x = R.race && R.race.res[s], f = R.myFin; if (!x && f && R.race && f.run === R.race.run) x = f.t === "ff" ? { ff: true } : { ms: f.ms, man: !!f.man }; return x; }
+  // Ergebnis eines Spielers. who = wer beim Start dabei war: Kommt nach dem Rennen jemand Neues auf den Platz, gehört ihm das alte Ergebnis nicht
+  function resOf(m) { var w = R.race.who; return m && w && w[m.seat] !== m.name ? undefined : R.race.res[m ? m.seat : -1]; }
+  function myRes() { var s = R.role === "host" ? 0 : R.seat, x = R.race && resOf(R.members.find(function (m) { return m.seat === s; })), f = R.myFin; if (!x && f && R.race && f.run === R.race.run) x = f.t === "ff" ? { ff: true } : { ms: f.ms, man: !!f.man }; return x; }
   /* Sieger-Ansage bei allen: Fanfare (selbst erzeugt) und die Windows-Stimme liest den Namen vor. Läuft auch, wenn der Launcher
      hinter dem Spiel liegt. Kurze Wartezeit, weil nach Zeit gewertet wird und Meldungen vertauscht ankommen können. */
   var WINWAIT = 2500, SAYING = null, ACTX = null;
@@ -427,7 +430,7 @@
   function raceNews(a, b, mem) { // Gast: Zieleinläufe der anderen im Chat zeigen
     if (!a) winState(b.run).said = winSeat(b); // gerade erst beigetreten: alte Ergebnisse nicht ansagen
     if (!a || a.run !== b.run) { var sv = st.raceRun; R.myFin = sv && sv.code === R.code && sv.run === b.run && sv.fin ? sv.fin : (R.myFin && R.myFin.run === b.run ? R.myFin : null); return; }
-    Object.keys(b.res).forEach(function (k) { if (a.res[k]) return; var m = (mem || []).find(function (x) { return Number(x.seat) === Number(k); }), n = m ? clean(m.name, 24) : "Spieler " + (Number(k) + 1), x = b.res[k];
+    Object.keys(b.res).forEach(function (k) { if (a.res[k]) return; var m = b.who && b.who[k] ? { name: b.who[k] } : (mem || []).find(function (x) { return Number(x.seat) === Number(k); }), n = m ? clean(m.name, 24) : "Spieler " + (Number(k) + 1), x = b.res[k];
       if (!x.ff) winCheck(k, n);
       setTimeout(function () { addChat("", x.ff ? n + " hat aufgegeben." : n + " ist im Ziel: " + fmtMs(x.ms) + (x.man ? " (von Hand gemeldet)" : "") + ".", true); }, 0); });
     if (a.phase !== "done" && b.phase === "done") setTimeout(function () { addChat("", "Rennen beendet.", true); }, 0);
@@ -457,7 +460,7 @@
   function shipOf(m) { var x = m && (m.host && R.role === "host" ? (R.shipSeed || null) : m.info && m.info.sh); return x && R.race && x.run === R.race.run ? x : null; }
   function raceInfoText(m) {
     var r = R.race, rc = m.info && m.info.rc, x = []; if (!r) return "";
-    var res = r.res[m.seat]; if (res) return res.ff ? "hat aufgegeben" : "im Ziel: " + fmtMs(res.ms) + (res.man ? " (von Hand gemeldet)" : "");
+    var res = resOf(m); if (res) return res.ff ? "hat aufgegeben" : "im Ziel: " + fmtMs(res.ms) + (res.man ? " (von Hand gemeldet)" : "");
     if (r.phase !== "setup") { var ms0 = shipOf(m); if (!ms0) return ""; var sm0 = seedMatch(m);
       return "Seed im Spiel erstellt" + (ms0.i ? " (Symbole " + ms0.i + ")" : "") + (m.host ? "" : sm0 === true ? ", gleich wie beim Host" : sm0 === false ? ", ANDERS als beim Host, passt nicht zusammen" : ""); }
     var rt = romText(m), I = RGI && RGI.games[r.t]; if (!(I && I.type === "builtin")) x.push(rt);
@@ -501,21 +504,26 @@
         return { ship: true, version: I.version || "" };
       }
       if (!I.sourceOk) throw new Error("Keine passende Spieldatei für den Randomizer (siehe Spielseite).");
-      return api.raceMake(key, Object.assign({}, r.settings, { seed: r.seed }));
+      return raceEmu(r.t).then(function () { return api.raceMake(key, Object.assign({}, r.settings, { seed: r.seed })); });
     }).then(function (res) {
       if (R !== me || !R.race || R.race.cfg !== cfg) return;
       if (res.man) return setRc({ st: "man", c: cfg });
       if (res.ship) { LG("Rennen: Seed " + r.seed + " wird im Spiel erstellt (" + (res.version || "?") + ")"); return setRc({ st: "ship", c: cfg, v: res.version }); }
-      if (res.external) { setRc({ st: "wait", c: cfg }); return racePoll(cfg); }
+      if (res.external) { setRc({ st: "wait", c: cfg }); return racePoll(cfg, res.since); }
       setRc({ st: "ok", c: cfg, h: res.hash || "", v: res.version || "" }); LG("Rennen: Seed fertig, Prüfsumme " + (res.hash || "?"));
     }).catch(function (e) { if (R === me && R.race && R.race.cfg === cfg) { setRc({ st: "err", c: cfg, why: errText(e) }); LG("Rennen: Seed-Fehler " + errText(e)); } })
       .then(function () { if (R === me) { R.building = 0; if (R.race && R.race.cfg !== cfg && R.race.phase === "setup") raceBuild(); } });
   }
-  function racePoll(cfg) {
+  // Der Emulator muss schon vor dem Start da sein, sonst öffnet sich nach dem Countdown nichts
+  function raceEmu(t) {
+    var g = gByT(t), id = (RG && RG._emu && RG._emu[t]) || g.emu; if (D.cfg.custom[t]) return Promise.resolve();
+    return Promise.resolve(D.cfg.emuPaths[id] ? null : api.install(id).then(function () { return api.state(); }).then(function (s) { D = s; })).then(function () { return api.raceEmuReady(id); }).then(function (why) { if (why) throw new Error(why); });
+  }
+  function racePoll(cfg, since) {
     var me = R, key = raceKey();
     var t = setInterval(function () {
       if (R !== me || !R.race || R.race.cfg !== cfg || !R.myRc || R.myRc.st !== "wait") return clearInterval(t);
-      api.randoCheck(key).then(function (f) { if (!f || R !== me || R.race.cfg !== cfg) return; clearInterval(t); return api.raceHash(key).then(function (h) { var I = RGI && RGI.games[R.race.t]; setRc({ st: "ok", c: cfg, h: h || "", v: "" }); }); }).catch(function () {});
+      api.raceCheck(key, since).then(function (f) { if (!f || R !== me || R.race.cfg !== cfg) return; clearInterval(t); return api.raceHash(key).then(function (h) { var I = RGI && RGI.games[R.race.t]; setRc({ st: "ok", c: cfg, h: h || "", v: "" }); }); }).catch(function () {});
     }, 2000);
   }
   function raceAfterState() {
@@ -525,7 +533,7 @@
     if ((r.phase === "count" || r.phase === "run") && r.goLocal && R.launchedRun !== r.run && !myRes()) {
       R.launchedRun = r.run; var sv = st.raceRun, me = R; R.myPrg = null; api.rankOpen(rankState(), false);
       if (sv && sv.code === R.code && sv.run === r.run && sv.launched) { // wieder im Raum: Spiel läuft vermutlich noch, war das Ziel schon erreicht?
-        api.raceLast().then(function (d) { if (R !== me || !d || d.title !== r.t) return; R.goal = d; if (d.state === "done" && d.at >= r.goLocal) raceFinish(false, d.at); redraw(); });
+        api.raceLast().then(function (d) { if (R !== me || !d || d.title !== r.t || d.tag !== raceTag()) return; R.goal = d; if (d.state === "done" && d.at >= r.goLocal) raceFinish(false, d.at); redraw(); });
         api.raceProgressLast().then(function (d) { if (R === me && d) myProgress(d); });
       } else { R.goal = null; st.raceRun = { code: R.code, run: r.run, go: r.goLocal, launched: true }; save(); raceLaunch(); }
     }
@@ -552,8 +560,8 @@
     if (!on && R && R.tick) { clearInterval(R.tick); R.tick = null; }
   }
   function raceGo() {
-    var r = R.race; if (!r || R.role !== "host") return;
-    r.run++; r.phase = "count"; r.res = {}; r.prg = {}; r.goAt = Date.now() + RCOUNT; r.goLocal = r.goAt; R.started = true;
+    var r = R.race; if (!r || R.role !== "host" || r.phase !== "setup") return;
+    r.run++; r.phase = "count"; r.res = {}; r.prg = {}; r.who = {}; R.lostSeats = {}; R.members.forEach(function (m) { r.who[m.seat] = m.name; }); r.goAt = Date.now() + RCOUNT; r.goLocal = r.goAt; R.started = true;
     addChat("", "Das Rennen startet in " + RCOUNT / 1000 + " Sekunden. Das Spiel öffnet sich bei allen von selbst.", true);
     sync(); raceAfterState();
   }
@@ -561,7 +569,7 @@
     var r = R.race; if (!r || R.role !== "host") return;
     if (changeTo) { r.t = changeTo.t; r.slot = changeTo.slot | 0; }
     if (changeTo || changeTo === null) r.settings = hostSettings(r.t, r.slot);
-    r.seed = newSeed(); r.cfg++; r.phase = "setup"; r.res = {}; r.prg = {}; r.goAt = null; r.goLocal = null; R.started = false; R.launchedRun = null;
+    r.seed = newSeed(); r.cfg++; r.phase = "setup"; r.res = {}; r.prg = {}; r.who = null; r.goAt = null; r.goLocal = null; R.started = false; R.launchedRun = null;
     R.members.forEach(function (m) { if (!m.host) m.ready = false; });
     sync(); raceAfterState();
   }
@@ -593,7 +601,9 @@
     if (R.members.every(function (x) { return r.res[x.seat]; })) { r.phase = "done"; R.started = false; addChat("", "Rennen beendet.", true); }
   }
   function ranking() {
-    var r = R.race, a = R.members.map(function (m) { return { m: m, x: r.res[m.seat] }; });
+    // Alle, die beim Start dabei waren. Wer im Ziel ist (oder aufgegeben hat) und den Raum verlässt, bleibt in der Liste, sonst rücken falsche Plätze nach
+    var r = R.race, a = !r.who ? R.members.map(function (m) { return { m: m, x: r.res[m.seat] }; }) : Object.keys(r.who).map(function (k) {
+      var m = R.members.find(function (y) { return y.seat === Number(k) && y.name === r.who[k]; }); return { m: m || { seat: Number(k), name: r.who[k], gone: true }, x: r.res[k] }; }).filter(function (q) { return !q.m.gone || q.x; });
     a.sort(function (p, q) { var pv = !p.x ? 1 : p.x.ff ? 2 : 0, qv = !q.x ? 1 : q.x.ff ? 2 : 0; if (pv !== qv) return pv - qv; if (pv === 0) return p.x.ms - q.x.ms;
       var g = r.prg || {}, pp = pctOf(g[p.m.seat], p.x), qp = pctOf(g[q.m.seat], q.x); return (qp == null ? -1 : qp) - (pp == null ? -1 : pp) || p.m.seat - q.m.seat; });
     return a;
@@ -617,8 +627,8 @@
     var r = R.race, seat = R.role === "host" ? 0 : R.seat, prg = r.prg || {}, n = 0, cs = getComputedStyle(document.documentElement), vars = {}, unit = null;
     ["--bg", "--surf", "--elev", "--acc", "--gold", "--tx", "--tx2", "--tx3", "--bd", "--track", "--fill"].forEach(function (k) { vars[k] = (cs.getPropertyValue(k) || "").trim(); });
     var rows = ranking().map(function (q) {
-      var p = prg[q.m.seat] || (q.m.seat === seat && R.myPrg && R.myPrg.run === r.run ? R.myPrg.p : null), x = q.x, fin = x && !x.ff; if (fin) n++; if (p && p.h != null && !p.x) unit = p;
-      return { name: q.m.name, me: q.m.seat === seat, place: fin ? n : 0, end: !x ? "" : x.ff ? "ff" : "in", ms: fin ? x.ms : 0, man: !!(x && x.man), pct: pctOf(p, x), wait: !p || (!p.w && p.h == null), text: prgText(p, x) };
+      var me = q.m.seat === seat && !q.m.gone, p = prg[q.m.seat] || (me && R.myPrg && R.myPrg.run === r.run ? R.myPrg.p : null), x = q.x, fin = x && !x.ff; if (fin) n++; if (p && p.h != null && !p.x) unit = p;
+      return { name: q.m.name, me: me, place: fin ? n : 0, end: !x ? "" : x.ff ? "ff" : "in", ms: fin ? x.ms : 0, man: !!(x && x.man), pct: pctOf(p, x), wait: !p || (!p.w && p.h == null), text: prgText(p, x) };
     });
     return { title: raceTitle(), code: fmtCode(R.code), phase: r.phase, go: r.goLocal || null, rows: rows, vars: vars,
       foot: unit ? "So wird gezählt: " + unit.u + " (" + unit.n + ") und als letzter Schritt " + unit.l + ". 100 % gibt es erst im Ziel." : "Plätze gibt es im Ziel, nach Zeit." };
@@ -635,7 +645,7 @@
     if (R.role === "host") { R.members[0].info = myInfo(); sync(); } else { send({ t: "rsh", sh: R.shipSeed }); redraw(); }
   });
   api.onRaceGoal(function (d) {
-    if (!R || !R.race || !d || d.title !== R.race.t) return;
+    if (!R || !R.race || !d || d.title !== R.race.t || d.tag !== raceTag()) return;
     R.goal = d; LG("Rennen: Ziel-Erkennung " + d.state + (d.why ? " (" + d.why + ")" : ""));
     if (d.state === "done") {
       if (R.race.goLocal && d.at < R.race.goLocal) { R.goal = { title: d.title, state: "fail", why: "Ziel schon vor dem Start erkannt, alter Spielstand? Bitte am Ende von Hand melden" }; LG("Rennen: Ziel vor dem Start erkannt, wird ignoriert"); }
@@ -684,7 +694,7 @@
         c.appendChild(el("p", null, !others ? "Warte auf Mitspieler …" : allOk ? "Alle sind bereit. Du kannst das Rennen starten." : "Warte, bis alle ihren Seed haben und auf „Bereit“ gedrückt haben."));
         var sw = el("span", "selw sm racesel"), se = el("select"); sw.innerHTML = ic("timer"); se.setAttribute("aria-label", "Spiel für das Rennen");
         raceGames().forEach(function (x) { (x.slots && x.slots.length > 1 ? x.slots.map(function (s0, i) { return i; }) : [0]).forEach(function (i) { var o = el("option", null, x.t + (slotName(x, i) ? " (" + slotName(x, i) + ")" : "")); o.value = x.t + "#" + i; se.appendChild(o); }); });
-        se.value = r.t + "#" + r.slot; se.onchange = function () { var p = se.value.split("#"); st.raceGame = p[0]; st.raceSlot = Number(p[1]) | 0; save(); raceNew({ t: p[0], slot: Number(p[1]) | 0 }); }; sw.appendChild(se);
+        se.value = r.t + "#" + r.slot; se.onchange = function () { var p = se.value.split("#"); st.raceGame = p[0]; st.raceSlot = Number(p[1]) | 0; save(); var me = R; loadRaceMeta(true).then(function () { if (R === me) raceNew({ t: p[0], slot: Number(p[1]) | 0 }); }); }; sw.appendChild(se);
         var r1 = row(); r1.appendChild(sw); c.appendChild(r1);
         // Randomizer-Einstellungen direkt im Raum (dieselben wie auf der Spielseite). Das Feld bleibt beim Neuzeichnen dasselbe,
         // damit beim Tippen nichts verloren geht, wenn gerade ein Mitspieler etwas meldet.
@@ -766,9 +776,9 @@
     var cc = card("note", "Chat"), log = el("div", "chatlog");
     R.chat.forEach(function (x) { var p = el("div", "cmsg" + (x.sys ? " sys" : "")); if (!x.sys) p.appendChild(el("b", null, x.from + ": ")); p.appendChild(document.createTextNode(x.text)); log.appendChild(p); });
     cc.appendChild(log); var ci = input("Nachricht …", draft, 300); ci.className = "zin chatin";
-    var send = function () { var t = clean(ci.value, 300); if (!t || !R) return; ci.value = ""; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); };
-    ci.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); send(); } });
-    var r3 = row(); r3.className = "row chatrow"; r3.appendChild(ci); r3.appendChild(btn("right", "Senden", "sm", send)); cc.appendChild(r3); grid.appendChild(cc);
+    var say = function () { var t = clean(ci.value, 300); if (!t || !R) return; ci.value = ""; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); };
+    ci.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); say(); } });
+    var r3 = row(); r3.className = "row chatrow"; r3.appendChild(ci); r3.appendChild(btn("right", "Senden", "sm", say)); cc.appendChild(r3); grid.appendChild(cc);
     if (atBottom) log.scrollTop = log.scrollHeight; else log.scrollTop = chatScroll.scrollTop;
     if (focused) { ci.focus(); }
   };
@@ -885,7 +895,7 @@
       ps.value = String(pl); ps.onchange = function () { st.roomPlayers = Number(ps.value) || 2; save(); redraw(); }; pw.appendChild(ps); var pr0 = row(); pr0.appendChild(pw); cc.appendChild(pr0);
     } else { var pr = el("div", "seg"); for (var n1 = 2; n1 <= maxPlayers(sel); n1++) (function (n) { var b = el("button", "segb" + (n === pl ? " on" : ""), n + " Spieler"); b.type = "button"; b.onclick = function () { st.roomPlayers = n; save(); redraw(); }; pr.appendChild(b); })(n1); cc.appendChild(pr); }
     if (sel === "gba") { var lab = el("label", "chk"), cb = el("input"); cb.type = "checkbox"; cb.checked = as; cb.onchange = function () { st.roomAssist = cb.checked; save(); }; lab.appendChild(cb); lab.appendChild(document.createTextNode(" Four-Swords-Verbindungshilfe (nur wenn das Spiel beim Verbinden hängt)")); cc.appendChild(lab); }
-    var r = row(), cb0 = btn("plus", "Raum erstellen", "sm go", function () { if (sel === "race" && !rsel) return toast("Erst ein Spiel wählen."); create(sel, pl, sel === "gba" && !!st.roomAssist, rsel); }); if (sel === "race" && !rsel) cb0.disabled = true; r.appendChild(cb0); cc.appendChild(r); grid.appendChild(cc); grid.appendChild(ct);
+    var r = row(), cb0 = btn("plus", "Raum erstellen", "sm go", function () { if (sel === "race" && !rsel) return toast("Erst ein Spiel wählen."); if (sel !== "race") return create(sel, pl, sel === "gba" && !!st.roomAssist, rsel); loadRaceMeta(true).then(function () { if (!R) create(sel, pl, false, rsel); }); }); if (sel === "race" && !rsel) cb0.disabled = true; r.appendChild(cb0); cc.appendChild(r); grid.appendChild(cc); grid.appendChild(ct);
     var cj = card("right", "Raum beitreten"), ji = input("Raum-Code, z. B. ABC-234", "", 9); ji.style.textTransform = "uppercase";
     ji.addEventListener("keydown", function (e) { if (e.key === "Enter") join(ji.value); }); cj.appendChild(ji);
     var r2 = row(); r2.appendChild(btn("right", "Beitreten", "sm go", function () { join(ji.value); })); cj.appendChild(r2); grid.appendChild(cj);

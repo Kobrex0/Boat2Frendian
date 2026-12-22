@@ -1,6 +1,10 @@
 /* Randomizer auf der Spielseite: Normal oder Randomizer starten, Einstellungen, Seed erstellen */
 (function () {
   var RI = null, PROG = {}, timers = {};
+  // Änderungen werden kurz verzögert gespeichert. Vor „Seed erstellen“ und vor dem Rennen sofort speichern, sonst zählt noch der alte Stand
+  var PEND = {}, ZASK = {};
+  async function flush(key) { for (var k in PEND) if (!key || k === key) await PEND[k](); for (var z in ZASK) if (!key || z === key) await ZASK[z]; }
+  window.randoFlush = flush;
   async function load() { try { RI = await api.randoInfo(); } catch (e) { RI = null; } }
   function info(g) { return RI && RI.games[g.t]; }
   function rstate(key) { return (RI && RI.state[key]) || {}; }
@@ -108,7 +112,7 @@
       }
       if (I.installed && ["ww", "ss", "mc", "albw", "z2", "wwhd"].indexOf(I.tool) >= 0) row.appendChild(btn("external", "Programm öffnen", "sm", async function () { try { await api.randoToolOpen(g.t); } catch (e) { toast(msg(e)); } }));
       if (I.web) row.appendChild(btn("external", "Alternativ: Webseite", "sm", function () { api.open(I.web); }));
-      if (I.tool !== "ctr" && I.tool !== "wwhd") row.appendChild(btn("folderplus", "Fertige Datei wählen", "sm", async function () { try { var f = await api.randoPick(key); if (f) { await load(); toast("Randomizer-Version übernommen."); drawGame(g); } } catch (e) { toast(msg(e)); } }));
+      if (I.tool !== "ctr" && I.tool !== "wwhd" && I.tool !== "albw") row.appendChild(btn("folderplus", "Fertige Datei wählen", "sm", async function () { try { var f = await api.randoPick(key); if (f) { await load(); toast("Randomizer-Version übernommen."); drawGame(g); } } catch (e) { toast(msg(e)); } }));
     } else {
       var ol = el("ol");
       [I.type === "gui" ? "„Seed erstellen“ legt eine Kopie deiner Spieldatei an, öffnet " + I.name + " und kopiert den Pfad der Kopie in die Zwischenablage." : "„Seed erstellen“ legt eine Kopie deiner Spieldatei an und öffnet die offizielle Seite von " + I.name + ".",
@@ -155,7 +159,7 @@
       : ((RI.defs && RI.defs[I.tool]) || []);
     if (!defs.length) { box.appendChild(el("p", "note", "Einstellungen werden geladen, sobald der Randomizer installiert ist.")); return box; }
     var cats = []; defs.forEach(function (o) { if (cats.indexOf(o.cat) < 0) cats.push(o.cat); });
-    var store = function () { clearTimeout(timers[key]); timers[key] = setTimeout(function () { api.randoSettings(key, S); if (RI.state[key]) RI.state[key].settings = S; else RI.state[key] = { settings: S }; if (opt.onChange) opt.onChange(); }, 300); };
+    var store = function () { clearTimeout(timers[key]); PEND[key] = function () { clearTimeout(timers[key]); delete PEND[key]; var p = api.randoSettings(key, S); if (RI.state[key]) RI.state[key].settings = S; else RI.state[key] = { settings: S }; if (opt.onChange) opt.onChange(); return p; }; timers[key] = setTimeout(PEND[key], 300); };
     var val = function (o) { return S[o.key] !== undefined ? S[o.key] : o.def; };
     var rows = [];
     cats.forEach(function (cat, ci) {
@@ -173,7 +177,7 @@
     });
     function refresh() { rows.forEach(function (x) { var v = x.o.vis; if (!v) return; var cur = S[v[0]] !== undefined ? S[v[0]] : (defs.find(function (d) { return d.key === v[0]; }) || {}).def; x.r.style.display = v.slice(1).indexOf(cur) >= 0 ? "" : "none"; }); }
     refresh();
-    var rs = el("div", "row"); rs.appendChild(btn("undo", "Einstellungen zurücksetzen", "sm", function () { S = {}; api.randoSettings(key, {}); if (RI.state[key]) RI.state[key].settings = {}; if (opt.onChange) opt.onChange(); redraw(); })); box.appendChild(rs);
+    var rs = el("div", "row"); rs.appendChild(btn("undo", "Einstellungen zurücksetzen", "sm", function () { S = {}; clearTimeout(timers[key]); delete PEND[key]; api.randoSettings(key, {}); if (RI.state[key]) RI.state[key].settings = {}; if (opt.onChange) opt.onChange(); redraw(); })); box.appendChild(rs);
     return box;
   }
 
@@ -224,8 +228,8 @@
     }
     function ask(req) {
       busy = true; render();
-      api.randoZora(req).then(function (st2) { state = st2; if (st2.ok !== false) { S.flags = st2.flags; S.zora = st2.zora && st2.zora.ok ? st2.zora.flags : (req.zora || ""); persist(); } busy = false; render(); })
-        .catch(function (e) { busy = false; toast(msg(e)); render(); });
+      var job = ZASK[key] = api.randoZora(req).then(function (st2) { state = st2; if (st2.ok !== false) { S.flags = st2.flags; S.zora = st2.zora && st2.zora.ok ? st2.zora.flags : (req.zora || ""); persist(); } busy = false; render(); })
+        .catch(function (e) { busy = false; toast(msg(e)); render(); }).then(function () { if (ZASK[key] === job) delete ZASK[key]; });
     }
     if (S.flags) ask({ cmd: "state", flags: S.flags, zora: S.zora || "" }); else { state = ZM.state; S.flags = ZM.state.flags; S.zora = ""; persist(); render(); }
     return box;
@@ -254,7 +258,7 @@
   async function doMake(g, key) {
     var P = PROG[key]; if (P) { P.pr.style.display = ""; P.pm.textContent = "Lege eine Kopie deiner Spieldatei an …"; }
     try {
-      var r = await api.randoMake(key); await load();
+      await flush(key); var r = await api.randoMake(key); await load();
       if (r && r.z2) toast("Der Zelda II Randomizer ist offen, alles ist schon eingestellt. Klick dort auf „Generate“."); else if (r && r.wwhd) toast("Der Wind Waker HD Randomizer ist offen. Klick dort auf „Randomize“ und schließ ihn danach."); else if (r && r.ctr) toast("Azahar öffnet den Randomizer. Schließ Azahar, wenn der Seed fertig ist."); else if (r && r.external) toast("Kopie angelegt. Der Pfad ist in der Zwischenablage."); else { toast("Randomizer-Version ist fertig."); st.rmode = st.rmode || {}; st.rmode[g.t] = "rando"; save(); }
       drawGame(g);
     } catch (e) { if (P) P.pm.textContent = "Fehler: " + msg(e); toast(msg(e)); }

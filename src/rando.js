@@ -1,6 +1,6 @@
 // Randomizer: Open-Source-Randomizer pro Spiel. Gearbeitet wird immer mit einer Kopie der Spieldatei.
 const { app, ipcMain, shell, clipboard, dialog } = require("electron");
-const path = require("path"), fs = require("fs"), fsp = fs.promises, { spawn, execFile } = require("child_process");
+const path = require("path"), fs = require("fs"), fsp = fs.promises, { spawn, execFile } = require("child_process"), { AsyncLocalStorage } = require("async_hooks");
 
 const LADXR_COMMIT = "b50027f7bb724b9a93d4e777c72fe953609766b4";
 const PY_URL = "https://api.nuget.org/v3-flatcontainer/python/3.12.8/python.3.12.8.nupkg";
@@ -50,9 +50,9 @@ async function download(url, file, cb) {
   const r = await fetch(url, { headers: { "User-Agent": "zelda-launcher" } });
   if (!r.ok) throw new Error("Download fehlgeschlagen (HTTP " + r.status + ")");
   const total = +r.headers.get("content-length") || 0; let got = 0;
-  const out = fs.createWriteStream(file), rd = r.body.getReader();
-  for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; out.write(Buffer.from(value)); if (total && cb) cb(Math.round(got / total * 85)); }
-  await new Promise(res => out.end(res));
+  // pipeline meldet auch Schreibfehler (Platte voll, Datei gesperrt). Ohne das würde der ganze Launcher abstürzen
+  try { await require("stream/promises").pipeline(require("stream").Readable.fromWeb(r.body), async function* (src) { for await (const b of src) { got += b.length; if (total && cb) cb(Math.round(got / total * 85)); yield b; } }, fs.createWriteStream(file)); }
+  catch (e) { await fsp.rm(file, { force: true }).catch(() => {}); throw new Error(e.code === "ENOSPC" ? "Download fehlgeschlagen: Auf der Festplatte ist kein Platz mehr frei." : "Download abgebrochen: " + e.message); }
 }
 function unzip(file, dest, sevenZip) { return new Promise((res, rej) => execFile(sevenZip(), ["x", "-y", "-o" + dest, file], e => e ? rej(e) : res())); }
 async function findFile(dir, test, depth = 0) {
@@ -185,7 +185,9 @@ async function install(title, sevenZip) {
   }
   await save(); send(key, "Fertig", 100); return true;
 }
-function toolOf(title) { const d = RANDO[title]; if (!d) return null; const id = d.id || d.tool || (d.gh && d.gh.split("/")[1]); return id && cfg.randoTools && cfg.randoTools[id]; }
+// Fehlt die Programmdatei (gelöscht, vom Virenscanner entfernt, Einrichten abgebrochen), gilt der Randomizer als nicht installiert
+function toolOf(title) { const d = RANDO[title]; if (!d) return null; const id = d.id || d.tool || (d.gh && d.gh.split("/")[1]), t = id && cfg.randoTools && cfg.randoTools[id];
+  return t && [t.exe, t.dll, t.dotnet, t.py, t.dir].every(p => !p || fs.existsSync(p)) ? t : null; }
 
 // ---------- Kopie der Spieldatei ----------
 // Aus allen Versionen des Spiels die Datei nehmen, die der Randomizer braucht (z. B. EU für Minish Cap)
@@ -205,7 +207,15 @@ async function baseCopy(key) {
   if (!same) { await fsp.copyFile(src, dst); }
   return dst;
 }
-function outDir(key) { return path.join(gameDir(key), "Ausgabe"); }
+// Seeds fürs Rennen liegen getrennt (Ordner „Rennen“, Eintrag .race). Sonst würde ein Rennen den Seed ersetzen, den man gerade allein spielt.
+const RACING = new AsyncLocalStorage(); // gilt für alles, was race-make aufruft
+function outDir(key) { return path.join(gameDir(key), RACING.getStore() ? "Rennen" : "Ausgabe"); }
+function setMade(key, o) {
+  o = Object.assign({ made: new Date().toISOString() }, o); const r = R()[key] = R()[key] || {};
+  if (RACING.getStore()) r.race = o; else Object.assign(r, { mod: null, seed: null, pending: null }, o);
+  return save();
+}
+const raceOf = key => { const r = R()[key] || {}, d = RANDO[key.split("#")[0]] || {}; return r.race || (EXTERN[d.tool || d.maker] ? r : {}); };
 
 // Neueste passende Datei in der Ausgabe suchen
 async function newestOut(key, exts, since) {
@@ -425,12 +435,12 @@ async function makeOracles(key, S) {
   const seasons = key.endsWith("#0"), out = path.join(od, (seasons ? "Oracle of Seasons" : "Oracle of Ages") + " Randomizer " + stamp() + ".gbc");
   const args = ["-noui"]; ["hard", "dungeons", "treewarp", "race"].forEach(k => { if (S[k]) args.push("-" + k); });
   if (seasons && S.portals) args.push("-portals");
-  const sd = String(S.seed || "").replace(/[^0-9a-fA-F]/g, "").slice(0, 8); if (sd) args.push("-seed", sd);
+  const sd = String(S.seed || "").replace(/[^0-9a-fA-F]/g, "").slice(0, 8) || require("crypto").randomBytes(4).toString("hex"); args.push("-seed", sd);
   args.push(base, out);
   send(key, "Oracles Randomizer erstellt deinen Seed …", 10);
   const r = await runLog(t.exe, args, { cwd: path.dirname(t.exe) }, key, "\n");
   if (!fs.existsSync(out)) throw new Error("Oracles Randomizer ist fehlgeschlagen: " + why(r.log));
-  return { file: out };
+  return { file: out, seed: sd };
 }
 DEFS.oracles = [{ key: "seed", label: "Seed (Hex, z. B. 1a2b3c4d)", cat: "Allgemein", def: "" }, { key: "hard", label: "Schwere Logik", cat: "Allgemein", def: false }, { key: "dungeons", label: "Dungeon-Eingänge mischen", cat: "Allgemein", def: false }, { key: "portals", label: "Subrosia-Portale mischen (nur Seasons)", cat: "Allgemein", def: false }, { key: "treewarp", label: "Baum-Warp (Start+B auf der Karte)", cat: "Allgemein", def: false }, { key: "race", label: "Rennmodus", cat: "Allgemein", def: false }];
 
@@ -449,7 +459,7 @@ async function makeZ2(key, S) {
   main.Config = conf; main.OutputFilePath = od;
   main.RomFileViewModel = Object.assign({}, main.RomFileViewModel || {}, { RomData: (await fsp.readFile(base)).toString("base64") });
   await fsp.writeFile(file, JSON.stringify(main));
-  R()[key] = Object.assign(R()[key] || {}, { pending: Date.now() }); await save();
+  R()[key] = Object.assign(R()[key] || {}, { pending: Date.now(), pendSeed: conf.Seed }); await save();
   spawn(t.exe, [], { cwd: exeDir, detached: true, stdio: "ignore" }).unref();
   return { external: true, z2: true };
 }
@@ -513,6 +523,9 @@ async function makeTp(key, S) {
   // Bis 1.07 fehlten die .gci-Vorlagen im mitgelieferten Paket: schon eingerichtete Randomizer einmal neu auspacken
   if (!fs.existsSync(path.join(t.dir, "Assets", "gci"))) { await install("Twilight Princess", SEVEN); t = cfg.randoTools.tp; }
   const od = outDir(key); await fsp.mkdir(od, { recursive: true });
+  // Die Speicherdatei passt nur zur Region der Disc. Ist die gewählte Region nicht da, die der vorhandenen Disc nehmen
+  const regs = tpDiscs(key).map(x => ({ E: "USA", P: "EUR", J: "JAP" }[x.id[3]])).filter(Boolean);
+  if (regs.length && !regs.includes(valOf(DEFS.tp, S, "region"))) S = Object.assign({}, S, { region: regs[0] });
   // Die ID muss genau 11 Zeichen haben. Sie steht mit in der Datei, deshalb aus Seed und Einstellungen berechnet (gleich für alle im Rennen).
   const sd = seedStr(S) || stamp() + Math.floor(Math.random() * 1e6), set = tpSettingsString(S);
   const id = require("crypto").createHash("sha1").update(sd + "|" + set).digest("hex").slice(0, 11), seedDir = path.join(t.dir, "volume", "seeds", id);
@@ -534,10 +547,15 @@ async function makeTp(key, S) {
   await fsp.rm(seedDir, { recursive: true, force: true }).catch(() => {});
   return { file, seed: sd };
 }
+// GameCube-Discs von Twilight Princess, die der Launcher kennt
+function tpDiscs(key) {
+  const L = ((cfg.cands || {})[key] || []).map(c => c.p).concat((cfg.files || {})[key] || []).filter((p, i, a) => p && a.indexOf(p) === i && fs.existsSync(p));
+  return L.map(p => ({ p, id: require("./romid.js").discId(p) || "" })).filter(x => /^GZ2/.test(x.id));
+}
 // Beim Randomizer-Start: .gci in Dolphins Speicherkarten-Ordner (Slot A als Ordner) legen
 // Randomizer-.gci in den GCI-Ordner legen, den Dolphin für diesen Start bekommt (Saves\Twilight Princess\Randomizer\GameCube)
-async function tpCard(g, slot, gciDir) {
-  const r = R()[g.t + "#" + slot]; if (!gciDir || !r || !r.file || !/\.gci$/i.test(r.file) || !fs.existsSync(r.file)) return [];
+async function tpCard(g, slot, gciDir, race) {
+  const key = g.t + "#" + (slot || 0), r = race ? raceOf(key) : R()[key]; if (!gciDir || !r || !r.file || !/\.gci$/i.test(r.file) || !fs.existsSync(r.file)) return [];
   await fsp.mkdir(gciDir, { recursive: true });
   // Kopien älterer Seeds herausnehmen (die Originale bleiben in Ausgabe), sonst liegen mehrere Seeds auf der Speicherkarte. Der Spielstand bleibt.
   for (const n of await fsp.readdir(gciDir)) if (/^Tpr-.*\.gci$/i.test(n)) await fsp.rm(path.join(gciDir, n), { force: true });
@@ -709,8 +727,9 @@ async function checkOut(key, title, exts) {
   if (busyTool[key]) return null; // Programm läuft noch
   if (d.tool === "ctr") return ctrCollect(key);
   if (d.tool === "wwhd") { const f = await newestOut(key, [".rpx"], r && r.pending); if (f) { R()[key] = Object.assign(r || {}, { file: f, made: new Date().toISOString(), pending: null }); await save(); return f; } return null; }
-  const f = await newestOut(key, d.seedFile ? [".gci"] : exts, r && r.pending);
-  if (f && (!r || r.file !== f)) { R()[key] = Object.assign(r || {}, { file: f, made: new Date().toISOString(), pending: null }); await save(); return f; }
+  const pend = r && r.pending, f = await newestOut(key, d.seedFile ? [".gci"] : exts, pend);
+  // Gleicher Name wie beim letzten Mal zählt auch, wenn die Datei seit dem Öffnen des Randomizers neu geschrieben wurde
+  if (f && (!r || r.file !== f || pend)) { R()[key] = Object.assign(r || {}, { file: f, made: new Date().toISOString(), pending: null, seed: (pend && r.pendSeed) || null, pendSeed: null }); await save(); return f; }
   return null;
 }
 
@@ -736,7 +755,7 @@ function init(o) {
     const ok = (d.seedFile ? [".gci"] : g.ext).includes(path.extname(file).toLowerCase()); if (!ok) throw new Error("Diese Datei passt nicht zum Spiel.");
     const od = outDir(key); await fsp.mkdir(od, { recursive: true }); const dst = path.join(od, path.basename(file));
     if (path.resolve(dst) !== path.resolve(file)) await fsp.copyFile(file, dst);
-    R()[key] = Object.assign(R()[key] || {}, { file: dst, made: new Date().toISOString(), pending: null }); await save(); return dst;
+    await setMade(key, { file: dst }); return dst;
   });
   ipcMain.handle("rando-open", async (_, key, what) => { const p = what === "base" ? path.join(gameDir(key), "Basis") : outDir(key); await fsp.mkdir(p, { recursive: true }); shell.openPath(p); });
   // ---- Randomizer-Rennen ----
@@ -746,12 +765,20 @@ function init(o) {
     return { type: d.type, tool: d.tool || d.maker || null, installed: !!t, version: t && t.version ? String(t.version) : "", sourceOk: !!(randoSource(title + "#0") || {}).ok }; });
   ipcMain.handle("race-make", async (_, key, s) => {
     W(); const title = String(key).split("#")[0], d = RANDO[title]; if (!d) throw new Error("Unbekanntes Spiel.");
-    if (raceBusy[key]) throw new Error("Wird schon erstellt."); raceBusy[key] = true;
-    try { return await withLock(lockName(title), key, async () => {
+    // Läuft für dieses Spiel noch ein älterer Auftrag (Raum verlassen und neu betreten), wartet dieser hier, bis er dran ist
+    return withLock(lockName(title), key, async () => {
       if (!toolOf(title) && d.type !== "builtin") await install(title, sevenZip);
-      const r = await makeWith(key, s && typeof s === "object" ? s : {}); if (r && r.external) return r;
-      return Object.assign({ done: true, hash: await raceHash(key), version: String((toolOf(title) || {}).version || "") }, r || {}); }); }
-    finally { delete raceBusy[key]; }
+      const since = Date.now(), S = await safeSettings(title, s); if (R()[key]) delete R()[key].race;
+      const r = await RACING.run(EXTERN[d.tool || d.maker] ? null : {}, () => makeWith(key, S)); if (r && r.external) return Object.assign({ since }, r);
+      await dropOldRaceIsos(key).catch(() => {});
+      return Object.assign({ done: true, hash: await raceHash(key), version: String((toolOf(title) || {}).version || "") }, r || {}); });
+  });
+  // Randomizer mit eigenem Fenster (Zelda II, OoT3D, MM3D, WWHD): Ist seit dem Öffnen ein neuer Seed da? Den kann auch schon
+  // jemand anders abgeholt haben (Fenster wieder im Vordergrund, Programm geschlossen), deshalb zählt auch „made“.
+  ipcMain.handle("race-check", async (_, key, since) => {
+    const title = String(key).split("#")[0], g = gameOf(title); if (!g || !RANDO[title]) return null;
+    const have = () => { const r = R()[key] || {}, f = r.mod || r.file; return f && r.made && Date.parse(r.made) >= Number(since) && fs.existsSync(f) ? f : null; };
+    return have() || (await checkOut(key, title, g.ext), have());
   });
   ipcMain.handle("race-hash", async (_, key) => raceHash(key));
   // Welche Spieldatei würde der Randomizer für das Rennen nehmen? Mit Fingerabdruck, damit der Raum zeigen kann,
@@ -782,15 +809,15 @@ async function logFail(key, e) {
 }
 async function makeSeed(key, s) {
   const title = key.split("#")[0], d = RANDO[title], g = GAMES().find(x => x.t === title); if (!d || !g) throw new Error("Unbekanntes Spiel.");
-    if (d.tool === "ladxr") { const r = await makeLadxr(key, s); R()[key] = Object.assign(R()[key] || {}, { file: r.file, made: new Date().toISOString(), seed: r.seed }); await save(); send(key, "Fertig", 100); return { done: true, file: r.file }; }
-    if (d.tool === "albw") { const r = await makeAlbw(key, s); R()[key] = Object.assign(R()[key] || {}, { mod: r.mod, file: r.mod, made: new Date().toISOString(), seed: r.seed }); await save(); send(key, "Fertig", 100); return { done: true, file: r.mod, seed: r.seed }; }
-    const mk = MAKERS[d.tool || d.maker]; if (mk) { const r = await mk(key, s); if (r.external) return r; R()[key] = Object.assign(R()[key] || {}, { file: r.file, made: new Date().toISOString(), seed: r.seed || s.seed || null, pending: null }); await save(); send(key, "Fertig", 100); return { done: true, file: r.file }; }
+    if (d.tool === "ladxr") { const r = await makeLadxr(key, s); await setMade(key, { file: r.file, seed: r.seed }); send(key, "Fertig", 100); return { done: true, file: r.file }; }
+    if (d.tool === "albw") { const r = await makeAlbw(key, s); await setMade(key, { mod: r.mod, file: r.mod, seed: r.seed }); send(key, "Fertig", 100); return { done: true, file: r.mod, seed: r.seed }; }
+    const mk = MAKERS[d.tool || d.maker]; if (mk) { const r = await mk(key, s); if (r.external) return r; await setMade(key, { file: r.file, seed: r.seed || s.seed || null }); send(key, "Fertig", 100); return { done: true, file: r.file }; }
     if (d.type === "gui" || d.type === "web") { const r = await startExternal(key, title, g.ext); return { external: true, base: r.base, out: r.out }; }
     throw new Error("Für dieses Spiel gibt es keinen Randomizer zum Erstellen.");
 }
 
 // Prüfsumme der fertigen Randomizer-Version (Datei oder Ordner), damit im Rennen alle sehen, ob sie denselben Seed haben
-const raceBusy = {};
+const EXTERN = { z2: 1, ctr: 1, wwhd: 1 }; // öffnen ihr eigenes Fenster und schreiben immer in den normalen Ausgabe-Ordner
 let GAMES = () => [], SEVEN = null;
 // Twilight Princess: Der Randomizer verschlüsselt seine Texte in jeder Datei mit einem neuen Zufallsschlüssel, gleicher Seed ergibt also
 // nie genau dieselbe Datei. Fürs Vergleichen im Rennen den Schlüssel (16 Bytes) und den verschlüsselten Block ausblenden (Aufbau: Bmg0Builder.cs).
@@ -800,8 +827,25 @@ function gciForHash(b) {
   if (end > b.length) return b;
   b.fill(0, at + 0x20, at + 0x30); b.fill(0, start, end); return b;
 }
+// Einstellungen vom Host: nur bekannte Werte übernehmen, sie landen teils auf der Kommandozeile der Randomizer
+async function safeSettings(title, s) {
+  s = s && typeof s === "object" ? s : {}; const d = RANDO[title], str = (v, n) => String(v == null ? "" : v).slice(0, n), o = { seed: str(s.seed, 32) };
+  if (d.tool === "zora") { if (s.flags) o.flags = str(s.flags, 2000); if (s.zora) o.zora = str(s.zora, 2000); return o; }
+  const defs = d.tool === "ladxr" ? LADXR_DEFS : d.tool === "albw" ? ((await albwDefs()) || { defs: [] }).defs : DEFS[d.tool || d.maker] || [];
+  defs.forEach(x => { const v = s[x.key]; if (x.key === "seed" || v === undefined || v === null || typeof v === "object") return;
+    if (typeof x.def === "boolean") o[x.key] = v === true || v === "true";
+    else if (x.opts) { const hit = x.opts.find(y => String(y[0] !== undefined && Array.isArray(y) ? y[0] : y) === String(v)); if (hit !== undefined) o[x.key] = Array.isArray(hit) ? hit[0] : hit; }
+    else if (typeof x.def === "number" || x.type === "int") { const n = Number(v); if (Number.isFinite(n)) o[x.key] = Math.min(x.max ?? n, Math.max(x.min ?? n, n)); }
+    else o[x.key] = str(v, 200).replace(/^-+/, ""); });
+  return o;
+}
+// Renn-ISOs sind mehrere GB groß: nur die vom neuesten Rennen behalten
+async function dropOldRaceIsos(key) {
+  const r = (R()[key] || {}).race, dir = path.join(gameDir(key), "Rennen"); if (!r || !r.file) return;
+  for (const n of await fsp.readdir(dir)) if (/\.(iso|gcm)$/i.test(n) && n !== path.basename(r.file)) await fsp.rm(path.join(dir, n), { force: true }).catch(() => {});
+}
 async function raceHash(key) {
-  const r = R()[key] || {}, p = r.mod || r.file; if (!p || !fs.existsSync(p)) return null;
+  const r = raceOf(key), p = r.mod || r.file; if (!p || !fs.existsSync(p)) return null;
   const h = require("crypto").createHash("sha256"), st = await fsp.stat(p);
   // Große Dateien (Skyward-Sword-ISO über 4 GB) in Stücken lesen, nicht auf einmal
   const feed = q => new Promise((res, rej) => { const s = fs.createReadStream(q, { highWaterMark: 4 << 20 }); s.on("data", b => h.update(b)); s.on("error", rej); s.on("end", res); });
@@ -822,15 +866,23 @@ async function romPrint(p) {
 }
 // Für den Spielstart: welche Datei, und Vorbereitungen
 function needsPrep(g) { const d = RANDO[g.t]; return !!d && (d.tool === "albw" || d.tool === "ctr"); }
+// mode: „rando“ (eigener Seed), „race“ (Seed des Rennens) oder normal
 async function prepareLaunch(g, slot, mode, rom) {
-  const key = g.t + "#" + slot, d = RANDO[g.t];
-  if (g.t === "A Link Between Worlds") { try { await albwMod(mode === "rando"); } catch (e) { if (mode === "rando") throw e; } }
+  const key = g.t + "#" + slot, d = RANDO[g.t], race = mode === "race", made = (race ? raceOf(key) : R()[key]) || {}; if (race) mode = "rando";
+  if (g.t === "A Link Between Worlds") { try { await albwMod(mode === "rando", race ? made.mod || "-" : null); } catch (e) { if (mode === "rando") throw e; } }
   if (d && d.tool === "ctr") { if (busyTool[key]) throw new Error("Der Randomizer ist noch offen. Schließ zuerst Azahar.");
     try { const pick = await ctrMod(key, rom, mode === "rando"); if (mode === "rando" && pick && pick !== rom) return pick; } catch (e) { if (mode === "rando") throw e; console.error(e); } }
   if (mode !== "rando" || !d) return null;
-  if (d.type === "builtin" || d.seedFile || d.tool === "albw" || d.tool === "ctr") return null; // normale Datei, Randomizer steckt im Spiel, in der Speicherdatei oder im Mod
-  const r = R()[key]; if (!r || !r.file || !fs.existsSync(r.file)) throw new Error("Noch keine Randomizer-Version erstellt.");
-  return r.file;
+  if (d.type === "builtin" || d.tool === "ctr") return null; // normale Datei, Randomizer steckt im Spiel oder im Mod
+  // Mod bzw. Speicherdatei wirken nur mit der passenden Version, nicht mit der, die fürs normale Spielen gewählt ist (z. B. EU oder Wii)
+  if (d.tool === "albw") { const pick = randoSource(key); if (pick && !pick.ok) throw new Error("Der Randomizer läuft nur mit dieser Version: " + d.need); return pick ? pick.p : null; }
+  if (!made.file || !fs.existsSync(made.file)) throw new Error("Noch keine Randomizer-Version erstellt.");
+  if (d.seedFile) {
+    const fd = await fsp.open(made.file, "r"), b = Buffer.alloc(4); try { await fd.read(b, 0, 4, 0); } finally { await fd.close(); }
+    const id = b.toString("latin1"), hit = tpDiscs(key).find(x => x.id.slice(0, 4) === id); if (hit) return hit.p;
+    throw new Error("Die Randomizer-Speicherdatei braucht die GameCube-Version " + ({ E: "USA", P: "Europa", J: "Japan" }[id[3]] || "") + " von Twilight Princess. Sie ist nicht unter deinen Spieldateien" + (tpDiscs(key).length ? ", erstelle für deine Version einen neuen Seed." : " (die Wii-Version geht nicht)."));
+  }
+  return made.file;
 }
 
 module.exports = { init, prepareLaunch, needsPrep, tpCard, albwMod, ensureDotnet, RANDO };
