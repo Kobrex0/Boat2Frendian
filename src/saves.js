@@ -19,8 +19,8 @@ function setRaceTag(t) { RACE_TAG = folderName(String(t || "")).slice(0, 60); }
 // Archipelago: ein Ordner pro Slot-Name, getrennt von den normalen Spielständen
 let AP_TAG = "";
 function setApTag(t) { AP_TAG = folderName(String(t || "")).slice(0, 60); }
-const isR = m => m === "rando" || m === "race" || m === "ap";
-function gameDir(g, mode) { const d = path.join(DIRS.get("saves"), folderName(g.t)); return mode === "rando" ? path.join(d, "Randomizer") : mode === "race" ? path.join(d, "Rennen", RACE_TAG || "Rennen") : mode === "ap" ? path.join(d, "Archipelago", AP_TAG || "Spieler") : mode === "coop" ? path.join(d, "Koop") : d; }
+const isR = m => m === "mods" || m === "rando" || m === "race" || m === "ap";
+function gameDir(g, mode) { const d = path.join(DIRS.get("saves"), folderName(g.t)); return mode === "rando" ? path.join(d, "Randomizer") : mode === "race" ? path.join(d, "Rennen", RACE_TAG || "Rennen") : mode === "ap" ? path.join(d, "Archipelago", AP_TAG || "Spieler") : mode === "coop" ? path.join(d, "Koop") : mode === "mods" ? path.join(d, "Mods") : d; }
 const exists = p => { try { fs.accessSync(p); return true; } catch (e) { return false; } };
 const isEmpty = d => { try { return fs.readdirSync(d).length === 0; } catch (e) { return true; } };
 // Spielstand an seinen richtigen Platz verschieben. Liegt dort schon einer, kommt der gefundene nach "Alte Spielstände" (nichts wird gelöscht).
@@ -143,6 +143,11 @@ function azaharUser(exe, env) {
   return path.join(env.appData || "", "Azahar");
 }
 function ctrDataDir(user, tid) { return path.join(user, "sdmc", "Nintendo 3DS", CTR0, CTR0, "title", tid.slice(0, 8), tid.slice(8), "data"); }
+// Von Azahar installiertes Spiel (aus einer .cia): die Programmdatei im Ordner "content", sonst null
+function ctrInstalled(user, tid) {
+  const d = path.join(path.dirname(ctrDataDir(user, tid)), "content"); let L = []; try { L = fs.readdirSync(d); } catch (e) { return null; }
+  const n = L.filter(x => /^[0-9a-f]{8}\.app$/i.test(x)).sort()[0]; return n ? path.join(d, n) : null;
+}
 function azahar(g, mode, exe, rom, env, cfg) {
   const dir = gameDir(g, mode), user = azaharUser(exe, env);
   cfg.saveIds = cfg.saveIds || {};
@@ -184,20 +189,20 @@ function cemu(g, mode, exe, rom, env, cfg) {
 
 // ---- SoH / 2S2H ----
 // Randomizer-Dateien legt man bei SoH/2S2H im Spiel an, sie liegen bei den normalen Spielständen.
-// Rennen und Koop bekommen einen eigenen Ordner (neue Datei, kein Überschreiben). Danach zeigt die Verknüpfung wieder auf die normalen.
+// Rennen, Koop und „Mit Mods“ mit getrenntem Spielstand bekommen einen eigenen Ordner (neue Datei, kein Überschreiben). Danach zeigt die Verknüpfung wieder auf die normalen.
 function ship(folder) { return (g, mode, exe) => { const place = path.join(path.dirname(exe), folder);
-  if (mode !== "race" && mode !== "coop") { linkDir(place, gameDir(g)); return { args: [] }; }
+  if (mode !== "race" && mode !== "coop" && mode !== "mods") { linkDir(place, gameDir(g)); return { args: [] }; }
   linkDir(place, gameDir(g, mode)); return { args: [], after: () => { try { linkDir(place, gameDir(g)); } catch (e) { console.error(e); } } }; }; }
 
-// Das getrennte Koop-Programm für Majora’s Mask kennt nur den Koop-Ordner, nie die normalen Spielstände
+// Die getrennten Koop-Programme kennen nur den Koop-Ordner, nie die normalen Spielstände
 function coopOnly(folder) { return (g, mode, exe) => { linkDir(path.join(path.dirname(exe), folder), gameDir(g, "coop")); return { args: [] }; }; }
 
-const BY_EMU = { mesen, mgba, melonds, dolphin, azahar, cemu, soh: ship("Save"), "2s2h": ship("saves"), "2s2hkoop": coopOnly("saves") };
+const BY_EMU = { mesen, mgba, melonds, dolphin, azahar, cemu, soh: ship("Save"), "2s2h": ship("saves"), sohkoop: coopOnly("Save"), "2s2hkoop": coopOnly("saves") };
 
 // -> { args: [...], after?: fn, note?: string, gciDir? }
 function prepare(g, mode, exe, rom, env, cfg) {
   const fn = BY_EMU[g.emu]; if (!fn || mode === "netplay") return { args: [] };
-  try { fs.mkdirSync(gameDir(g, mode === "race" || mode === "coop" ? mode : g.emu === "soh" || g.emu === "2s2h" ? "normal" : mode), { recursive: true }); return fn(g, mode, exe, rom, env, cfg) || { args: [] }; }
+  try { fs.mkdirSync(gameDir(g, mode === "race" || mode === "coop" || mode === "mods" ? mode : g.emu === "soh" || g.emu === "2s2h" ? "normal" : mode), { recursive: true }); return fn(g, mode, exe, rom, env, cfg) || { args: [] }; }
   catch (e) { console.error(e); return { args: [], note: "Spielstand-Ordner konnte nicht eingerichtet werden: " + e.message }; }
 }
 // Beim Start und nach jeder Suche: Spielstände aller zugeordneten Spiele, die noch woanders liegen, an ihren Platz verschieben.
@@ -227,7 +232,7 @@ function migrateAll(games, cfg, env, emuPaths) {
 // alten Ordner zeigen, sofort auf den neuen umbiegen, damit die Emulatoren auch ohne den Launcher die Spielstände finden.
 function relinkAll(cfg, env, emuPaths, from, to) {
   const fl = path.resolve(from).toLowerCase(), places = [];
-  ["soh", "2s2h", "2s2hkoop"].forEach(id => { const e = emuPaths[id]; if (e && e.exe) places.push(path.join(path.dirname(e.exe), id === "soh" ? "Save" : "saves")); });
+  ["soh", "sohkoop", "2s2h", "2s2hkoop"].forEach(id => { const e = emuPaths[id]; if (e && e.exe) places.push(path.join(path.dirname(e.exe), /^soh/.test(id) ? "Save" : "saves")); });
   const ids = Object.values(cfg.saveIds || {}).filter(Boolean);
   if (emuPaths.azahar && emuPaths.azahar.exe) { const u = azaharUser(emuPaths.azahar.exe, env); ids.filter(t => /^00040000/i.test(t)).forEach(t => places.push(ctrDataDir(u, t))); }
   if (emuPaths.cemu && emuPaths.cemu.exe) { const m = cemuPaths(emuPaths.cemu.exe, env).mlc; ids.filter(t => /^0005000010/i.test(t)).forEach(t => places.push(cemuSaveDir(m, t))); }
@@ -240,4 +245,4 @@ function relinkAll(cfg, env, emuPaths, from, to) {
   } catch (e) { console.error(e); } });
   return n;
 }
-module.exports = { relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir };
+module.exports = { relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir, ctrInstalled };

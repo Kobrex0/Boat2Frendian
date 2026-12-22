@@ -68,18 +68,20 @@ function fixRomDirs() {
   cfg.romDefault = ROM_DEFAULT;
 }
 fixRomDirs();
-["saves", "covers", "patches", "rando", "ap", "inbox"].forEach(k => { try { fs.mkdirSync(DIRS.get(k), { recursive: true }); } catch (e) {} });
+["saves", "covers", "patches", "mods", "rando", "ap", "inbox"].forEach(k => { try { fs.mkdirSync(DIRS.get(k), { recursive: true }); } catch (e) {} });
 const BIOS = require("./bios.js"); try { BIOS.folder(); } catch (e) { console.error(e); }
 // Alle Fenster teilen sich config.json: vor dem Speichern nichts überschreiben, was ein anderes Fenster gerade geschrieben hat
 let lastCfg = "";
 try { lastCfg = fs.readFileSync(CFG, "utf8"); } catch (e) {}
 function reloadCfg() {
+  if (savesOpen > 0) return false;
   let txt; try { txt = fs.readFileSync(CFG, "utf8"); } catch (e) { return false; }
   if (!txt || txt === lastCfg) return false;
   try { const o = JSON.parse(txt); lastCfg = txt; Object.assign(cfg, o); fixRomDirs(); return true; } catch (e) { return false; }
 }
-let saving = Promise.resolve();
-const save = () => (saving = saving.then(async () => { const txt = JSON.stringify(cfg, null, 1); lastCfg = txt; const tmp = CFG + "." + process.pid + ".tmp"; await fsp.writeFile(tmp, txt); try { await fsp.rename(tmp, CFG); } catch (e) { await fsp.writeFile(CFG, txt); fsp.unlink(tmp).catch(() => {}); } }).catch(() => {}));
+// Solange ein Speichern läuft, nicht neu laden: Sonst käme der ältere Stand aus der Datei zurück und eine Änderung ginge verloren.
+let saving = Promise.resolve(), savesOpen = 0;
+const save = () => (savesOpen++, saving = saving.then(async () => { const txt = JSON.stringify(cfg, null, 1); lastCfg = txt; const tmp = CFG + "." + process.pid + ".tmp"; await fsp.writeFile(tmp, txt); try { await fsp.rename(tmp, CFG); } catch (e) { await fsp.writeFile(CFG, txt); fsp.unlink(tmp).catch(() => {}); } }).catch(() => {}).finally(() => { savesOpen--; }));
 fs.watchFile(CFG, { interval: 1500 }, () => { if (reloadCfg() && win && !win.isDestroyed()) win.webContents.send("cfg-changed"); });
 // Oberflächen-Einstellungen (Name, Farbschema …) für weitere Fenster mitgeben
 const UI_STATE = path.join(DATA, "ui-state.json");
@@ -111,9 +113,12 @@ async function findDownload(id) {
     if (!a) throw new Error("Keine Windows-Datei in den letzten Releases gefunden.");
     return { url: a.browser_download_url, name: a.name, version: rel.tag_name };
   }
+  // Dolphin: zuerst die Schnittstelle, die auch Dolphins eigene Update-Suche benutzt. Die Download-Seite prüft neuerdings,
+  // ob ein Browser sie öffnet, und zeigt dem Launcher dann keinen Link.
+  if (e.latest) { try { const j = await getJSON(e.latest.url), a = (j.artifacts || []).find(x => x.system === e.latest.system && /^https:\/\/dl\.dolphin-emu\.org\/.+\.7z$/i.test(x.url)); if (a) return { url: a.url, name: path.basename(a.url), version: j.shortrev || path.basename(a.url) }; } catch (x) { console.warn(e.name + ":", x.message); } }
   const html = await (await fetch(e.scrape.url)).text();
   const m = html.match(e.scrape.re);
-  if (!m) throw new Error("Download-Link nicht gefunden.");
+  if (!m) throw new Error("Download-Link nicht gefunden. Du kannst " + e.name + " auch selbst von " + e.page + " laden und beim Spiel unter „Eigenes Programm wählen“ auswählen.");
   return { url: m[0], name: path.basename(m[0]), version: path.basename(m[0]) };
 }
 
@@ -128,8 +133,19 @@ async function findExe(dir, re, depth = 0) {
 
 // Dateien und Ordner neben der Programmdatei, die dem Benutzer gehören (Einstellungen, Schlüssel, portable Daten)
 const USER_ITEMS = ["portable", "User", "user", "portable.txt", "portable.ini", "config.ini", "qt-config.ini", "settings.xml", "settings.json", "keys.txt", "mlc01", "controllerProfiles", "gameProfiles", "melonDS.toml", "melonDS.ini", "shipofharkinian.json", "2ship2harkinian.json", "oot.otr", "oot-mq.otr", "mm.otr", "oot.o2r", "oot-mq.o2r", "mm.o2r", "mods", "Save", "saves", "sdmc", "nand", "Debugger"];
-async function install(id) {
-  const e = EMU[id], send = (msg, pct) => win.webContents.send("emu-progress", { id, msg, pct });
+// Pro Emulator läuft immer nur eine Installation. Ein zweiter Klick wartet auf dieselbe, sonst überschreiben sich beide.
+const installing = new Map();
+function install(id) {
+  if (!Object.prototype.hasOwnProperty.call(EMU, id)) return Promise.reject(new Error("Unbekannter Emulator."));
+  if (!installing.has(id)) installing.set(id, installNow(id).finally(() => installing.delete(id)));
+  return installing.get(id);
+}
+// Läuft das Programm noch? Windows sperrt die .exe dann gegen Schreiben.
+function exeBusy(f) { try { fs.closeSync(fs.openSync(f, "r+")); return false; } catch (e) { return /EBUSY|EPERM|EACCES|ETXTBSY/.test(e.code || ""); } }
+async function installNow(id) {
+  const e = EMU[id], send = (msg, pct) => { if (win && !win.isDestroyed()) win.webContents.send("emu-progress", { id, msg, pct }); };
+  const cur = cfg.emuPaths[id] && cfg.emuPaths[id].exe;
+  if (cur && fs.existsSync(cur) && exeBusy(cur)) throw new Error(e.name + " läuft gerade. Bitte schließen und nochmal versuchen.");
   send("Suche neueste Version …", 0);
   const d = e.bundle ? { version: e.ver } : await findDownload(id);
   // Erst in einen leeren Ordner entpacken und dann über den alten kopieren: Einstellungen, Schlüssel,
@@ -144,16 +160,17 @@ async function install(id) {
   const r = await fetch(d.url, { headers: { "User-Agent": "zelda-launcher" } });
   if (!r.ok) throw new Error("Download fehlgeschlagen (HTTP " + r.status + ")");
   const total = +r.headers.get("content-length") || 0; let got = 0;
-  const out = fs.createWriteStream(file), reader = r.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read(); if (done) break;
-    got += value.length; out.write(Buffer.from(value));
-    if (total) send("Lade " + d.name, Math.round(got / total * 90));
+  try {
+    await require("stream/promises").pipeline(r.body, async function* (src) { for await (const b of src) { got += b.length; if (total) send("Lade " + d.name, Math.round(got / total * 90)); yield b; } }, fs.createWriteStream(file));
+    if (total && !r.headers.get("content-encoding") && got !== total) throw new Error("unvollständig");
+  } catch (x) {
+    await fsp.rm(file, { force: true }).catch(() => {}); await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {});
+    throw new Error(x.code === "ENOSPC" ? "Auf dem Laufwerk ist kein Platz mehr." : "Der Download wurde unterbrochen. Bitte nochmal versuchen.");
   }
-  await new Promise(res => out.end(res));
   }
   send("Entpacke …", 92);
-  await new Promise((res, rej) => execFile(sevenZip(), ["x", "-y", "-o" + tmp, file], err => err ? rej(err) : res()));
+  try { await new Promise((res, rej) => execFile(sevenZip(), ["x", "-y", "-o" + tmp, file], { maxBuffer: 64 * 1024 * 1024 }, err => err ? rej(err) : res())); }
+  catch (x) { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); if (!e.bundle) await fsp.rm(file, { force: true }).catch(() => {}); console.error(x); throw new Error(e.name + " ließ sich nicht entpacken. Bitte nochmal versuchen."); }
   if (!e.bundle) await fsp.rm(file, { force: true });
   const exeTmp = await findExe(tmp, e.exe);
   if (!exeTmp) { await fsp.rm(tmp, { recursive: true, force: true }); throw new Error("Programmdatei nach dem Entpacken nicht gefunden."); }
@@ -165,7 +182,7 @@ async function install(id) {
   const exe = path.join(dest, path.relative(tmp, exeTmp));
   // Liegt die neue Version in einem anderen Unterordner (z. B. Cemu_2.6 -> Cemu_2.7), die Benutzerdaten mitnehmen
   const old = cfg.emuPaths[id] && cfg.emuPaths[id].exe, od = old && path.dirname(old), nd = path.dirname(exe);
-  if (od && path.resolve(od).toLowerCase() !== path.resolve(nd).toLowerCase() && path.resolve(od).toLowerCase().startsWith(path.resolve(dest).toLowerCase() + path.sep)) {
+  if (od && path.resolve(od).toLowerCase() !== path.resolve(nd).toLowerCase() && (path.resolve(od).toLowerCase() + path.sep).startsWith(path.resolve(dest).toLowerCase() + path.sep)) {
     for (const n of USER_ITEMS) { const a = path.join(od, n), b = path.join(nd, n); try { if (fs.existsSync(a) && !fs.existsSync(b)) fs.renameSync(a, b); } catch (x) {} }
   }
   cfg.emuPaths[id] = { exe, version: d.version }; await save(); applyPads(id);
@@ -249,11 +266,13 @@ ipcMain.handle("pads-save", async (_, pads, info) => {
   cfg.pads = pads && typeof pads === "object" ? pads : {}; if (info && typeof info === "object") cfg.padInfo = { kind: String(info.kind || ""), id: String(info.id || "").slice(0, 200) };
   await save(); return ["dolphin", "mgba", "cemu"].filter(applyPads).map(id => EMU[id].name);
 });
-ipcMain.handle("state", () => ({ version: VERSION, dirs: DIRS.info(), cats: PADS.CATS, cfg, emus: Object.fromEntries(Object.entries(EMU).map(([k, v]) => [k, { name: v.name, systems: v.systems, page: v.page, noRom: !!v.noRom, opt: !!v.opt }])) }));
+// Zugeordnete Spieldateien, die es nicht mehr gibt (gelöscht oder Laufwerk nicht angeschlossen)
+function missingFiles() { return Object.keys(cfg.files || {}).filter(k => cfg.files[k] && !fs.existsSync(cfg.files[k])); }
+ipcMain.handle("state", () => ({ version: VERSION, missing: missingFiles(), dirs: DIRS.info(), cats: PADS.CATS, cfg, emus: Object.fromEntries(Object.entries(EMU).map(([k, v]) => [k, { name: v.name, systems: v.systems, page: v.page, noRom: !!v.noRom, opt: !!v.opt, note: v.note || "" }])) }));
 ipcMain.handle("install", (_, id) => install(id));
 ipcMain.handle("add-dir", async () => {
   const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"], title: "Ordner mit deinen Spielen wählen", defaultPath: ROM_DEFAULT });
-  if (r.canceled) return 0; if (!cfg.romDirs.includes(r.filePaths[0])) cfg.romDirs.push(r.filePaths[0]); return scan();
+  if (r.canceled) return null; if (!cfg.romDirs.includes(r.filePaths[0])) cfg.romDirs.push(r.filePaths[0]); return scan();
 });
 ipcMain.handle("rm-dir", async (_, d) => { if (d === ROM_DEFAULT) return; cfg.romDirs = cfg.romDirs.filter(x => x !== d); await save(); });
 ipcMain.handle("scan", async () => { await sortRoms(); const n = await scan(); migrateSaves(); autoPatch(); return n; });
@@ -368,8 +387,10 @@ ipcMain.handle("covers", () => {
   ZELDA.forEach(s => s.g.forEach(g => {
     // fehlt der Ordner eines Spiels (z. B. neu dazugekommene Spiele), wird er angelegt, damit man nur noch Bilder hineinlegen muss
     try { fs.mkdirSync(path.join(base, folderName(g.t)), { recursive: true }); } catch (e) {}
+    // Änderungszeit an die Adresse hängen: ein ersetztes Bild mit gleichem Namen erscheint sofort statt erst nach einem Neustart
+    const ver = n => { try { return "?v=" + Math.round(fs.statSync(path.join(base, folderName(g.t), n)).mtimeMs); } catch (e) { return ""; } };
     let files = []; try { files = fs.readdirSync(path.join(base, folderName(g.t)), { withFileTypes: true }).filter(x => x.isFile() && COVER_IMG.has(path.extname(x.name).toLowerCase())).map(x => x.name).sort((a, b) => a.localeCompare(b, "de", { numeric: true, sensitivity: "base" })); } catch (e) {}
-    out.games[g.t] = files.map(n => pathToFileURL(path.join(base, folderName(g.t), n)).href);
+    out.games[g.t] = files.map(n => pathToFileURL(path.join(base, folderName(g.t), n)).href + ver(n));
   }));
   return out;
 });
@@ -379,34 +400,45 @@ const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toL
 const inside = (a, b) => { const r = path.relative(path.resolve(b), path.resolve(a)); return r && !r.startsWith("..") && !path.isAbsolute(r); };
 function rewritePaths(o, from, to) {
   const f = path.resolve(from), fl = f.toLowerCase();
-  const fix = v => { if (typeof v !== "string") return v; const l = v.toLowerCase(); return (l === fl || l.startsWith(fl + path.sep) || l.startsWith(fl + "/")) ? to + v.slice(f.length) : v; };
+  // Was nicht mit umziehen konnte (gesperrte Datei), liegt noch am alten Platz: dann bleibt auch der Pfad
+  const fix = v => { if (typeof v !== "string") return v; const l = v.toLowerCase(); if (!(l === fl || l.startsWith(fl + path.sep) || l.startsWith(fl + "/"))) return v; const n = to + v.slice(f.length); return l !== fl && !fs.existsSync(n) && fs.existsSync(v) ? v : n; };
   (function walk(x) { if (!x || typeof x !== "object") return; for (const k of Object.keys(x)) { if (typeof x[k] === "string") x[k] = fix(x[k]); else walk(x[k]); } })(o);
 }
 function moveContents(from, to) {
-  fs.mkdirSync(to, { recursive: true }); const skipped = [];
+  fs.mkdirSync(to, { recursive: true }); const skipped = [], failed = [];
   for (const n of fs.readdirSync(from)) {
     const a = path.join(from, n), b = path.join(to, n);
     if (fs.existsSync(b)) { skipped.push(n); continue; }
-    try { fs.renameSync(a, b); } catch (e) { fs.cpSync(a, b, { recursive: true, verbatimSymlinks: true }); fs.rmSync(a, { recursive: true, force: true }); }
+    try { fs.renameSync(a, b); } catch (e) {
+      // anderes Laufwerk: kopieren, dann das Alte löschen. Klappt das Kopieren nicht, bleibt dieser Eintrag am alten Platz.
+      try { fs.cpSync(a, b, { recursive: true, verbatimSymlinks: true }); } catch (x) { console.error(x); try { fs.rmSync(b, { recursive: true, force: true }); } catch (y) {} failed.push(n); continue; }
+      try { fs.rmSync(a, { recursive: true, force: true }); } catch (x) { console.error(x); }
+    }
   }
-  return skipped;
+  return { skipped, failed };
 }
 async function setDir(k, to) {
   const e = DIRS.LIST.find(x => x.k === k); if (!e) throw new Error("Unbekannter Ordner.");
   const from = DIRS.get(k); if (samePath(from, to)) return { changed: false };
   if (inside(to, from) || inside(from, to)) throw new Error("Der neue Ordner darf nicht im alten liegen (und umgekehrt).");
-  let moved = false, skipped = [];
+  if (running > 0 && ["roms", "saves", "rando", "ap", "emus"].includes(k)) throw new Error("Bitte schließ zuerst das laufende Spiel.");
+  // Der Einsortier-Ordner wird komplett aufgeräumt: Er darf keinen anderen Ordner des Launchers enthalten und umgekehrt
+  const clash = DIRS.LIST.find(x => x.k !== k && (k === "inbox" || x.k === "inbox") && (samePath(DIRS.get(x.k), to) || inside(DIRS.get(x.k), to) || inside(to, DIRS.get(x.k))));
+  if (clash) throw new Error("Dieser Ordner überschneidet sich mit „" + clash.name + "“ (" + DIRS.get(clash.k) + "). Bitte nimm einen eigenen Ordner.");
+  if (k === "inbox") { const own = Object.values(SORTER.SUB); let n = 0; try { n = fs.readdirSync(to).filter(x => !own.includes(x)).length; } catch (x) {}
+    if (n) { const r = await dialog.showMessageBox(win, { type: "warning", title: e.name, message: "In diesem Ordner liegt schon etwas (" + n + (n === 1 ? " Eintrag)." : " Einträge)."), detail: to + "\n\nDer Launcher sortiert alles aus diesem Ordner: Spiele kommen in ihre Spiel-Ordner, alles andere in den Unterordner „Nicht erkannt“. Nimm am besten einen leeren Ordner.", buttons: ["Trotzdem nehmen", "Abbrechen"], defaultId: 1, cancelId: 1, noLink: true }); if (r.response !== 0) return { changed: false }; } }
+  let moved = false, skipped = [], failed = [];
   if (fs.existsSync(from) && fs.readdirSync(from).length) {
     const r = await dialog.showMessageBox(win, { type: "question", title: e.name, message: "Sollen die Dateien aus dem bisherigen Ordner mit umziehen?", detail: "Bisher: " + from + "\nNeu: " + to, buttons: ["Verschieben", "Nur Ordner wechseln", "Abbrechen"], defaultId: 0, cancelId: 2, noLink: true });
     if (r.response === 2) return { changed: false };
-    if (r.response === 0) { skipped = moveContents(from, to); moved = true; rewritePaths(cfg, from, to);
+    if (r.response === 0) { ({ skipped, failed } = moveContents(from, to)); moved = true; rewritePaths(cfg, from, to);
       if (k === "saves") { try { SAVES.relinkAll(cfg, padEnv(), cfg.emuPaths || {}, from, to); } catch (x) { console.error(x); } } }
   }
   fs.mkdirSync(to, { recursive: true });
   cfg.dirs = cfg.dirs || {}; if (samePath(to, e.def())) delete cfg.dirs[k]; else cfg.dirs[k] = to;
   if (k === "roms") fixRomDirs();
   if (k === "inbox") watchInbox();
-  await save(); return { changed: true, moved, skipped };
+  await save(); return { changed: true, moved, skipped, failed };
 }
 ipcMain.handle("dir-change", async (_, k) => {
   const e = DIRS.LIST.find(x => x.k === k); if (!e) return { changed: false };
@@ -432,25 +464,37 @@ function fsGbaRom() { // Four-Swords-Spieldatei (.gba) des Hosts
   const L = [f].concat(((cfg.cands || {})[key] || []).map(c => c.p)).filter(p => p && /\.gba$/i.test(p) && fs.existsSync(p));
   return L[0] || null;
 }
-ipcMain.handle("gba-open", (_, o) => {
+// Nacheinander öffnen: Ist noch ein Four-Swords-Fenster offen, muss es erst ganz zu sein. Beim Schließen sichert es die Spielstände,
+// und das geht nur, solange es noch als das aktuelle Fenster gilt.
+let gbaOpenQ = Promise.resolve();
+ipcMain.handle("gba-open", (_, o) => { const p = gbaOpenQ.then(() => gbaOpen(o)); gbaOpenQ = p.catch(() => {}); return p; });
+function gbaCloseWait() {
+  const w = gbaWin; if (!w || w.isDestroyed()) return Promise.resolve();
+  w.__reopen = true;
+  return new Promise(res => { const t = setTimeout(() => { if (!w.isDestroyed()) w.destroy(); }, 4000); w.once("closed", () => { clearTimeout(t); res(); }); w.close(); });
+}
+async function gbaOpen(o) {
   o = o || {};
+  if (o.url && !okGbaUrl(o.url)) throw new Error("Ungültiger Einladungs-Link.");
+  if (o.host && !fsGbaRom()) throw new Error("Keine Four-Swords-Datei (.gba) gefunden. Leg sie in den Einsortier-Ordner.");
+  await gbaCloseWait();
   let url = o.url; gbaRomFile = null; gbaIceExtra = cleanTurn(o.turn);
-  gbaOpts = { names: Array.isArray(o.names) ? o.names.slice(0, 4).map(n => String(n || "").slice(0, 24)) : [], theme: o.theme && typeof o.theme === "object" ? o.theme : null };
+  const nm4 = a => Array.isArray(a) ? a.slice(0, 4).map(n => String(n || "").slice(0, 24)) : [];
+  gbaOpts = { names: nm4(o.names), saves: nm4(o.saves), theme: o.theme && typeof o.theme === "object" ? o.theme : null };
   if (!url) {
     const q = new URLSearchParams(); q.set("players", String(Math.min(4, Math.max(2, Number(o.players) || 4)))); if (o.assist) q.set("fsassist", "1");
     if (o.host) { gbaRomFile = fsGbaRom(); if (!gbaRomFile) throw new Error("Keine Four-Swords-Datei (.gba) gefunden. Leg sie in den Einsortier-Ordner."); q.set("rom", GBA_BASE + "__zelda_launcher_rom__/four-swords.gba"); q.set("zlhost", "1"); }
     url = GBA_BASE + "?" + q.toString();
   }
   if (!okGbaUrl(url)) throw new Error("Ungültiger Einladungs-Link.");
-  if (gbaWin && !gbaWin.isDestroyed()) gbaWin.close();
-  gbaWin = new BrowserWindow({ width: 1100, height: 800, title: "Four Swords – Online", icon: path.join(__dirname, "icon.ico"), autoHideMenuBar: true, backgroundColor: "#000000",
+  const w = gbaWin = new BrowserWindow({ width: 1100, height: 800, title: "Four Swords – Online", icon: path.join(__dirname, "icon.ico"), autoHideMenuBar: true, backgroundColor: "#000000",
     webPreferences: { preload: path.join(__dirname, "gbahook.js"), contextIsolation: false, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" } });
   gbaWin.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
   gbaWin.webContents.on("will-navigate", (e, u) => { if (!okGbaUrl(u)) e.preventDefault(); });
-  gbaWin.on("closed", () => { gbaWin = null; gbaRomFile = null; if (win && !win.isDestroyed()) win.webContents.send("gba-closed"); });
-  gbaWin.loadURL(url);
+  w.on("closed", () => { if (gbaWin === w) { gbaWin = null; gbaRomFile = null; } if (!w.__reopen && win && !win.isDestroyed()) win.webContents.send("gba-closed"); });
+  w.loadURL(url).catch(e => olog("Launcher", "Four-Swords-Seite nicht geladen: " + e.message));
   return true;
-});
+}
 // Relais-Server (TURN) für Verbindungen, die nicht direkt klappen.
 // 1. Open Relay (metered.ca) über dessen öffentlichen Zugang ohne Konto ("staticauth", Ports 80/443, auch TCP/TLS)
 // 2. PeerJS-Relais (Reserve)  3. optional ein eigener Server aus den Einstellungen (beim Host: wird an die Gäste weitergegeben)
@@ -490,8 +534,10 @@ function gbaSaveFile(seat) {
   const g = ZELDA.flatMap(x => x.g).find(x => x.t === "Four Swords"); if (!g || !gbaRomFile) return null;
   const dir = SAVES.gameDir(g, "normal");
   if (seat === 0) return path.join(dir, path.basename(gbaRomFile).replace(/\.[^.]+$/, "") + ".sav");
-  const n = (gbaOpts.names || [])[seat]; if (!n) return null;
-  return path.join(dir, "Online", SAVES.folderName(n) + ".sav");
+  const fn = s => { const n = ((gbaOpts.saves || [])[s]) || (gbaOpts.names || [])[s]; return n ? SAVES.folderName(n) : ""; }, n = fn(seat); if (!n) return null;
+  // Zwei Namen können denselben Dateinamen ergeben (z. B. „Link?“ und „Link“): nie zwei Spieler in eine Datei schreiben
+  for (let s = 1; s < seat; s++) if (fn(s).toLowerCase() === n.toLowerCase()) return path.join(dir, "Online", n + " (Spieler " + (seat + 1) + ").sav");
+  return path.join(dir, "Online", n + ".sav");
 }
 function gbaSavesRead() { const out = {}; for (let s = 0; s < 4; s++) { const f = gbaSaveFile(s); try { if (f && fs.existsSync(f) && fs.statSync(f).size <= 1024 * 1024) out[s] = new Uint8Array(fs.readFileSync(f)); } catch (x) {} } return out; }
 const gbaSaveBak = new Set();
@@ -543,6 +589,7 @@ ipcMain.handle("tun-start", (_, o) => {
   tunReady = new Promise((res, rej) => { w.__res = res; w.__rej = rej; setTimeout(() => rej(new Error("Der Verbindungs-Tunnel ist nicht gestartet.")), 20000); });
   tunReady.catch(() => {});
   w.on("closed", () => { if (tunWin === w) { tunWin = null; tunConf = null; } });
+  w.webContents.on("render-process-gone", () => { if (tunWin !== w) return; tunStop(); if (win && !win.isDestroyed()) win.webContents.send("tun-status", { ev: "gone" }); });
   w.loadFile(path.join(__dirname, "tunnel.html"));
   olog("Launcher", "Tunnel wird gestartet (" + (game === "tfh" ? "Tri Force Heroes / Azahar" : "Four Swords Adventures / Dolphin") + ", " + (role === "host" ? "Host" : "Spieler " + (tunConf.seat + 1)) + ")");
   return tunReady;
@@ -628,8 +675,11 @@ const RACEW = require("./racewatch.js"), PROG = require("./raceprogress.js");
 let raceCur = null;
 let raceLast = null, raceChild = null;
 // läuft der Prozess noch? (exitCode bleibt null, wenn er durch ein Signal beendet wurde, z. B. Absturz)
-function alive(ch) { return ch.exitCode === null && ch.signalCode === null; }
-function raceSend(o) { o.at = Date.now(); if (o.state !== "wait" || !raceLast || raceLast.title !== o.title) raceLast = o; if (win) win.webContents.send("race-goal", o); if (o.log) olog("Rennen", o.log); }
+function alive(ch) { return ch.pid !== undefined && ch.exitCode === null && ch.signalCode === null; } // ohne pid: Start ist fehlgeschlagen
+// raceLast: letzte Meldung für alle, die mitten im Rennen wieder in den Raum kommen. „done“ bleibt bis zum nächsten Rennen stehen,
+// auch wenn danach der Emulator geschlossen wird. tag: zu welchem Rennen die Meldung gehört.
+let raceTagNow = "";
+function raceSend(o) { o.at = Date.now(); o.tag = raceTagNow; if (!raceLast || raceLast.state !== "done" || raceLast.title !== o.title || raceLast.tag !== o.tag) raceLast = o; if (win) win.webContents.send("race-goal", o); if (o.log) olog("Rennen", o.log); }
 // Einstellungen erst zurückstellen, wenn der Emulator zu ist: Mesen und Azahar schreiben ihre Einstellungen beim Beenden selbst
 // und würden ein früheres Zurückstellen wieder überschreiben.
 // Fortschritt fürs Ranglisten-Fenster: { have, need, unit, last, note } oder { why } (nicht messbar)
@@ -723,22 +773,52 @@ function raceStart(rw, g, e, ch) {
 ipcMain.handle("race-goals", () => { const o = {}; Object.keys(RACEW.GOALS).forEach(t => o[t] = RACEW.info(t)); o._emu = RACEW.RACE_EMU; return o; });
 ipcMain.handle("race-stop", () => { raceStop(); return true; });
 ipcMain.handle("race-last", () => raceLast);
+// Vor dem Rennen: Mesen legt seine Einstellungen erst beim ersten Öffnen an. Ohne sie gäbe es keine Ziel-Erkennung, und Minish Cap startet nicht.
+ipcMain.handle("race-emu-ready", (_, id) => { const e = cfg.emuPaths[id];
+  if (!e || !fs.existsSync(e.exe)) return (EMU[id] ? EMU[id].name : "Der Emulator") + " fehlt. Bitte auf der Seite „Emulatoren“ installieren.";
+  return id === "mesen" && !SAVES.mesenSettings(e.exe, padEnv()) ? "Mesen 2 wurde noch nie geöffnet. Öffne es einmal (Seite „Emulatoren“), bestätige die Einrichtung und schließ es wieder. Danach „Nochmal versuchen“." : ""; });
 // Modus "ap" (Archipelago) startet nur ap.js, mit eigener Spieldatei und eigenem Spielstand-Ordner
 ipcMain.handle("launch", (_, title, slot, mode, np) => launchGame(title, slot, mode === "ap" ? undefined : mode, np));
+// Laufende Spiele. Wird der Launcher vorher geschlossen, zählt die Spielzeit bis dahin.
+const live = new Map();
+app.on("will-quit", () => { if (!live.size) return; reloadCfg(); live.forEach(x => { const p = cfg.play[x.title] = cfg.play[x.title] || { min: 0 }; p.min = (p.min || 0) + (Date.now() - x.t0) / 60000; }); live.clear(); try { fs.writeFileSync(CFG, JSON.stringify(cfg, null, 1)); } catch (e) { console.error(e); } });
+// ----- Mods: jedes Spiel über seinen eigenen Mod-Loader (mods.js) -----
+const MODS = require("./mods.js");
+const modCh = {}; // zuletzt mit Mods gestartete Programme
+const progRuns = id => [modCh[id], shipCh[id]].some(c => c && alive(c));
+MODS.init({ cfg: () => cfg, save, sevenZip, env: padEnv, azaharIni: (...a) => azaharIni(...a), running: g => progRuns(MODS.emu(g)), log: t => console.log(t),
+  tell: (title, msg) => { if (win && !win.isDestroyed()) win.webContents.send("game-error", { title, info: true, msg }); } });
+ipcMain.handle("mods-info", (_, t) => MODS.info(String(t)));
+ipcMain.handle("mods-set", (_, key, o) => MODS.set(String(key), o && typeof o === "object" ? o : {}));
+ipcMain.handle("mods-del", async (_, key, name) => { const p = await MODS.pathOf(String(key), String(name)); await shell.trashItem(p); return true; });
+ipcMain.handle("mods-open", async (_, key) => { const { g, slot } = MODS.parse(String(key)), d = MODS.modDir(g, slot); await fsp.mkdir(d, { recursive: true }); return shell.openPath(d); });
+ipcMain.handle("mods-add", async (_, key, folder) => {
+  const { g } = MODS.parse(String(key)); let dir; try { dir = app.getPath("downloads"); } catch (e) {}
+  const x = MODS.LOADER[MODS.kindOf(g)].ext, r = await dialog.showOpenDialog(win, folder ? { properties: ["openDirectory"], title: "Mod-Ordner wählen", defaultPath: dir }
+    : { properties: ["openFile", "multiSelections"], title: "Mods wählen", defaultPath: dir, filters: [{ name: "Mods", extensions: [...new Set(x.concat(MODS.kindOf(g) === "rom" ? g.ext.map(e => e.slice(1)) : [], ["zip", "7z", "rar"]))] }] });
+  if (r.canceled || !r.filePaths.length) return null; return MODS.add(String(key), r.filePaths);
+});
 async function launchGame(title, slot, mode, np) {
   const g0 = ZELDA.flatMap(s => s.g).find(x => x.t === title); if (!g0) throw new Error("Unbekanntes Spiel.");
   const race = mode === "race" ? (np && typeof np === "object" ? np : {}) : null;
   if (!race) undoOpenRaces();
-  const coop = mode === "coop", COOPEMU = { soh: "soh", "2s2h": "2s2hkoop" }; if (coop && (!COOPEMU[g0.emu] || cfg.custom[g0.t])) throw new Error(cfg.custom[g0.t] ? "Koop geht nur mit " + (EMU[g0.emu] || {}).name + ". Für dieses Spiel ist ein eigenes Programm eingestellt." : "Für dieses Spiel gibt es keinen Koop.");
+  const coop = mode === "coop", COOPEMU = { soh: "sohkoop", "2s2h": "2s2hkoop" }; if (coop && (!COOPEMU[g0.emu] || cfg.custom[g0.t])) throw new Error(cfg.custom[g0.t] ? "Koop geht nur mit " + (EMU[g0.emu] || {}).name + ". Für dieses Spiel ist ein eigenes Programm eingestellt." : "Für dieses Spiel gibt es keinen Koop.");
   // Im Rennen läuft Minish Cap in Mesen (mGBA kann kein Skript von außen laden)
-  const g = race && RACEW.RACE_EMU[g0.t] && !cfg.custom[g0.t] ? Object.assign({}, g0, { emu: RACEW.RACE_EMU[g0.t] }) : coop ? Object.assign({}, g0, { emu: COOPEMU[g0.emu] }) : g0;
-  if (race && g !== g0 && !cfg.emuPaths[g.emu]) await install(g.emu);
-  // Majora’s Mask Koop: eigenes Programm aus dem Launcher, wird bei Bedarf eingerichtet oder erneuert
+  const mods = mode === "mods"; if (mods && (!MODS.kindOf(g0) || cfg.custom[g0.t])) throw new Error(cfg.custom[g0.t] ? "Für dieses Spiel ist ein eigenes Programm eingestellt. Mods gehen nur mit dem Standard-Programm." : "Für dieses Spiel gibt es keine Mods.");
+  // Four Swords gibt es auch als DSi-Fassung (.nds). Die kann mGBA nicht, sie läuft in melonDS.
+  const dsi = !race && !coop && !mods && g0.emu === "mgba" && !cfg.custom[g0.t] && mode !== "ap" && /\.nds$/i.test(cfg.files[title + "#" + slot] || "");
+  const g = mods ? Object.assign({}, g0, { emu: MODS.emu(g0) }) : race && RACEW.RACE_EMU[g0.t] && !cfg.custom[g0.t] ? Object.assign({}, g0, { emu: RACEW.RACE_EMU[g0.t] }) : coop ? Object.assign({}, g0, { emu: COOPEMU[g0.emu] }) : dsi ? Object.assign({}, g0, { emu: "melonds" }) : g0;
+  if (dsi) { if (!cfg.emuPaths.melonds) await install("melonds"); if (win) win.webContents.send("game-error", { title, info: true, msg: "Die DSi-Fassung startet in melonDS. Dafür braucht melonDS den DSi-Modus mit den Systemdateien deiner eigenen Konsole." }); }
+  if (installing.has(g.emu) && !cfg.custom[g.t]) throw new Error(EMU[g.emu].name + " wird gerade installiert. Bitte warte kurz.");
+  if ((race || mods) && g !== g0 && !cfg.emuPaths[g.emu]) await install(g.emu);
+  // Koop: eigenes Programm aus dem Launcher, wird bei Bedarf eingerichtet oder erneuert
   if (coop && EMU[g.emu].bundle && !(cfg.emuPaths[g.emu] && cfg.emuPaths[g.emu].version === EMU[g.emu].ver && fs.existsSync(cfg.emuPaths[g.emu].exe))) {
     if (shipCh[g.emu] && alive(shipCh[g.emu])) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
     await install(g.emu);
-    // Steuerung und Grafik beim ersten Mal vom normalen 2 Ship übernehmen
-    try { const n = cfg.emuPaths[g0.emu], a = n && SR.confFile(g0.emu, n.exe), b = SR.confFile(g.emu, cfg.emuPaths[g.emu].exe); if (a && fs.existsSync(a) && !fs.existsSync(b)) fs.copyFileSync(a, b); } catch (x) { console.warn(x.message); }
+    // Steuerung und Grafik beim ersten Mal vom normalen Programm übernehmen
+    try { const n = cfg.emuPaths[g0.emu], a = n && SR.confFile(g0.emu, n.exe), b = SR.confFile(g.emu, cfg.emuPaths[g.emu].exe); if (a && fs.existsSync(a) && !fs.existsSync(b)) fs.copyFileSync(a, b);
+      if (n && EMU[g.emu].data && String(n.version).replace(/^v/i, "") === EMU[g.emu].data) for (const f of SHIP.ARCHIVES[g.emu]) { const p = path.join(path.dirname(n.exe), f), q = path.join(path.dirname(cfg.emuPaths[g.emu].exe), f); if (fs.existsSync(p) && !fs.existsSync(q)) await fsp.copyFile(p, q); }
+    } catch (x) { console.warn(x.message); }
   }
   const e = emuFor(g);
   if (!e) throw new Error("Für dieses Spiel ist noch kein Programm installiert.");
@@ -753,22 +833,39 @@ async function launchGame(title, slot, mode, np) {
       if (raceChild.__tag === tag) throw new Error("Das Spiel läuft noch. Falls es hängt, schließ es zuerst und öffne es dann nochmal.");
       olog("Rennen", "Spiel aus dem letzten Rennen wird geschlossen"); try { raceChild.kill(); } catch (x) {} await new Promise(r => setTimeout(r, 1500));
     }
-    raceChild = null; raceStop(); }
+    raceChild = null; raceStop(); raceTagNow = tag; }
   // Koop und normales Spiel nutzen dasselbe Programm: nie beide gleichzeitig, sonst landen Spielstände im falschen Ordner
   const sc = !cfg.custom[g.t] && shipCh[g.emu]; if (sc && alive(sc) && (coop || sc.__coop)) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
+  // Mods vom letzten Mal wegräumen: Normales Spiel, Randomizer, Rennen und Koop laufen immer ohne
+  if (mods && progRuns(g.emu)) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
+  if (!cfg.custom[g.t]) { try { await MODS.clean(g, e.exe); } catch (x) { if (mods || race) throw x; console.error(x); } }
   if (mode === "ap") { SAVES.setApTag(np.tag); rom = np.rom; }
-  if (mode === "rando" || race || RANDO.needsPrep(g)) { const rf = await RANDO.prepareLaunch(g, slot, race ? "rando" : mode, rom); if (rf) rom = rf; }
+  if (mode === "rando" || race || RANDO.needsPrep(g)) { const rf = await RANDO.prepareLaunch(g, slot, race ? "race" : mode, rom); if (rf) rom = rf; }
   if (mode === "ap" && np.mod) await RANDO.albwMod(true, np.mod);
+  let md = null;
+  if (mods) {
+    if (!rom && !EMU[g.emu].noRom) throw new Error("Keine Spieldatei zugeordnet.");
+    try { md = await MODS.prepare(g0, slot || 0, e.exe, rom, ((cfg.cands || {})[title + "#" + (slot || 0)] || []).map(c => c.p)); } catch (x) { await MODS.clean(g, e.exe).catch(() => {}); throw x; }
+    rom = md.rom; if (!md.own) mode = "normal";
+    if (md.warn.length && win) win.webContents.send("game-error", { title, info: true, msg: md.warn.join(". ") + "." });
+  }
   const needsRom = !(EMU[g.emu] && EMU[g.emu].noRom) || cfg.custom[g.t];
   // Tri Force Heroes online: ganz normal mit Spieldatei und Spielständen starten, Azahar-Raumfelder sind vorausgefüllt
   const tfhNet = mode === "netplay" && g.emu === "azahar";
   if (tfhNet) mode = "normal";
   if (needsRom && !rom && mode !== "netplay") throw new Error("Keine Spieldatei zugeordnet.");
+  if (needsRom && mode !== "netplay" && !fs.existsSync(rom)) throw new Error("Die Spieldatei gibt es nicht mehr: " + rom + ". Ist das Laufwerk angeschlossen? Sonst wähle sie beim Spiel neu aus.");
+  // .cia ist ein Installationspaket. Hat Azahar es schon installiert, das installierte Spiel starten, sonst fragt Azahar nach dem Installieren.
+  let start = rom;
+  if (g.emu === "azahar" && !cfg.custom[g.t] && /\.cia$/i.test(rom || "")) {
+    const tid = ROMID.ctrTitleId(rom), app0 = tid && SAVES.ctrInstalled(SAVES.azaharUserDir(e.exe, padEnv()), tid);
+    if (app0) start = app0; else if (win) win.webContents.send("game-error", { title, info: true, msg: "Das ist eine .cia-Datei. Azahar fragt jetzt, ob es sie installieren soll: mit „Yes“ bestätigen, danach Azahar schließen und nochmal auf „Spielen“ klicken." });
+  }
   // Spielstände in den Saves-Ordner umlenken
   let sv = { args: [] };
   if (!cfg.custom[g.t] && mode !== "netplay") { const env = padEnv(); if (g.emu === "dolphin") { try { env.dolphinUser = path.dirname(PADS.dolphinConf(e.exe, env)); } catch (x) {} } sv = SAVES.prepare(g, mode, e.exe, rom, env, cfg); if (sv.note && win) win.webContents.send("game-error", { title, msg: sv.note, info: true }); }
-  if ((mode === "rando" || race) && g.t === "Twilight Princess" && g.emu === "dolphin" && !cfg.custom[g.t]) extra = await RANDO.tpCard(g, slot, sv.gciDir);
-  let args = mode === "netplay" ? [] : langArgs(g).concat(extra, sv.args || [], e.args(rom));
+  if ((mode === "rando" || race) && g.t === "Twilight Princess" && g.emu === "dolphin" && !cfg.custom[g.t]) extra = await RANDO.tpCard(g, slot, sv.gciDir, !!race);
+  let args = mode === "netplay" ? [] : langArgs(g).concat(extra, sv.args || [], md ? md.args : [], md && md.full ? md.full : e.args(md ? md.run : start));
   const shipRace = race && (g.emu === "soh" || g.emu === "2s2h") && !cfg.custom[g.t];
   const rw = shipRace ? await shipRacePrep(g, e, race) : race ? racePrep(g, e, args, race, rom) : null;
   if (shipRace) progStart(rw, g, e, race, rom);
@@ -804,7 +901,7 @@ async function launchGame(title, slot, mode, np) {
   }
   // Ship of Harkinian / 2 Ship 2 Harkinian: fehlt die .o2r-Datei, bekommt das Programm gleich eine passende ROM mit
   let shipOut = null;
-  if ((g.emu === "soh" || g.emu === "2s2h" || g.emu === "2s2hkoop") && !cfg.custom[g.t] && mode !== "netplay") {
+  if (SHIP.ARCHIVES[g.emu] && !cfg.custom[g.t] && mode !== "netplay") {
     try {
       const k0 = g.t + "#0", cands = [cfg.files[k0]].concat(((cfg.cands || {})[k0] || []).map(c => c.p)).filter(Boolean);
       shipOut = await SHIP.prepare(g.emu, e.exe, cands, cfg, save); args = args.concat(shipOut.args);
@@ -822,19 +919,28 @@ async function launchGame(title, slot, mode, np) {
     } else { try { COOP.clearStale(g.emu, e.exe); } catch (x) { console.warn("Koop-Rest:", x.message); } }
   }
   running++; let ended = false; const end = () => { if (!ended) { ended = true; running = Math.max(0, running - 1); } };
-  const t0 = Date.now(), ch = spawn(e.exe, args, { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" });
-  if (g.emu === "soh" || g.emu === "2s2h" || g.emu === "2s2hkoop") { shipCh[g.emu] = ch; ch.__coop = coop; }
+  const t0 = Date.now(); let ch;
+  try { ch = spawn(e.exe, args, { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" }); }
+  catch (x) { // Start sofort gescheitert: alles zurückstellen, was für diesen Start umgestellt wurde
+    end(); if (coopEnd) coopEnd(); if (apUndo) apUndo(); if (shipOut) SHIP.cleanup(shipOut);
+    if (rw) { [rw.stop, rw.restore].forEach(f => { try { if (f) f(); } catch (y) { console.error(y); } }); }
+    if (sv.after) { try { sv.after(); } catch (y) { console.error(y); } }
+    throw new Error("Das Programm ließ sich nicht starten: " + x.message);
+  }
+  if (SHIP.ARCHIVES[g.emu]) { shipCh[g.emu] = ch; ch.__coop = coop; }
+  if (mods) modCh[g.emu] = ch;
   if (coopEnd) { let done = false; const fin = () => { if (!done) { done = true; coopEnd(); } }; ch.on("exit", fin); ch.on("error", () => { fin(); if (sv.after) sv.after(); }); }
-  ch.on("error", err => { end(); if (rw && raceCur === rw) raceStop(); if (win) { win.webContents.send("game-error", { title, msg: err.message }); if (mode !== "netplay") win.webContents.send("game-run", { title, on: false, play: cfg.play[title] }); } });
+  ch.on("error", err => { end(); if (apUndo) apUndo(); if (shipOut) SHIP.cleanup(shipOut); if (rw && raceCur === rw) raceStop(); if (win) { win.webContents.send("game-error", { title, msg: err.message }); if (mode !== "netplay") win.webContents.send("game-run", { title, on: false, play: cfg.play[title] }); } });
   ch.on("exit", end); if (apUndo) ch.on("exit", () => setTimeout(apUndo, 1000));
   if (shipOut) ch.on("exit", () => { SHIP.cleanup(shipOut);
     // ältere Versionen beenden sich nach dem Erstellen der Spieldaten: dann einfach nochmal starten lassen
     if (shipOut.extracting && SHIP.haveArchive(g.emu, path.dirname(e.exe)) && Date.now() - t0 < 10 * 60000 && win) win.webContents.send("game-error", { title, info: true, msg: "Die Spieldaten sind fertig erstellt. Falls sich das Spiel danach geschlossen hat: einfach nochmal auf „Spielen“ klicken." }); });
   if (race) { raceChild = ch; ch.__tag = String(race.tag || ""); }
   if (rw) raceStart(rw, g, e, ch);
-  const p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save();
-  if (mode !== "netplay") { win.webContents.send("game-run", { title, on: true });
-    ch.on("exit", () => { p.min = (p.min || 0) + (Date.now() - t0) / 60000; if (sv.after) { try { sv.after(); } catch (x) { console.error(x); } } save(); if (win) win.webContents.send("game-run", { title, on: false, play: p }); }); }
+  // Den Eintrag beim Beenden frisch holen: Ein anderes Fenster kann die Einstellungen inzwischen neu geladen haben
+  const played = () => cfg.play[title] = cfg.play[title] || { min: 0 }; played().last = new Date().toISOString(); save();
+  if (mode !== "netplay") { if (win) win.webContents.send("game-run", { title, on: true }); live.set(ch, { title, t0 }); ch.on("error", () => live.delete(ch));
+    ch.on("exit", () => { live.delete(ch); const p = played(); p.min = (p.min || 0) + (Date.now() - t0) / 60000; if (sv.after) { try { sv.after(); } catch (x) { console.error(x); } } save(); if (win) win.webContents.send("game-run", { title, on: false, play: p }); }); }
   ch.unref();
   return true;
 }
@@ -870,7 +976,8 @@ app.whenReady().then(() => {
   win = new BrowserWindow({ width: 1400, height: 900, minWidth: 900, minHeight: 600, backgroundColor: "#0B1110", title: APP_NAME + (INSTANCE > 1 ? " (Fenster " + INSTANCE + ")" : ""), autoHideMenuBar: true, icon: path.join(__dirname, "icon.ico"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false } });
   win.loadFile(path.join(__dirname, "index.html"));
-  win.on("closed", rankClose); // ohne Launcher keine Rangliste, sonst bliebe das Programm offen
+  // ohne Launcher keine Rangliste und kein (unsichtbarer) Tunnel, sonst bliebe das Programm offen
+  win.on("closed", () => { win = null; rankClose(); tunStop(); });
   if (INSTANCE === 1) undoOpenRaces();
   win.webContents.once("did-finish-load", () => setTimeout(async () => { watchInbox(); await inboxRun(); migrateSaves(); }, 2500));
 });

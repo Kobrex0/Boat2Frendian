@@ -15,6 +15,15 @@ const SUB = { unknown: "Nicht erkannt", dup: "Doppelt", done: "Entpackt (kann ge
 const ARCH = new Set([".zip", ".7z", ".rar"]);
 const SIDE = /^\.(sav|srm|ss\d|ml\d+|cht)$/i; // Begleitdateien, die mit der Spieldatei umziehen
 
+// Systemdateien und Downloads, die noch laufen: nicht anfassen
+const IGNORE = /^(desktop\.ini|thumbs\.db|\.ds_store|liesmich\.txt)$|\.(crdownload|part|partial|opdownload|download|aria2|tmp)$/i;
+// 7za kann kein .rar. Dafür nimmt der Launcher das tar, das bei Windows dabei ist.
+function unpack(sevenZip, file, to) {
+  const run = (exe, args) => new Promise((ok, no) => execFile(exe, args, { maxBuffer: 64 * 1024 * 1024 }, err => err ? no(err) : ok()));
+  if (!/\.rar$/i.test(file)) return run(sevenZip, ["x", "-y", "-o" + to, file]);
+  fs.mkdirSync(to, { recursive: true }); return run(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe"), ["-xf", file, "-C", to]);
+}
+
 // Welche Spiele (Schlüssel "Titel#Slot") passen zu einer Datei? Erst am Inhalt, dann am Dateinamen.
 function matchKeys(p, games) {
   const ext = path.extname(p).toLowerCase(), out = [];
@@ -26,7 +35,8 @@ function matchKeys(p, games) {
   }));
   return out;
 }
-function gameOf(p, games) { if (/\.xdelta$/i.test(p)) { const x = PATCHER.patchOf(p); return x && games.some(g => g.t === x.title) ? x.title : null; }
+function gameOf(p, games) { if (/\.cia$/i.test(p)) { const x = ROMID.identify(p); if (x.skip) return x.of && games.some(g => g.t === x.of) ? x.of : null; } // 3DS-Update oder DLC: zu seinem Spiel
+  if (/\.xdelta$/i.test(p)) { const x = PATCHER.patchOf(p); return x && games.some(g => g.t === x.title) ? x.title : null; }
   const k = matchKeys(p, games); const titles = [...new Set(k.map(x => x.split("#")[0]))]; return titles.length === 1 ? titles[0] : null; }
 
 // Entpackte Wii-U-Spiele sind Ordner (code, content, meta). Sie ziehen immer als Ganzes um, nie Datei für Datei.
@@ -125,11 +135,11 @@ async function sortAll({ games, sevenZip, onMove }) {
   const skip = new Set([SUB.unknown, SUB.dup, SUB.done, SUB.tmp]);
   for (const u of await units(inbox, 4, skip)) await placeUnit(u, true, true);
   for (const p of await list(inbox, 4, skip)) {
-    const ext = path.extname(p).toLowerCase();
+    const ext = path.extname(p).toLowerCase(); if (IGNORE.test(path.basename(p))) continue;
     if (ARCH.has(ext) && sevenZip) {
       if (!(await stable(p, true))) { res.pending++; continue; }
       const tmp = path.join(inbox, SUB.tmp, path.basename(p) + "-" + Date.now());
-      try { await new Promise((ok, no) => execFile(sevenZip, ["x", "-y", "-o" + tmp, p], err => err ? no(err) : ok())); } catch (e) { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); await mv(p, await free(path.join(inbox, SUB.unknown, path.basename(p)))); res.unknown++; continue; }
+      try { await unpack(sevenZip, p, tmp); } catch (e) { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); await mv(p, await free(path.join(inbox, SUB.unknown, path.basename(p)))); res.unknown++; continue; }
       let any = false; for (const u of await units(tmp, 5)) { if (unitGame(u, games)) { await placeUnit(u, false, false); any = true; } }
       for (const q of await list(tmp, 5)) { sizes.set(q, (await fsp.stat(q)).size); if (await placeNow(q)) any = true; }
       // Reste aus dem Archiv (z. B. Textdateien) bleiben nicht liegen

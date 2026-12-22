@@ -3,14 +3,19 @@
 module.exports = {
   mesen:  { name: "Mesen 2", systems: "NES · SNES · Game Boy · GBC", gh: "SourMesen/Mesen2", asset: /windows.*\.zip$/i, exe: /^Mesen\.exe$/i, args: r => [r], page: "https://github.com/SourMesen/Mesen2/releases" },
   mgba:   { name: "mGBA", systems: "Game Boy Advance", gh: "mgba-emu/mgba", asset: /win64\.(7z|zip)$/i, exe: /^mGBA\.exe$/i, args: r => [r], page: "https://github.com/mgba-emu/mgba/releases" },
-  dolphin:{ name: "Dolphin", systems: "GameCube · Wii", scrape: { url: "https://dolphin-emu.org/download/", re: /https:\/\/dl\.dolphin-emu\.org\/releases\/[^"']+?-x64\.7z/i }, exe: /^Dolphin\.exe$/i, args: r => ["-e", r], page: "https://dolphin-emu.org/download/" },
+  dolphin:{ name: "Dolphin", systems: "GameCube · Wii", latest: { url: "https://dolphin-emu.org/update/latest/beta", system: "Windows x64" }, scrape: { url: "https://dolphin-emu.org/download/", re: /https:\/\/dl\.dolphin-emu\.org\/releases\/[^"']+?-x64\.7z/i }, exe: /^Dolphin\.exe$/i, args: r => ["-e", r], page: "https://dolphin-emu.org/download/" },
   melonds:{ name: "melonDS", systems: "Nintendo DS / DSi", gh: "melonDS-emu/melonDS", asset: /windows.*x86_64.*\.zip$|win.*x64.*\.zip$/i, exe: /^melonDS\.exe$/i, args: r => [r], page: "https://github.com/melonDS-emu/melonDS/releases" },
   azahar: { name: "Azahar", systems: "Nintendo 3DS", gh: "azahar-emu/azahar", asset: /windows.*msvc.*\.(zip|7z)$|windows.*\.(zip|7z)$/i, exe: /^azahar(-qt)?\.exe$/i, args: r => [r], page: "https://github.com/azahar-emu/azahar/releases" },
   cemu:   { name: "Cemu", systems: "Wii U", gh: "cemu-project/Cemu", asset: /windows-x64\.zip$/i, exe: /^Cemu\.exe$/i, args: r => ["-g", r], page: "https://github.com/cemu-project/Cemu/releases" },
   // Nur für Archipelago (ap.js). "opt": „Alle installieren“ lässt es aus.
   bizhawk:{ name: "BizHawk", systems: "NES · SNES · GB · GBA · N64 · DS (nur für Archipelago)", opt: true, gh: "TASEmulators/BizHawk", asset: /win-x64\.zip$/i, exe: /^EmuHawk\.exe$/i, args: r => [r], page: "https://github.com/TASEmulators/BizHawk/releases" },
+  // Nur für Mods (mods.js)
+  dusklight:{ name: "Dusklight", systems: "Twilight Princess (PC-Port mit Mod-Loader)", opt: true, note: "Wird beim ersten Start von Twilight Princess mit Mods installiert.", gh: "TwilitRealm/dusklight", asset: /win32-x86_64\.zip$/i, exe: /^Dusklight\.exe$/i, args: r => ["--dvd", r], page: "https://github.com/TwilitRealm/dusklight/releases" },
+  ukmm:   { name: "UKMM", systems: "Breath of the Wild (Mod-Manager)", opt: true, note: "Nur für Breath-of-the-Wild-Mods im Format .bnp nötig.", gh: "NiceneNerd/UKMM", asset: /windows-msvc\.zip$/i, exe: /^ukmm\.exe$/i, args: () => [], page: "https://github.com/NiceneNerd/UKMM/releases" },
   soh:    { name: "Ship of Harkinian", systems: "Ocarina of Time (PC-Port)", gh: "HarbourMasters/Shipwright", asset: /win.*\.zip$/i, exe: /^soh\.exe$/i, args: () => [], noRom: true, page: "https://github.com/HarbourMasters/Shipwright/releases" },
   "2s2h": { name: "2 Ship 2 Harkinian", systems: "Majora’s Mask (PC-Port)", gh: "HarbourMasters/2ship2harkinian", asset: /win.*\.zip$/i, exe: /^2ship\.exe$/i, args: () => [], noRom: true, page: "https://github.com/HarbourMasters/2ship2harkinian/releases" },
-  // Eigener Bau aus offenem Quellcode (.github/workflows/koop-2ship.yml), liegt als Archiv im Launcher. Nur für den Koop, getrennt vom normalen 2 Ship.
+  // Eigene Bauten aus offenem Quellcode (.github/workflows/koop-soh.yml und koop-2ship.yml), liegen als Archiv im Launcher. Nur für den Koop, getrennt
+  // von den normalen Programmen. „data“: Die Spieldaten (.o2r) des normalen Programms in dieser Version passen auch hier.
+  sohkoop: { name: "Ship of Harkinian Koop", systems: "Ocarina of Time Koop (im Launcher enthalten)", bundle: "soh-koop.7z", ver: "9.3.3 Koop 1", data: "9.3.3", exe: /^soh\.exe$/i, args: () => [], noRom: true, page: "https://github.com/HarbourMasters/Shipwright" },
   "2s2hkoop": { name: "2 Ship 2 Harkinian Koop", systems: "Majora’s Mask Koop (im Launcher enthalten)", bundle: "2ship-koop.7z", ver: "5.1.0 Koop bc54b04", exe: /^2ship\.exe$/i, args: () => [], noRom: true, page: "https://github.com/garrettjoecox/2ship2harkinian/tree/anchor" }
 };

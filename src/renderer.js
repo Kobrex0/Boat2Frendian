@@ -58,7 +58,8 @@ var LANGHINT = { mgba: "Diese Version fragt beim ersten Start im Spiel nach der 
 function fileLabel(p) { var a = String(p || "").split(/[\\/]/); var n = a.pop(); if (/\.rpx$/i.test(n) && a.length >= 2 && /^code$/i.test(a[a.length - 1])) return a[a.length - 2] + " (Ordner)"; return n; }
 function emuReady(g) { return !!(D.cfg.custom[g.t] || D.cfg.emuPaths[g.emu]); }
 function noRom(g) { return !D.cfg.custom[g.t] && D.emus[g.emu] && D.emus[g.emu].noRom; }
-function hasFile(g) { return noRom(g) || g.slots.some(function (_, i) { return D.cfg.files[g.t + "#" + i]; }); }
+function gone(key) { return !!D.cfg.files[key] && (D.missing || []).indexOf(key) >= 0; }
+function hasFile(g) { return noRom(g) || g.slots.some(function (_, i) { var k = g.t + "#" + i; return D.cfg.files[k] && !gone(k); }); }
 function status(g) {
   if (RUN[g.t]) return ["Läuft gerade", "ok"];
   if (!emuReady(g)) return g.emu === "custom" ? ["Programm wählen", ""] : [SYS[g.emu] + " fehlt", ""];
@@ -150,6 +151,15 @@ function show(v, g, o) {
   refreshTabs(); window.scrollTo(0, 0);
 }
 
+/* Doppelklick auf eine Karte startet das Spiel. Der erste Klick öffnet schon die Spielseite, der zweite landet darum nicht mehr
+   auf der Karte, sondern auf irgendeinem Knopf der Spielseite. Er wird hier abgefangen und zählt als Doppelklick. */
+var DBL = null;
+document.addEventListener("click", function (e) {
+  var d = DBL; if (!d || e.detail < 2) return; DBL = null;
+  if (Date.now() - d.t > 600 || view !== "game" || curGame !== d.g) return;
+  e.preventDefault(); e.stopPropagation(); play(d.g);
+}, true);
+
 /* ---------- Bibliothek ---------- */
 function drawLib() {
   var L = $("libsec"); L.innerHTML = "";
@@ -176,7 +186,7 @@ function drawGrid() {
       var tp = el("span", "gtop"); tp.appendChild(el("b", null, g.t)); var s = status(g), ss = el("span", "lst" + (s[1] ? " " + s[1] : "")); ss.innerHTML = s[1] === "ok" ? ic("check", "s12") : ""; ss.appendChild(document.createTextNode(s[0]));
       cd.appendChild(tp); cd.appendChild(el("span", "meta", mode === "tl" ? g.p : g.p + " · " + ZELDA[g.si].h.replace(/^\d+ · /, ""))); ss.classList.add("lrow"); cd.appendChild(ss);
       if (RUN[g.t]) cd.classList.add("run");
-      cd.onclick = function () { show("game", g); }; cd.ondblclick = function () { play(g); };
+      cd.onclick = function () { DBL = { g: g, t: Date.now() }; show("game", g); };
       cd.dataset.t = g.t; grid.appendChild(cd);
     });
   });
@@ -211,10 +221,11 @@ function drawGame(g) {
     if (C.length > 1) {
       var sw = el("span", "selw romsel"), se = el("select"); sw.innerHTML = ic("folder"); se.setAttribute("aria-label", "Spieldatei wechseln");
       C.forEach(function (c) { var o = el("option", null, (c.region ? c.region + " · " : "") + (c.trans ? "Fan-Übersetzung · " : "") + fileLabel(c.p)); o.value = c.p; se.appendChild(o); });
-      se.value = f; se.onchange = async function () { try { await api.setFile(key, se.value); D.cfg.files[key] = se.value; drawGame(g); } catch (x) { toast(String(x.message || x).replace(/^.*Error: /, "")); } };
-      sw.appendChild(se); cf.appendChild(el("p", "note", C.length + " Versionen gefunden. Wähle, welche gestartet wird:")); cf.appendChild(sw);
+      se.value = f; se.onchange = async function () { try { await api.setFile(key, se.value); D = await api.state(); drawGame(g); refreshTabs(); } catch (x) { toast(String(x.message || x).replace(/^.*Error: /, "")); } };
+      sw.appendChild(se); cf.appendChild(el("p", "note", C.length + " Versionen gefunden. " + (noRom(g) ? "Wähle, welche für die Spieldaten genommen wird:" : "Wähle, welche gestartet wird:"))); cf.appendChild(sw);
     }
     cf.appendChild(el("div", "path", f || (noRom(g) ? "Nicht nötig: Der PC-Port fragt beim ersten Start einmal nach deiner Spieldatei." : "Noch keine Datei zugeordnet.")));
+    if (gone(key) && !noRom(g)) cf.appendChild(el("p", "note", "Diese Datei gibt es nicht mehr. Ist das Laufwerk angeschlossen? Sonst wähle die Datei neu aus."));
     if (g.emu === "cemu" && !D.cfg.custom[g.t]) cf.appendChild(el("p", "note", "Cemu spielt .wua-Dateien, entpackte Spielordner (mit code, content und meta, darin wählst du code → .rpx) und .wud/.wux-Abbilder. Für .wud/.wux braucht Cemu die keys.txt von deiner eigenen Konsole. Updates und DLC (z. B. Erweiterungspässe) installierst du einmal in Cemu unter Datei → „Installiere Spiel, Update oder DLC“."));
     if (cur && cur.trans) cf.appendChild(el("p", "note", "Fan-Übersetzung · " + (LANGN[cur.trans] || cur.trans)));
     else if (cur && (cur.region || (cur.langs && cur.langs.length > 1))) cf.appendChild(el("p", "note", [cur.region, cur.langs && cur.langs.length > 1 ? cur.langs.map(function (l) { return LANGN[l] || l; }).join(", ") : ""].filter(Boolean).join(" · ")));
@@ -248,7 +259,7 @@ function drawGame(g) {
   else { cp.appendChild(el("p", null, "Für dieses Spiel wählst du selbst ein Programm, zum Beispiel einen anderen Emulator.")); }
   var pr = el("div", "eprog"), pi = el("i"); pr.appendChild(pi); var pm = el("div", "emsg"); if (e && !D.cfg.custom[g.t]) { cp.appendChild(pr); cp.appendChild(pm); pr.style.display = "none"; }
   var r2 = el("div", "row");
-  if (e && !D.cfg.custom[g.t]) r2.appendChild(btn(inst ? "refresh" : "download", inst ? "Aktualisieren" : "Installieren", inst ? "sm" : "sm go", async function () { pr.style.display = ""; await install(g.emu, pi, pm); drawGame(g); }));
+  if (e && !D.cfg.custom[g.t]) r2.appendChild(btn(inst ? "refresh" : "download", inst ? "Aktualisieren" : "Installieren", inst ? "sm" : "sm go", async function () { pr.style.display = ""; try { await install(g.emu, pi, pm); if (view === "game" && curGame === g) drawGame(g); } catch (x) {} }));
   r2.appendChild(btn("folder", "Eigenes Programm wählen", "sm", async function () { var x = await api.pickCustom(g.t); if (x) { D.cfg.custom[g.t] = x; drawGame(g); refreshTabs(); } }));
   if (D.cfg.custom[g.t] && g.emu !== "custom") r2.appendChild(btn("undo", "Standard nutzen", "sm", async function () { await api.clearCustom(g.t); delete D.cfg.custom[g.t]; drawGame(g); refreshTabs(); }));
   cp.appendChild(r2); grid.appendChild(cp);
@@ -300,9 +311,10 @@ async function play(g, slot) {
   try { await api.launch(g.t, slot || 0); toast(g.t + " startet …"); } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); }
 }
 async function install(id, pi, pm) {
-  var bar = pi, msg = pm; window._inst = window._inst || {}; window._inst[id] = { pi: pi, pm: pm };
+  window._inst = window._inst || {}; var was = window._inst[id] || {}, me = window._inst[id] = { pi: pi || was.pi, pm: pm || was.pm, busy: (was.busy || 0) + 1 };
   try { D.cfg.emuPaths[id] = await api.install(id); toast(D.emus[id].name + " ist installiert."); refreshTabs(); return D.cfg.emuPaths[id]; }
-  catch (e) { var m = String(e.message || e).replace(/^.*Error: /, ""); if (msg) msg.textContent = "Fehler: " + m; toast(D.emus[id].name + ": " + m); throw e; }
+  catch (e) { var m = String(e.message || e).replace(/^.*Error: /, ""); if (me.pm) me.pm.textContent = "Fehler: " + m; toast(D.emus[id].name + ": " + m); throw e; }
+  finally { window._inst[id].busy = 0; }
 }
 api.onProgress(function (d) { var x = window._inst && window._inst[d.id]; if (x && x.pi) { x.pi.style.width = d.pct + "%"; x.pi.parentNode.style.display = ""; } if (x && x.pm) x.pm.textContent = d.msg; });
 api.onRun(function (d) {
@@ -322,9 +334,10 @@ function drawEmu() {
   Object.keys(D.emus).forEach(function (id) {
     var e = D.emus[id], inst = D.cfg.emuPaths[id], c = card("hdd", e.name);
     c.appendChild(el("p", null, e.systems));
-    var used = ALL.filter(function (g) { return g.emu === id; }).map(function (g) { return g.s; }); if (used.length || e.opt) c.appendChild(el("p", "emsg", e.opt ? "Wird beim Einrichten von Archipelago mit installiert." : "Für: " + used.join(", ")));
+    var used = ALL.filter(function (g) { return g.emu === id; }).map(function (g) { return g.s; }); if (used.length || e.opt) c.appendChild(el("p", "emsg", e.opt ? e.note || "Wird beim Einrichten von Archipelago mit installiert." : "Für: " + used.join(", ")));
     var pr = el("div", "eprog"), pi = el("i"); pr.appendChild(pi); var pm = el("div", "emsg", inst ? "Installiert: " + inst.version : "Nicht installiert"); c.appendChild(pr); c.appendChild(pm);
     if (inst) pi.style.width = "100%";
+    var run = window._inst && window._inst[id]; if (run && run.busy) { if (run.pi) pi.style.width = run.pi.style.width; if (run.pm) pm.textContent = run.pm.textContent; run.pi = pi; run.pm = pm; } // läuft noch: Anzeige weiterführen
     var r = el("div", "row");
     r.appendChild(btn(inst ? "refresh" : "download", inst ? "Aktualisieren" : "Installieren", inst ? "sm" : "sm go", async function () { try { await install(id, pi, pm); drawEmu(); } catch (x) {} }));
     if (inst) r.appendChild(btn("external", "Im Ordner zeigen", "sm", function () { api.openDir(inst.exe); }));
@@ -361,9 +374,15 @@ function drawOnline() {
   dlg.addEventListener("click", function (e) { if (e.target === dlg) close(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !dlg.classList.contains("hide")) { e.preventDefault(); close(); } });
   $("covDirBtn").onclick = function () { api.openCovers(); };
-  $("addDir").onclick = async function () { var n = await api.addDir(); D = await api.state(); drawDirs(); toast(n + " Spiele gefunden"); refreshTabs(); if (view === "lib") drawGrid(); };
+  $("addDir").onclick = async function () { var n = await api.addDir(); if (n === null) return; D = await api.state(); drawDirs(); toast(n + " Spiele gefunden"); refreshTabs(); if (view === "lib") drawGrid(); };
   $("rescan").onclick = async function () { var n = await api.scan(); D = await api.state(); toast(n + " neue Spiele gefunden"); refreshTabs(); if (view === "lib") drawGrid(); };
 })();
+// Nach einem Ordnerwechsel gleich neu suchen, damit Spiele aus dem neuen Ordner sofort da sind
+async function afterDir(k) {
+  if (k === "covers") return loadCovers();
+  if (k === "roms" || k === "inbox") { try { await api.scan(); D = await api.state(); } catch (e) {} }
+  refreshTabs(); if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); else if (view === "emu") drawEmu();
+}
 function drawStore() {
   var b = $("storeList"); if (!b || !D || !D.dirs) return; b.innerHTML = "";
   D.dirs.forEach(function (d) {
@@ -371,8 +390,8 @@ function drawStore() {
     r.appendChild(el("p", "path", d.path)); r.appendChild(el("p", "note", d.desc));
     var row = el("div", "row");
     row.appendChild(btn("folder", "Öffnen", "sm", function () { api.dirOpen(d.k); }));
-    row.appendChild(btn("pen", "Ändern", "sm", async function () { try { var x = await api.dirChange(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); if (d.k === "covers") loadCovers(); toast(d.name + ": " + (x.moved ? "Ordner gewechselt, Dateien verschoben." : "Ordner gewechselt.") + (x.skipped && x.skipped.length ? " " + x.skipped.length + " Einträge gab es im neuen Ordner schon, sie blieben im alten." : "")); refreshTabs(); if (view === "lib") drawGrid(); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
-    if (d.custom) row.appendChild(btn("refresh", "Zurück auf Standard", "sm", async function () { try { var x = await api.dirReset(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); if (d.k === "covers") loadCovers(); toast(d.name + ": wieder Standard-Ordner."); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
+    row.appendChild(btn("pen", "Ändern", "sm", async function () { try { var x = await api.dirChange(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); afterDir(d.k); toast(d.name + ": " + (x.moved ? "Ordner gewechselt, Dateien verschoben." : "Ordner gewechselt.") + (x.skipped && x.skipped.length ? " " + x.skipped.length + " Einträge gab es im neuen Ordner schon, sie blieben im alten." : "") + (x.failed && x.failed.length ? " Nicht verschoben (gesperrt oder in Benutzung): " + x.failed.join(", ") + "." : "")); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
+    if (d.custom) row.appendChild(btn("refresh", "Zurück auf Standard", "sm", async function () { try { var x = await api.dirReset(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); afterDir(d.k); toast(d.name + ": wieder Standard-Ordner."); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
     r.appendChild(row); b.appendChild(r);
   });
   var v = $("verNote"); if (v) v.textContent = "Boat2Frendian, Version " + (api.showVersion || D.version || api.version || "") + " · Inoffizielles Fanprojekt, nicht von Nintendo. „Zelda“ ist eine Marke von Nintendo.";
@@ -409,6 +428,7 @@ function navEls() {
 }
 var padCur = null;
 window.padMark = padMark;
+window.padKeep = function (o, n) { if (padCur !== o) return; padCur = n; n.classList.add("padfocus"); }; // Element wurde beim Neuzeichnen ersetzt: Markierung behalten
 function padMark(e) {
   if (padCur && padCur !== e) padCur.classList.remove("padfocus");
   padCur = e; document.documentElement.classList.add("padnav");
@@ -437,7 +457,7 @@ function padClear() { if (padCur) padCur.classList.remove("padfocus"); padCur = 
 document.addEventListener("mousemove", function (e) { if (document.documentElement.classList.contains("padnav") && (Math.abs(e.movementX) + Math.abs(e.movementY) > 2)) padClear(); });
 document.addEventListener("mousedown", padClear);
 document.addEventListener("keydown", function (e) {
-  if (!$("setDlg").classList.contains("hide") || e.target.tagName === "INPUT") return;
+  if (!$("setDlg").classList.contains("hide") || window.__vdlg || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   var m = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" }[e.key];
   if (m && view === "lib" && !e.altKey) { e.preventDefault(); moveFocus(m); }
   else if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); if (e.key === "ArrowLeft") window.__navBack(); else window.__navFwd(); }
@@ -497,7 +517,7 @@ window.addEventListener("focus", autoScan);
 
 // Mehrere Fenster: Titel kennzeichnen und Änderungen aus anderen Fenstern übernehmen
 if (api.instance > 1) document.title = "Boat2Frendian (Fenster " + api.instance + ")";
-api.onCfgChanged(async function () { try { D = await api.state(); refreshTabs(); if (view === "lib") drawGrid(); } catch (e) {} });
+api.onCfgChanged(async function () { try { D = await api.state(); refreshTabs(); if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); } catch (e) {} });
 
 // Version beim Start zeigen
 (function () { var v = $("splashVer"); if (v && api.version) v.textContent = "Version " + (api.showVersion || api.version); })();

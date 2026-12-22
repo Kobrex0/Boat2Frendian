@@ -25,13 +25,14 @@
     this.connect = function () {
       if (self.closed) return;
       var ws; try { ws = new WebSocket(url, ["mqtt"]); } catch (e) { return retry(); }
-      ws.binaryType = "arraybuffer"; self.ws = ws; var buf = new Uint8Array(0), ping = null;
+      ws.binaryType = "arraybuffer"; self.ws = ws; var buf = new Uint8Array(0), ping = null, lastRx = Date.now();
       var guard = setTimeout(function () { if (!self.up) try { ws.close(); } catch (e) {} }, 10000);
       ws.onopen = function () {
         var cid = "zl" + rnd(8);
         ws.send(pkt(0x10, cat([str("MQTT"), new Uint8Array([4, 2, 0, 45]), str(cid)])));
       };
       ws.onmessage = function (ev) {
+        lastRx = Date.now(); if (self.ws !== ws) return;
         var d = new Uint8Array(ev.data), n = new Uint8Array(buf.length + d.length); n.set(buf); n.set(d, buf.length); buf = n;
         for (;;) {
           if (buf.length < 2) break;
@@ -44,20 +45,23 @@
             ws.send(pkt(0x82, cat([new Uint8Array([0, 1]), str(topic), new Uint8Array([0])])));
           } else if (type === 9) { // SUBACK
             clearTimeout(guard); self.up = true; self.tries = 0; onState();
-            ping = setInterval(function () { try { ws.send(new Uint8Array([0xC0, 0])); } catch (e) {} }, 30000);
+            // Alle 10 s nachfragen. Kommt 25 s lang gar nichts zurück, ist die Leitung tot, auch wenn der Browser das noch
+            // nicht gemerkt hat (z. B. Router neu verbunden): dann sofort neu verbinden statt minutenlang zu warten.
+            ping = setInterval(function () { if (Date.now() - lastRx > 25000) return down(); try { ws.send(new Uint8Array([0xC0, 0])); } catch (e) {} }, 10000);
           } else if (type === 3) { // PUBLISH
             var tl = (body[0] << 8) | body[1], off = 2 + tl + (((flags >> 1) & 3) ? 2 : 0);
             onData(body.slice(off));
           }
         }
       };
-      ws.onclose = ws.onerror = function () {
+      function down() {
         clearTimeout(guard); if (ping) clearInterval(ping); ping = null;
         if (self.ws !== ws) return; self.ws = null;
-        var was = self.up; self.up = false; if (was) onState(); retry();
-      };
+        var was = self.up; self.up = false; if (was) onState(); retry(); try { ws.close(); } catch (e) {}
+      }
+      ws.onclose = ws.onerror = down;
     };
-    function retry() { if (self.closed) return; self.tries++; setTimeout(self.connect, Math.min(30000, 1500 * Math.pow(2, Math.min(self.tries, 5)))); }
+    function retry() { if (self.closed) return; self.tries++; setTimeout(self.connect, Math.min(10000, 1500 * Math.pow(2, Math.min(self.tries, 5)))); }
     this.send = function (bytes) { if (!self.up || !self.ws) return false; try { self.ws.send(pkt(0x30, cat([str(topic), bytes]))); return true; } catch (e) { return false; } };
     this.close = function () { self.closed = true; var ws = self.ws; self.ws = null; self.up = false; if (ws) { try { ws.send(new Uint8Array([0xE0, 0])); } catch (e) {} try { ws.close(); } catch (e) {} } };
     this.connect();
@@ -74,30 +78,38 @@
   /* ZLRelay.open(code, onMessage(msg), onStatus(anzahlVerbundeneServer)) -> Promise<{ id, send(msg), close(), servers() }> */
   window.ZLRelay = {
     open: async function (code, onMsg, onStatus) {
-      var k = await keys(code), me = rnd(8), seen = new Map(), conns = [], closed = false;
+      var k = await keys(code), me = rnd(8), seen = new Map(), newest = new Map(), conns = [], closed = false, inQ = Promise.resolve(), outQ = Promise.resolve(), bye = null;
       var urls = (window.__zlRelays && window.__zlRelays.length) ? window.__zlRelays : (window.api && api.relays && api.relays.length) ? api.relays : DEFAULT;
       function count() { return conns.filter(function (c) { return c.up; }).length; }
-      async function onData(bytes) {
+      // Nacheinander ent- und verschlüsseln, damit die Reihenfolge der Nachrichten erhalten bleibt
+      function onData(bytes) { inQ = inQ.then(function () { return take(bytes); }).catch(function () {}); }
+      async function take(bytes) {
         if (closed || bytes.length < 13) return;
         var msg;
         try { msg = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, k.key, bytes.slice(12)))); } catch (e) { return; }
         if (!msg || typeof msg !== "object" || typeof msg._i !== "string" || msg._f === me) return;
         if (seen.has(msg._i)) return; seen.set(msg._i, 1); if (seen.size > 2000) seen.delete(seen.keys().next().value);
-        if (typeof msg._t === "number" && Math.abs(Date.now() - msg._t) > 10 * 60000) return; // uralte Wiederholungen ignorieren
+        // Uralte Wiederholungen ignorieren. Verglichen wird mit der neuesten Nachricht desselben Absenders, nicht mit der eigenen
+        // Uhr: Geht die Uhr an einem der PCs falsch, käme sonst gar keine Nachricht an.
+        if (typeof msg._t === "number" && typeof msg._f === "string") { var nw = newest.get(msg._f); if (nw !== undefined && nw - msg._t > 10 * 60000) return; if (nw === undefined || msg._t > nw) newest.set(msg._f, msg._t); if (newest.size > 200) newest.delete(newest.keys().next().value); }
         try { onMsg(msg); } catch (e) { console.error(e); }
       }
       conns = urls.map(function (u) { return new Mqtt(u, k.topic, onData, function () { if (!closed) onStatus(count()); }); });
       return {
         id: me,
         servers: count,
-        send: async function (msg) {
-          if (closed) return false;
-          var o = Object.assign({}, msg, { _i: rnd(8), _f: me, _t: Date.now() }), iv = crypto.getRandomValues(new Uint8Array(12));
-          var ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, k.key, enc.encode(JSON.stringify(o))));
-          var b = cat([iv, ct]), ok = false; conns.forEach(function (c) { if (c.send(b)) ok = true; }); return ok;
-        },
+        send: function (msg) { var p = outQ.then(function () { return seal(msg); }).then(function (b) { return push(b); }); outQ = p.catch(function () {}); return p; },
+        // Abschied vorbereiten: Beim Schließen des Fensters ist keine Zeit mehr zum Verschlüsseln, darum liegt die Nachricht schon fertig da
+        prepareBye: function (msg) { return seal(msg).then(function (b) { bye = b; }, function () {}); },
+        sendBye: function () { if (closed || !bye) return false; var b = bye; bye = null; return push(b); },
         close: function () { closed = true; conns.forEach(function (c) { c.close(); }); }
       };
+      function push(b) { if (closed) return false; var ok = false; conns.forEach(function (c) { if (c.send(b)) ok = true; }); return ok; }
+      async function seal(msg) {
+          var o = Object.assign({}, msg, { _i: rnd(8), _f: me, _t: Date.now() }), iv = crypto.getRandomValues(new Uint8Array(12));
+          var ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, k.key, enc.encode(JSON.stringify(o))));
+          return cat([iv, ct]);
+      }
     }
   };
 })();

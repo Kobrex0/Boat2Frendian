@@ -1,0 +1,123 @@
+# Baut Ship of Harkinian 9.3.3 mit den Koop-Änderungen aus tools/koop-soh (Abgleich beweglicher Objekte, hängende Taste).
+# Läuft nur, wenn sich diese Datei oder die Änderungen ändern. Ergebnis: Artefakt "soh-koop" am Lauf (kein Release).
+# Ablauf wie .github/workflows/generate-builds.yml im Quellprojekt. Es sind keine Spieldaten von Nintendo enthalten.
+name: Ship of Harkinian mit Koop bauen
+
+on:
+  push:
+    paths: [.github/workflows/koop-soh.yml, tools/koop-soh/**]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SRC_REPO: HarbourMasters/Shipwright
+  SRC_REF: f78e25d8cedb516540a3205fd508b743ae7d49d5
+
+jobs:
+  otr:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SRC_REPO }}
+          ref: ${{ env.SRC_REF }}
+          submodules: true
+          persist-credentials: false
+      - name: Abhängigkeiten
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq $(cat linux-build-deps/apt.txt)
+      - name: soh.o2r (eigene Grafiken des Projekts)
+        run: |
+          cmake --no-warn-unused-cli -H. -Bbuild-cmake -GNinja -DCMAKE_BUILD_TYPE:STRING=Release -DSOH_TOOLS_ONLY=ON
+          cmake --build build-cmake --config Release --target GenerateSohOtr -j4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soh.o2r
+          path: soh.o2r
+          if-no-files-found: error
+          retention-days: 3
+
+  windows:
+    needs: otr
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - name: Ninja
+        run: |
+          choco install ninja -y
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SRC_REPO }}
+          ref: ${{ env.SRC_REF }}
+          submodules: true
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: boat2frendian
+          sparse-checkout: tools/koop-soh
+          persist-credentials: false
+      # Eigener Stand mit festem Datum: das Programm nennt sich damit anders als das offizielle,
+      # und Anchor warnt, wenn beide gemischt werden.
+      - name: Koop-Änderungen
+        shell: bash
+        env:
+          GIT_AUTHOR_DATE: 2026-12-22T12:00:00Z
+          GIT_COMMITTER_DATE: 2026-12-22T12:00:00Z
+        run: |
+          git -C libultraship apply --verbose "$PWD/boat2frendian/tools/koop-soh/libultraship.patch"
+          git apply --index --verbose boat2frendian/tools/koop-soh/soh.patch
+          git -c user.name=koop -c user.email=koop@localhost commit -q -m "Koop: Objekte abgleichen"
+          git rev-parse HEAD
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: soh.o2r
+          path: build-windows/soh
+      - name: Vorbereiten
+        env:
+          VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+        run: |
+          cmake -S . -B build-windows -G Ninja -DCMAKE_MAKE_PROGRAM=ninja -DCMAKE_BUILD_TYPE:STRING=Release -DBUILD_REMOTE_CONTROL=1
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Bauen
+        env:
+          VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+        run: |
+          # zuerst die eigene Datei, damit ein Fehler darin sofort auffällt
+          ninja -C build-windows soh/CMakeFiles/soh.dir/soh/Network/Anchor/ObjectSync.cpp.obj
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build build-windows --config Release --parallel 6
+          if ($LASTEXITCODE) { exit 1 }
+          cd build-windows; cpack; cd ..
+          Expand-Archive -Path (Get-ChildItem _packages/*.zip | Select-Object -First 1).FullName -DestinationPath out
+          Copy-Item boat2frendian/tools/koop-soh/*.patch out/
+          Set-Content out/HERKUNFT.txt "Ship of Harkinian 9.3.3 mit Koop-Abgleich, gebaut aus https://github.com/$env:SRC_REPO Stand $env:SRC_REF mit soh.patch und libultraship.patch (liegen bei)"
+          Get-ChildItem out -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soh-koop
+          path: out
+          if-no-files-found: error
+          retention-days: 30
+      - name: Startprobe (bis zur Frage nach der Spieldatei)
+        continue-on-error: true
+        run: |
+          $p = Start-Process -FilePath "$PWD\out\soh.exe" -WorkingDirectory "$PWD\out" -PassThru
+          Start-Sleep 25
+          if ($p.HasExited) { "Programm ist beendet, Code $($p.ExitCode)" } else { "Programm läuft" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("$PWD\startprobe.png")
+          if (!$p.HasExited) { $p.Kill() } else { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: startprobe
+          path: startprobe.png
+          if-no-files-found: ignore
+          retention-days: 7

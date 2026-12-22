@@ -1352,6 +1352,14 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 .rcard h4{margin:14px 0 2px;font-size:13px;color:var(--tx)}
 .rsrc{display:inline-block;margin-top:10px;font-size:12px;color:var(--tx3)}
 .hact .modeseg{margin-left:0}
+.modlist{display:grid;gap:6px;margin:10px 0}
+.modrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 10px;border:1px solid var(--div);border-radius:10px;background:var(--bg);font-size:13px}
+.modrow .mt{flex:1 1 180px;min-width:0}.modrow .mt b{display:block;color:var(--tx);font-weight:600;overflow-wrap:anywhere}.modrow .mt small{color:var(--tx3)}
+.modrow.off .mt b{color:var(--tx3);font-weight:400}.modrow.bad .mt small{color:var(--err)}
+.modrow input[type=checkbox],.modown input{width:18px;height:18px;flex:none;accent-color:var(--acc)}
+.modrow .mb{display:flex;gap:4px}.modrow .mb .btn{padding:0 8px;gap:0}.modrow .mb .btn span{display:none}.modrow .mb .up svg{transform:rotate(90deg)}.modrow .mb .down svg{transform:rotate(-90deg)}
+.modopts{flex-basis:100%;display:grid;gap:6px;padding-left:28px}.modopts label{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px;color:var(--tx2)}
+.modown{display:flex;gap:10px;align-items:center;margin:10px 0;font-size:13px;color:var(--tx2)}
 .catseg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px;border:0;background:none;padding:0}
 .catseg .segb{height:auto;border:1px solid var(--bd);border-radius:999px;padding:6px 12px;background:var(--bg)}
 .catseg .segb.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
@@ -1508,5 +1516,6 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 <script src="pads.js"></script>
 <script src="rando-ui.js"></script>
 <script src="ap-ui.js"></script>
+<script src="mods-ui.js"></script>
 </body>
 </html>
