@@ -450,7 +450,7 @@ async function albwMod(on) {
   const dst = azaharModDir(), mine = fs.existsSync(path.join(dst, ".zelda-launcher"));
   if (fs.existsSync(dst) && !mine) { if (on) throw new Error("In Azahar liegt schon ein anderer Mod für A Link Between Worlds (" + dst + "). Entferne ihn zuerst."); return; }
   if (fs.existsSync(dst)) await fsp.rm(dst, { recursive: true, force: true });
-  if (on) { const r = R()["A Link Between Worlds#0"]; if (!r || !r.mod || !fs.existsSync(r.mod)) throw new Error("Noch kein Randomizer-Seed erstellt."); await copyDir(r.mod, dst); await fsp.writeFile(path.join(dst, ".zelda-launcher"), "Von The Legend of Zelda Launcher angelegt. Wird beim normalen Start wieder entfernt.\r\n"); }
+  if (on) { const r = R()["A Link Between Worlds#0"]; if (!r || !r.mod || !fs.existsSync(r.mod)) throw new Error("Noch kein Randomizer-Seed erstellt."); await copyDir(r.mod, dst); await fsp.writeFile(path.join(dst, ".zelda-launcher"), "Von Boat2Frendian angelegt. Wird beim normalen Start wieder entfernt.\r\n"); }
 }
 
 // ---------- OoT3D / MM3D: Randomizer-App (.3dsx) läuft in Azahar ----------
@@ -620,10 +620,12 @@ let GAMES = () => [], SEVEN = null;
 async function raceHash(key) {
   const r = R()[key] || {}, p = r.mod || r.file; if (!p || !fs.existsSync(p)) return null;
   const h = require("crypto").createHash("sha256"), st = await fsp.stat(p);
+  // Große Dateien (Skyward-Sword-ISO über 4 GB) in Stücken lesen, nicht auf einmal
+  const feed = q => new Promise((res, rej) => { const s = fs.createReadStream(q, { highWaterMark: 4 << 20 }); s.on("data", b => h.update(b)); s.on("error", rej); s.on("end", res); });
   async function walk(d, rel) { const list = (await fsp.readdir(d, { withFileTypes: true })).sort((a, b) => a.name < b.name ? -1 : 1);
     for (const f of list) { if (f.name === MARK || /spoiler|\.log$|\.txt$/i.test(f.name)) continue; const q = path.join(d, f.name), rr = rel + "/" + f.name;
-      if (f.isDirectory()) await walk(q, rr); else if (f.isFile()) { h.update(rr.toLowerCase() + "\0"); h.update(await fsp.readFile(q)); } } }
-  if (st.isDirectory()) await walk(p, ""); else h.update(await fsp.readFile(p));
+      if (f.isDirectory()) await walk(q, rr); else if (f.isFile()) { h.update(rr.toLowerCase() + "\0"); await feed(q); } } }
+  if (st.isDirectory()) await walk(p, ""); else await feed(p);
   return h.digest("hex").slice(0, 16);
 }
 // Für den Spielstart: welche Datei, und Vorbereitungen

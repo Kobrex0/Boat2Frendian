@@ -44,8 +44,10 @@
   };
 
   var orig = drawGame;
+  var riFor = null; // Randomizer-Infos passen zu diesem Stand der Einstellungen (nach dem Suchen neuer Spieldateien neu laden)
   drawGame = function (g) {
     orig(g);
+    if (riFor !== D) { riFor = D; load().then(function () { if (view === "game" && curGame === g) drawGame(g); }); }
     var I = info(g); if (!I || I.type === "none" && !I.src) return;
     // Umschalter neben „Spielen“
     var pb = $("playBtn");

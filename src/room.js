@@ -112,7 +112,8 @@
   function hostTick() {
     if (!R || R.role !== "host") return; var now = Date.now(), gone = [];
     R.members.forEach(function (m) { if (!m.host && now - m.seen > LOST) gone.push(m); });
-    gone.forEach(function (m) { R.members.splice(R.members.indexOf(m), 1); if (R.started) { R.lostSeats = R.lostSeats || {}; R.lostSeats[m.name] = m.seat; } addChat("", m.name + " hat die Verbindung verloren." + (R.started ? " Tritt er mit demselben Namen wieder bei, bekommt er seinen Platz zurück." : ""), true); });
+    gone.forEach(function (m) { R.members.splice(R.members.indexOf(m), 1); if (R.started) { R.lostSeats = R.lostSeats || {}; R.lostSeats[m.name] = m.seat; } addChat("", m.name + " hat die Verbindung verloren." + (R.started ? " Wer mit demselben Namen wieder beitritt, bekommt den Platz zurück." : ""), true); });
+    if (gone.length) raceCheckDone();
     sync();
   }
   function freeSeat() { for (var s = 1; s < R.players; s++) if (!R.members.some(function (m) { return m.seat === s; })) return s; return -1; }
@@ -139,7 +140,7 @@
     else if (m.t === "rst") { mem.info = mem.info || {}; mem.info.rc = cleanRc(m.rc); if (!raceRcOk(mem.info.rc)) mem.ready = false; sync(); }
     else if ((m.t === "fin" || m.t === "ff") && R.race) raceResult(mem, m);
     else if (m.t === "chat") { var tx = clean(m.text, 300); if (tx) { send({ t: "chat", from: mem.name, text: tx }); addChat(mem.name, tx); } }
-    else if (m.t === "bye") { R.members.splice(R.members.indexOf(mem), 1); addChat("", mem.name + " hat den Raum verlassen.", true); sync(); }
+    else if (m.t === "bye") { R.members.splice(R.members.indexOf(mem), 1); addChat("", mem.name + " hat den Raum verlassen.", true); raceCheckDone(); sync(); }
     else if (m.t === "glog" && Array.isArray(m.lines)) { m.lines.slice(0, 60).forEach(function (l) { try { api.olog(mem.name, clean(l, 500)); } catch (e) {} }); }
     else if (m.t === "gst" && typeof m.text === "string") { var gt = clean(m.text, 200); if (gt) addChat("", mem.name + ": " + gt, true); }
     else if (m.t === "need-invite" && mem.url) send({ t: "invite", to: mem.id, url: mem.url, turn: myTurn() });
@@ -306,7 +307,7 @@
     T["p2p-fail"] = d.text || "Verbindung gescheitert.";
     T["p2p-norelay"] = "Hinweis: Kein Relais-Server erreichbar. Es wird nur eine direkte Verbindung versucht. Klappt die nicht, muss der Host unter „Relais-Server“ einen eintragen.";
     T["p2p-wait"] = "Der Host hat geantwortet, Verbindung wird aufgebaut …";
-    T["seat-lost"] = (d.text || "Ein Mitspieler") + " hat die Verbindung verloren. Sein Platz bleibt frei, er kommt automatisch zurück ins Spiel.";
+    T["seat-lost"] = (d.text || "Ein Mitspieler") + " hat die Verbindung verloren. Der Platz bleibt frei. Wer zurückkommt, ist automatisch wieder im Spiel.";
     T["seat-back"] = (d.text || "Ein Mitspieler") + " ist wieder im Spiel.";
     T["guest-lost"] = "Verbindung zum Host verloren. Ich verbinde automatisch neu, dein Platz bleibt frei.";
     T["guest-back"] = "Wieder verbunden, du bist zurück im Spiel.";
@@ -460,10 +461,16 @@
   function raceResult(mem, m) {
     var r = R.race; if (!r || (Number(m.run) | 0) !== r.run || r.phase === "setup" || r.res[mem.seat]) return;
     r.res[mem.seat] = m.t === "ff" ? { ff: true } : { ms: Math.max(0, Math.min(864e5 * 7, Number(m.ms) || 0)), man: !!m.man };
-    var place = Object.keys(r.res).filter(function (k) { return !r.res[k].ff; }).length;
+    // Platz nach der Zeit, nicht nach der Reihenfolge, in der die Meldungen ankommen
+    var mine = r.res[mem.seat], place = 1 + Object.keys(r.res).filter(function (k) { var x = r.res[k]; return x !== mine && !x.ff && x.ms < mine.ms; }).length;
     addChat("", m.t === "ff" ? mem.name + " hat aufgegeben." : mem.name + " ist im Ziel: " + fmtMs(r.res[mem.seat].ms) + " (Platz " + place + ")" + (m.man ? ", von Hand gemeldet" : "") + ".", true);
-    if (R.members.every(function (x) { return r.res[x.seat]; })) { r.phase = "done"; R.started = false; addChat("", "Rennen beendet.", true); }
+    raceCheckDone();
     sync();
+  }
+  // Alle, die noch im Raum sind, sind im Ziel oder haben aufgegeben: Rennen beendet
+  function raceCheckDone() {
+    var r = R && R.race; if (!r || (r.phase !== "run" && r.phase !== "count") || !R.members.length) return;
+    if (R.members.every(function (x) { return r.res[x.seat]; })) { r.phase = "done"; R.started = false; addChat("", "Rennen beendet.", true); }
   }
   function ranking() {
     var r = R.race, a = R.members.map(function (m) { return { m: m, x: r.res[m.seat] }; });
@@ -484,7 +491,7 @@
     if (!r || !g) { c.appendChild(el("p", null, "Warte auf die Rennen-Daten vom Host …")); return; }
     var G = RG && RG[r.t], emu = RG && RG._emu && RG._emu[r.t], I = RGI && RGI.games[r.t], nset = Object.keys(r.settings || {}).length;
     c.appendChild(el("p", null, raceTitle() + " · Seed " + r.seed));
-    var info = el("p", "emsg", (host ? "Deine Randomizer-Einstellungen" : "Einstellungen vom Host") + " (" + (nset ? nset + " geändert" : "Standard") + ") und derselbe Seed für alle. Jeder erstellt ihn mit seiner eigenen Spieldatei, Spieldateien werden nie verschickt.");
+    var info = el("p", "emsg", (host ? "Deine Randomizer-Einstellungen" : "Einstellungen vom Host") + " (" + (nset ? nset + " geändert" : "Standard") + ") und derselbe Seed für alle. Alle erstellen ihn mit ihrer eigenen Spieldatei, Spieldateien werden nie verschickt.");
     c.appendChild(info);
     c.appendChild(el("p", "emsg", G && G.auto ? "Ziel-Erkennung automatisch: " + G.text + "." + (emu ? " Läuft im Rennen in Mesen 2 statt " + (g.emu === "mgba" ? "mGBA" : g.emu) + ", weil nur dort die Ziel-Erkennung geht." : "") : "Für dieses Spiel gibt es noch keine automatische Ziel-Erkennung. Wer fertig ist, drückt „Ziel erreicht“."));
     if (r.phase === "setup") {

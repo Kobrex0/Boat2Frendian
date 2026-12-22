@@ -80,7 +80,7 @@ function buildTabs() {
 }
 function fold(si) { var f = !!st.nf[si], x = secs[si]; x.btn.classList.toggle("folded", f); x.btn.setAttribute("aria-expanded", f ? "false" : "true"); x.tabs.forEach(function (t) { t.classList.toggle("fh", f); }); }
 function refreshTabs() {
-  ALL.forEach(function (g) { var s = status(g); g._ts.textContent = s[0] === "Bereit" ? "" : s[0] === "Läuft gerade" ? "läuft" : ""; g._ts.innerHTML = s[1] === "ok" ? '<span class="dot"></span>' : ""; });
+  ALL.forEach(function (g) { var s = status(g); g._ts.innerHTML = s[1] === "ok" ? '<span class="dot"></span>' + (s[0] === "Läuft gerade" ? " läuft" : "") : ""; });
   Object.keys(tabEls).forEach(function (k) { tabEls[k].classList.toggle("act", (view === "game" && curGame && curGame.t === k) || (view !== "game" && view === k)); });
 
 

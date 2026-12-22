@@ -213,4 +213,21 @@ function migrateAll(games, cfg, env, emuPaths) {
   });
   return MOVED.slice();
 }
-module.exports = { prepare, gameDir, folderName, setRaceTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir };
+// Spielstand-Ordner umgezogen (Ordner geändert oder Dokumente\Zelda Launcher -> Boat2Frendian): Verknüpfungen, die noch in den
+// alten Ordner zeigen, sofort auf den neuen umbiegen, damit die Emulatoren auch ohne den Launcher die Spielstände finden.
+function relinkAll(cfg, env, emuPaths, from, to) {
+  const fl = path.resolve(from).toLowerCase(), places = [];
+  ["soh", "2s2h"].forEach(id => { const e = emuPaths[id]; if (e && e.exe) places.push(path.join(path.dirname(e.exe), id === "soh" ? "Save" : "saves")); });
+  const ids = Object.values(cfg.saveIds || {}).filter(Boolean);
+  if (emuPaths.azahar && emuPaths.azahar.exe) { const u = azaharUser(emuPaths.azahar.exe, env); ids.filter(t => /^00040000/i.test(t)).forEach(t => places.push(ctrDataDir(u, t))); }
+  if (emuPaths.cemu && emuPaths.cemu.exe) { const m = cemuPaths(emuPaths.cemu.exe, env).mlc; ids.filter(t => /^0005000010/i.test(t)).forEach(t => places.push(cemuSaveDir(m, t))); }
+  let n = 0;
+  [...new Set(places)].forEach(pl => { try {
+    if (!isLink(pl)) return; const t = linkTarget(pl); if (!t) return; const tl = path.resolve(t).toLowerCase();
+    if (tl !== fl && !tl.startsWith(fl + path.sep)) return;
+    const nt = path.join(to, path.resolve(t).slice(path.resolve(from).length)); fs.mkdirSync(nt, { recursive: true });
+    fs.unlinkSync(pl); fs.symlinkSync(nt, pl, "junction"); n++;
+  } catch (e) { console.error(e); } });
+  return n;
+}
+module.exports = { relinkAll, prepare, gameDir, folderName, setRaceTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir };

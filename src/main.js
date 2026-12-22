@@ -52,6 +52,9 @@ let ROOT_MOVED = 0;
 // Standard-Ordner für die Spieldateien: Dokumente\Boat2Frendian\Resourcen\Spiele (immer dabei, steht ganz oben)
 const DIRS = require("./dirs.js"); DIRS.init(() => cfg);
 const SAVES = require("./saves.js");
+// Nach dem Umbenennen des Datenordners zeigen Spielstand-Verknüpfungen (Azahar, Cemu, SoH, 2S2H) noch in den alten Ordner
+try { const docs = (() => { try { return app.getPath("documents"); } catch (e) { return app.getPath("home"); } })(), OLD = path.join(docs, "Zelda Launcher"), NEU = path.join(docs, "Boat2Frendian");
+  if (INSTANCE === 1 && !fs.existsSync(OLD) && fs.existsSync(NEU)) { const env = {}; try { env.appData = app.getPath("appData"); } catch (x) {} env.documents = docs; SAVES.relinkAll(cfg, env, cfg.emuPaths || {}, OLD, NEU); } } catch (e) { console.error(e); }
 const VERSION = require("../package.json").version;
 // Angezeigte Version (Kai): 1.0.0 -> "1.0", 1.0.1 -> "1.01", 1.0.2 -> "1.02" … Intern bleibt die normale Versionsnummer zum Vergleichen.
 function showVer(v) { const m = String(v || "").match(/^(\d+)\.(\d+)\.(\d+)/); if (!m || +m[1] < 1) return String(v || ""); return +m[2] === 0 ? m[1] + "." + (+m[3] === 0 ? "0" : String(+m[3]).padStart(2, "0")) : m[1] + "." + m[2] + "." + m[3]; }
@@ -121,13 +124,17 @@ async function findExe(dir, re, depth = 0) {
   return null;
 }
 
+// Dateien und Ordner neben der Programmdatei, die dem Benutzer gehören (Einstellungen, Schlüssel, portable Daten)
+const USER_ITEMS = ["portable", "User", "user", "portable.txt", "portable.ini", "config.ini", "qt-config.ini", "settings.xml", "settings.json", "keys.txt", "mlc01", "controllerProfiles", "gameProfiles", "melonDS.toml", "melonDS.ini", "shipofharkinian.json", "2ship2harkinian.json", "oot.otr", "oot-mq.otr", "mm.otr", "Save", "saves", "sdmc", "nand", "Debugger"];
 async function install(id) {
   const e = EMU[id], send = (msg, pct) => win.webContents.send("emu-progress", { id, msg, pct });
   send("Suche neueste Version …", 0);
   const d = await findDownload(id);
-  const dest = path.join(DIRS.get("emus"), id);
-  await fsp.rm(dest, { recursive: true, force: true });
-  await fsp.mkdir(dest, { recursive: true });
+  // Erst in einen leeren Ordner entpacken und dann über den alten kopieren: Einstellungen, Schlüssel,
+  // portable Benutzerordner und Spielstand-Verknüpfungen im Emulator-Ordner bleiben beim Update erhalten
+  const dest = path.join(DIRS.get("emus"), id), tmp = dest + ".neu";
+  await fsp.rm(tmp, { recursive: true, force: true });
+  await fsp.mkdir(tmp, { recursive: true });
   const file = path.join(DIRS.get("emus"), d.name);
   const r = await fetch(d.url, { headers: { "User-Agent": "zelda-launcher" } });
   if (!r.ok) throw new Error("Download fehlgeschlagen (HTTP " + r.status + ")");
@@ -140,11 +147,21 @@ async function install(id) {
   }
   await new Promise(res => out.end(res));
   send("Entpacke …", 92);
-  await new Promise((res, rej) => execFile(sevenZip(), ["x", "-y", "-o" + dest, file], err => err ? rej(err) : res()));
+  await new Promise((res, rej) => execFile(sevenZip(), ["x", "-y", "-o" + tmp, file], err => err ? rej(err) : res()));
   await fsp.rm(file, { force: true });
-  // Manche Archive enthalten ein weiteres Archiv (z. B. .zip in .zip)
-  const exe = await findExe(dest, e.exe);
-  if (!exe) throw new Error("Programmdatei nach dem Entpacken nicht gefunden.");
+  const exeTmp = await findExe(tmp, e.exe);
+  if (!exeTmp) { await fsp.rm(tmp, { recursive: true, force: true }); throw new Error("Programmdatei nach dem Entpacken nicht gefunden."); }
+  await fsp.mkdir(dest, { recursive: true });
+  try { await fsp.cp(tmp, dest, { recursive: true, force: true }); }
+  catch (x) { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); throw new Error(/EBUSY|EPERM|EACCES/.test(x.code || x.message) ? e.name + " läuft gerade oder eine Datei ist gesperrt. Bitte schließen und nochmal versuchen." : x.message); }
+  await fsp.rm(tmp, { recursive: true, force: true });
+  // Die neue Programmdatei nehmen, nicht eine alte aus einem anders benannten Unterordner
+  const exe = path.join(dest, path.relative(tmp, exeTmp));
+  // Liegt die neue Version in einem anderen Unterordner (z. B. Cemu_2.6 -> Cemu_2.7), die Benutzerdaten mitnehmen
+  const old = cfg.emuPaths[id] && cfg.emuPaths[id].exe, od = old && path.dirname(old), nd = path.dirname(exe);
+  if (od && path.resolve(od).toLowerCase() !== path.resolve(nd).toLowerCase() && path.resolve(od).toLowerCase().startsWith(path.resolve(dest).toLowerCase() + path.sep)) {
+    for (const n of USER_ITEMS) { const a = path.join(od, n), b = path.join(nd, n); try { if (fs.existsSync(a) && !fs.existsSync(b)) fs.renameSync(a, b); } catch (x) {} }
+  }
   cfg.emuPaths[id] = { exe, version: d.version }; await save(); applyPads(id);
   send("Fertig: " + d.version, 100);
   return cfg.emuPaths[id];
@@ -331,7 +348,8 @@ async function setDir(k, to) {
   if (fs.existsSync(from) && fs.readdirSync(from).length) {
     const r = await dialog.showMessageBox(win, { type: "question", title: e.name, message: "Sollen die Dateien aus dem bisherigen Ordner mit umziehen?", detail: "Bisher: " + from + "\nNeu: " + to, buttons: ["Verschieben", "Nur Ordner wechseln", "Abbrechen"], defaultId: 0, cancelId: 2, noLink: true });
     if (r.response === 2) return { changed: false };
-    if (r.response === 0) { skipped = moveContents(from, to); moved = true; rewritePaths(cfg, from, to); }
+    if (r.response === 0) { skipped = moveContents(from, to); moved = true; rewritePaths(cfg, from, to);
+      if (k === "saves") { try { SAVES.relinkAll(cfg, padEnv(), cfg.emuPaths || {}, from, to); } catch (x) { console.error(x); } } }
   }
   fs.mkdirSync(to, { recursive: true });
   cfg.dirs = cfg.dirs || {}; if (samePath(to, e.def())) delete cfg.dirs[k]; else cfg.dirs[k] = to;
@@ -557,23 +575,40 @@ function dolphinIsoPath(exe, dir) {
 // ---- Randomizer-Rennen: Ziel-Erkennung beim Spielstart einrichten ----
 const RACEW = require("./racewatch.js");
 let raceCur = null;
-let raceLast = null;
+let raceLast = null, raceChild = null;
 function raceSend(o) { o.at = Date.now(); if (o.state !== "wait" || !raceLast || raceLast.title !== o.title) raceLast = o; if (win) win.webContents.send("race-goal", o); if (o.log) olog("Rennen", o.log); }
-function raceStop() { if (raceCur) { try { raceCur.stop && raceCur.stop(); } catch (e) {} try { raceCur.restore && raceCur.restore(); } catch (e) {} raceCur = null; } }
+// Einstellungen erst zurückstellen, wenn der Emulator zu ist: Mesen und Azahar schreiben ihre Einstellungen beim Beenden selbst
+// und würden ein früheres Zurückstellen wieder überschreiben.
+function raceStop() { if (raceCur) { const rw = raceCur; raceCur = null; try { rw.stop && rw.stop(); } catch (e) {}
+  const r = rw.restore; rw.restore = null; if (!r) return; const run = () => { try { r(); } catch (e) {} };
+  if (rw.ch && rw.ch.exitCode === null && !rw.ch.killed) rw.ch.once("exit", () => setTimeout(run, 1000)); else run(); } }
+// Was für das Rennen umgestellt wurde, merkt sich der Launcher in config.json. Wird er beendet, bevor der Emulator zu ist,
+// stellt er es beim nächsten Start bzw. beim nächsten normalen Spielstart zurück.
+function undoRace(o) {
+  try { if (o.how === "mesen" && o.file && fs.existsSync(o.file)) { const j = JSON.parse(fs.readFileSync(o.file, "utf8").replace(/^\uFEFF/, "")); if (j.Debug && j.Debug.ScriptWindow && j.Debug.ScriptWindow.AllowIoOsAccess) { j.Debug.ScriptWindow.AllowIoOsAccess = false; fs.writeFileSync(o.file, JSON.stringify(j, null, 2)); } }
+    else if (o.how === "azahar" && o.exe && fs.existsSync(o.exe)) azaharIni(o.exe, "Debugging", { enable_rpc_server: "false" }); } catch (x) { console.error(x); }
+}
+function keepRestore(o, fn) {
+  cfg.raceRestore = (cfg.raceRestore || []).filter(x => JSON.stringify(x) !== JSON.stringify(o)).concat([o]); save();
+  return () => { if (fn) fn(); else undoRace(o); cfg.raceRestore = (cfg.raceRestore || []).filter(x => JSON.stringify(x) !== JSON.stringify(o)); save(); };
+}
+function undoOpenRaces() { if (raceCur || !Array.isArray(cfg.raceRestore) || !cfg.raceRestore.length) return; cfg.raceRestore.forEach(undoRace); cfg.raceRestore = []; save(); }
 function racePrep(g, e, args) {
   const G = RACEW.goal(g.t), rw = { title: g.t, how: G && G.how, stop: null, restore: null };
   if (!G || cfg.custom[g.t]) { raceSend({ title: g.t, state: "manual", why: cfg.custom[g.t] ? "Eigenes Programm für dieses Spiel: keine Ziel-Erkennung." : "Für dieses Spiel gibt es noch keine Ziel-Erkennung." }); return null; }
   if (G.how !== g.emu) { raceSend({ title: g.t, state: "manual", why: "Ziel-Erkennung geht nur mit " + G.how + "." }); return null; }
   const dir = path.join(DATA, "rennen"); fs.mkdirSync(dir, { recursive: true });
   if (G.how === "mesen") {
-    rw.done = path.join(dir, "ziel.txt"); try { fs.rmSync(rw.done, { force: true }); } catch (x) {}
-    const lua = path.join(dir, "Boat2Frendian-Ziel.lua"); fs.writeFileSync(lua, RACEW.luaFor(g.t, rw.done));
+    // Eigene Dateien pro Start: ein noch offener Emulator aus dem letzten Rennen kann so kein falsches „Ziel“ melden
+    try { for (const n of fs.readdirSync(dir)) if (/^(ziel|Boat2Frendian-Ziel)-\d+\.(txt|lua)$/.test(n) && Date.now() - fs.statSync(path.join(dir, n)).mtimeMs > 864e5) fs.rmSync(path.join(dir, n), { force: true }); } catch (x) {}
+    const id = Date.now(); rw.done = path.join(dir, "ziel-" + id + ".txt");
+    const lua = path.join(dir, "Boat2Frendian-Ziel-" + id + ".lua"); fs.writeFileSync(lua, RACEW.luaFor(g.t, rw.done));
     const m = RACEW.mesenPrep(SAVES.mesenSettings(e.exe, padEnv()));
     if (!m.ok) { raceSend({ title: g.t, state: "manual", why: m.why }); return null; }
-    rw.restore = m.restore; args.push(lua);
+    const sf = SAVES.mesenSettings(e.exe, padEnv()); rw.restore = keepRestore({ how: "mesen", file: sf }, m.restore); args.push(lua);
   } else if (G.how === "azahar") {
     azaharIni(e.exe, "Debugging", { enable_rpc_server: "true" });
-    rw.restore = () => azaharIni(e.exe, "Debugging", { enable_rpc_server: "false" });
+    rw.restore = keepRestore({ how: "azahar", exe: e.exe }, null);
   } else if (G.how === "dolphin") {
     rw.mw = path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "race", "memwatch.exe");
     if (!fs.existsSync(rw.mw) && !process.env.ZL_MEMWATCH) { raceSend({ title: g.t, state: "manual", why: "memwatch.exe fehlt im Launcher-Ordner." }); return null; }
@@ -581,7 +616,7 @@ function racePrep(g, e, args) {
   return rw;
 }
 function raceStart(rw, g, e, ch) {
-  raceCur = rw; const on = (st, why) => { if (raceCur !== rw) return; raceSend({ title: g.t, state: st, why: why || "", log: "Ziel-Erkennung " + g.t + ": " + st + (why ? " (" + why + ")" : "") }); if (st === "done") { const r = rw.restore; rw.restore = null; if (r) setTimeout(r, 1000); } };
+  raceCur = rw; rw.ch = ch; const on = (st, why) => { if (raceCur !== rw) return; raceSend({ title: g.t, state: st, why: why || "", log: "Ziel-Erkennung " + g.t + ": " + st + (why ? " (" + why + ")" : "") }); };
   const log = t => olog("Rennen", t);
   raceSend({ title: g.t, state: "wait", log: "Rennen: " + g.t + " gestartet mit " + g.emu + ", Ziel-Erkennung wartet auf das Spiel" });
   if (rw.how === "mesen") rw.stop = RACEW.watchFile(rw.done, on);
@@ -595,14 +630,24 @@ ipcMain.handle("race-last", () => raceLast);
 ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   const g0 = ZELDA.flatMap(s => s.g).find(x => x.t === title); if (!g0) throw new Error("Unbekanntes Spiel.");
   const race = mode === "race" ? (np && typeof np === "object" ? np : {}) : null;
+  if (!race) undoOpenRaces();
   // Im Rennen läuft Minish Cap in Mesen (mGBA kann kein Skript von außen laden)
   const g = race && RACEW.RACE_EMU[g0.t] && !cfg.custom[g0.t] ? Object.assign({}, g0, { emu: RACEW.RACE_EMU[g0.t] }) : g0;
   if (race && g !== g0 && !cfg.emuPaths[g.emu]) await install(g.emu);
   const e = emuFor(g);
   if (!e) throw new Error("Für dieses Spiel ist noch kein Programm installiert.");
+  if (!fs.existsSync(e.exe)) throw new Error(cfg.custom[g.t] ? "Das gewählte Programm gibt es nicht mehr: " + e.exe : (EMU[g.emu] ? EMU[g.emu].name : "Der Emulator") + " wurde nicht gefunden (" + e.exe + "). Bitte unter „Emulatoren“ neu installieren.");
   let rom = cfg.files[title + "#" + slot];
   let extra = [];
-  if (race) { SAVES.setRaceTag(race.tag || new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-")); raceStop(); }
+  if (race) { SAVES.setRaceTag(race.tag || new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-")); 
+    // Läuft das Spiel aus dem letzten Rennen noch, wird es geschlossen. Sonst könnte es (z. B. über Azahars Speicher-Server)
+    // ein „Ziel erreicht“ aus dem alten Rennen melden. Spielstände von Rennen liegen ohnehin in eigenen Ordnern.
+    const tag = String(race.tag || "");
+    if (raceChild && raceChild.exitCode === null && !raceChild.killed) {
+      if (raceChild.__tag === tag) throw new Error("Das Spiel läuft noch. Falls es hängt, schließ es zuerst und öffne es dann nochmal.");
+      olog("Rennen", "Spiel aus dem letzten Rennen wird geschlossen"); try { raceChild.kill(); } catch (x) {} await new Promise(r => setTimeout(r, 1500));
+    }
+    raceChild = null; raceStop(); }
   if (mode === "rando" || race || RANDO.needsPrep(g)) { const rf = await RANDO.prepareLaunch(g, slot, race ? "rando" : mode, rom); if (rf) rom = rf; }
   const needsRom = !(EMU[g.emu] && EMU[g.emu].noRom) || cfg.custom[g.t];
   // Tri Force Heroes online: ganz normal mit Spieldatei und Spielständen starten, Azahar-Raumfelder sind vorausgefüllt
@@ -639,8 +684,9 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   if (!cfg.custom[g.t]) applyPads(g.emu);
   running++; let ended = false; const end = () => { if (!ended) { ended = true; running = Math.max(0, running - 1); } };
   const t0 = Date.now(), ch = spawn(e.exe, args, { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" });
-  ch.on("error", err => { end(); if (win) win.webContents.send("game-error", { title, msg: err.message }); });
+  ch.on("error", err => { end(); if (rw && raceCur === rw) raceStop(); if (win) { win.webContents.send("game-error", { title, msg: err.message }); if (mode !== "netplay") win.webContents.send("game-run", { title, on: false, play: cfg.play[title] }); } });
   ch.on("exit", end);
+  if (race) { raceChild = ch; ch.__tag = String(race.tag || ""); }
   if (rw) raceStart(rw, g, e, ch);
   const p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save();
   if (mode !== "netplay") { win.webContents.send("game-run", { title, on: true });
@@ -653,6 +699,7 @@ app.whenReady().then(() => {
   win = new BrowserWindow({ width: 1400, height: 900, minWidth: 900, minHeight: 600, backgroundColor: "#0B1110", title: APP_NAME + (INSTANCE > 1 ? " (Fenster " + INSTANCE + ")" : ""), autoHideMenuBar: true, icon: path.join(__dirname, "icon.ico"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false } });
   win.loadFile(path.join(__dirname, "index.html"));
+  if (INSTANCE === 1) undoOpenRaces();
   win.webContents.once("did-finish-load", () => setTimeout(async () => { watchInbox(); await inboxRun(); migrateSaves(); }, 2500));
 });
 app.on("window-all-closed", () => app.quit());
