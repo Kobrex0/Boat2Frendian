@@ -308,10 +308,14 @@ index 29f80360e..87b2c7aca 100644
      payload["upperLimbRot"] = player->upperLimbRot;
      payload["currentBoots"] = player->currentBoots;
 diff --git a/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp b/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp
-index 2e05d6869..0458f0a10 100644
+index 2e05d6869..6695b4b13 100644
 --- a/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp
 +++ b/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp
-@@ -5,6 +5,7 @@
+@@ -2,9 +2,11 @@
+ #include "soh/Network/Anchor/JsonConversions.hpp"
+ #include <nlohmann/json.hpp>
+ #include "soh/OTRGlobals.h"
++#include "soh/Enhancements/cosmetics/CosmeticsEditor.h"
  #include "soh/Enhancements/randomizer/SeedContext.h"
  
  extern "C" {
@@ -319,7 +323,7 @@ index 2e05d6869..0458f0a10 100644
  #include "variables.h"
  extern PlayState* gPlayState;
  }
-@@ -20,10 +21,88 @@ extern PlayState* gPlayState;
+@@ -20,10 +22,106 @@ extern PlayState* gPlayState;
   * providing it, consider doing a `contains` check before accessing any version specific data
   */
  
@@ -329,6 +333,7 @@ index 2e05d6869..0458f0a10 100644
 +    const char* changedCvar;
 +    const char* valueCvar;
 +    const char* rainbowCvar;
++    const char* lockedCvar;
 +    Color_RGB8 defaultColor;
 +};
 +
@@ -336,14 +341,17 @@ index 2e05d6869..0458f0a10 100644
 +    { CVAR_COSMETIC("Link.KokiriTunic.Changed"),
 +      CVAR_COSMETIC("Link.KokiriTunic.Value"),
 +      CVAR_COSMETIC("Link.KokiriTunic.Rainbow"),
++      CVAR_COSMETIC("Link.KokiriTunic.Locked"),
 +      { 30, 105, 27 } },
 +    { CVAR_COSMETIC("Link.GoronTunic.Changed"),
 +      CVAR_COSMETIC("Link.GoronTunic.Value"),
 +      CVAR_COSMETIC("Link.GoronTunic.Rainbow"),
++      CVAR_COSMETIC("Link.GoronTunic.Locked"),
 +      { 100, 20, 0 } },
 +    { CVAR_COSMETIC("Link.ZoraTunic.Changed"),
 +      CVAR_COSMETIC("Link.ZoraTunic.Value"),
 +      CVAR_COSMETIC("Link.ZoraTunic.Rainbow"),
++      CVAR_COSMETIC("Link.ZoraTunic.Locked"),
 +      { 0, 60, 100 } },
 +};
 +
@@ -363,31 +371,45 @@ index 2e05d6869..0458f0a10 100644
 +    return a.r == b.r && a.g == b.g && a.b == b.b;
 +}
 +
-+// The tunic color picked in the Cosmetics Editor wins. Without one for the tunic Link is wearing, the Anchor color is
-+// used, so players can still be told apart.
++static void SetTunicCosmetic(const TunicCosmetic& cosmetic, Color_RGB8 color) {
++    CVarSetInteger(cosmetic.rainbowCvar, 0);
++    CVarSetInteger(cosmetic.changedCvar, 1);
++    CVarSetColor(cosmetic.valueCvar, { color.r, color.g, color.b, 255 });
++}
++
++// The color of the worn tunic in the Cosmetics Editor. The Anchor color always follows it, see ProcessTunicColor.
 +Color_RGB8 Anchor::GetOwnTunicColor() {
 +    const TunicCosmetic& cosmetic = GetWornTunicCosmetic(IsSaveLoaded());
 +    if (CVarGetInteger(cosmetic.changedCvar, 0)) {
 +        return CVarGetColor24(cosmetic.valueCvar, cosmetic.defaultColor);
 +    }
-+    return GetAnchorColor();
++    return cosmetic.defaultColor;
 +}
 +
-+// Client state is otherwise only sent on scene changes. Send it when the color changed too (picked in the menu, other
-+// tunic equipped, rainbow), at most once per second.
++// Links the Anchor color with the tunic colors of the Cosmetics Editor in both directions, and tells the other players
++// about every change (picked, randomized or reset in the menu, other tunic equipped, rainbow), at most once per second.
 +void Anchor::ProcessTunicColor() {
 +    static u32 framesSinceSent = 0;
 +    framesSinceSent++;
 +
-+    // Picking a color under Network > Anchor has to show even if the Cosmetics Editor already has one for this tunic
-+    static Color_RGB8 anchorColor = GetAnchorColor();
-+    if (!IsSameColor(anchorColor, GetAnchorColor())) {
-+        anchorColor = GetAnchorColor();
-+        const TunicCosmetic& cosmetic = GetWornTunicCosmetic(IsSaveLoaded());
-+        if (CVarGetInteger(cosmetic.changedCvar, 0)) {
-+            CVarSetInteger(cosmetic.rainbowCvar, 0);
-+            CVarSetColor(cosmetic.valueCvar, { anchorColor.r, anchorColor.g, anchorColor.b, 255 });
++    static bool isLinked = false;
++    static Color_RGB8 linkedColor;
++    Color_RGB8 anchorColor = GetAnchorColor();
++    bool isPicked = isLinked && !IsSameColor(anchorColor, linkedColor);
++    if (!isLinked || isPicked) {
++        // At the start every tunic without a color of its own gets the Anchor color. Later on a color picked under
++        // Network > Anchor goes to all tunics that aren't locked.
++        for (const TunicCosmetic& cosmetic : tunicCosmetics) {
++            if (isPicked ? !CVarGetInteger(cosmetic.lockedCvar, 0) : !CVarGetInteger(cosmetic.changedCvar, 0)) {
++                SetTunicCosmetic(cosmetic, anchorColor);
++            }
 +        }
++        ApplyOrResetCustomGfxPatches();
++        isLinked = true;
++    }
++    linkedColor = GetOwnTunicColor();
++    if (!IsSameColor(anchorColor, linkedColor)) {
++        CVarSetColor(CVAR_REMOTE_ANCHOR("Color.Value"), { linkedColor.r, linkedColor.g, linkedColor.b, 255 });
 +    }
 +
 +    if (framesSinceSent < 20 || !IsSaveLoaded()) {

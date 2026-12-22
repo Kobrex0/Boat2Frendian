@@ -17,11 +17,11 @@ const KEYS = { soh: "CVars.gRemote.Anchor", sohkoop: "CVars.gRemote.Anchor", "2s
 const BG = "CVars.gAllowBackgroundInputs";
 // „Stirbt einer, sterben alle“, liest das Koop-Programm (tools/koop-soh)
 const DEATH = "CVars.gRemote.AnchorKoopDeathLink";
-// eine Farbe pro Platz im Raum, damit man sich im Spiel unterscheiden kann
-const COLORS = [[100, 255, 100], [90, 160, 255], [255, 100, 100], [255, 220, 80], [200, 120, 255], [255, 160, 70], [90, 235, 235], [255, 150, 210], [240, 240, 240], [170, 200, 90]];
-// Hat der Spieler im Spiel selbst eine Farbe gewählt (F1 → Network → Anchor), bleibt sie. Eine Farbe aus der Liste oben kam vom Launcher.
-const rgb = v => v && typeof v === "object" ? [v.R | 0, v.G | 0, v.B | 0].join() : "";
-const picked = a => { const v = rgb(a && a.Color && a.Color.Value); return !!v && !COLORS.some(c => c.join() === v); };
+// eine Farbe pro Platz im Raum, gleiche Reihenfolge wie die Platz-Schilder im Raum (.pseat): Spieler 1 rot, 2 blau, 3 grün …
+const COLORS = [[230, 50, 45], [60, 120, 255], [60, 200, 90], [240, 150, 40], [160, 80, 220], [30, 190, 200], [230, 70, 150], [140, 180, 50], [150, 110, 75], [90, 105, 210]];
+// sohkoop: Jeder Koop-Start beginnt mit der Spielerfarbe, als Anchor-Farbe und als Farbe aller Tuniken im Cosmetics Editor.
+// Im Spiel sind beide verknüpft (tools/koop-soh/tunic.patch), dort lässt sich die Farbe jederzeit ändern. Eine gesperrte („Locked“) Tunika behält ihre Farbe.
+const TUNICS = ["KokiriTunic", "GoronTunic", "ZoraTunic"].map(t => "CVars.gCosmetics.Link." + t);
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const ours = a => !!(a && typeof a === "object" && String(a.RoomId || "").startsWith(MARK));
 
@@ -41,12 +41,15 @@ function playerName(n) { return String(n || "").replace(/[\u0000-\u001f]/g, " ")
 
 function prepare(id, exe, o) {
   const KEY = KEYS[id], file = SR.confFile(id, exe), j = SR.readConf(file); let old = clone(SR.getP(j, KEY)); const bg = SR.getP(j, BG);
-  if (ours(old)) old = id === "sohkoop" && picked(old) ? { Color: old.Color } : undefined; // Rest von einem früheren Koop-Start, der nicht aufgeräumt werden konnte
+  if (ours(old)) old = undefined; // Rest von einem früheren Koop-Start, der nicht aufgeräumt werden konnte
   const opt = cleanOpt(id === "sohkoop" ? o.opt : null);
   const seat = Math.max(0, Number(o.seat) | 0), c = COLORS[seat % COLORS.length], a = clone(old) || {};
   Object.assign(a, { Enabled: 1, Host: "anchor.hm64.org", Port: 43383, RoomId: roomId(o.room, opt.rando && opt.rando.seed), TeamId: "default", Name: playerName(o.name) });
-  if (id === "sohkoop") { if (!picked(a)) a.Color = Object.assign({}, a.Color, { Value: { R: c[0], G: c[1], B: c[2], A: 255, Type: "RGBA" } }); }
-  else { a.Color = { R: c[0], G: c[1], B: c[2], Type: "RGB" }; a.RoomSettings = Object.assign({ PvpMode: 1 }, a.RoomSettings); } // 1 = Mitspieler im selben Team verletzen sich nicht
+  if (id === "sohkoop") {
+    const col = () => ({ R: c[0], G: c[1], B: c[2], A: 255, Type: "RGBA" });
+    a.Color = Object.assign({}, a.Color, { Value: col() });
+    for (const k of TUNICS) { const t = clone(SR.getP(j, k)) || {}; if (!(t.Locked && t.Changed)) SR.setP(j, k, Object.assign(t, { Value: col(), Changed: 1, Rainbow: 0 })); }
+  } else { a.Color = { R: c[0], G: c[1], B: c[2], Type: "RGB" }; a.RoomSettings = Object.assign({ PvpMode: 1 }, a.RoomSettings); } // 1 = Mitspieler im selben Team verletzen sich nicht
   const keys = [KEY, BG], was = {}; if (old !== undefined) was[KEY] = old; if (bg !== undefined) was[BG] = clone(bg);
   if (id === "sohkoop") {
     // Friendly Fire: 2 = auch im selben Team, 0 = aus. Der Raum im Spiel übernimmt die Einstellungen von dem, der ihn zuerst betritt, darum schreiben alle dieselben.
@@ -63,8 +66,7 @@ function prepare(id, exe, o) {
     for (const k of SR.QUESTS) SR.setP(j, k, /Randomizer/.test(k) ? 0 : 1);
   }
   SR.setP(j, KEY, a); SR.setP(j, BG, 0); SR.writeConf(file, j);
-  // autoColors: Eine andere Farbe hat der Spieler selbst gewählt, sie überlebt das Zurückstellen (shiprace.js)
-  return Object.assign({ how: "ship", file, keys, old: was }, id === "sohkoop" ? { autoColors: COLORS.map(c => c.join()) } : {});
+  return { how: "ship", file, keys, old: was };
 }
 // Vor einem normalen Start: Hat das Programm nach dem Aufräumen noch den Koop-Raum gespeichert (z. B. weil der Launcher
 // vorher geschlossen wurde), darf das normale Spiel sich nicht damit verbinden.
