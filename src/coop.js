@@ -8,7 +8,8 @@
 const crypto = require("crypto");
 const SR = require("./shiprace.js");
 
-const KEY = "CVars.gRemote.Anchor", MARK = "b2f-";
+// 2s2hkoop: eigenes Programm für Majora’s Mask (Zweig „anchor“ von Garrett Cox), Abschnitt CVars.gNetwork.Anchor
+const KEYS = { soh: "CVars.gRemote.Anchor", "2s2hkoop": "CVars.gNetwork.Anchor" }, MARK = "b2f-";
 // eine Farbe pro Platz im Raum, damit man sich im Spiel unterscheiden kann
 const COLORS = [[100, 255, 100], [90, 160, 255], [255, 100, 100], [255, 220, 80], [200, 120, 255], [255, 160, 70], [90, 235, 235], [255, 150, 210], [240, 240, 240], [170, 200, 90]];
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
@@ -22,18 +23,19 @@ function roomId(code) {
 function playerName(n) { return String(n || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 24) || "Spieler"; }
 
 function prepare(id, exe, o) {
-  const file = SR.confFile(id, exe), j = SR.readConf(file); let old = clone(SR.getP(j, KEY));
+  const KEY = KEYS[id], file = SR.confFile(id, exe), j = SR.readConf(file); let old = clone(SR.getP(j, KEY));
   if (ours(old)) old = undefined; // Rest von einem früheren Koop-Start, der nicht aufgeräumt werden konnte
   const seat = Math.max(0, Number(o.seat) | 0), c = COLORS[seat % COLORS.length], a = clone(old) || {};
   Object.assign(a, { Enabled: 1, Host: "anchor.hm64.org", Port: 43383, RoomId: roomId(o.room), TeamId: "default", Name: playerName(o.name) });
-  a.Color = Object.assign({}, a.Color, { Value: { R: c[0], G: c[1], B: c[2], A: 255, Type: "RGBA" } });
+  if (id === "soh") a.Color = Object.assign({}, a.Color, { Value: { R: c[0], G: c[1], B: c[2], A: 255, Type: "RGBA" } });
+  else { a.Color = { R: c[0], G: c[1], B: c[2], Type: "RGB" }; a.RoomSettings = Object.assign({ PvpMode: 1 }, a.RoomSettings); } // 1 = Mitspieler im selben Team verletzen sich nicht
   SR.setP(j, KEY, a); SR.writeConf(file, j);
   return { how: "ship", file, keys: [KEY], old: old === undefined ? {} : { [KEY]: old } };
 }
 // Vor einem normalen Start: Hat das Programm nach dem Aufräumen noch den Koop-Raum gespeichert (z. B. weil der Launcher
 // vorher geschlossen wurde), darf das normale Spiel sich nicht damit verbinden.
 function clearStale(id, exe) {
-  const file = SR.confFile(id, exe), j = SR.readConf(file); if (!ours(SR.getP(j, KEY))) return false;
+  const KEY = KEYS[id], file = SR.confFile(id, exe), j = SR.readConf(file); if (!ours(SR.getP(j, KEY))) return false;
   SR.setP(j, KEY, undefined); SR.writeConf(file, j); return true;
 }
-module.exports = { KEY, roomId, prepare, clearStale };
+module.exports = { KEYS, roomId, prepare, clearStale };

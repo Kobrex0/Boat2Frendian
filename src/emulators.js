@@ -10,5 +10,7 @@ module.exports = {
   // Nur für Archipelago (ap.js). "opt": „Alle installieren“ lässt es aus.
   bizhawk:{ name: "BizHawk", systems: "NES · SNES · GB · GBA · N64 · DS (nur für Archipelago)", opt: true, gh: "TASEmulators/BizHawk", asset: /win-x64\.zip$/i, exe: /^EmuHawk\.exe$/i, args: r => [r], page: "https://github.com/TASEmulators/BizHawk/releases" },
   soh:    { name: "Ship of Harkinian", systems: "Ocarina of Time (PC-Port)", gh: "HarbourMasters/Shipwright", asset: /win.*\.zip$/i, exe: /^soh\.exe$/i, args: () => [], noRom: true, page: "https://github.com/HarbourMasters/Shipwright/releases" },
-  "2s2h": { name: "2 Ship 2 Harkinian", systems: "Majora’s Mask (PC-Port)", gh: "HarbourMasters/2ship2harkinian", asset: /win.*\.zip$/i, exe: /^2ship\.exe$/i, args: () => [], noRom: true, page: "https://github.com/HarbourMasters/2ship2harkinian/releases" }
+  "2s2h": { name: "2 Ship 2 Harkinian", systems: "Majora’s Mask (PC-Port)", gh: "HarbourMasters/2ship2harkinian", asset: /win.*\.zip$/i, exe: /^2ship\.exe$/i, args: () => [], noRom: true, page: "https://github.com/HarbourMasters/2ship2harkinian/releases" },
+  // Eigener Bau aus offenem Quellcode (.github/workflows/koop-2ship.yml), liegt als Archiv im Launcher. Nur für den Koop, getrennt vom normalen 2 Ship.
+  "2s2hkoop": { name: "2 Ship 2 Harkinian Koop", systems: "Majora’s Mask Koop (im Launcher enthalten)", bundle: "2ship-koop.7z", ver: "5.1.0 Koop bc54b04", exe: /^2ship\.exe$/i, args: () => [], noRom: true, page: "https://github.com/garrettjoecox/2ship2harkinian/tree/anchor" }
 };

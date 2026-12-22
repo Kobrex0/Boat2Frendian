@@ -197,7 +197,7 @@ function drawGame(g) {
   var act = el("div", "hact");
   var pb = btn("play", RUN[g.t] ? "Läuft …" : "Spielen", "go", function () { play(g); }); pb.id = "playBtn"; pb.disabled = !!RUN[g.t]; act.appendChild(pb);
   if (g.online) act.appendChild(btn("sword", "Online", "", function () { show("on"); }));
-  if (g.emu === "soh" && !D.cfg.custom[g.t]) act.appendChild(btn("sword", "Koop", "", function () { st.roomGame = "coop"; save(); show("on"); }));
+  if ((g.emu === "soh" || g.emu === "2s2h") && !D.cfg.custom[g.t]) act.appendChild(btn("sword", "Koop", "", function () { st.roomGame = g.emu === "soh" ? "coop" : "coopmm"; save(); show("on"); }));
   htx.appendChild(act); hero.appendChild(htx); V.appendChild(hero);
   if (g.i) V.appendChild(el("p", "ginfo", g.i));
   var grid = el("div", "lgrid"); V.appendChild(grid);
@@ -322,7 +322,7 @@ function drawEmu() {
   Object.keys(D.emus).forEach(function (id) {
     var e = D.emus[id], inst = D.cfg.emuPaths[id], c = card("hdd", e.name);
     c.appendChild(el("p", null, e.systems));
-    var used = ALL.filter(function (g) { return g.emu === id; }).map(function (g) { return g.s; }); c.appendChild(el("p", "emsg", e.opt ? "Wird beim Einrichten von Archipelago mit installiert." : "Für: " + used.join(", ")));
+    var used = ALL.filter(function (g) { return g.emu === id; }).map(function (g) { return g.s; }); if (used.length || e.opt) c.appendChild(el("p", "emsg", e.opt ? "Wird beim Einrichten von Archipelago mit installiert." : "Für: " + used.join(", ")));
     var pr = el("div", "eprog"), pi = el("i"); pr.appendChild(pi); var pm = el("div", "emsg", inst ? "Installiert: " + inst.version : "Nicht installiert"); c.appendChild(pr); c.appendChild(pm);
     if (inst) pi.style.width = "100%";
     var r = el("div", "row");

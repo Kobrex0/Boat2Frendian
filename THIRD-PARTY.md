@@ -22,6 +22,8 @@ Four Swords (GBA) online läuft über die Web-App [mgba-splitscreen](https://git
 
 Fan-Übersetzung von Tingle’s Balloon Trip of Love: Der Patch stammt von [Team Tingle](https://tingletranslation.blogspot.com/). Er ist nicht enthalten, der Launcher wendet nur die Patch-Datei des Benutzers auf dessen eigene Spieldatei an (`src/vcdiff.js` ist eigener Code nach RFC 3284).
 
+Mitgeliefert (tools/2ship-koop.7z): 2 Ship 2 Harkinian mit Koop „Anchor“, von uns unverändert gebaut aus [garrettjoecox/2ship2harkinian](https://github.com/garrettjoecox/2ship2harkinian/tree/anchor), Stand bc54b04 (CC0 1.0). Bauanleitung: .github/workflows/koop-2ship.yml. Enthält keine Spieldaten von Nintendo.
+
 ### Archipelago und PopTracker
 
 Der Launcher lädt diese Programme erst, wenn der Benutzer auf der Spielseite auf „Alles einrichten“ klickt. Nichts davon ist im Repository oder in der App enthalten.
