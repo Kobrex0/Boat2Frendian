@@ -354,6 +354,13 @@ function drawDirs() {
 }
 $("quitBtn").onclick = function () { api.quit(); };
 $("fullBtn").onclick = function () { api.full(); };
+/* Rechte Leiste ein- und ausfahren (bleibt gespeichert) */
+function applyNavOff() {
+  var off = !!st.navOff, b = $("navTgl"); document.documentElement.classList.toggle("navoff", off);
+  b.setAttribute("aria-expanded", off ? "false" : "true"); b.title = (off ? "Rechte Leiste ausfahren" : "Rechte Leiste einfahren") + " (Strg+B)";
+}
+function toggleNav() { st.navOff = !st.navOff; save(); if (st.navOff && tabs.contains(document.activeElement)) $("navTgl").focus(); applyNavOff(); }
+$("navTgl").onclick = toggleNav; applyNavOff();
 $("navBack").onclick = function () { goBack(); }; $("navFwd").onclick = function () { navFwd(); };
 
 /* ---------- Tastatur und Controller ---------- */
@@ -409,6 +416,7 @@ document.addEventListener("keydown", function (e) {
   else if (e.key === "Backspace" && (view !== "lib" || NAV.back.length)) { e.preventDefault(); goBack(); } // wie im Explorer: Rücktaste = zurück
   else if (e.key === "Escape" && view !== "lib") { e.preventDefault(); show("lib"); }
   else if (e.key === "F11") { e.preventDefault(); api.full(); }
+  else if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "b") { e.preventDefault(); if (!e.repeat) toggleNav(); }
 });
 var prev = {}, axT = 0;
 function pad(a) {
