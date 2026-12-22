@@ -659,7 +659,8 @@ function undoOpenRaces() { if (raceCur || !Array.isArray(cfg.raceRestore) || !cf
 // Ship of Harkinian / 2 Ship 2 Harkinian: Seed und Raum-Einstellungen in die Einstellungsdatei des Programms schreiben.
 // SoH erstellt den Seed dann über seine Fernsteuerung („Sail“) selbst, 2S2H beim Anlegen einer neuen Datei.
 // Nach dem Rennen kommen genau diese Teile der Datei wieder auf den alten Stand.
-const SR = require("./shiprace.js");
+const SR = require("./shiprace.js"), COOP = require("./coop.js");
+const shipCh = {}; // zuletzt gestartetes SoH / 2S2H
 async function shipRacePrep(g, e, race) {
   const defs = (require("./rando-defs.json"))[g.emu] || [], seed = String(race.seed || "").replace(/\D/g, "").slice(0, 9);
   if (!/^\d{1,9}$/.test(seed)) throw new Error("Kein gültiger Seed vom Raum.");
@@ -722,6 +723,7 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   const g0 = ZELDA.flatMap(s => s.g).find(x => x.t === title); if (!g0) throw new Error("Unbekanntes Spiel.");
   const race = mode === "race" ? (np && typeof np === "object" ? np : {}) : null;
   if (!race) undoOpenRaces();
+  const coop = mode === "coop"; if (coop && (g0.emu !== "soh" || cfg.custom[g0.t])) throw new Error(cfg.custom[g0.t] ? "Koop geht nur mit Ship of Harkinian. Für dieses Spiel ist ein eigenes Programm eingestellt." : "Für dieses Spiel gibt es keinen Koop.");
   // Im Rennen läuft Minish Cap in Mesen (mGBA kann kein Skript von außen laden)
   const g = race && RACEW.RACE_EMU[g0.t] && !cfg.custom[g0.t] ? Object.assign({}, g0, { emu: RACEW.RACE_EMU[g0.t] }) : g0;
   if (race && g !== g0 && !cfg.emuPaths[g.emu]) await install(g.emu);
@@ -739,6 +741,8 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
       olog("Rennen", "Spiel aus dem letzten Rennen wird geschlossen"); try { raceChild.kill(); } catch (x) {} await new Promise(r => setTimeout(r, 1500));
     }
     raceChild = null; raceStop(); }
+  // Koop und normales Spiel nutzen dasselbe Programm: nie beide gleichzeitig, sonst landen Spielstände im falschen Ordner
+  const sc = !cfg.custom[g.t] && shipCh[g.emu]; if (sc && alive(sc) && (coop || sc.__coop)) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
   if (mode === "rando" || race || RANDO.needsPrep(g)) { const rf = await RANDO.prepareLaunch(g, slot, race ? "rando" : mode, rom); if (rf) rom = rf; }
   const needsRom = !(EMU[g.emu] && EMU[g.emu].noRom) || cfg.custom[g.t];
   // Tri Force Heroes online: ganz normal mit Spieldatei und Spielständen starten, Azahar-Raumfelder sind vorausgefüllt
@@ -789,8 +793,18 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
     } catch (x) { console.warn("SoH/2S2H-Vorbereitung:", x.message); }
   }
   if (!cfg.custom[g.t]) applyPads(g.emu);
+  let coopEnd = null;
+  if (g.emu === "soh" && !cfg.custom[g.t] && mode !== "netplay") {
+    if (coop) {
+      try { coopEnd = keepRestore(COOP.prepare(g.emu, e.exe, np && typeof np === "object" ? np : {}), null); }
+      catch (x) { if (sv.after) sv.after(); throw new Error("Koop konnte nicht eingerichtet werden: " + x.message); }
+      olog("Launcher", "Ship of Harkinian startet im Koop (Anchor), Spielstände im Ordner Koop");
+    } else { try { COOP.clearStale(g.emu, e.exe); } catch (x) { console.warn("Koop-Rest:", x.message); } }
+  }
   running++; let ended = false; const end = () => { if (!ended) { ended = true; running = Math.max(0, running - 1); } };
   const t0 = Date.now(), ch = spawn(e.exe, args, { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" });
+  if (g.emu === "soh" || g.emu === "2s2h") { shipCh[g.emu] = ch; ch.__coop = coop; }
+  if (coopEnd) { let done = false; const fin = () => { if (!done) { done = true; coopEnd(); } }; ch.on("exit", fin); ch.on("error", () => { fin(); if (sv.after) sv.after(); }); }
   ch.on("error", err => { end(); if (rw && raceCur === rw) raceStop(); if (win) { win.webContents.send("game-error", { title, msg: err.message }); if (mode !== "netplay") win.webContents.send("game-run", { title, on: false, play: cfg.play[title] }); } });
   ch.on("exit", end);
   if (shipOut) ch.on("exit", () => { SHIP.cleanup(shipOut);

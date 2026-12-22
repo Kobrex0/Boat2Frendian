@@ -17,7 +17,7 @@ function folderName(title) { return String(title).replace(/[<>:"/\\|?*\u0000-\u0
 let RACE_TAG = "";
 function setRaceTag(t) { RACE_TAG = folderName(String(t || "")).slice(0, 60); }
 const isR = m => m === "rando" || m === "race";
-function gameDir(g, mode) { const d = path.join(DIRS.get("saves"), folderName(g.t)); return mode === "rando" ? path.join(d, "Randomizer") : mode === "race" ? path.join(d, "Rennen", RACE_TAG || "Rennen") : d; }
+function gameDir(g, mode) { const d = path.join(DIRS.get("saves"), folderName(g.t)); return mode === "rando" ? path.join(d, "Randomizer") : mode === "race" ? path.join(d, "Rennen", RACE_TAG || "Rennen") : mode === "coop" ? path.join(d, "Koop") : d; }
 const exists = p => { try { fs.accessSync(p); return true; } catch (e) { return false; } };
 const isEmpty = d => { try { return fs.readdirSync(d).length === 0; } catch (e) { return true; } };
 // Spielstand an seinen richtigen Platz verschieben. Liegt dort schon einer, kommt der gefundene nach "Alte Spielstände" (nichts wird gelöscht).
@@ -181,17 +181,17 @@ function cemu(g, mode, exe, rom, env, cfg) {
 
 // ---- SoH / 2S2H ----
 // Randomizer-Dateien legt man bei SoH/2S2H im Spiel an, sie liegen bei den normalen Spielständen.
-// Rennen bekommen einen eigenen Ordner (neue Datei, kein Überschreiben). Danach zeigt die Verknüpfung wieder auf die normalen.
+// Rennen und Koop bekommen einen eigenen Ordner (neue Datei, kein Überschreiben). Danach zeigt die Verknüpfung wieder auf die normalen.
 function ship(folder) { return (g, mode, exe) => { const place = path.join(path.dirname(exe), folder);
-  if (mode !== "race") { linkDir(place, gameDir(g)); return { args: [] }; }
-  linkDir(place, gameDir(g, "race")); return { args: [], after: () => { try { linkDir(place, gameDir(g)); } catch (e) { console.error(e); } } }; }; }
+  if (mode !== "race" && mode !== "coop") { linkDir(place, gameDir(g)); return { args: [] }; }
+  linkDir(place, gameDir(g, mode)); return { args: [], after: () => { try { linkDir(place, gameDir(g)); } catch (e) { console.error(e); } } }; }; }
 
 const BY_EMU = { mesen, mgba, melonds, dolphin, azahar, cemu, soh: ship("Save"), "2s2h": ship("saves") };
 
 // -> { args: [...], after?: fn, note?: string, gciDir? }
 function prepare(g, mode, exe, rom, env, cfg) {
   const fn = BY_EMU[g.emu]; if (!fn || mode === "netplay") return { args: [] };
-  try { fs.mkdirSync(gameDir(g, mode === "race" ? "race" : g.emu === "soh" || g.emu === "2s2h" ? "normal" : mode), { recursive: true }); return fn(g, mode, exe, rom, env, cfg) || { args: [] }; }
+  try { fs.mkdirSync(gameDir(g, mode === "race" || mode === "coop" ? mode : g.emu === "soh" || g.emu === "2s2h" ? "normal" : mode), { recursive: true }); return fn(g, mode, exe, rom, env, cfg) || { args: [] }; }
   catch (e) { console.error(e); return { args: [], note: "Spielstand-Ordner konnte nicht eingerichtet werden: " + e.message }; }
 }
 // Beim Start und nach jeder Suche: Spielstände aller zugeordneten Spiele, die noch woanders liegen, an ihren Platz verschieben.

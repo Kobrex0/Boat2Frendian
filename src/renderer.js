@@ -197,6 +197,7 @@ function drawGame(g) {
   var act = el("div", "hact");
   var pb = btn("play", RUN[g.t] ? "Läuft …" : "Spielen", "go", function () { play(g); }); pb.id = "playBtn"; pb.disabled = !!RUN[g.t]; act.appendChild(pb);
   if (g.online) act.appendChild(btn("sword", "Online", "", function () { show("on"); }));
+  if (g.emu === "soh" && !D.cfg.custom[g.t]) act.appendChild(btn("sword", "Koop", "", function () { st.roomGame = "coop"; save(); show("on"); }));
   htx.appendChild(act); hero.appendChild(htx); V.appendChild(hero);
   if (g.i) V.appendChild(el("p", "ginfo", g.i));
   var grid = el("div", "lgrid"); V.appendChild(grid);

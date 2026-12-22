@@ -77,7 +77,7 @@ function restore(o) {
   if (!o || !o.file || !fs.existsSync(o.file)) return false;
   const j = readConf(o.file);
   const old = o.old || {};
-  for (const k of (Array.isArray(o.keys) ? o.keys : Object.keys(old))) if (KEYS.soh.includes(k) || KEYS["2s2h"].includes(k)) setP(j, k, clone(old[k]));
+  for (const k of (Array.isArray(o.keys) ? o.keys : Object.keys(old))) if (KEYS.soh.includes(k) || KEYS["2s2h"].includes(k) || k === "CVars.gRemote.Anchor") setP(j, k, clone(old[k]));
   writeConf(o.file, j); return true;
 }
 
@@ -167,4 +167,4 @@ function watchSpoiler(id, exe, seed, since, cb, ms) {
   return () => clearInterval(t);
 }
 
-module.exports = { CONF, KEYS, confFile, readConf, prepare, restore, sail, spoilerHash, watchSpoiler, toValues, seedNum };
+module.exports = { CONF, KEYS, confFile, readConf, writeConf, getP, setP, prepare, restore, sail, spoilerHash, watchSpoiler, toValues, seedNum };
