@@ -300,6 +300,7 @@ input::placeholder,textarea::placeholder{color:var(--tx3)}
 .selw .ic{position:absolute;left:10px;pointer-events:none}
 .selw select{appearance:none;-webkit-appearance:none;height:34px;padding:0 30px 0 32px;font-size:13px;font-weight:500;cursor:pointer;background-image:var(--sel-arrow);background-repeat:no-repeat;background-position:right 9px center;background-size:14px}
 .selw.sm select{height:30px}
+.selw.racesel{display:flex;width:100%;flex:1 1 auto;min-width:0}.selw.racesel select{width:100%;min-width:0;text-overflow:ellipsis}
 textarea{width:100%;min-height:84px;padding:10px 12px;font-size:14px;line-height:1.5;resize:vertical}
 
 /* Fortschritt: 0 % leer · 1–99 % türkis · 100 % gold */
@@ -535,7 +536,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 6px;border:1px solid var(--b
 .zlvbox{background:var(--surf);border:1px solid var(--bd);border-radius:14px;padding:18px 20px;width:min(520px,92vw);box-shadow:var(--shadow)}
 .zlvbox h2{margin:0 0 4px;font-size:18px}.zlvopt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;margin:8px 0 0;padding:10px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);cursor:pointer}
 .zlvopt:hover{background:var(--hover)}.zlvopt.cur{border-color:var(--acc)}.zlvopt small{color:var(--tx3);word-break:break-all}
-.pwarn{display:block;font-size:11.5px;color:var(--err);font-weight:400}.emsg.warn{color:var(--err)}
+.pwarn{display:block;font-size:11.5px;color:var(--err);font-weight:400}.emsg.warn{color:var(--err)}.pwarn.pinfo{color:var(--tx3)}
 #splash .unoff{margin:6px 0 0;font-size:12px;letter-spacing:.04em;color:var(--sp-hint);opacity:.8;animation:sp-in .9s var(--ease) .3s both}
 #splash .ver{margin:4px 0 0;font-size:13px;letter-spacing:.12em;color:var(--sp-hint);opacity:.9}
 .storerow{border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin:0 0 10px}.storerow .sh{display:flex;align-items:center;gap:8px;justify-content:space-between}.storerow .sh b{font-size:14px}.storerow .path{margin:6px 0}.storerow .row{display:flex;gap:6px;flex-wrap:wrap}
@@ -1292,6 +1293,8 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 .chatrow{flex-wrap:nowrap}.chatrow .zin{flex:1}
 .roomcode{font-size:34px;font-weight:700;letter-spacing:.12em;color:var(--gold);font-variant-numeric:tabular-nums;margin:2px 0 4px}
 .roomcode.small{font-size:18px;letter-spacing:.04em;word-break:break-all}
+.racetime{font-size:44px;letter-spacing:.02em;margin:6px 0 8px}.racetime.count{color:var(--acc-tx)}
+.ranking{margin:4px 0 8px 20px;padding:0;display:flex;flex-direction:column;gap:3px;font-variant-numeric:tabular-nums}.ranking li.open{color:var(--tx3)}
 .plist{display:flex;flex-direction:column;gap:6px}
 .pl{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--div);border-radius:10px;background:var(--bg)}
 .pl.empty{opacity:.55;border-style:dashed}

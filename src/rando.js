@@ -567,7 +567,7 @@ async function checkOut(key, title, exts) {
 }
 
 function init(o) {
-  cfg = o.cfg(); save = o.save; EMU = o.EMU; const sevenZip = o.sevenZip; const games = o.games;
+  cfg = o.cfg(); save = o.save; EMU = o.EMU; const sevenZip = o.sevenZip; const games = o.games; GAMES = games; SEVEN = sevenZip;
   const W = () => (win = o.win());
   const gameOf = t => games().find(g => g.t === t);
   ipcMain.handle("rando-info", async () => {
@@ -578,15 +578,7 @@ function init(o) {
   ipcMain.handle("rando-zora", async (_, req) => { if (!req || !["meta", "state", "change", "zchange"].includes(req.cmd)) throw new Error("Unbekannt."); return zora(req); });
   ipcMain.handle("rando-install", async (_, t) => { W(); await install(t, sevenZip); return true; });
   ipcMain.handle("rando-settings", async (_, key, s) => { R()[key] = Object.assign(R()[key] || {}, { settings: s && typeof s === "object" ? s : {} }); await save(); return true; });
-  ipcMain.handle("rando-make", async (_, key) => {
-    W(); const title = key.split("#")[0], d = RANDO[title], g = gameOf(title); if (!d || !g) throw new Error("Unbekanntes Spiel.");
-    const s = (R()[key] || {}).settings || {};
-    if (d.tool === "ladxr") { const f = await makeLadxr(key, s); R()[key] = Object.assign(R()[key] || {}, { file: f, made: new Date().toISOString(), seed: s.seed || null }); await save(); send(key, "Fertig", 100); return { done: true, file: f }; }
-    if (d.tool === "albw") { const r = await makeAlbw(key, s); R()[key] = Object.assign(R()[key] || {}, { mod: r.mod, file: r.mod, made: new Date().toISOString(), seed: r.seed }); await save(); send(key, "Fertig", 100); return { done: true, file: r.mod, seed: r.seed }; }
-    const mk = MAKERS[d.tool || d.maker]; if (mk) { const r = await mk(key, s); if (r.external) return r; R()[key] = Object.assign(R()[key] || {}, { file: r.file, made: new Date().toISOString(), seed: r.seed || s.seed || null, pending: null }); await save(); send(key, "Fertig", 100); return { done: true, file: r.file }; }
-    if (d.type === "gui" || d.type === "web") { const r = await startExternal(key, title, g.ext); return { external: true, base: r.base, out: r.out }; }
-    throw new Error("Für dieses Spiel gibt es keinen Randomizer zum Erstellen.");
-  });
+  ipcMain.handle("rando-make", async (_, key) => { W(); return makeWith(key, (R()[key] || {}).settings || {}); });
   ipcMain.handle("rando-check", async (_, key) => { const title = key.split("#")[0], g = gameOf(title); return g ? checkOut(key, title, g.ext) : null; });
   ipcMain.handle("rando-pick", async (_, key, file) => {
     const title = key.split("#")[0], g = gameOf(title), d = RANDO[title]; if (!g || !d) return null;
@@ -598,9 +590,42 @@ function init(o) {
     R()[key] = Object.assign(R()[key] || {}, { file: dst, made: new Date().toISOString(), pending: null }); await save(); return dst;
   });
   ipcMain.handle("rando-open", async (_, key, what) => { const p = what === "base" ? path.join(gameDir(key), "Basis") : outDir(key); await fsp.mkdir(p, { recursive: true }); shell.openPath(p); });
+  // ---- Randomizer-Rennen ----
+  ipcMain.handle("race-info", async (_, title) => { const d = RANDO[title], t = toolOf(title); return d ? { type: d.type, tool: d.tool || d.maker || null, installed: !!t, version: t && t.version ? String(t.version) : "", sourceOk: !!(randoSource(title + "#0") || {}).ok } : null; });
+  ipcMain.handle("race-make", async (_, key, s) => {
+    W(); const title = String(key).split("#")[0], d = RANDO[title]; if (!d) throw new Error("Unbekanntes Spiel.");
+    if (raceBusy[key]) throw new Error("Wird schon erstellt."); raceBusy[key] = true;
+    try { if (!toolOf(title) && d.type !== "builtin") await install(title, sevenZip);
+      const r = await makeWith(key, s && typeof s === "object" ? s : {}); if (r && r.external) return r;
+      return Object.assign({ done: true, hash: await raceHash(key), version: String((toolOf(title) || {}).version || "") }, r || {}); }
+    finally { delete raceBusy[key]; }
+  });
+  ipcMain.handle("race-hash", async (_, key) => raceHash(key));
   ipcMain.handle("rando-tool-open", async (_, title) => { const t = toolOf(title); if (!t || !t.exe) throw new Error("Nicht installiert."); spawn(t.exe, [], { cwd: path.dirname(t.exe), detached: true, stdio: "ignore" }).unref(); return true; });
 }
 
+// Randomizer-Version erstellen (Einstellungen s). Für das Rennen kommen die Einstellungen vom Host.
+async function makeWith(key, s) {
+  const title = key.split("#")[0], d = RANDO[title], g = GAMES().find(x => x.t === title); if (!d || !g) throw new Error("Unbekanntes Spiel.");
+    if (d.tool === "ladxr") { const f = await makeLadxr(key, s); R()[key] = Object.assign(R()[key] || {}, { file: f, made: new Date().toISOString(), seed: s.seed || null }); await save(); send(key, "Fertig", 100); return { done: true, file: f }; }
+    if (d.tool === "albw") { const r = await makeAlbw(key, s); R()[key] = Object.assign(R()[key] || {}, { mod: r.mod, file: r.mod, made: new Date().toISOString(), seed: r.seed }); await save(); send(key, "Fertig", 100); return { done: true, file: r.mod, seed: r.seed }; }
+    const mk = MAKERS[d.tool || d.maker]; if (mk) { const r = await mk(key, s); if (r.external) return r; R()[key] = Object.assign(R()[key] || {}, { file: r.file, made: new Date().toISOString(), seed: r.seed || s.seed || null, pending: null }); await save(); send(key, "Fertig", 100); return { done: true, file: r.file }; }
+    if (d.type === "gui" || d.type === "web") { const r = await startExternal(key, title, g.ext); return { external: true, base: r.base, out: r.out }; }
+    throw new Error("Für dieses Spiel gibt es keinen Randomizer zum Erstellen.");
+}
+
+// Prüfsumme der fertigen Randomizer-Version (Datei oder Ordner), damit im Rennen alle sehen, ob sie denselben Seed haben
+const raceBusy = {};
+let GAMES = () => [], SEVEN = null;
+async function raceHash(key) {
+  const r = R()[key] || {}, p = r.mod || r.file; if (!p || !fs.existsSync(p)) return null;
+  const h = require("crypto").createHash("sha256"), st = await fsp.stat(p);
+  async function walk(d, rel) { const list = (await fsp.readdir(d, { withFileTypes: true })).sort((a, b) => a.name < b.name ? -1 : 1);
+    for (const f of list) { if (f.name === MARK || /spoiler|\.log$|\.txt$/i.test(f.name)) continue; const q = path.join(d, f.name), rr = rel + "/" + f.name;
+      if (f.isDirectory()) await walk(q, rr); else if (f.isFile()) { h.update(rr.toLowerCase() + "\0"); h.update(await fsp.readFile(q)); } } }
+  if (st.isDirectory()) await walk(p, ""); else h.update(await fsp.readFile(p));
+  return h.digest("hex").slice(0, 16);
+}
 // Für den Spielstart: welche Datei, und Vorbereitungen
 function needsPrep(g) { const d = RANDO[g.t]; return !!d && (d.tool === "albw" || d.tool === "ctr"); }
 async function prepareLaunch(g, slot, mode, rom) {

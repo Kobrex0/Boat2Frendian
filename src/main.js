@@ -507,13 +507,14 @@ function azaharUsername(exe, name) {
   } catch (e) { return { ok: false, why: e.message }; }
 }
 // Azahar: Multiplayer-Felder (Direktverbindung / Raum erstellen) vorausfüllen. Azahar liest sie beim Start aus qt-config.ini.
-function azaharMultiplayer(exe, mp) {
+function azaharMultiplayer(exe, mp) { return azaharIni(exe, "Multiplayer", mp); }
+function azaharIni(exe, sec, mp) {
   try {
     const f = path.join(SAVES.azaharUserDir(exe, padEnv()), "config", "qt-config.ini"); fs.mkdirSync(path.dirname(f), { recursive: true });
     let t = ""; try { t = fs.readFileSync(f, "utf8"); } catch (e) {}
     const set = {}; Object.keys(mp).forEach(k => { set[k] = String(mp[k]); set[k + "\\default"] = "false"; });
-    const lines = t ? t.split(/\r?\n/) : []; let h = lines.findIndex(l => l.trim() === "[Multiplayer]");
-    if (h < 0) { if (lines.length && lines[lines.length - 1].trim() !== "") lines.push(""); lines.push("[Multiplayer]"); h = lines.length - 1; }
+    const lines = t ? t.split(/\r?\n/) : []; let h = lines.findIndex(l => l.trim() === "[" + sec + "]");
+    if (h < 0) { if (lines.length && lines[lines.length - 1].trim() !== "") lines.push(""); lines.push("[" + sec + "]"); h = lines.length - 1; }
     let end = lines.length; for (let i = h + 1; i < lines.length; i++) if (/^\s*\[/.test(lines[i])) { end = i; break; }
     const out = []; for (let i = h + 1; i < end; i++) { const m = lines[i].match(/^\s*([^=]+?)\s*=/); if (m && Object.prototype.hasOwnProperty.call(set, m[1])) continue; out.push(lines[i]); }
     while (out.length && out[out.length - 1].trim() === "") out.pop();
@@ -521,7 +522,7 @@ function azaharMultiplayer(exe, mp) {
     const res = lines.slice(0, h + 1).concat(add, out, end < lines.length ? [""] : [], lines.slice(end));
     fs.writeFileSync(f, res.join("\n").replace(/\n{3,}/g, "\n\n"));
     return true;
-  } catch (e) { olog("Launcher", "Azahar-Einstellungen für den Raum nicht geschrieben: " + e.message); return false; }
+  } catch (e) { olog("Launcher", "Azahar-Einstellungen (" + sec + ") nicht geschrieben: " + e.message); return false; }
 }
 ipcMain.on("gba-invites", (e, list) => {
   if (!gbaWin || e.sender !== gbaWin.webContents || !Array.isArray(list)) return;
@@ -553,12 +554,56 @@ function dolphinIsoPath(exe, dir) {
     fs.writeFileSync(f, out.concat(lines.slice(end)).join("\n"));
   } catch (e) { console.error(e); }
 }
+// ---- Randomizer-Rennen: Ziel-Erkennung beim Spielstart einrichten ----
+const RACEW = require("./racewatch.js");
+let raceCur = null;
+let raceLast = null;
+function raceSend(o) { o.at = Date.now(); if (o.state !== "wait" || !raceLast || raceLast.title !== o.title) raceLast = o; if (win) win.webContents.send("race-goal", o); if (o.log) olog("Rennen", o.log); }
+function raceStop() { if (raceCur) { try { raceCur.stop && raceCur.stop(); } catch (e) {} try { raceCur.restore && raceCur.restore(); } catch (e) {} raceCur = null; } }
+function racePrep(g, e, args) {
+  const G = RACEW.goal(g.t), rw = { title: g.t, how: G && G.how, stop: null, restore: null };
+  if (!G || cfg.custom[g.t]) { raceSend({ title: g.t, state: "manual", why: cfg.custom[g.t] ? "Eigenes Programm für dieses Spiel: keine Ziel-Erkennung." : "Für dieses Spiel gibt es noch keine Ziel-Erkennung." }); return null; }
+  if (G.how !== g.emu) { raceSend({ title: g.t, state: "manual", why: "Ziel-Erkennung geht nur mit " + G.how + "." }); return null; }
+  const dir = path.join(DATA, "rennen"); fs.mkdirSync(dir, { recursive: true });
+  if (G.how === "mesen") {
+    rw.done = path.join(dir, "ziel.txt"); try { fs.rmSync(rw.done, { force: true }); } catch (x) {}
+    const lua = path.join(dir, "Boat2Frendian-Ziel.lua"); fs.writeFileSync(lua, RACEW.luaFor(g.t, rw.done));
+    const m = RACEW.mesenPrep(SAVES.mesenSettings(e.exe, padEnv()));
+    if (!m.ok) { raceSend({ title: g.t, state: "manual", why: m.why }); return null; }
+    rw.restore = m.restore; args.push(lua);
+  } else if (G.how === "azahar") {
+    azaharIni(e.exe, "Debugging", { enable_rpc_server: "true" });
+    rw.restore = () => azaharIni(e.exe, "Debugging", { enable_rpc_server: "false" });
+  } else if (G.how === "dolphin") {
+    rw.mw = path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "race", "memwatch.exe");
+    if (!fs.existsSync(rw.mw) && !process.env.ZL_MEMWATCH) { raceSend({ title: g.t, state: "manual", why: "memwatch.exe fehlt im Launcher-Ordner." }); return null; }
+  }
+  return rw;
+}
+function raceStart(rw, g, e, ch) {
+  raceCur = rw; const on = (st, why) => { if (raceCur !== rw) return; raceSend({ title: g.t, state: st, why: why || "", log: "Ziel-Erkennung " + g.t + ": " + st + (why ? " (" + why + ")" : "") }); if (st === "done") { const r = rw.restore; rw.restore = null; if (r) setTimeout(r, 1000); } };
+  const log = t => olog("Rennen", t);
+  raceSend({ title: g.t, state: "wait", log: "Rennen: " + g.t + " gestartet mit " + g.emu + ", Ziel-Erkennung wartet auf das Spiel" });
+  if (rw.how === "mesen") rw.stop = RACEW.watchFile(rw.done, on);
+  else if (rw.how === "azahar") rw.stop = RACEW.watchAzahar(g.t, on, log, Number(process.env.ZL_RPC_PORT) || 45987);
+  else if (rw.how === "dolphin") { const t0 = setTimeout(() => { rw.stop = RACEW.watchDolphin(process.env.ZL_MEMWATCH || rw.mw, ch.pid, g.t, on, log); }, 3000); rw.stop = () => clearTimeout(t0); }
+  ch.on("exit", () => { if (raceCur !== rw) return; setTimeout(() => { if (raceCur === rw) { raceSend({ title: g.t, state: "closed", log: "Rennen: Emulator geschlossen" }); raceStop(); } }, 1500); });
+}
+ipcMain.handle("race-goals", () => { const o = {}; Object.keys(RACEW.GOALS).forEach(t => o[t] = RACEW.info(t)); o._emu = RACEW.RACE_EMU; return o; });
+ipcMain.handle("race-stop", () => { raceStop(); return true; });
+ipcMain.handle("race-last", () => raceLast);
 ipcMain.handle("launch", async (_, title, slot, mode, np) => {
-  const g = ZELDA.flatMap(s => s.g).find(x => x.t === title); const e = emuFor(g);
+  const g0 = ZELDA.flatMap(s => s.g).find(x => x.t === title); if (!g0) throw new Error("Unbekanntes Spiel.");
+  const race = mode === "race" ? (np && typeof np === "object" ? np : {}) : null;
+  // Im Rennen läuft Minish Cap in Mesen (mGBA kann kein Skript von außen laden)
+  const g = race && RACEW.RACE_EMU[g0.t] && !cfg.custom[g0.t] ? Object.assign({}, g0, { emu: RACEW.RACE_EMU[g0.t] }) : g0;
+  if (race && g !== g0 && !cfg.emuPaths[g.emu]) await install(g.emu);
+  const e = emuFor(g);
   if (!e) throw new Error("Für dieses Spiel ist noch kein Programm installiert.");
   let rom = cfg.files[title + "#" + slot];
   let extra = [];
-  if (mode === "rando" || RANDO.needsPrep(g)) { const rf = await RANDO.prepareLaunch(g, slot, mode, rom); if (rf) rom = rf; }
+  if (race) { SAVES.setRaceTag(race.tag || new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-")); raceStop(); }
+  if (mode === "rando" || race || RANDO.needsPrep(g)) { const rf = await RANDO.prepareLaunch(g, slot, race ? "rando" : mode, rom); if (rf) rom = rf; }
   const needsRom = !(EMU[g.emu] && EMU[g.emu].noRom) || cfg.custom[g.t];
   // Tri Force Heroes online: ganz normal mit Spieldatei und Spielständen starten, Azahar-Raumfelder sind vorausgefüllt
   const tfhNet = mode === "netplay" && g.emu === "azahar";
@@ -567,8 +612,9 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   // Spielstände in den Saves-Ordner umlenken
   let sv = { args: [] };
   if (!cfg.custom[g.t] && mode !== "netplay") { const env = padEnv(); if (g.emu === "dolphin") { try { env.dolphinUser = path.dirname(PADS.dolphinConf(e.exe, env)); } catch (x) {} } sv = SAVES.prepare(g, mode, e.exe, rom, env, cfg); if (sv.note && win) win.webContents.send("game-error", { title, msg: sv.note, info: true }); }
-  if (mode === "rando" && g.t === "Twilight Princess" && g.emu === "dolphin" && !cfg.custom[g.t]) extra = await RANDO.tpCard(g, slot, sv.gciDir);
+  if ((mode === "rando" || race) && g.t === "Twilight Princess" && g.emu === "dolphin" && !cfg.custom[g.t]) extra = await RANDO.tpCard(g, slot, sv.gciDir);
   let args = mode === "netplay" ? [] : langArgs(g).concat(extra, sv.args || [], e.args(rom));
+  const rw = race ? racePrep(g, e, args) : null;
   if (mode === "netplay" && g.emu === "dolphin" && !cfg.custom[g.t]) {
     np = np && typeof np === "object" ? np : {};
     if (rom && fs.existsSync(rom)) dolphinIsoPath(e.exe, path.dirname(rom));
@@ -595,6 +641,7 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   const t0 = Date.now(), ch = spawn(e.exe, args, { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" });
   ch.on("error", err => { end(); if (win) win.webContents.send("game-error", { title, msg: err.message }); });
   ch.on("exit", end);
+  if (rw) raceStart(rw, g, e, ch);
   const p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save();
   if (mode !== "netplay") { win.webContents.send("game-run", { title, on: true });
     ch.on("exit", () => { p.min = (p.min || 0) + (Date.now() - t0) / 60000; if (sv.after) { try { sv.after(); } catch (x) { console.error(x); } } save(); if (win) win.webContents.send("game-run", { title, on: false, play: p }); }); }

@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld("api", {
   randoMake: k => ipcRenderer.invoke("rando-make", k), randoCheck: k => ipcRenderer.invoke("rando-check", k), randoPick: (k, f) => ipcRenderer.invoke("rando-pick", k, f),
   randoOpen: (k, w) => ipcRenderer.invoke("rando-open", k, w), randoToolOpen: t => ipcRenderer.invoke("rando-tool-open", t),
   onRando: cb => ipcRenderer.on("rando-progress", (_, d) => cb(d)),
+  raceInfo: t => ipcRenderer.invoke("race-info", t), raceMake: (k, s) => ipcRenderer.invoke("race-make", k, s), raceHash: k => ipcRenderer.invoke("race-hash", k), raceGoals: () => ipcRenderer.invoke("race-goals"), raceStop: () => ipcRenderer.invoke("race-stop"), raceLast: () => ipcRenderer.invoke("race-last"),
+  onRaceGoal: cb => ipcRenderer.on("race-goal", (_, d) => cb(d)),
   padsSave: (p, i) => ipcRenderer.invoke("pads-save", p, i),
   emuOpen: inv("emu-open"), dirChange: inv("dir-change"), dirReset: inv("dir-reset"), dirOpen: (k, sub) => ipcRenderer.invoke("dir-open", k, sub),
   onGbaStatus: (fn) => ipcRenderer.on("gba-status", (_, d) => fn(d)), clipRead: () => ipcRenderer.invoke("clip-read"), olog: (src, t) => ipcRenderer.send("olog", src, String(t)), ologOpen: () => ipcRenderer.invoke("olog-open"), ologNew: () => ipcRenderer.invoke("olog-new"), onOlogGba: fn => ipcRenderer.on("olog-gba", (_, t) => fn(t)), turnGet: () => ipcRenderer.invoke("turn-get"), turnSet: t => ipcRenderer.invoke("turn-set", t), onGbaInvites: (fn) => ipcRenderer.on("gba-invites", (_, d) => fn(d)), onGbaClosed: (fn) => ipcRenderer.on("gba-closed", () => fn()), tunStart: o => ipcRenderer.invoke("tun-start", o), tunStop: () => ipcRenderer.invoke("tun-stop"), onTunStatus: fn => ipcRenderer.on("tun-status", (_, d) => fn(d)),

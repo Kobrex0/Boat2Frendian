@@ -61,7 +61,7 @@ function cover(g) { var c = COV[g.t]; return c && c[0]; }
 var tabs = $("tabs"), tabEls = {}, secs = [];
 function buildTabs() {
   tabs.innerHTML = "";
-  [["lib", "grid", "Bibliothek", "Alle Spiele"], ["emu", "hdd", "Emulatoren", "Installieren & Updates"], ["on", "sword", "Online-Räume", "Four Swords zusammen"]].forEach(function (x) {
+  [["lib", "grid", "Bibliothek", "Alle Spiele"], ["emu", "hdd", "Emulatoren", "Installieren & Updates"], ["on", "sword", "Online-Räume", "Zusammen spielen · Rennen"]].forEach(function (x) {
     var b = el("button", "tab"); b.innerHTML = ic(x[1], "s18") + '<span class="tlab">' + x[2] + "<small>" + x[3] + "</small></span>";
     b.onclick = function () { show(x[0]); }; tabs.appendChild(b); tabEls[x[0]] = b;
   });
