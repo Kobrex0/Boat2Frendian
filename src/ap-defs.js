@@ -59,7 +59,9 @@ const DEFS = {
     game: "The Legend of Zelda - Oracle of Seasons", ext: ".apoos", flow: "patch", sys: "Gameboy", client: "BizHawk Client", host: { tloz_oos_options: ["rom_file"] },
     rom: { text: "Oracle of Seasons, US-Version (.gbc)", md5: ["f2dc6c4e093e4f8c6cbea80e8dbd62cb"], ext: [".gbc"] },
     world: { id: "tloz_oos", file: "tloz_oos.apworld", gh: "Ishigh1/Oracle-of-Seasons-apworld", asset: /^tloz_oos\.apworld$/i, home: "https://github.com/Ishigh1/Oracle-of-Seasons-apworld" },
-    pack: { uid: "seasons_ap", variant: "standard", src: "versions", url: RAW + "OmegaZeron/Oracle-of-Seasons-AP-Poptracker-Pack/versions/versions.json", home: "https://github.com/OmegaZeron/Oracle-of-Seasons-AP-Poptracker-Pack" }
+    pack: { uid: "seasons_ap", variant: "standard", src: "versions", url: RAW + "OmegaZeron/Oracle-of-Seasons-AP-Poptracker-Pack/versions/versions.json", home: "https://github.com/OmegaZeron/Oracle-of-Seasons-AP-Poptracker-Pack" },
+    also: { key: "Oracle of Seasons & Oracle of Ages#1", group: "tloz_oos_options", field: "ages_rom_file" },
+    note: "Ist im Raum „Cross Items“ eingeschaltet, brauchst du zusätzlich Oracle of Ages in der US-Version. Der Launcher trägt sie von selbst ein."
   },
   "Oracle of Seasons & Oracle of Ages#1": {
     game: "The Legend of Zelda - Oracle of Ages", ext: ".apooa", flow: "patch", sys: "Gameboy", client: "BizHawk Client", host: { tloz_ooa_options: ["rom_file"] },
