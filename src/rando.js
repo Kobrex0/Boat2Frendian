@@ -131,8 +131,11 @@ async function install(title, sevenZip) {
     cfg.randoTools.zora = { dir: path.dirname(path.dirname(api)), py, version: ZORA_COMMIT.slice(0, 7) };
   } else if (d.tool === "fsa" || d.tool === "tp") {
     const dn = await ensureDotnet(key, sevenZip);
-    const src = path.join(BUNDLED(), d.tool); if (!fs.existsSync(src)) throw new Error("Der mitgelieferte Randomizer fehlt im Launcher-Ordner.");
-    send(key, "Kopiere Randomizer …", 95); await fsp.rm(dest, { recursive: true, force: true }); await copyDir(src, dest);
+    // im fertigen Launcher als eine .7z-Datei (schnelleres Entpacken des Launchers), beim Entwickeln als Ordner
+    const src = path.join(BUNDLED(), d.tool), packed = src + ".7z";
+    if (!fs.existsSync(packed) && !fs.existsSync(src)) throw new Error("Der mitgelieferte Randomizer fehlt im Launcher-Ordner.");
+    send(key, "Entpacke Randomizer …", 95); await fsp.rm(dest, { recursive: true, force: true });
+    if (fs.existsSync(packed)) { await fsp.mkdir(dest, { recursive: true }); await unzip(packed, dest, sevenZip); } else await copyDir(src, dest);
     if (d.tool === "tp") await fsp.writeFile(path.join(dest, ".env.development"), "TPRGEN_VOLUME_ROOT=volume\nTPRGEN_GENERATOR_ROOT=.\n");
     const dll = path.join(dest, d.tool === "fsa" ? "FSARandomizerCLI.dll" : "TPRandomizer.dll");
     cfg.randoTools[d.tool] = { dir: dest, dll, dotnet: dn, version: d.tool === "fsa" ? "Launcher-CLI" : "1.3.0" };

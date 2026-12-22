@@ -1,6 +1,6 @@
 {
   "name": "zelda-launcher",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Boat2Frendian – inoffizieller Launcher für Zelda-Spiele (nicht von Nintendo)",
   "main": "src/main.js",
   "keywords": [],
@@ -26,10 +26,14 @@
       "node_modules/7zip-bin/index.js",
       "node_modules/7zip-bin/package.json",
       "node_modules/7zip-bin/win/x64/**",
-      "!afterpack.js"
+      "!afterpack.js",
+      "!node_modules/7zip-bin/mac/**",
+      "!node_modules/7zip-bin/linux/**",
+      "!node_modules/7zip-bin/win/ia32/**",
+      "!node_modules/7zip-bin/win/arm64/**"
     ],
     "asarUnpack": [
-      "node_modules/7zip-bin/win/**"
+      "node_modules/7zip-bin/win/x64/**"
     ],
     "win": {
       "target": [
@@ -51,6 +55,10 @@
           "**/*"
         ]
       }
+    ],
+    "electronLanguages": [
+      "de",
+      "en-US"
     ]
   }
 }
