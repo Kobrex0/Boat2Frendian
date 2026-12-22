@@ -364,9 +364,47 @@
   }
   function fmtMs(ms) { ms = Math.max(0, ms | 0); var h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sx = Math.floor(ms / 1000) % 60, t = Math.floor(ms / 100) % 10; return (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(sx).padStart(2, "0") + "." + t; }
   function myRes() { var s = R.role === "host" ? 0 : R.seat, x = R.race && R.race.res[s], f = R.myFin; if (!x && f && R.race && f.run === R.race.run) x = f.t === "ff" ? { ff: true } : { ms: f.ms, man: !!f.man }; return x; }
+  /* Sieger-Ansage bei allen: Fanfare (selbst erzeugt) und die Windows-Stimme liest den Namen vor. Läuft auch, wenn der Launcher
+     hinter dem Spiel liegt. Kurze Wartezeit, weil nach Zeit gewertet wird und Meldungen vertauscht ankommen können. */
+  var WINWAIT = 2500, SAYING = null, ACTX = null;
+  try { speechSynthesis.getVoices(); } catch (e) {} // Stimmen werden erst nach der ersten Abfrage geladen
+  function winMode() { return st.raceSay === "off" || st.raceSay === "tone" ? st.raceSay : "voice"; }
+  function fanfare() {
+    ACTX = ACTX || new AudioContext(); if (ACTX.state === "suspended") ACTX.resume();
+    var t0 = ACTX.currentTime + .05, out = ACTX.createGain(); out.gain.value = .22; out.connect(ACTX.destination);
+    [[392, 0, .14], [392, .16, .14], [494, .32, .14], [587, .48, .3], [494, .8, .14], [784, .96, .7], [587, .96, .7]].forEach(function (n) {
+      var o = ACTX.createOscillator(), g = ACTX.createGain(), a = t0 + n[1], z = a + n[2]; o.type = "triangle"; o.frequency.value = n[0];
+      g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(1, a + .015); g.gain.setValueAtTime(1, z - .05); g.gain.linearRampToValueAtTime(0, z + .12);
+      o.connect(g); g.connect(out); o.start(a); o.stop(z + .15);
+    });
+  }
+  function speak(text) {
+    var u = SAYING = new SpeechSynthesisUtterance(text), v = speechSynthesis.getVoices(), de = v.filter(function (x) { return /^de/i.test(x.lang); });
+    u.lang = "de-DE"; if (de.length) u.voice = de.find(function (x) { return x.localService; }) || de[0];
+    u.onerror = function (e) { LG("Ansage: Stimme geht nicht (" + (e.error || "?") + ")"); };
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+  function announce(text) {
+    var m = winMode(); if (m === "off") return;
+    try { fanfare(); } catch (e) { LG("Ansage: Ton geht nicht (" + errText(e) + ")"); }
+    if (m === "voice") setTimeout(function () { try { speak(text); } catch (e) { LG("Ansage: Stimme geht nicht (" + errText(e) + ")"); } }, 1900);
+  }
+  function winSeat(r) { var k = Object.keys(r.res).filter(function (x) { return !r.res[x].ff; }).sort(function (a, b) { return r.res[a].ms - r.res[b].ms || a - b; }); return k.length ? k[0] : null; }
+  function winState(run) { if (!R.win || R.win.run !== run) R.win = { run: run, names: {}, said: null }; return R.win; }
+  function winCheck(seat, name) {
+    var me = R, w = winState(R.race.run); w.names[seat] = name;
+    setTimeout(function () {
+      if (R !== me || R.win !== w || !R.race || R.race.run !== w.run) return;
+      var k = winSeat(R.race); if (k === null || k === w.said) return;
+      var text = (w.said === null ? "" : "Korrektur: ") + (w.names[k] || "Spieler " + (Number(k) + 1)) + " hat das Rennen gewonnen!"; w.said = k;
+      addChat("", text, true); announce(text);
+    }, WINWAIT);
+  }
   function raceNews(a, b, mem) { // Gast: Zieleinläufe der anderen im Chat zeigen
+    if (!a) winState(b.run).said = winSeat(b); // gerade erst beigetreten: alte Ergebnisse nicht ansagen
     if (!a || a.run !== b.run) { var sv = st.raceRun; R.myFin = sv && sv.code === R.code && sv.run === b.run && sv.fin ? sv.fin : (R.myFin && R.myFin.run === b.run ? R.myFin : null); return; }
     Object.keys(b.res).forEach(function (k) { if (a.res[k]) return; var m = (mem || []).find(function (x) { return Number(x.seat) === Number(k); }), n = m ? clean(m.name, 24) : "Spieler " + (Number(k) + 1), x = b.res[k];
+      if (!x.ff) winCheck(k, n);
       setTimeout(function () { addChat("", x.ff ? n + " hat aufgegeben." : n + " ist im Ziel: " + fmtMs(x.ms) + (x.man ? " (von Hand gemeldet)" : "") + ".", true); }, 0); });
     if (a.phase !== "done" && b.phase === "done") setTimeout(function () { addChat("", "Rennen beendet.", true); }, 0);
     if (a.phase === "count" && b.phase === "run") setTimeout(function () { addChat("", "Los!", true); }, 0);
@@ -519,6 +557,7 @@
     // Platz nach der Zeit, nicht nach der Reihenfolge, in der die Meldungen ankommen
     var mine = r.res[mem.seat], place = 1 + Object.keys(r.res).filter(function (k) { var x = r.res[k]; return x !== mine && !x.ff && x.ms < mine.ms; }).length;
     addChat("", m.t === "ff" ? mem.name + " hat aufgegeben." : mem.name + " ist im Ziel: " + fmtMs(r.res[mem.seat].ms) + " (Platz " + place + ")" + (m.man ? ", von Hand gemeldet" : "") + ".", true);
+    if (m.t !== "ff") winCheck(String(mem.seat), mem.name);
     raceCheckDone();
     sync();
   }
@@ -571,6 +610,11 @@
     var info = el("p", "emsg", (host ? "Deine Randomizer-Einstellungen" : "Einstellungen vom Host") + " (" + (nset ? nset + " geändert" : "Standard") + ") und derselbe Seed für alle. Alle erstellen ihn mit ihrer eigenen Spieldatei, Spieldateien werden nie verschickt.");
     c.appendChild(info);
     c.appendChild(el("p", "emsg", G && G.auto ? "Ziel-Erkennung automatisch: " + G.text + "." + (emu ? " Läuft im Rennen in Mesen 2 statt " + (g.emu === "mgba" ? "mGBA" : g.emu) + ", weil nur dort die Ziel-Erkennung geht." : "") : "Für dieses Spiel gibt es noch keine automatische Ziel-Erkennung. Wer fertig ist, drückt „Ziel erreicht“."));
+    var sr = row(), sw0 = el("span", "selw sm"), sa = el("select"); sw0.innerHTML = ic("crown"); sa.setAttribute("aria-label", "Ansage, wenn jemand gewinnt");
+    [["voice", "Sieger-Ansage: Ton und Stimme"], ["tone", "Sieger-Ansage: nur Ton"], ["off", "Sieger-Ansage: aus"]].forEach(function (x) { var o = el("option", null, x[1]); o.value = x[0]; sa.appendChild(o); });
+    sa.value = winMode(); sa.onchange = function () { st.raceSay = sa.value; save(); redraw(); }; sw0.appendChild(sa); sr.appendChild(sw0);
+    if (winMode() !== "off") sr.appendChild(btn("play", "Probehören", "sm", function () { announce(myName() + " hat das Rennen gewonnen!"); }));
+    c.appendChild(sr);
     if (r.phase === "setup") {
       var rc = R.myRc;
       if (I && I.type === "builtin") c.appendChild(I.ship && !I.custom ? el("p", "emsg", I.tool === "2s2h" ? "2 Ship 2 Harkinian: Der Launcher stellt Seed " + r.seed + " und die Einstellungen vom Host im Spiel ein. Nach dem Start einfach eine neue Datei anlegen, sie wird automatisch zum Randomizer." : "Ship of Harkinian: Der Launcher stellt die Einstellungen vom Host ein und lässt das Spiel den Seed " + r.seed + " selbst erstellen. Nach dem Start: neue Datei → „Randomizer“ wählen. Die Symbole über der Datei sind bei allen gleich.")
