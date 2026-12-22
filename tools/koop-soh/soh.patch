@@ -79,10 +79,10 @@ index a2084e81..f8ce6e44 100644
      struct CompassIcon {
 diff --git a/soh/soh/Network/Anchor/ObjectSync.cpp b/soh/soh/Network/Anchor/ObjectSync.cpp
 new file mode 100644
-index 00000000..16f99638
+index 00000000..d13d60d6
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/ObjectSync.cpp
-@@ -0,0 +1,1317 @@
+@@ -0,0 +1,1339 @@
 +#include "Anchor.h"
 +#include "JsonConversions.hpp"
 +#include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -131,6 +131,8 @@ index 00000000..16f99638
 +void func_80896918(BgJyaCobra* cobra, PlayState* play);
 +void BgPoEvent_BlockIdle(BgPoEvent* block, PlayState* play);
 +void BgPoEvent_CheckBlock(BgPoEvent* block);
++void BgPoEvent_BlockPush(BgPoEvent* block, PlayState* play);
++void BgPoEvent_BlockSolved(BgPoEvent* block, PlayState* play);
 +void func_8088B268(BgHidanRock* rock, PlayState* play);
 +void func_808B4084(BgSpot15Rrbox* box, PlayState* play);
 +void func_808B8E7C(BgSpot18Obj* obj, PlayState* play);
@@ -352,6 +354,13 @@ index 00000000..16f99638
 +
 +    if (state.kind == KIND_PUSH) {
 +        ReleaseLocalPush(actor);
++        if (actor->id == ACTOR_BG_PO_EVENT) {
++            // The puzzle counts the blocks that are at rest, so its own code has to end the push
++            BgPoEvent* block = (BgPoEvent*)actor;
++            for (int i = 0; i < 40 && block->actionFunc == BgPoEvent_BlockPush; i++) {
++                BgPoEvent_BlockPush(block, gPlayState);
++            }
++        }
 +        return;
 +    }
 +
@@ -454,7 +463,7 @@ index 00000000..16f99638
 +        case ACTOR_BG_HIDAN_ROCK:
 +            return ((BgHidanRock*)actor)->actionFunc == func_8088B268;
 +        case ACTOR_BG_PO_EVENT:
-+            return ((BgPoEvent*)actor)->actionFunc == BgPoEvent_BlockIdle;
++            return ((BgPoEvent*)actor)->actionFunc != BgPoEvent_BlockSolved;
 +        case ACTOR_BG_SPOT18_OBJ:
 +            return false;
 +        default:
@@ -462,11 +471,28 @@ index 00000000..16f99638
 +    }
 +}
 +
++// Amy's blocks rise, turn and fall by themselves in every world, only their place on the floor is synced
++void PlacePoeBlock(Actor* actor, const Vec3f& pos) {
++    actor->world.pos.x = actor->home.pos.x = pos.x;
++    actor->world.pos.z = actor->home.pos.z = pos.z;
++}
++
 +// Puts the object into the state its own code would have left it in at this pose
 +void Settle(Actor* actor, ObjectState& state, const nlohmann::json& packet) {
 +    Vec3f pos = packet.at("pos").get<Vec3f>();
 +    Vec3s rot = packet.at("rot").get<Vec3s>();
 +    if (!IsFinite(pos)) {
++        return;
++    }
++
++    if (state.actorId == ACTOR_BG_PO_EVENT) {
++        BgPoEvent* block = (BgPoEvent*)actor;
++        PlacePoeBlock(actor, pos);
++        if (block->type == 0 && block->actionFunc == BgPoEvent_BlockIdle) {
++            BgPoEvent_CheckBlock(block);
++            BgPoEvent_CheckBlock((BgPoEvent*)actor->parent);
++        }
++        state.lastPos = actor->world.pos;
 +        return;
 +    }
 +
@@ -535,17 +561,6 @@ index 00000000..16f99638
 +            SetIceblockPosition(iceblock);
 +            iceblock->targetPos = pos;
 +            iceblock->actionFunc = BgGndIceblock_Idle;
-+            break;
-+        }
-+        case ACTOR_BG_PO_EVENT: {
-+            BgPoEvent* block = (BgPoEvent*)actor;
-+            actor->home.pos.x = pos.x;
-+            actor->home.pos.z = pos.z;
-+            block->direction = 0;
-+            if (block->type == 0 && actor->child != NULL && actor->parent != NULL) {
-+                BgPoEvent_CheckBlock(block);
-+                BgPoEvent_CheckBlock((BgPoEvent*)actor->parent);
-+            }
 +            break;
 +        }
 +        default:
@@ -770,6 +785,10 @@ index 00000000..16f99638
 +    if (state.kind == KIND_CUCCO && !isHeld) {
 +        return;
 +    }
++    if (state.actorId == ACTOR_BG_PO_EVENT) {
++        PlacePoeBlock(actor, pos);
++        return;
++    }
 +    actor->world.pos = pos;
 +    actor->shape.rot = rot;
 +    if (state.kind != KIND_PUSH) {
@@ -923,6 +942,9 @@ index 00000000..16f99638
 +}
 +
 +bool HasMoved(Actor* actor, ObjectState& state) {
++    if (state.actorId == ACTOR_BG_PO_EVENT) {
++        return actor->world.pos.x != state.lastPos.x || actor->world.pos.z != state.lastPos.z;
++    }
 +    return !IsSame(actor->world.pos, state.lastPos) || !IsSame(actor->shape.rot, state.lastRot);
 +}
 +
@@ -1181,7 +1203,7 @@ index 00000000..16f99638
 +                // The light beam follows the statue in its own update
 +                actor->shape.rot = state->target.rot;
 +                actor->world.rot.y = state->target.rot.y;
-+            } else {
++            } else if (actor->id != ACTOR_BG_PO_EVENT) {
 +                *should = false;
 +            }
 +            if (state->silence == 0) {
