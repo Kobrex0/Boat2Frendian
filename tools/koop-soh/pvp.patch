@@ -1,20 +1,3 @@
-diff --git a/soh/soh/Network/Anchor/Anchor.cpp b/soh/soh/Network/Anchor/Anchor.cpp
-index f36f64ae..9235d681 100644
---- a/soh/soh/Network/Anchor/Anchor.cpp
-+++ b/soh/soh/Network/Anchor/Anchor.cpp
-@@ -18,6 +18,12 @@ void Anchor::Enable() {
-                     CVarGetInteger(CVAR_REMOTE_ANCHOR("Port"), 43383));
-     ownClientId = CVarGetInteger(CVAR_REMOTE_ANCHOR("LastClientId"), 0);
-     roomState.ownerClientId = 0;
-+
-+    // Chosen in the launcher before the start, applies to the room if we are the first one in it
-+    if (CVarExists(CVAR_REMOTE("AnchorKoopFriendlyFire"))) {
-+        CVarSetInteger(CVAR_REMOTE_ANCHOR("RoomSettings.PvpMode"),
-+                       CVarGetInteger(CVAR_REMOTE("AnchorKoopFriendlyFire"), 0) ? 2 : 0);
-+    }
- }
- 
- void Anchor::Disable() {
 diff --git a/soh/soh/Network/Anchor/DummyPlayer.cpp b/soh/soh/Network/Anchor/DummyPlayer.cpp
 index 82923b3d..b0295394 100644
 --- a/soh/soh/Network/Anchor/DummyPlayer.cpp
