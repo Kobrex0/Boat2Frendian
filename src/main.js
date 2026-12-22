@@ -775,7 +775,7 @@ async function launchGame(title, slot, mode, np) {
   const sc = !cfg.custom[g.t] && shipCh[g.emu]; if (sc && alive(sc) && (coop || sc.__coop)) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
   // Mods vom letzten Mal wegräumen: Normales Spiel, Randomizer, Rennen und Koop laufen immer ohne
   if (mods && progRuns(g.emu)) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
-  if (!cfg.custom[g.t] && mode !== "netplay") { try { await MODS.clean(g, e.exe); } catch (x) { if (mods || race) throw x; console.error(x); } }
+  if (!cfg.custom[g.t]) { try { await MODS.clean(g, e.exe); } catch (x) { if (mods || race) throw x; console.error(x); } }
   if (mode === "ap") { SAVES.setApTag(np.tag); rom = np.rom; }
   if (mode === "rando" || race || RANDO.needsPrep(g)) { const rf = await RANDO.prepareLaunch(g, slot, race ? "rando" : mode, rom); if (rf) rom = rf; }
   if (mode === "ap" && np.mod) await RANDO.albwMod(true, np.mod);

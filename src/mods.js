@@ -240,7 +240,9 @@ async function pathOf(key, name) { const { g, slot } = parse(key), L = await ent
 // ---------- Ship of Harkinian / 2 Ship 2 Harkinian ----------
 const shipMods = exe => path.join(path.dirname(exe), "mods");
 function manifest(d) { try { const j = JSON.parse(fs.readFileSync(path.join(d, MANIFEST), "utf8")); return j && typeof j === "object" ? j : {}; } catch (e) { return {}; } }
-const mine = (d, M, r) => { const m = M[r]; if (!m) return false; try { const s = fs.statSync(path.join(d, r)); return s.size === m[0] && Math.abs(s.mtimeMs - m[1]) < 2; } catch (e) { return false; } };
+const mine = (d, M, r) => { const m = M[r]; if (!m) return false; try { const s = fs.statSync(path.join(d, r)); if (s.size === m[0] && Math.abs(s.mtimeMs - m[1]) < 2) return true;
+  // Mod im Mods-Ordner seitdem überschrieben: Es ist dieselbe Datei (harte Verknüpfung), nur mit neuem Inhalt
+  const o = m[2] && fs.statSync(m[2]); return !!o && o.ino === s.ino && o.dev === s.dev; } catch (e) { return false; } };
 // Mods, die schon im mods-Ordner des Programms lagen (von Hand hineingelegt), in den Mods-Ordner des Launchers verschieben
 async function adopt(g) {
   const e = (C().emuPaths || {})[g.emu]; if (!e || !e.exe || X.running(g)) return 0; const d = shipMods(e.exe); if (!exists(d) || isLink(d)) return 0;
@@ -261,7 +263,7 @@ async function shipStage(g, exe, on) {
   for (const x of on) for (const f of x.v.files) {
     const ext = path.extname(f), b = path.basename(f, ext).replace(/\|/g, " "); let nm = b, i = 2; while (names.some(n => n.toLowerCase() === nm.toLowerCase())) nm = b + " (" + i++ + ")";
     const to = path.join(d, nm + ext); if (exists(to)) throw new Error("Im mods-Ordner liegt schon eine andere Datei „" + nm + ext + "“ (" + d + ").");
-    await place(f, to); const s = await fsp.stat(to); M[nm + ext] = [s.size, s.mtimeMs]; await fsp.writeFile(path.join(d, MANIFEST), JSON.stringify(M)); names.push(nm); if (/\.ootrs$/i.test(ext)) music.add(nm); // Musik-Dateien gehören nicht in die Mod-Liste
+    await place(f, to); const s = await fsp.stat(to); M[nm + ext] = [s.size, s.mtimeMs, f]; await fsp.writeFile(path.join(d, MANIFEST), JSON.stringify(M)); names.push(nm); if (/\.ootrs$/i.test(ext)) music.add(nm); // Musik-Dateien gehören nicht in die Mod-Liste
   }
   // Der Loader lädt die Liste von vorn nach hinten, spätere Mods überschreiben frühere. Darum umgekehrt eintragen.
   const f = SR.confFile(g.emu, exe), j = SR.readConf(f);
@@ -311,7 +313,8 @@ async function cemuStage(g, exe, on) {
 
 // ---------- NES: HD-Pakete in Mesen ----------
 const hdDir = exe => { const s = SAVES.mesenSettings(exe, X.env()); return s ? path.join(path.dirname(s), "HdPacks") : null; };
-async function hdClear(exe) { const d = hdDir(exe); if (!d || !exists(d)) return; for (const n of await fsp.readdir(d)) { const p = path.join(d, n); if (isLink(p) && within(path.resolve(d, await fsp.readlink(p)), DIRS.get("mods"))) await wipe(p); } }
+async function hdClear(exe) { const old = C().modHd; if (old) { if (isLink(old)) await wipe(old); delete C().modHd; await X.save(); } // auch wenn der Mods-Ordner inzwischen umgezogen ist
+  const d = hdDir(exe); if (!d || !exists(d)) return; for (const n of await fsp.readdir(d)) { const p = path.join(d, n); if (isLink(p) && within(path.resolve(d, await fsp.readlink(p)), DIRS.get("mods"))) await wipe(p); } }
 
 // ---------- Start ----------
 // Vor jedem Start: alles wegräumen, was der Launcher für einen früheren Mod-Start abgelegt hat
@@ -369,7 +372,7 @@ async function patched(g, dir, pat, rom, cands) {
 async function hdStage(exe, x, rom) {
   const d = hdDir(exe); if (!d) throw new Error("Starte Mesen zuerst einmal normal, danach lassen sich HD-Pakete laden."); await fsp.mkdir(d, { recursive: true });
   const to = path.join(d, path.basename(rom).replace(/\.[^.]+$/, "")); if (exists(to) || isLink(to)) throw new Error("In Mesen liegt schon ein anderes HD-Paket für diese Spieldatei (" + to + ").");
-  await fsp.symlink(x.v.root, to, "junction");
+  C().modHd = to; await X.save(); await fsp.symlink(x.v.root, to, "junction");
 }
 async function dolphinStage(g, dir, on, out, S) {
   const act = path.join(dir, ".aktiv"), tex = on.filter(x => x.v.type === "tex"), rv = on.filter(x => x.v.type === "riiv"), id = ROMID.discId(out.rom); await fsp.mkdir(act, { recursive: true });
@@ -392,4 +395,6 @@ async function dolphinStage(g, dir, on, out, S) {
   }
 }
 function init(o) { X = o; }
-module.exports = { init, info, add, set, pathOf, clean, prepare, kindOf, modDir, LOADER, parse, emu: g => kindOf(g) === "dusk" ? "dusklight" : g.emu, _: { riivOptions, rulesOn, inspect } };
+// Immer nur ein Vorgang: Sonst könnte die Spielseite Mods einlesen, während der Start sie gerade ablegt
+let queue = Promise.resolve(); const locked = fn => (...a) => { const r = queue.then(() => fn(...a)); queue = r.catch(() => {}); return r; };
+module.exports = { init, info: locked(info), add: locked(add), set: locked(set), pathOf: locked(pathOf), clean: locked(clean), prepare: locked(prepare), kindOf, modDir, LOADER, parse, emu: g => kindOf(g) === "dusk" ? "dusklight" : g.emu, _: { riivOptions, rulesOn, inspect } };
