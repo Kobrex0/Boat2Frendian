@@ -5,6 +5,7 @@
 //   Dolphin (GameCube, Wii): tools/race/memwatch.exe liest ein paar Bytes aus Dolphins Spielspeicher
 //   Azahar (3DS): Azahars eingebauter RPC-Server (UDP 45987), wird für das Rennen eingeschaltet
 // Quellen der Adressen: Archipelago-/MultiworldGG-Clients der jeweiligen Spiele, OoT3D-Randomizer, Z2Randomizer (ram.inc).
+const PROG = require("./raceprogress.js");
 const path = require("path"), fs = require("fs"), dgram = require("dgram"), { spawn } = require("child_process");
 
 const GOALS = {
@@ -38,7 +39,8 @@ function goal(title) { return GOALS[title] || null; }
 function info(title) { const g = GOALS[title]; return g ? { auto: true, how: g.how, text: g.text } : { auto: false }; }
 
 // ---- Mesen 2: Lua-Skript ----
-function luaFor(title, doneFile) {
+// prog: Lua-Ausdruck für den Fortschritt (raceprogress.js). Er landet in einer eigenen Datei neben der Ziel-Datei.
+function luaFor(title, doneFile, prog) {
   const g = GOALS[title]; if (!g || g.how !== "mesen") return null;
   const lp = s => "[==[" + String(s).replace(/\]==\]/g, "") + "]==]";
   return [
@@ -51,16 +53,29 @@ function luaFor(title, doneFile) {
     "if not io or not wr('ready') then emu.displayMessage('Boat2Frendian', 'Ziel-Erkennung: kein Dateizugriff') end",
     "emu.displayMessage('Boat2Frendian', 'Ziel-Erkennung für das Rennen läuft')",
     "local function check() " + g.lua + " end",
+  ].concat(prog ? [
+    PROG.LUABITS,
+    "local function progress() " + prog + " end",
+    "local pseen, psent = nil, nil",
+    // erst melden, wenn zweimal hintereinander dasselbe gelesen wurde (kein halb geladener Spielstand)
+    "local function pcheck()",
+    "  local ok, v = pcall(progress)",
+    "  if not ok or v == nil then pseen = nil return end",
+    "  if v == pseen and v ~= psent then local f = io and io.open(out .. '.stand', 'w') if f then f:write(string.format('%d', v)) f:close() psent = v end end",
+    "  pseen = v",
+    "end",
+  ] : ["local function pcheck() end"], [
     "emu.addEventCallback(function()",
     "  if fired then return end",
     "  n = n + 1",
     "  if n == 30 then " + (g.pre || "") + " end",
     "  if n < 30 then return end",
+    "  if n % 30 == 0 then pcheck() end",
     "  local ok, hit = pcall(check)",
     "  if ok and hit then fired = true wr('done') emu.displayMessage('Boat2Frendian', 'Ziel erreicht!') end",
     "end, emu.eventType.endFrame)",
     ""
-  ].join("\n");
+  ]).join("\n");
 }
 // Mesen-Einstellungen fürs Rennen: Skript darf Dateien schreiben (nur dafür), Skript startet von selbst
 function mesenPrep(settingsFile) {
@@ -80,10 +95,17 @@ function watchFile(doneFile, on) {
   return () => { stop = true; clearInterval(t); };
 }
 
+// Fortschritt aus der Lua-Datei
+function watchStand(doneFile, on) {
+  let last = ""; const t = setInterval(() => { let s = ""; try { s = fs.readFileSync(doneFile + ".stand", "utf8").trim(); } catch (e) { return; } if (s !== last && /^\d{1,3}$/.test(s)) { last = s; on(Number(s)); } }, 500);
+  return () => clearInterval(t);
+}
+
 // ---- Dolphin: memwatch.exe ----
-function watchDolphin(exe, pid, title, on, log) {
-  const g = GOALS[title]; let ch, id = "", fired = false, alive = true, ready = false;
-  try { ch = spawn(exe, ["dolphin", String(pid), g.id, g.reads.map(r => r[0].toString(16) + ":" + r[1]).join(","), "250"], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }); }
+// prog (freiwillig): { reads, count, on } liest zusätzlich den Fortschritt mit
+function watchDolphin(exe, pid, title, on, log, prog) {
+  const g = GOALS[title], reads = g.reads.concat(prog ? prog.reads : []); let seen = null, sent = null; let ch, id = "", fired = false, alive = true, ready = false;
+  try { ch = spawn(exe, ["dolphin", String(pid), g.id, reads.map(r => r[0].toString(16) + ":" + r[1]).join(","), "250"], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }); }
   catch (e) { log("memwatch startet nicht: " + e.message); on("fail", e.message); return () => {}; }
   let buf = "";
   ch.stdout.on("data", d => { buf += d.toString(); let i; while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); line(l); } });
@@ -97,6 +119,7 @@ function watchDolphin(exe, pid, title, on, log) {
     if (!l.startsWith("V ") || fired) return;
     const v = l.slice(2).split("|").map(h => Buffer.from(h, "hex"));
     if (!ready) { ready = true; on("ready"); }
+    if (prog) { let n = null; try { n = prog.count(v.slice(g.reads.length), id); } catch (e) {} if (n !== null && n === seen && n !== sent) { sent = n; prog.on(n); } seen = n; }
     let hit = false; try { hit = !!g.test(v, id); } catch (e) {}
     if (hit) { fired = true; on("done"); try { ch.kill(); } catch (e) {} }
   }
@@ -138,4 +161,4 @@ function watchAzahar(title, on, log, port) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-module.exports = { GOALS, RACE_EMU, goal, info, luaFor, mesenPrep, watchFile, watchDolphin, watchAzahar, rpcClient };
+module.exports = { GOALS, RACE_EMU, goal, info, luaFor, mesenPrep, watchFile, watchStand, watchDolphin, watchAzahar, rpcClient };

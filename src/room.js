@@ -74,7 +74,7 @@
   }
   function myTurn() { return (D && D.cfg && D.cfg.turn) || null; }
   // Online-Protokoll (Protokolle-Ordner). Gäste schicken ihre Zeilen zusätzlich an den Host, damit dort alles in einer Datei steht.
-  var QUIET = { ping: 1, state: 1, glog: 1, chat: 1 };
+  var QUIET = { ping: 1, state: 1, glog: 1, chat: 1, prg: 1 };
   function LG(t) { try { api.olog("Raum", t); } catch (e) {} if (R && R.role === "guest") { R.glog = R.glog || []; if (R.glog.length < 200) R.glog.push(String(t).slice(0, 400)); } }
   function flushGlog() { if (!R || R.role !== "guest" || !R.glog || !R.glog.length || !R.hostId) return; var L = R.glog.splice(0, 40); send({ t: "glog", lines: L }); }
   api.onOlogGba(function (t) { if (R && R.role === "guest") { R.glog = R.glog || []; if (R.glog.length < 200) R.glog.push("[Four-Swords-Fenster] " + t); } });
@@ -82,12 +82,12 @@
   function send(msg) { if (R && R.ch) { if (!QUIET[msg.t]) LG("sende " + msg.t + (msg.to ? " an " + String(msg.to).slice(0, 6) : "")); R.ch.send(msg); } }
   function sync() { if (R && R.role === "host") send({ t: "state", state: pub() }); redraw(); }
   function addChat(from, text, sys) { if (!R) return; LG((sys ? "Hinweis: " : "Chat " + from + ": ") + text); R.chat.push({ from: from, text: text, sys: !!sys }); if (R.chat.length > 100) R.chat.shift(); redraw(); }
-  function redraw() { if (view === "on") drawOnline(); }
+  function redraw() { rankPush(); if (view === "on") drawOnline(); }
   function leave(silent) {
     if (!R) return; var r = R; R = null;
     clearInterval(r.timer); clearTimeout(r.to); clearInterval(r.clipT);
     if (r.tunP) { api.tunStop(); TUNDRAW = ""; }
-    clearInterval(r.tick); if (r.race && !silent) api.raceStop();
+    clearInterval(r.tick); if (r.race) api.rankClose(); if (r.race && !silent) api.raceStop();
     var ch = r.ch; if (ch) { try { ch.send(r.role === "host" ? { t: "closed" } : { t: "bye" }); } catch (e) {} setTimeout(function () { ch.close(); }, 600); }
     LG("Raum verlassen" + (silent ? " (automatisch)" : "")); if (!silent) toast("Raum verlassen."); redraw();
   }
@@ -149,6 +149,7 @@
     else if (m.t === "rsh") { mem.info = mem.info || {}; mem.info.sh = cleanSh(m.sh); sync(); }
     else if (m.t === "rst") { mem.info = mem.info || {}; mem.info.rc = cleanRc(m.rc); if (!raceRcOk(mem.info.rc)) mem.ready = false; sync(); }
     else if ((m.t === "fin" || m.t === "ff") && R.race) raceResult(mem, m);
+    else if (m.t === "prg" && R.race) { var pg = cleanPrg(m.p); if (pg && (Number(m.run) | 0) === R.race.run && R.race.phase !== "setup") { R.race.prg = R.race.prg || {}; if (JSON.stringify(R.race.prg[mem.seat]) !== JSON.stringify(pg)) { R.race.prg[mem.seat] = pg; sync(); } } }
     else if (m.t === "chat") { var tx = clean(m.text, 300); if (tx) { send({ t: "chat", from: mem.name, text: tx }); addChat(mem.name, tx); } }
     else if (m.t === "bye") { R.members.splice(R.members.indexOf(mem), 1); addChat("", mem.name + " hat den Raum verlassen.", true); raceCheckDone(); sync(); }
     else if (m.t === "glog" && Array.isArray(m.lines)) { m.lines.slice(0, 60).forEach(function (l) { try { api.olog(mem.name, clean(l, 500)); } catch (e) {} }); }
@@ -204,6 +205,7 @@
     send({ t: "ping" });
     if (R.started && R.game === "gba" && !R.invite) send({ t: "need-invite" });
     if (R.started && TUNGAME[R.game] && !R.tunInfo) send({ t: "need-tun" });
+    if (R.race && R.myPrg && R.myPrg.run === R.race.run && R.race.phase !== "setup" && JSON.stringify(R.race.prg[R.seat]) !== JSON.stringify(R.myPrg.p)) send({ t: "prg", run: R.myPrg.run, p: R.myPrg.p });
     if (R.race && R.myFin && R.myFin.run === R.race.run && !R.race.res[R.seat] && R.race.phase !== "setup") send(R.myFin);
   }
   function toHost(msg) { send(msg); }
@@ -348,14 +350,22 @@
   function raceKey() { return R.race.t + "#" + R.race.slot; }
   function hostSettings(t, slot) { var key = t + "#" + slot, s = (RGI && RGI.state && RGI.state[key] && RGI.state[key].settings) || {}; s = JSON.parse(JSON.stringify(s)); delete s.seed; return s; }
   function raceInit(o) { o = o || {}; R.race = { t: o.t, slot: o.slot | 0, seed: newSeed(), cfg: 1, run: 0, phase: "setup", settings: hostSettings(o.t, o.slot | 0), res: {} }; R.myRc = null; R.members[0].ready = false; }
-  function raceP() { var r = R.race; return { t: r.t, slot: r.slot, seed: r.seed, cfg: r.cfg, run: r.run, phase: r.phase, settings: r.settings, res: r.res, left: r.goAt && (r.phase === "count" || r.phase === "run") ? r.goAt - Date.now() : null }; }
+  function raceP() { var r = R.race; return { t: r.t, slot: r.slot, seed: r.seed, cfg: r.cfg, run: r.run, phase: r.phase, settings: r.settings, res: r.res, prg: r.prg || {}, left: r.goAt && (r.phase === "count" || r.phase === "run") ? r.goAt - Date.now() : null }; }
   function cleanRc(rc) { if (!rc || typeof rc !== "object" || !RC_ST[rc.st]) return null; return { st: rc.st, h: /^[0-9a-f]{16}$/.test(rc.h) ? rc.h : "", v: clean(rc.v, 40), c: Number(rc.c) | 0, why: clean(rc.why, 160), src: rc.src !== false }; }
+  // Fortschritt eines Spielers: h von n geschafft (u = was, l = letzter Schritt, o = Hinweis, x = Prozent geht nicht, weil …) oder w = nicht messbar, weil …
+  function cleanPrg(p) {
+    if (!p || typeof p !== "object") return null; if (p.w) return { w: clean(p.w, 200) };
+    var h = Number(p.h), n = Number(p.n), o = { u: clean(p.u, 50), l: clean(p.l, 30) };
+    if (Number.isInteger(h) && Number.isInteger(n) && n >= 1 && n <= 50 && h >= 0 && h <= n) { o.h = h; o.n = n; if (p.o) o.o = clean(p.o, 80); if (p.x) o.x = clean(p.x, 200); }
+    return o;
+  }
   function raceRcOk(rc) { return !!(rc && R && R.race && rc.c === R.race.cfg && (rc.st === "ok" || rc.st === "man" || rc.st === "ship")); }
   function cleanRace(s, prev) {
     if (!s || typeof s !== "object" || !gByT(s.t)) return null;
     var set = s.settings && typeof s.settings === "object" ? s.settings : {}; try { if (JSON.stringify(set).length > 60000) set = {}; } catch (e) { set = {}; }
     var res = {}; if (s.res && typeof s.res === "object") Object.keys(s.res).slice(0, MAXP).forEach(function (k) { var x = s.res[k], n = Number(k); if (n >= 0 && n < MAXP && x && typeof x === "object") res[n] = x.ff ? { ff: true } : { ms: Math.max(0, Number(x.ms) || 0), man: !!x.man }; });
-    var r = { t: s.t, slot: Math.max(0, Math.min(3, Number(s.slot) | 0)), seed: String(s.seed || "").replace(/[^0-9A-Za-z_-]/g, "").slice(0, 32), cfg: Number(s.cfg) | 0, run: Number(s.run) | 0, phase: PHASES[s.phase] ? s.phase : "setup", settings: set, res: res };
+    var r = { t: s.t, slot: Math.max(0, Math.min(3, Number(s.slot) | 0)), seed: String(s.seed || "").replace(/[^0-9A-Za-z_-]/g, "").slice(0, 32), cfg: Number(s.cfg) | 0, run: Number(s.run) | 0, phase: PHASES[s.phase] ? s.phase : "setup", settings: set, res: res, prg: {} };
+    if (s.prg && typeof s.prg === "object") Object.keys(s.prg).slice(0, MAXP).forEach(function (k) { var n = Number(k), p = n >= 0 && n < MAXP ? cleanPrg(s.prg[k]) : null; if (p) r.prg[n] = p; });
     if (r.phase === "count" || r.phase === "run" || r.phase === "done") {
       if (prev && prev.run === r.run && prev.goLocal) r.goLocal = prev.goLocal;
       else { var sv = st.raceRun; if (sv && sv.code === R.code && sv.run === r.run && sv.go) r.goLocal = sv.go; else if (typeof s.left === "number" && isFinite(s.left)) r.goLocal = Date.now() + Math.max(-864e5, Math.min(RCOUNT + 2000, s.left)); }
@@ -499,16 +509,18 @@
     raceRomCheck();
     if (r.phase === "setup" && (!R.myRc || R.myRc.c !== r.cfg) && !R.building) raceBuild();
     if ((r.phase === "count" || r.phase === "run") && r.goLocal && R.launchedRun !== r.run && !myRes()) {
-      R.launchedRun = r.run; var sv = st.raceRun, me = R;
+      R.launchedRun = r.run; var sv = st.raceRun, me = R; R.myPrg = null; api.rankOpen(rankState(), false);
       if (sv && sv.code === R.code && sv.run === r.run && sv.launched) { // wieder im Raum: Spiel läuft vermutlich noch, war das Ziel schon erreicht?
         api.raceLast().then(function (d) { if (R !== me || !d || d.title !== r.t) return; R.goal = d; if (d.state === "done" && d.at >= r.goLocal) raceFinish(false, d.at); redraw(); });
+        api.raceProgressLast().then(function (d) { if (R === me && d) myProgress(d); });
       } else { R.goal = null; st.raceRun = { code: R.code, run: r.run, go: r.goLocal, launched: true }; save(); raceLaunch(); }
     }
     raceTimer();
   }
+  function raceTag() { var r = R.race; return new Date(r.goLocal || Date.now()).toISOString().slice(0, 16).replace(/[T:]/g, "-") + " Seed " + r.seed; }
   function raceLaunch() {
     var r = R.race, g = gByT(r.t); if (!g) return;
-    var tag = new Date(r.goLocal || Date.now()).toISOString().slice(0, 16).replace(/[T:]/g, "-") + " Seed " + r.seed;
+    var tag = raceTag();
     var emu = (RG && RG._emu && RG._emu[r.t]) || g.emu;
     LG("Rennen: starte " + raceTitle() + " (" + emu + ")");
     api.launch(g.t, r.slot, "race", { tag: tag, seed: r.seed, settings: r.settings || {} }).then(function () { addChat("", raceTitle() + " startet" + (emu !== g.emu ? " (im Rennen mit Mesen 2, wegen der Ziel-Erkennung)" : "") + ". Die Zeit läuft ab „Los!“.", true); }, function (e) { toast(errText(e)); addChat("", "Spiel konnte nicht starten: " + errText(e), true); });
@@ -527,7 +539,7 @@
   }
   function raceGo() {
     var r = R.race; if (!r || R.role !== "host") return;
-    r.run++; r.phase = "count"; r.res = {}; r.goAt = Date.now() + RCOUNT; r.goLocal = r.goAt; R.started = true;
+    r.run++; r.phase = "count"; r.res = {}; r.prg = {}; r.goAt = Date.now() + RCOUNT; r.goLocal = r.goAt; R.started = true;
     addChat("", "Das Rennen startet in " + RCOUNT / 1000 + " Sekunden. Das Spiel öffnet sich bei allen von selbst.", true);
     sync(); raceAfterState();
   }
@@ -535,7 +547,7 @@
     var r = R.race; if (!r || R.role !== "host") return;
     if (changeTo) { r.t = changeTo.t; r.slot = changeTo.slot | 0; }
     if (changeTo || changeTo === null) r.settings = hostSettings(r.t, r.slot);
-    r.seed = newSeed(); r.cfg++; r.phase = "setup"; r.res = {}; r.goAt = null; r.goLocal = null; R.started = false; R.launchedRun = null;
+    r.seed = newSeed(); r.cfg++; r.phase = "setup"; r.res = {}; r.prg = {}; r.goAt = null; r.goLocal = null; R.started = false; R.launchedRun = null;
     R.members.forEach(function (m) { if (!m.host) m.ready = false; });
     sync(); raceAfterState();
   }
@@ -568,8 +580,39 @@
   }
   function ranking() {
     var r = R.race, a = R.members.map(function (m) { return { m: m, x: r.res[m.seat] }; });
-    a.sort(function (p, q) { var pv = !p.x ? 2 : p.x.ff ? 1 : 0, qv = !q.x ? 2 : q.x.ff ? 1 : 0; if (pv !== qv) return pv - qv; return pv === 0 ? p.x.ms - q.x.ms : p.m.seat - q.m.seat; });
+    a.sort(function (p, q) { var pv = !p.x ? 1 : p.x.ff ? 2 : 0, qv = !q.x ? 1 : q.x.ff ? 2 : 0; if (pv !== qv) return pv - qv; if (pv === 0) return p.x.ms - q.x.ms;
+      var g = r.prg || {}, pp = pctOf(g[p.m.seat], p.x), qp = pctOf(g[q.m.seat], q.x); return (qp == null ? -1 : qp) - (pp == null ? -1 : pp) || p.m.seat - q.m.seat; });
     return a;
+  }
+  // eigener Fortschritt (gemessen in main.js) geht an alle
+  function myProgress(d) {
+    if (!R || !R.race || !d || d.title !== R.race.t || R.race.phase === "setup" || d.tag !== raceTag()) return;
+    var p = cleanPrg(d.why ? { w: d.why } : { h: d.have, n: d.need, u: d.unit, l: d.last, o: d.note, x: d.nopct }); if (!p) return;
+    R.myPrg = { run: R.race.run, p: p }; if (R.race.phase === "done" || myRes()) return;
+    if (R.role === "host") { R.race.prg = R.race.prg || {}; R.race.prg[0] = p; sync(); } else { send({ t: "prg", run: R.myPrg.run, p: p }); redraw(); }
+  }
+  api.onRaceProgress(myProgress);
+  /* Rangliste: eigenes großes Fenster. Der Endkampf zählt als letzter Schritt, deshalb sind 100 % erst im Ziel erreicht. */
+  function pctOf(p, x) { return x && !x.ff ? 100 : p && p.h != null && !p.x ? Math.floor(100 * p.h / (p.n + 1)) : null; }
+  function prgText(p, x) {
+    if (x && !x.ff) return ""; if (!p) return "Es kommt noch keine Messung an. Ein älterer Launcher kann keine schicken.";
+    if (p.w) return p.w; if (p.h == null) return "Wird gemessen, sobald im Spiel ein Spielstand läuft.";
+    return p.u + ": " + p.h + " von " + p.n + (p.h === p.n && !p.x ? ", es fehlt nur noch " + p.l : "") + (p.o ? " · " + p.o : "") + (p.x ? " · " + p.x : "");
+  }
+  function rankState() {
+    var r = R.race, seat = R.role === "host" ? 0 : R.seat, prg = r.prg || {}, n = 0, cs = getComputedStyle(document.documentElement), vars = {}, unit = null;
+    ["--bg", "--surf", "--elev", "--acc", "--gold", "--tx", "--tx2", "--tx3", "--bd", "--track", "--fill"].forEach(function (k) { vars[k] = (cs.getPropertyValue(k) || "").trim(); });
+    var rows = ranking().map(function (q) {
+      var p = prg[q.m.seat] || (q.m.seat === seat && R.myPrg && R.myPrg.run === r.run ? R.myPrg.p : null), x = q.x, fin = x && !x.ff; if (fin) n++; if (p && p.h != null && !p.x) unit = p;
+      return { name: q.m.name, me: q.m.seat === seat, place: fin ? n : 0, end: !x ? "" : x.ff ? "ff" : "in", ms: fin ? x.ms : 0, man: !!(x && x.man), pct: pctOf(p, x), wait: !p || (!p.w && p.h == null), text: prgText(p, x) };
+    });
+    return { title: raceTitle(), code: fmtCode(R.code), phase: r.phase, go: r.goLocal || null, rows: rows, vars: vars,
+      foot: unit ? "So wird gezählt: " + unit.u + " (" + unit.n + ") und als letzter Schritt " + unit.l + ". 100 % gibt es erst im Ziel." : "Plätze gibt es im Ziel, nach Zeit." };
+  }
+  function rankPush() {
+    if (!R || !R.race || R.connecting || !gByT(R.race.t)) return;
+    if (R.race.phase === "setup") { if (R.rankLive) { R.rankLive = false; api.rankClose(); } return; } // Rennen abgebrochen. Ein fertiges Ergebnis bleibt bis zum nächsten Start stehen.
+    R.rankLive = R.race.phase !== "done"; api.rankData(rankState());
   }
   if (api.onRaceSeed) api.onRaceSeed(function (d) {
     if (!R || !R.race || !d || d.title !== R.race.t || !/^[0-9a-f]{16}$/.test(d.hash || "")) return;
@@ -660,8 +703,7 @@
       r3.appendChild(ff); c.appendChild(r3);
       if (auto) { var det = el("details", "oldway"); det.appendChild(el("summary", null, "Ziel wird nicht erkannt?")); det.appendChild(el("p", "emsg", "Nur wenn du wirklich im Ziel bist und die Zeit nicht stoppt.")); var r4 = row(); r4.appendChild(btn("trophy", "Ziel von Hand melden", "sm", function () { raceFinish(true); })); det.appendChild(r4); c.appendChild(det); }
     }
-    var ol = el("ol", "ranking"); ranking().forEach(function (p) { ol.appendChild(el("li", p.x ? "" : "open", p.m.name + ": " + (!p.x ? "läuft noch" : p.x.ff ? "aufgegeben" : fmtMs(p.x.ms) + (p.x.man ? " (von Hand)" : "")))); });
-    c.appendChild(el("p", null, r.phase === "done" ? "Ergebnis" : "Stand")); c.appendChild(ol);
+    var rk = row(); rk.appendChild(btn("trophy", r.phase === "done" ? "Ergebnis anzeigen" : "Rangliste öffnen", "sm", function () { api.rankOpen(rankState(), true); })); c.appendChild(rk);
     if (r.phase === "done") { if (host) { var r5 = row(); r5.appendChild(btn("refresh", "Neues Rennen (neuer Seed)", "sm go", function () { raceNew(); })); c.appendChild(r5); } else c.appendChild(el("p", "emsg", "Warte, bis der Host ein neues Rennen startet.")); }
     else if (host) { var d2 = el("details", "oldway"); d2.appendChild(el("summary", null, "Rennen abbrechen")); var r6 = row(); r6.appendChild(btn("x", "Abbrechen und neu aufsetzen", "sm", function () { addChat("", "Der Host hat das Rennen abgebrochen.", true); raceNew(); })); d2.appendChild(r6); c.appendChild(d2); }
     setTimeout(function () { var x = document.getElementById("racetime"); if (x && R && R.race && R.race.goLocal) { var d = Date.now() - R.race.goLocal, m2 = myRes(); x.textContent = m2 ? (m2.ff ? "Aufgegeben" : fmtMs(m2.ms)) : d < 0 ? "Start in " + Math.ceil(-d / 1000) : fmtMs(d); x.classList.toggle("count", d < 0 && !m2); } }, 0);

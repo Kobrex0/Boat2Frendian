@@ -619,7 +619,7 @@ function dolphinIsoPath(exe, dir) {
   } catch (e) { console.error(e); }
 }
 // ---- Randomizer-Rennen: Ziel-Erkennung beim Spielstart einrichten ----
-const RACEW = require("./racewatch.js");
+const RACEW = require("./racewatch.js"), PROG = require("./raceprogress.js");
 let raceCur = null;
 let raceLast = null, raceChild = null;
 // läuft der Prozess noch? (exitCode bleibt null, wenn er durch ein Signal beendet wurde, z. B. Absturz)
@@ -627,7 +627,20 @@ function alive(ch) { return ch.exitCode === null && ch.signalCode === null; }
 function raceSend(o) { o.at = Date.now(); if (o.state !== "wait" || !raceLast || raceLast.title !== o.title) raceLast = o; if (win) win.webContents.send("race-goal", o); if (o.log) olog("Rennen", o.log); }
 // Einstellungen erst zurückstellen, wenn der Emulator zu ist: Mesen und Azahar schreiben ihre Einstellungen beim Beenden selbst
 // und würden ein früheres Zurückstellen wieder überschreiben.
-function raceStop() { if (raceCur) { const rw = raceCur; raceCur = null; try { rw.stop && rw.stop(); } catch (e) {}
+// Fortschritt fürs Ranglisten-Fenster: { have, need, unit, last, note } oder { why } (nicht messbar)
+let progLast = null;
+function progSend(title, tag, o) { progLast = Object.assign({ title, tag }, o); if (win && !win.isDestroyed()) win.webContents.send("race-progress", progLast); }
+function progStart(rw, g, e, race, rom) {
+  const tag = String(race.tag || ""), p = rw.prog = PROG.plan(g.t, race.settings, { rom }), mem = {};
+  if (cfg.custom[g.t]) { rw.prog = null; return progSend(g.t, tag, { why: "Eigenes Programm für dieses Spiel, der Fortschritt lässt sich nicht lesen." }); }
+  if (!p.ok) { rw.prog = null; return progSend(g.t, tag, { why: p.why }); }
+  // nach einem Neustart des Spiels im selben Rennen bleibt der letzte Stand stehen, bis neu gemessen wurde
+  if (progLast && progLast.title === g.t && progLast.tag === tag) mem.top = progLast.need || 0; else progSend(g.t, tag, { unit: p.unit, last: p.last });
+  p.on = raw => { if (raceCur !== rw) return; const v = PROG.value(p, raw, mem); if (!v) return;
+    olog("Rennen", "Fortschritt " + g.t + ": " + v.have + " von " + v.need + " " + p.unit); progSend(g.t, tag, Object.assign(v, { unit: p.unit, last: p.last, note: p.note || "", nopct: p.nopct || "" })); };
+}
+ipcMain.handle("race-progress-last", () => progLast);
+function raceStop() { if (raceCur) { const rw = raceCur; raceCur = null; try { rw.stop && rw.stop(); } catch (e) {} try { rw.stopProg && rw.stopProg(); } catch (e) {}
   const r = rw.restore; rw.restore = null; if (!r) return; const run = () => { try { r(); } catch (e) {} };
   if (rw.ch && alive(rw.ch)) rw.ch.once("exit", () => setTimeout(run, 1000)); else run(); } }
 // Was für das Rennen umgestellt wurde, merkt sich der Launcher in config.json. Wird er beendet, bevor der Emulator zu ist,
@@ -665,16 +678,17 @@ async function shipRacePrep(g, e, race) {
   rw.stop = () => stops.forEach(f => { try { f(); } catch (x) {} });
   return rw;
 }
-function racePrep(g, e, args) {
+function racePrep(g, e, args, race, rom) {
   const G = RACEW.goal(g.t), rw = { title: g.t, how: G && G.how, stop: null, restore: null };
   if (!G || cfg.custom[g.t]) { raceSend({ title: g.t, state: "manual", why: cfg.custom[g.t] ? "Eigenes Programm für dieses Spiel: keine Ziel-Erkennung." : "Für dieses Spiel gibt es noch keine Ziel-Erkennung." }); return null; }
   if (G.how !== g.emu) { raceSend({ title: g.t, state: "manual", why: "Ziel-Erkennung geht nur mit " + G.how + "." }); return null; }
+  progStart(rw, g, e, race, rom);
   const dir = path.join(DATA, "rennen"); fs.mkdirSync(dir, { recursive: true });
   if (G.how === "mesen") {
     // Eigene Dateien pro Start: ein noch offener Emulator aus dem letzten Rennen kann so kein falsches „Ziel“ melden
-    try { for (const n of fs.readdirSync(dir)) if (/^(ziel|Boat2Frendian-Ziel)-\d+\.(txt|lua)$/.test(n) && Date.now() - fs.statSync(path.join(dir, n)).mtimeMs > 864e5) fs.rmSync(path.join(dir, n), { force: true }); } catch (x) {}
+    try { for (const n of fs.readdirSync(dir)) if (/^(ziel|Boat2Frendian-Ziel)-\d+\.(txt|txt\.stand|lua)$/.test(n) && Date.now() - fs.statSync(path.join(dir, n)).mtimeMs > 864e5) fs.rmSync(path.join(dir, n), { force: true }); } catch (x) {}
     const id = Date.now(); rw.done = path.join(dir, "ziel-" + id + ".txt");
-    const lua = path.join(dir, "Boat2Frendian-Ziel-" + id + ".lua"); fs.writeFileSync(lua, RACEW.luaFor(g.t, rw.done));
+    const lua = path.join(dir, "Boat2Frendian-Ziel-" + id + ".lua"); fs.writeFileSync(lua, RACEW.luaFor(g.t, rw.done, rw.prog && rw.prog.lua));
     const m = RACEW.mesenPrep(SAVES.mesenSettings(e.exe, padEnv()));
     if (!m.ok) { raceSend({ title: g.t, state: "manual", why: m.why }); return null; }
     const sf = SAVES.mesenSettings(e.exe, padEnv()); rw.restore = keepRestore({ how: "mesen", file: sf }, m.restore); args.push(lua);
@@ -691,10 +705,11 @@ function raceStart(rw, g, e, ch) {
   raceCur = rw; rw.ch = ch; const on = (st, why) => { if (raceCur !== rw) return; raceSend({ title: g.t, state: st, why: why || "", log: "Ziel-Erkennung " + g.t + ": " + st + (why ? " (" + why + ")" : "") }); };
   const log = t => olog("Rennen", t);
   raceSend({ title: g.t, state: "wait", log: "Rennen: " + g.t + " gestartet mit " + g.emu + ", Ziel-Erkennung wartet auf das Spiel" });
+  if (rw.ship && rw.prog) rw.stopProg = PROG.watchSave(path.join(path.dirname(e.exe), rw.ship === "soh" ? "Save" : "saves"), rw.prog, rw.prog.on);
   if (rw.ship) { rw.on = on; if (rw.how === "manual") raceSend({ title: g.t, state: "manual", why: "2 Ship 2 Harkinian meldet das Ziel nicht von selbst." }); }
-  else if (rw.how === "mesen") rw.stop = RACEW.watchFile(rw.done, on);
+  else if (rw.how === "mesen") { rw.stop = RACEW.watchFile(rw.done, on); if (rw.prog) rw.stopProg = RACEW.watchStand(rw.done, rw.prog.on); }
   else if (rw.how === "azahar") rw.stop = RACEW.watchAzahar(g.t, on, log, Number(process.env.ZL_RPC_PORT) || 45987);
-  else if (rw.how === "dolphin") { const t0 = setTimeout(() => { rw.stop = RACEW.watchDolphin(process.env.ZL_MEMWATCH || rw.mw, ch.pid, g.t, on, log); }, 3000); rw.stop = () => clearTimeout(t0); }
+  else if (rw.how === "dolphin") { const t0 = setTimeout(() => { rw.stop = RACEW.watchDolphin(process.env.ZL_MEMWATCH || rw.mw, ch.pid, g.t, on, log, rw.prog); }, 3000); rw.stop = () => clearTimeout(t0); }
   ch.on("exit", () => { if (raceCur !== rw) return; setTimeout(() => { if (raceCur === rw) { raceSend({ title: g.t, state: "closed", log: "Rennen: Emulator geschlossen" }); raceStop(); } }, 1500); });
 }
 ipcMain.handle("race-goals", () => { const o = {}; Object.keys(RACEW.GOALS).forEach(t => o[t] = RACEW.info(t)); o._emu = RACEW.RACE_EMU; return o; });
@@ -733,7 +748,9 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   if ((mode === "rando" || race) && g.t === "Twilight Princess" && g.emu === "dolphin" && !cfg.custom[g.t]) extra = await RANDO.tpCard(g, slot, sv.gciDir);
   let args = mode === "netplay" ? [] : langArgs(g).concat(extra, sv.args || [], e.args(rom));
   const shipRace = race && (g.emu === "soh" || g.emu === "2s2h") && !cfg.custom[g.t];
-  const rw = shipRace ? await shipRacePrep(g, e, race) : race ? racePrep(g, e, args) : null;
+  const rw = shipRace ? await shipRacePrep(g, e, race) : race ? racePrep(g, e, args, race, rom) : null;
+  if (shipRace) progStart(rw, g, e, race, rom);
+  else if (race && !rw) progSend(g.t, String(race.tag || ""), { why: (PROG.plan(g.t, race.settings, { rom }).why) || "Ohne Ziel-Erkennung lässt sich der Fortschritt nicht mitlesen." });
   if (mode === "netplay" && g.emu === "dolphin" && !cfg.custom[g.t]) {
     np = np && typeof np === "object" ? np : {};
     if (rom && fs.existsSync(rom)) dolphinIsoPath(e.exe, path.dirname(rom));
@@ -785,10 +802,34 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   return true;
 });
 
+// ---- Rangliste als eigenes großes Fenster (lässt sich z. B. auf einen zweiten Bildschirm ziehen) ----
+let rankWin = null, rankData = null;
+function rankOpen(d, focus) {
+  rankData = d;
+  if (rankWin && !rankWin.isDestroyed()) { rankWin.webContents.send("rank-data", d); if (focus) { if (rankWin.isMinimized()) rankWin.restore(); rankWin.show(); rankWin.focus(); } return; }
+  // Größe und Platz vom letzten Mal, solange der Bildschirm noch da ist
+  const b = cfg.rankBounds, scr = require("electron").screen, fits = b && scr.getAllDisplays().some(s => b.x + 60 < s.workArea.x + s.workArea.width && b.x + b.width - 60 > s.workArea.x && b.y >= s.workArea.y - 10 && b.y + 60 < s.workArea.y + s.workArea.height);
+  const w = rankWin = new BrowserWindow(Object.assign({ width: 1200, height: 800 }, fits ? b : {}, { minWidth: 480, minHeight: 360, show: false, backgroundColor: "#0B1110", title: "Rangliste – " + APP_NAME, autoHideMenuBar: true, icon: path.join(__dirname, "icon.ico"),
+    webPreferences: { preload: path.join(__dirname, "rankpreload.js"), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } }));
+  w.on("page-title-updated", e => e.preventDefault());
+  w.once("ready-to-show", () => { if (w.isDestroyed()) return; if (focus) w.show(); else w.showInactive(); }); // beim Rennstart nicht den Fokus vom Spiel nehmen
+  w.on("close", () => { try { cfg.rankBounds = w.getNormalBounds(); save(); } catch (e) {} });
+  w.on("closed", () => { if (rankWin === w) rankWin = null; });
+  w.loadFile(path.join(__dirname, "ranking.html"));
+}
+function rankClose() { if (rankWin && !rankWin.isDestroyed()) rankWin.close(); }
+const fromMain = e => win && !win.isDestroyed() && e.sender === win.webContents, fromRank = e => rankWin && !rankWin.isDestroyed() && e.sender === rankWin.webContents;
+ipcMain.on("rank-open", (e, d, focus) => { if (fromMain(e) && d) rankOpen(d, focus); });
+ipcMain.on("rank-update", (e, d) => { if (!fromMain(e) || !d) return; rankData = d; if (rankWin && !rankWin.isDestroyed()) rankWin.webContents.send("rank-data", d); });
+ipcMain.on("rank-close", e => { if (fromMain(e)) rankClose(); });
+ipcMain.on("rank-ready", e => { if (fromRank(e) && rankData) e.sender.send("rank-data", rankData); });
+ipcMain.on("rank-full", e => { if (fromRank(e)) rankWin.setFullScreen(!rankWin.isFullScreen()); });
+
 app.whenReady().then(() => {
   win = new BrowserWindow({ width: 1400, height: 900, minWidth: 900, minHeight: 600, backgroundColor: "#0B1110", title: APP_NAME + (INSTANCE > 1 ? " (Fenster " + INSTANCE + ")" : ""), autoHideMenuBar: true, icon: path.join(__dirname, "icon.ico"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false } });
   win.loadFile(path.join(__dirname, "index.html"));
+  win.on("closed", rankClose); // ohne Launcher keine Rangliste, sonst bliebe das Programm offen
   if (INSTANCE === 1) undoOpenRaces();
   win.webContents.once("did-finish-load", () => setTimeout(async () => { watchInbox(); await inboxRun(); migrateSaves(); }, 2500));
 });

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Rangliste</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
+<style>
+:root{--bg:#0B1110;--surf:#131F1D;--elev:#18302B;--acc:#56E3B4;--gold:#FFD16B;--tx:#F2F5EF;--tx2:#B0C7BD;--tx3:#91A99F;--bd:#304840;--track:#243630;--fill:#56E3B4;
+ --font:"Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;--font-display:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.4 var(--font);display:flex;flex-direction:column;font-variant-numeric:tabular-nums;overflow:hidden}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:22px 32px 16px;border-bottom:1px solid var(--bd)}
+h1{font:700 30px/1.15 var(--font-display);margin:0;color:var(--gold)}
+#game{color:var(--tx2);margin:4px 0 0}
+#time{font-size:52px;font-weight:700;line-height:1;white-space:nowrap}
+#time.count{color:var(--acc)}
+#list{scrollbar-width:thin;scrollbar-color:var(--bd) transparent;flex:1;min-height:0;overflow:auto;margin:0;padding:18px 32px;list-style:none;display:flex;flex-direction:column;gap:12px}
+.p{display:grid;grid-template-columns:64px minmax(0,1fr) auto;column-gap:18px;align-items:center;background:var(--surf);border:1px solid var(--bd);border-radius:10px;padding:14px 22px 14px 14px}
+.p.me{border-color:var(--acc)}
+.pl{font-size:36px;font-weight:700;text-align:center;color:var(--tx3)}
+.p.in .pl{color:var(--gold)}
+.nm{font-size:23px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm small{font-size:14px;font-weight:400;color:var(--tx3);margin-left:8px}
+.bar{height:14px;border-radius:7px;background:var(--track);margin:8px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--fill);border-radius:7px;transition:width .4s}
+.p.in .bar i{background:var(--gold)}
+.d{font-size:15px;color:var(--tx2)}
+.r{text-align:right;min-width:130px}
+.pc{font-size:38px;font-weight:700;line-height:1.1}
+.pc.no{font-size:19px;color:var(--tx3);font-weight:600}
+.st{font-size:15px;color:var(--tx2)}
+.p.ff{opacity:.6}
+footer{padding:12px 32px 16px;color:var(--tx3);font-size:14px;border-top:1px solid var(--bd)}
+/* viele Spieler: alles etwas flacher, damit mehr auf einen Bildschirm passen */
+.many #list{gap:7px;padding-top:12px;padding-bottom:12px}
+.many .p{padding-top:6px;padding-bottom:6px}
+.many .pl{font-size:26px}.many .nm{font-size:18px}.many .pc{font-size:27px}.many .pc.no{font-size:16px}.many .bar{height:9px;margin:4px 0 3px}.many .d,.many .st{font-size:13px}
+@media (max-width:640px){header{padding:14px 16px 10px;gap:12px}h1{font-size:22px}#time{font-size:32px}#list{padding:12px 16px}.p{grid-template-columns:40px minmax(0,1fr) auto;column-gap:10px;padding:10px 12px 10px 6px}.pl{font-size:26px}.pc{font-size:26px}.r{min-width:88px}footer{padding:10px 16px}}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header><div><h1 id="ttl">Rangliste</h1><p id="game"></p></div><div id="time"></div></header>
+<ol id="list"></ol>
+<footer id="foot"></footer>
+<script>
+(function () {
+  var D = null, $ = function (i) { return document.getElementById(i); };
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  function fmt(ms, tenth) { ms = Math.max(0, ms | 0); var h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60; return (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(s).padStart(2, "0") + (tenth ? "." + Math.floor(ms / 100) % 10 : ""); }
+  function tick() {
+    var t = $("time"); if (!D) return; var d = D.go ? Date.now() - D.go : null;
+    t.textContent = D.phase === "done" ? "Beendet" : d === null ? "" : d < 0 ? "Start in " + Math.ceil(-d / 1000) : fmt(d);
+    t.classList.toggle("count", d !== null && d < 0);
+  }
+  function draw() {
+    var v = D.vars || {}; Object.keys(v).forEach(function (k) { if (/^--[a-z0-9-]+$/.test(k) && v[k]) document.documentElement.style.setProperty(k, v[k]); });
+    document.body.classList.toggle("many", D.rows.length > 5);
+    $("ttl").textContent = D.phase === "done" ? "Ergebnis" : "Rangliste"; $("game").textContent = D.title + " · Raum " + D.code;
+    var L = $("list"), sc = L.scrollTop; L.textContent = "";
+    D.rows.forEach(function (p) {
+      var li = el("li", "p" + (p.me ? " me" : "") + (p.end === "in" ? " in" : p.end === "ff" ? " ff" : "")); li.appendChild(el("div", "pl", p.place || "–"));
+      var m = el("div"), n = el("div", "nm", p.name); if (p.me) n.appendChild(el("small", null, "du")); m.appendChild(n);
+      if (p.pct != null) { var b = el("div", "bar"), i = el("i"); i.style.width = p.pct + "%"; b.appendChild(i); b.setAttribute("role", "progressbar"); b.setAttribute("aria-valuenow", p.pct); b.setAttribute("aria-label", "Fortschritt von " + p.name); m.appendChild(b); }
+      if (p.text) m.appendChild(el("div", "d", p.text)); li.appendChild(m);
+      var r = el("div", "r"); r.appendChild(p.pct != null ? el("div", "pc", p.pct + " %") : el("div", "pc no", p.wait ? "Noch kein Stand" : "Nicht messbar"));
+      r.appendChild(el("div", "st", p.end === "in" ? "Im Ziel: " + fmt(p.ms, true) + (p.man ? " (von Hand)" : "") : p.end === "ff" ? "Aufgegeben" : D.phase === "setup" ? "Wartet" : "Läuft noch")); li.appendChild(r); L.appendChild(li);
+    });
+    L.scrollTop = sc; $("foot").textContent = D.foot || ""; tick();
+  }
+  rank.onData(function (d) { D = d; draw(); }); setInterval(tick, 200);
+  addEventListener("keydown", function (e) { if (e.key === "F11") { e.preventDefault(); rank.full(); } });
+})();
+</script>
+</body>
+</html>
