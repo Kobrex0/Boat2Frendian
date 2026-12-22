@@ -101,9 +101,27 @@ async function ensurePython(key, sevenZip) {
   if (!fs.existsSync(exe)) throw new Error("Python konnte nicht entpackt werden.");
   return exe;
 }
-async function fromZipUrl(key, url, dest, sevenZip, label) {
+// LADXR enthält Verknüpfungen (symlinks). 7-Zip bricht dabei ab, weil Windows sie nur mit Administratorrecht oder Entwicklermodus anlegt.
+// Pythons zipfile legt stattdessen normale Dateien an, die Verknüpfungen werden hier durch eine Kopie der Zieldatei ersetzt.
+const UNZIP_LINKS = `
+import os, posixpath, stat, sys, zipfile
+z, dest = zipfile.ZipFile(sys.argv[1]), sys.argv[2]
+names = {i.filename: i for i in z.infolist()}
+for i in names.values():
+    out = z.extract(i, dest)
+    if stat.S_ISLNK(i.external_attr >> 16):
+        t = names.get(posixpath.normpath(posixpath.join(posixpath.dirname(i.filename), z.read(i).decode())))
+        if t is not None and not t.is_dir():
+            with open(out, "wb") as f:
+                f.write(z.read(t))
+`;
+async function unzipPy(py, file, dest) {
+  const r = await runLog(py, ["-I", "-c", UNZIP_LINKS, file, dest], {}, null);
+  if (r.code !== 0) throw new Error("Entpacken fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-1)[0]);
+}
+async function fromZipUrl(key, url, dest, sevenZip, label, py) {
   const f = path.join(TOOLS(), "dl-" + Date.now() + ".zip"); await download(url, f, p => send(key, "Lade " + label + " …", 40 + Math.round(p / 2)));
-  await fsp.rm(dest, { recursive: true, force: true }); await unzip(f, dest, sevenZip); await fsp.rm(f, { force: true });
+  await fsp.rm(dest, { recursive: true, force: true }); if (py) await unzipPy(py, f, dest); else await unzip(f, dest, sevenZip); await fsp.rm(f, { force: true });
 }
 
 // ---------- Installation der Randomizer ----------
@@ -114,7 +132,7 @@ async function install(title, sevenZip) {
   cfg.randoTools = cfg.randoTools || {};
   if (d.tool === "ladxr") {
     const py = await ensurePython(key, sevenZip);
-    await fromZipUrl(key, `https://codeload.github.com/daid/LADXR/zip/${LADXR_COMMIT}`, dest, sevenZip, "LADXR");
+    await fromZipUrl(key, `https://codeload.github.com/daid/LADXR/zip/${LADXR_COMMIT}`, dest, sevenZip, "LADXR", py);
     const main = await findFile(dest, n => n === "main.py"); if (!main) throw new Error("LADXR: main.py nicht gefunden.");
     cfg.randoTools.ladxr = { dir: path.dirname(main), py, version: LADXR_COMMIT.slice(0, 7) };
   } else if (d.tool === "alttp") {
@@ -203,14 +221,18 @@ async function newestOut(key, exts, since) {
 let lastLog = ""; // letzte Ausgabe eines Randomizers, fürs Protokoll bei Fehlern
 function runLog(exe, args, opts, key, input, limit) {
   return new Promise((res, rej) => {
-    const ch = spawn(exe, args, Object.assign({ windowsHide: true }, opts)); let log = "", timer = null, late = false;
+    const ch = spawn(exe, args, Object.assign({ windowsHide: true }, opts)); let log = "", err = "", timer = null, late = false;
     const on = b => { log += b.toString(); lastLog = log; if (!key) return; const l = log.trim().split(/\r?\n/).pop();
       const p = l.match(/^@@P (\d+) (.*)$/); if (p) send(key, p[2], +p[1]); else if (!l.startsWith("@@")) send(key, l.slice(0, 140), null); };
-    ch.stdout.on("data", on); ch.stderr.on("data", on);
+    ch.stdout.on("data", on); ch.stderr.on("data", b => { err += b; on(b); });
     // Eingabe immer schließen: Fragt ein Randomizer bei einem Fehler nach („Press Enter to exit“), würde er sonst ewig warten
     ch.stdin.on("error", () => {}); ch.stdin.end(input != null ? input : "");
     if (limit) timer = setTimeout(() => { late = true; ch.kill(); }, limit);
-    ch.on("error", e => { clearTimeout(timer); rej(e); }); ch.on("close", code => { clearTimeout(timer); res({ code, log, late }); });
+    ch.on("error", e => { clearTimeout(timer); rej(e); }); ch.on("close", code => { clearTimeout(timer);
+      // Fehlermeldungen kommen oft vor der (gepufferten) normalen Ausgabe an und wären im Log weit oben. Den eigentlichen Fehler ans Ende stellen.
+      if (code !== 0) { const L = err.trim().split(/\r?\n/), m = L.filter(x => /^(Unhandled exception|[\w.]*(Error|Exception)\b)/.test(x)).pop();
+        if (m && !log.trim().endsWith(m)) { log = log.trim() + "\n" + L.slice(-15).join("\n") + "\n" + m; lastLog = log; } }
+      res({ code, log, late }); });
   });
 }
 const LADXR_DEFS = require("./rando-ladxr.json");
@@ -288,7 +310,11 @@ async function makeSS(key, S) {
   const args = ["--noui", "--output-folder", od, "--seed", sd];
   DEFS.ss.forEach(d => { if (d.key === "seed") return; const v = valOf(DEFS.ss, S, d.key); if (v === undefined || v === null || v === "") return; args.push("--" + d.key, typeof v === "boolean" ? (v ? "true" : "false") : String(v)); });
   send(key, "Skyward Sword Randomizer mischt …", 10);
-  const r = await runLog(t.exe, args, { cwd: dir }, key);
+  // Ohne diese beiden Dateien stürzt die Kommandozeile ab (sonst legt sie nur das Fenster des Randomizers an). Leer = normales Aussehen.
+  // Danach wieder löschen, damit das Fenster beim ersten Öffnen seine eigene vollständige Fassung anlegen kann.
+  const meta = ["Player", "Loftwing"].map(m => path.join(dir, "models", "Default", m, "metadata.json")).filter(f => !fs.existsSync(f));
+  for (const f of meta) { await fsp.mkdir(path.dirname(f), { recursive: true }); await fsp.writeFile(f, JSON.stringify({ Colors: {} })); }
+  let r; try { r = await runLog(t.exe, args, { cwd: dir }, key); } finally { for (const f of meta) await fsp.rm(f, { force: true }); }
   if (r.code !== 0) throw new Error("Skyward Sword Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
   // Immer dieselbe Datei überschreiben, jede ISO ist über 4 GB groß
   const out = path.join(od, "Skyward Sword Randomizer.iso"); await ssGlue(py, { cmd: "pack", dir, out }, key);
@@ -410,31 +436,45 @@ function tpSettingsString(S) {
 function tpFcString(S) {
   const reg = { USA: 1, EUR: 2, JAP: 3 }[valOf(DEFS.tp, S, "region")] || 1, lang = { English: 0, "Français": 1, Deutsch: 2, Italiano: 3, "Español": 4 }[valOf(DEFS.tp, S, "language")] || 0;
   let b = nb(reg, 3) + nb(lang, 3) + "0" + "0" + "00" + "00000"; // keine Patch-Datei, kein Spoiler im Paket, Musik und Kamera normal
-  b += "0".repeat(24) + "00000" + "00000" + "0" + "0"; // Farben unverändert
+  // Farben: genau die Standardwerte der Webseite. Kleidung und Gegenstände (16) dürfen fehlen, die übrigen Werte müssen da sein (sonst Absturz)
+  const rgb = hex => "1" + nb(parseInt(hex.slice(0, 4), 16), 16) + nb(parseInt(hex.slice(4), 16), 16);
+  b += "0".repeat(16) + rgb("00502814") + rgb("00F0C818") + rgb("ffffffff").repeat(6); // Laterne, Lichtschwert, Herzen, Knöpfe A B X Y Z
+  b += "00000" + "00000" + rgb("ffffffff") + "0"; // Midnas Haare (normal), ihr Kuppelring, Links Haare
   return bits6(b);
 }
 async function makeTp(key, S) {
-  const t = cfg.randoTools && cfg.randoTools.tp; if (!t || !fs.existsSync(t.dll) || !fs.existsSync(t.dotnet)) throw new Error("Der Twilight Princess Randomizer ist noch nicht eingerichtet.");
+  let t = cfg.randoTools && cfg.randoTools.tp; if (!t || !fs.existsSync(t.dll) || !fs.existsSync(t.dotnet)) throw new Error("Der Twilight Princess Randomizer ist noch nicht eingerichtet.");
+  // Bis 1.07 fehlten die .gci-Vorlagen im mitgelieferten Paket: schon eingerichtete Randomizer einmal neu auspacken
+  if (!fs.existsSync(path.join(t.dir, "Assets", "gci"))) { await install("Twilight Princess", SEVEN); t = cfg.randoTools.tp; }
   const od = outDir(key); await fsp.mkdir(od, { recursive: true });
-  const id = "zl" + Date.now().toString(36), sd = seedStr(S), env = Object.assign({}, process.env, { DOTNET_ROOT: path.dirname(t.dotnet) });
+  // Die ID muss genau 11 Zeichen haben. Sie steht mit in der Datei, deshalb aus Seed und Einstellungen berechnet (gleich für alle im Rennen).
+  const sd = seedStr(S) || stamp() + Math.floor(Math.random() * 1e6), set = tpSettingsString(S);
+  const id = require("crypto").createHash("sha1").update(sd + "|" + set).digest("hex").slice(0, 11), seedDir = path.join(t.dir, "volume", "seeds", id);
+  await fsp.rm(seedDir, { recursive: true, force: true }); // sonst bricht der Randomizer beim selben Seed ab („already exists“)
+  const env = Object.assign({}, process.env, { DOTNET_ROOT: path.dirname(t.dotnet) });
   send(key, "Twilight Princess Randomizer verteilt die Items …", 10);
-  let r = await runLog(t.dotnet, [t.dll, "generate2", id, tpSettingsString(S), "false"].concat(sd ? [sd] : []), { cwd: t.dir, env }, key);
+  let r = await runLog(t.dotnet, [t.dll, "generate2", "id" + id, set, "false", sd], { cwd: t.dir, env }, key);
   if (r.code !== 0) throw new Error("Twilight Princess Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
   send(key, "Erstelle die Speicherdatei …", 70);
-  const buf = await new Promise((res, rej) => { const ch = spawn(t.dotnet, [t.dll, "generate_final_output2", id, tpFcString(S)], { cwd: t.dir, env, windowsHide: true }); const parts = []; let err = ""; ch.stdout.on("data", d => parts.push(d)); ch.stderr.on("data", d => err += d); ch.on("error", rej); ch.on("close", c => c === 0 ? res(Buffer.concat(parts)) : rej(new Error("Speicherdatei fehlgeschlagen: " + err.trim().split(/\r?\n/).slice(-2).join(" ")))); });
+  const buf = await new Promise((res, rej) => { const ch = spawn(t.dotnet, [t.dll, "generate_final_output2", id, tpFcString(S)], { cwd: t.dir, env, windowsHide: true }); const parts = []; let err = ""; ch.stdout.on("data", d => parts.push(d)); ch.stderr.on("data", d => err += d); ch.on("error", rej); ch.on("close", c => { if (c === 0) return res(Buffer.concat(parts)); lastLog = err; const L = err.trim().split(/\r?\n/); rej(new Error("Speicherdatei fehlgeschlagen: " + (L.find(x => /^Unhandled exception/.test(x)) || L.slice(-2).join(" ")))); }); });
   const at = buf.indexOf("BYTES:"); if (at < 0) throw new Error("Der Randomizer hat keine Datei geliefert.");
   const len = parseInt(buf.slice(at + 6, at + 14).toString(), 16); const defs = JSON.parse(buf.slice(at + 14, at + 14 + len).toString("utf8"));
   let pos = at + 14 + len, file = null;
-  for (const d of defs) { const name = String(d.name).replace(/[<>:"/\\|?*]/g, "_"), p = path.join(od, name); await fsp.writeFile(p, buf.slice(pos, pos + d.length)); pos += d.length; if (/\.gci$/i.test(name)) file = p; }
+  for (const d of defs) { const name = String(d.name).replace(/[<>:"/\\|?*]/g, "_"), p = path.join(od, name), b = buf.slice(pos, pos + d.length); pos += d.length;
+    // Uhrzeit im Kopf der .gci (0x28) fest setzen, sonst wäre dieselbe Datei auf jedem PC anders und das Rennen meldet verschiedene Seeds
+    if (/\.gci$/i.test(name)) { file = p; if (b.length > 0x2C) b.writeUInt32BE(0x30000000, 0x28); }
+    await fsp.writeFile(p, b); }
   if (!file) throw new Error("Keine .gci-Datei erhalten.");
-  await fsp.rm(path.join(t.dir, "volume", "seeds", id), { recursive: true, force: true }).catch(() => {});
-  return { file, seed: sd || null };
+  await fsp.rm(seedDir, { recursive: true, force: true }).catch(() => {});
+  return { file, seed: sd };
 }
 // Beim Randomizer-Start: .gci in Dolphins Speicherkarten-Ordner (Slot A als Ordner) legen
 // Randomizer-.gci in den GCI-Ordner legen, den Dolphin für diesen Start bekommt (Saves\Twilight Princess\Randomizer\GameCube)
 async function tpCard(g, slot, gciDir) {
   const r = R()[g.t + "#" + slot]; if (!gciDir || !r || !r.file || !/\.gci$/i.test(r.file) || !fs.existsSync(r.file)) return [];
   await fsp.mkdir(gciDir, { recursive: true });
+  // Kopien älterer Seeds herausnehmen (die Originale bleiben in Ausgabe), sonst liegen mehrere Seeds auf der Speicherkarte. Der Spielstand bleibt.
+  for (const n of await fsp.readdir(gciDir)) if (/^Tpr-.*\.gci$/i.test(n)) await fsp.rm(path.join(gciDir, n), { force: true });
   await fsp.copyFile(r.file, path.join(gciDir, path.basename(r.file)));
   return [];
 }
@@ -683,6 +723,14 @@ async function makeSeed(key, s) {
 // Prüfsumme der fertigen Randomizer-Version (Datei oder Ordner), damit im Rennen alle sehen, ob sie denselben Seed haben
 const raceBusy = {};
 let GAMES = () => [], SEVEN = null;
+// Twilight Princess: Der Randomizer verschlüsselt seine Texte in jeder Datei mit einem neuen Zufallsschlüssel, gleicher Seed ergibt also
+// nie genau dieselbe Datei. Fürs Vergleichen im Rennen den Schlüssel (16 Bytes) und den verschlüsselten Block ausblenden (Aufbau: Bmg0Builder.cs).
+function gciForHash(b) {
+  const at = b.indexOf("BMG0"); if (at < 0 || at + 0x30 > b.length) return b;
+  const start = at + b.readUInt16BE(at + 0x1A) + b.readUInt16BE(at + 0x1C), end = start + b.readUInt16BE(at + 0x1E) * 8;
+  if (end > b.length) return b;
+  b.fill(0, at + 0x20, at + 0x30); b.fill(0, start, end); return b;
+}
 async function raceHash(key) {
   const r = R()[key] || {}, p = r.mod || r.file; if (!p || !fs.existsSync(p)) return null;
   const h = require("crypto").createHash("sha256"), st = await fsp.stat(p);
@@ -691,7 +739,7 @@ async function raceHash(key) {
   async function walk(d, rel) { const list = (await fsp.readdir(d, { withFileTypes: true })).sort((a, b) => a.name < b.name ? -1 : 1);
     for (const f of list) { if (f.name === MARK || /spoiler|\.log$|\.txt$/i.test(f.name)) continue; const q = path.join(d, f.name), rr = rel + "/" + f.name;
       if (f.isDirectory()) await walk(q, rr); else if (f.isFile()) { h.update(rr.toLowerCase() + "\0"); await feed(q); } } }
-  if (st.isDirectory()) await walk(p, ""); else await feed(p);
+  if (st.isDirectory()) await walk(p, ""); else if (/\.gci$/i.test(p) && st.size < 4e6) h.update(gciForHash(await fsp.readFile(p))); else await feed(p);
   return h.digest("hex").slice(0, 16);
 }
 const ROMPRINT = new Map();
