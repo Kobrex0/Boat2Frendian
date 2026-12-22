@@ -14,6 +14,7 @@ const LIST = [
   { k: "covers", name: "Cover", desc: "Bilder für die Bibliothek, ein Unterordner pro Spiel.", def: () => path.join(RES(), "Cover") },
   { k: "patches", name: "Patches", desc: "Patch-Dateien für Fan-Übersetzungen (.xdelta, auch als .zip/.7z), ein Unterordner pro Spiel. Der Launcher holt sich von hier den Patch und wendet ihn auf eine Kopie deiner Spieldatei an.", def: () => path.join(RES(), "Patches") },
   { k: "rando", name: "Randomizer", desc: "Randomizer-Programme, Kopien der Spiele und erzeugte Seeds.", def: () => path.join(RES(), "Randomizer") },
+  { k: "ap", name: "Archipelago", desc: "Archipelago, PopTracker mit den Tracker-Paketen, Zusatzprogramme und deine Patch-Dateien. Hast du Archipelago schon installiert, benutzt der Launcher deine Installation.", def: () => path.join(RES(), "Archipelago") },
   { k: "bios", name: "BIOS-Dateien", desc: "Für Emulatoren, die eine BIOS-Datei verlangen (gba_bios.bin für Mesen). Du musst nichts hineinlegen, der Launcher bringt ein freies Ersatz-BIOS mit. Eine eigene Datei hier wird automatisch benutzt.", def: () => path.join(RES(), "BIOS") },
   { k: "logs", name: "Protokolle", desc: "Protokolle zur Fehlersuche: was online beim Verbinden passiert (auch von deinen Mitspielern) und warum ein Randomizer fehlgeschlagen ist. Keine Passwörter, keine IP-Adressen.", def: () => path.join(RES(), "Protokolle") },
   { k: "emus", name: "Emulatoren", desc: "Hier installiert der Launcher Dolphin, mGBA, Mesen und Co.", def: () => path.join(app.getPath("userData"), "emulators") }

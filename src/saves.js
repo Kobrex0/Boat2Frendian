@@ -16,8 +16,11 @@ function folderName(title) { return String(title).replace(/[<>:"/\\|?*\u0000-\u0
 // Randomizer-Rennen: jedes Rennen bekommt einen frischen Ordner Saves\<Spiel>\Rennen\<Rennen> (nichts wird gelöscht)
 let RACE_TAG = "";
 function setRaceTag(t) { RACE_TAG = folderName(String(t || "")).slice(0, 60); }
-const isR = m => m === "rando" || m === "race";
-function gameDir(g, mode) { const d = path.join(DIRS.get("saves"), folderName(g.t)); return mode === "rando" ? path.join(d, "Randomizer") : mode === "race" ? path.join(d, "Rennen", RACE_TAG || "Rennen") : d; }
+// Archipelago: ein Ordner pro Slot-Name, getrennt von den normalen Spielständen
+let AP_TAG = "";
+function setApTag(t) { AP_TAG = folderName(String(t || "")).slice(0, 60); }
+const isR = m => m === "rando" || m === "race" || m === "ap";
+function gameDir(g, mode) { const d = path.join(DIRS.get("saves"), folderName(g.t)); return mode === "rando" ? path.join(d, "Randomizer") : mode === "race" ? path.join(d, "Rennen", RACE_TAG || "Rennen") : mode === "ap" ? path.join(d, "Archipelago", AP_TAG || "Spieler") : d; }
 const exists = p => { try { fs.accessSync(p); return true; } catch (e) { return false; } };
 const isEmpty = d => { try { return fs.readdirSync(d).length === 0; } catch (e) { return true; } };
 // Spielstand an seinen richtigen Platz verschieben. Liegt dort schon einer, kommt der gefundene nach "Alte Spielstände" (nichts wird gelöscht).
@@ -234,4 +237,4 @@ function relinkAll(cfg, env, emuPaths, from, to) {
   } catch (e) { console.error(e); } });
   return n;
 }
-module.exports = { relinkAll, prepare, gameDir, folderName, setRaceTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir };
+module.exports = { relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir };

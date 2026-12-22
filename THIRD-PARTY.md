@@ -21,3 +21,14 @@ Randomizer-Rennen: `tools/race/memwatch.exe` ist eigener Code (Quelle in `tools/
 Four Swords (GBA) online läuft über die Web-App [mgba-splitscreen](https://github.com/spuds0588/mgba-splitscreen).
 
 Fan-Übersetzung von Tingle’s Balloon Trip of Love: Der Patch stammt von [Team Tingle](https://tingletranslation.blogspot.com/). Er ist nicht enthalten, der Launcher wendet nur die Patch-Datei des Benutzers auf dessen eigene Spieldatei an (`src/vcdiff.js` ist eigener Code nach RFC 3284).
+
+### Archipelago und PopTracker
+
+Der Launcher lädt diese Programme erst, wenn der Benutzer auf der Spielseite auf „Alles einrichten“ klickt. Nichts davon ist im Repository oder in der App enthalten.
+
+- Programme: [Archipelago](https://github.com/ArchipelagoMW/Archipelago) (MIT, einzelne Teile mit eigenen Lizenzen), [PopTracker](https://github.com/black-sliver/PopTracker) (GPL-3.0), [BizHawk](https://github.com/TASEmulators/BizHawk) (MIT, einzelne Kerne mit eigenen Lizenzen), [Zelda64Recomp](https://github.com/Zelda64Recomp/Zelda64Recomp) (GPL-3.0), [MMRecompRando](https://github.com/RecompRando/MMRecompRando) (GPL-3.0), [Wind Waker AP Randomizer](https://github.com/tanjo3/wwrando) (MIT), [FSA AP Patcher](https://github.com/Drogebot/ZeldaFSA-APPatcher) (MIT), Ship of Harkinian in der Archipelago-Version über [Archipelago-SoH](https://github.com/HarbourMasters/Archipelago-SoH).
+- Spielwelten: [Ship of Harkinian](https://github.com/HarbourMasters/Archipelago-SoH), [The Minish Cap](https://github.com/eternalcode0/TMC-APWorld), [Oracle of Seasons](https://github.com/Ishigh1/Oracle-of-Seasons-apworld), [Oracle of Ages](https://github.com/josephanimate2021/ArchipelagoOoA), [Twilight Princess](https://github.com/WritingHusky/Twilight_Princess_apworld), [Four Swords Adventures](https://github.com/Drogebot/Archipelago-zfsa), [Phantom Hourglass](https://github.com/carrotinator/Archipelago), [Spirit Tracks](https://github.com/DayKat/spirit-tracks) (alle MIT), [Majora’s Mask](https://github.com/RecompRando/MMRecompRando), [A Link Between Worlds](https://github.com/randomsalience/albw-archipelago) (beide GPL-3.0), [Skyward Sword](https://github.com/Battlecats59/SS_APWorld) (Quellcode öffentlich, aber ohne Lizenzangabe).
+- Tracker-Pakete: Die Projektseite steht in `src/ap-defs.js` und auf jeder Spielseite. Fast alle stehen unter MIT, die Pakete für A Link Between Worlds und Twilight Princess unter GPL-3.0. Das [Paket für Skyward Sword](https://github.com/taarna23/SkywardSword_Germ) hat keine Lizenzangabe und wird deshalb nur beim Benutzer geladen, nie weitergegeben.
+- Die ISO für Twilight Princess entsteht auf der [Webseite des Projekts](https://ap.tprandomizer.com).
+
+`src/ap.js` und `src/zip.js` sind eigener Code. Spieldateien lädt der Launcher nie.

@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld("api", {
   rankOpen: (d, focus) => ipcRenderer.send("rank-open", d, !!focus), rankData: d => ipcRenderer.send("rank-update", d), rankClose: () => ipcRenderer.send("rank-close"),
   onRaceGoal: cb => ipcRenderer.on("race-goal", (_, d) => cb(d)),
   onRaceSeed: cb => ipcRenderer.on("race-seed", (_, d) => cb(d)),
+  apInfo: inv("ap-info"), apSetup: inv("ap-setup"), apConn: inv("ap-conn"), apVariant: inv("ap-variant"), apPatch: inv("ap-patch"), apIso: inv("ap-iso"), apWorld: inv("ap-world"),
+  apPrep: inv("ap-prep"), apStart: inv("ap-start"), apTrack: inv("ap-track"), apTool: inv("ap-tool"), apFolder: inv("ap-folder"), onAp: cb => ipcRenderer.on("ap-progress", (_, d) => cb(d)),
   padsSave: (p, i) => ipcRenderer.invoke("pads-save", p, i),
   emuOpen: inv("emu-open"), dirChange: inv("dir-change"), dirReset: inv("dir-reset"), dirOpen: (k, sub) => ipcRenderer.invoke("dir-open", k, sub),
   onGbaStatus: (fn) => ipcRenderer.on("gba-status", (_, d) => fn(d)), clipRead: () => ipcRenderer.invoke("clip-read"), olog: (src, t) => ipcRenderer.send("olog", src, String(t)), ologOpen: () => ipcRenderer.invoke("olog-open"), ologNew: () => ipcRenderer.invoke("olog-new"), onOlogGba: fn => ipcRenderer.on("olog-gba", (_, t) => fn(t)), turnGet: () => ipcRenderer.invoke("turn-get"), turnSet: t => ipcRenderer.invoke("turn-set", t), onGbaInvites: (fn) => ipcRenderer.on("gba-invites", (_, d) => fn(d)), onGbaClosed: (fn) => ipcRenderer.on("gba-closed", () => fn()), tunStart: o => ipcRenderer.invoke("tun-start", o), tunStop: () => ipcRenderer.invoke("tun-stop"), onTunStatus: fn => ipcRenderer.on("tun-status", (_, d) => fn(d)),
