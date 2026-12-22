@@ -42,7 +42,8 @@ const DOL = { a: "Button A", b: "Button B", x: "Button X", y: "Button Y", lb: "S
 function dex(p) { return p && DOL[p] ? "`" + DOL[p] + "`" : ""; }
 function dolphinDevice(pad) {
   const k = pad && pad.kind, id = ((pad && pad.id) || "").toLowerCase();
-  if (k === "ps") return "SDL/0/" + (/0ce6|0df2|dualsense/.test(id) ? "PS5 Controller" : "PS4 Controller");
+  // Namen genau so, wie SDL sie an Dolphin meldet (SDL_hidapi_ps4.c / SDL_hidapi_ps5.c)
+  if (k === "ps") return "SDL/0/" + (/0df2|edge/.test(id) ? "DualSense Edge Wireless Controller" : /0ce6|dualsense/.test(id) ? "DualSense Wireless Controller" : "PS4 Controller");
   if (k === "nx") return "SDL/0/Nintendo Switch Pro Controller";
   return "XInput/0/Gamepad";
 }

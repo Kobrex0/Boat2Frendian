@@ -3,7 +3,7 @@
 module.exports = {
   mesen:  { name: "Mesen 2", systems: "NES · SNES · Game Boy · GBC", gh: "SourMesen/Mesen2", asset: /windows.*\.zip$/i, exe: /^Mesen\.exe$/i, args: r => [r], page: "https://github.com/SourMesen/Mesen2/releases" },
   mgba:   { name: "mGBA", systems: "Game Boy Advance", gh: "mgba-emu/mgba", asset: /win64\.(7z|zip)$/i, exe: /^mGBA\.exe$/i, args: r => [r], page: "https://github.com/mgba-emu/mgba/releases" },
-  dolphin:{ name: "Dolphin", systems: "GameCube · Wii", scrape: { url: "https://dolphin-emu.org/download/", re: /https:\/\/dl\.dolphin-emu\.org\/releases\/[^"']+?-x64\.7z/i }, exe: /^Dolphin\.exe$/i, args: r => ["-e", r], page: "https://dolphin-emu.org/download/" },
+  dolphin:{ name: "Dolphin", systems: "GameCube · Wii", latest: { url: "https://dolphin-emu.org/update/latest/beta", system: "Windows x64" }, scrape: { url: "https://dolphin-emu.org/download/", re: /https:\/\/dl\.dolphin-emu\.org\/releases\/[^"']+?-x64\.7z/i }, exe: /^Dolphin\.exe$/i, args: r => ["-e", r], page: "https://dolphin-emu.org/download/" },
   melonds:{ name: "melonDS", systems: "Nintendo DS / DSi", gh: "melonDS-emu/melonDS", asset: /windows.*x86_64.*\.zip$|win.*x64.*\.zip$/i, exe: /^melonDS\.exe$/i, args: r => [r], page: "https://github.com/melonDS-emu/melonDS/releases" },
   azahar: { name: "Azahar", systems: "Nintendo 3DS", gh: "azahar-emu/azahar", asset: /windows.*msvc.*\.(zip|7z)$|windows.*\.(zip|7z)$/i, exe: /^azahar(-qt)?\.exe$/i, args: r => [r], page: "https://github.com/azahar-emu/azahar/releases" },
   cemu:   { name: "Cemu", systems: "Wii U", gh: "cemu-project/Cemu", asset: /windows-x64\.zip$/i, exe: /^Cemu\.exe$/i, args: r => ["-g", r], page: "https://github.com/cemu-project/Cemu/releases" },

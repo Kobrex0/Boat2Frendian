@@ -143,6 +143,11 @@ function azaharUser(exe, env) {
   return path.join(env.appData || "", "Azahar");
 }
 function ctrDataDir(user, tid) { return path.join(user, "sdmc", "Nintendo 3DS", CTR0, CTR0, "title", tid.slice(0, 8), tid.slice(8), "data"); }
+// Von Azahar installiertes Spiel (aus einer .cia): die Programmdatei im Ordner "content", sonst null
+function ctrInstalled(user, tid) {
+  const d = path.join(path.dirname(ctrDataDir(user, tid)), "content"); let L = []; try { L = fs.readdirSync(d); } catch (e) { return null; }
+  const n = L.filter(x => /^[0-9a-f]{8}\.app$/i.test(x)).sort()[0]; return n ? path.join(d, n) : null;
+}
 function azahar(g, mode, exe, rom, env, cfg) {
   const dir = gameDir(g, mode), user = azaharUser(exe, env);
   cfg.saveIds = cfg.saveIds || {};
@@ -240,4 +245,4 @@ function relinkAll(cfg, env, emuPaths, from, to) {
   } catch (e) { console.error(e); } });
   return n;
 }
-module.exports = { relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir };
+module.exports = { relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir, ctrInstalled };
