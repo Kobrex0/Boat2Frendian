@@ -702,6 +702,9 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
     else { args.push("-C", "Dolphin.NetPlay.TraversalChoice=traversal", "-C", "Dolphin.NetPlay.UseUPNP=True"); if (np.code && /^[0-9a-zA-Z]{4,16}$/.test(String(np.code))) args.push("-C", "Dolphin.NetPlay.HostCode=" + np.code); }
     olog("Launcher", "Dolphin startet für Netplay (" + (np.tun === "host" ? "Host über Tunnel, Port " + TUN_PORT.dolphin : np.tun === "guest" ? "Mitspieler über Tunnel" : "Traversal-Server") + ")");
   }
+  // Dolphin: Warnung bei NKit-Abbildern und die Frage nach Nutzungsdaten überspringen, beides hält den Start an.
+  // Gilt nur für diesen Start, Nutzungsdaten bleiben dabei aus.
+  if (g.emu === "dolphin" && !cfg.custom[g.t]) args = ["-C", "Dolphin.Interface.SkipNKitWarning=True", "-C", "Dolphin.Analytics.PermissionAsked=True"].concat(args);
   if (tfhNet) {
     np = np && typeof np === "object" ? np : {}; const tp = Number(np.tunPort) | 0;
     const mp = np.tun === "host" ? { room_name: "Boat2Frendian " + String(np.room || "").replace(/[^A-Z0-9-]/gi, "").slice(0, 8), room_port: String(TUN_PORT.tfh), host_type: 1, max_player: 3, room_description: "Tri Force Heroes" }

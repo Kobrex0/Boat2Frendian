@@ -221,14 +221,18 @@ async function newestOut(key, exts, since) {
 let lastLog = ""; // letzte Ausgabe eines Randomizers, fürs Protokoll bei Fehlern
 function runLog(exe, args, opts, key, input, limit) {
   return new Promise((res, rej) => {
-    const ch = spawn(exe, args, Object.assign({ windowsHide: true }, opts)); let log = "", timer = null, late = false;
+    const ch = spawn(exe, args, Object.assign({ windowsHide: true }, opts)); let log = "", err = "", timer = null, late = false;
     const on = b => { log += b.toString(); lastLog = log; if (!key) return; const l = log.trim().split(/\r?\n/).pop();
       const p = l.match(/^@@P (\d+) (.*)$/); if (p) send(key, p[2], +p[1]); else if (!l.startsWith("@@")) send(key, l.slice(0, 140), null); };
-    ch.stdout.on("data", on); ch.stderr.on("data", on);
+    ch.stdout.on("data", on); ch.stderr.on("data", b => { err += b; on(b); });
     // Eingabe immer schließen: Fragt ein Randomizer bei einem Fehler nach („Press Enter to exit“), würde er sonst ewig warten
     ch.stdin.on("error", () => {}); ch.stdin.end(input != null ? input : "");
     if (limit) timer = setTimeout(() => { late = true; ch.kill(); }, limit);
-    ch.on("error", e => { clearTimeout(timer); rej(e); }); ch.on("close", code => { clearTimeout(timer); res({ code, log, late }); });
+    ch.on("error", e => { clearTimeout(timer); rej(e); }); ch.on("close", code => { clearTimeout(timer);
+      // Fehlermeldungen kommen oft vor der (gepufferten) normalen Ausgabe an und wären im Log weit oben. Den eigentlichen Fehler ans Ende stellen.
+      if (code !== 0) { const L = err.trim().split(/\r?\n/), m = L.filter(x => /^(Unhandled exception|[\w.]*(Error|Exception)\b)/.test(x)).pop();
+        if (m && !log.trim().endsWith(m)) { log = log.trim() + "\n" + L.slice(-15).join("\n") + "\n" + m; lastLog = log; } }
+      res({ code, log, late }); });
   });
 }
 const LADXR_DEFS = require("./rando-ladxr.json");
@@ -306,7 +310,11 @@ async function makeSS(key, S) {
   const args = ["--noui", "--output-folder", od, "--seed", sd];
   DEFS.ss.forEach(d => { if (d.key === "seed") return; const v = valOf(DEFS.ss, S, d.key); if (v === undefined || v === null || v === "") return; args.push("--" + d.key, typeof v === "boolean" ? (v ? "true" : "false") : String(v)); });
   send(key, "Skyward Sword Randomizer mischt …", 10);
-  const r = await runLog(t.exe, args, { cwd: dir }, key);
+  // Ohne diese beiden Dateien stürzt die Kommandozeile ab (sonst legt sie nur das Fenster des Randomizers an). Leer = normales Aussehen.
+  // Danach wieder löschen, damit das Fenster beim ersten Öffnen seine eigene vollständige Fassung anlegen kann.
+  const meta = ["Player", "Loftwing"].map(m => path.join(dir, "models", "Default", m, "metadata.json")).filter(f => !fs.existsSync(f));
+  for (const f of meta) { await fsp.mkdir(path.dirname(f), { recursive: true }); await fsp.writeFile(f, JSON.stringify({ Colors: {} })); }
+  let r; try { r = await runLog(t.exe, args, { cwd: dir }, key); } finally { for (const f of meta) await fsp.rm(f, { force: true }); }
   if (r.code !== 0) throw new Error("Skyward Sword Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
   // Immer dieselbe Datei überschreiben, jede ISO ist über 4 GB groß
   const out = path.join(od, "Skyward Sword Randomizer.iso"); await ssGlue(py, { cmd: "pack", dir, out }, key);
