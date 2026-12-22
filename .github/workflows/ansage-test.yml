@@ -1,0 +1,15 @@
+name: Ansage-Test (nur voruebergehend)
+on:
+  push:
+    branches: [claude/project-thread-xtpz4d]
+jobs:
+  t:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts; node node_modules/electron/install.js; npm i --no-save aedes ws
+      - run: node test-tmp/run.js .
+        timeout-minutes: 3
