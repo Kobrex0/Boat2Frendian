@@ -579,23 +579,49 @@ function dolphinIsoPath(exe, dir) {
 const RACEW = require("./racewatch.js");
 let raceCur = null;
 let raceLast = null, raceChild = null;
+// läuft der Prozess noch? (exitCode bleibt null, wenn er durch ein Signal beendet wurde, z. B. Absturz)
+function alive(ch) { return ch.exitCode === null && ch.signalCode === null; }
 function raceSend(o) { o.at = Date.now(); if (o.state !== "wait" || !raceLast || raceLast.title !== o.title) raceLast = o; if (win) win.webContents.send("race-goal", o); if (o.log) olog("Rennen", o.log); }
 // Einstellungen erst zurückstellen, wenn der Emulator zu ist: Mesen und Azahar schreiben ihre Einstellungen beim Beenden selbst
 // und würden ein früheres Zurückstellen wieder überschreiben.
 function raceStop() { if (raceCur) { const rw = raceCur; raceCur = null; try { rw.stop && rw.stop(); } catch (e) {}
   const r = rw.restore; rw.restore = null; if (!r) return; const run = () => { try { r(); } catch (e) {} };
-  if (rw.ch && rw.ch.exitCode === null && !rw.ch.killed) rw.ch.once("exit", () => setTimeout(run, 1000)); else run(); } }
+  if (rw.ch && alive(rw.ch)) rw.ch.once("exit", () => setTimeout(run, 1000)); else run(); } }
 // Was für das Rennen umgestellt wurde, merkt sich der Launcher in config.json. Wird er beendet, bevor der Emulator zu ist,
 // stellt er es beim nächsten Start bzw. beim nächsten normalen Spielstart zurück.
 function undoRace(o) {
   try { if (o.how === "mesen" && o.file && fs.existsSync(o.file)) { const j = JSON.parse(fs.readFileSync(o.file, "utf8").replace(/^\uFEFF/, "")); if (j.Debug && j.Debug.ScriptWindow && j.Debug.ScriptWindow.AllowIoOsAccess) { j.Debug.ScriptWindow.AllowIoOsAccess = false; fs.writeFileSync(o.file, JSON.stringify(j, null, 2)); } }
-    else if (o.how === "azahar" && o.exe && fs.existsSync(o.exe)) azaharIni(o.exe, "Debugging", { enable_rpc_server: "false" }); } catch (x) { console.error(x); }
+    else if (o.how === "azahar" && o.exe && fs.existsSync(o.exe)) azaharIni(o.exe, "Debugging", { enable_rpc_server: "false" });
+    else if (o.how === "ship" && o.file) SR.restore(o); } catch (x) { console.error(x); }
 }
 function keepRestore(o, fn) {
   cfg.raceRestore = (cfg.raceRestore || []).filter(x => JSON.stringify(x) !== JSON.stringify(o)).concat([o]); save();
   return () => { if (fn) fn(); else undoRace(o); cfg.raceRestore = (cfg.raceRestore || []).filter(x => JSON.stringify(x) !== JSON.stringify(o)); save(); };
 }
 function undoOpenRaces() { if (raceCur || !Array.isArray(cfg.raceRestore) || !cfg.raceRestore.length) return; cfg.raceRestore.forEach(undoRace); cfg.raceRestore = []; save(); }
+// Ship of Harkinian / 2 Ship 2 Harkinian: Seed und Raum-Einstellungen in die Einstellungsdatei des Programms schreiben.
+// SoH erstellt den Seed dann über seine Fernsteuerung („Sail“) selbst, 2S2H beim Anlegen einer neuen Datei.
+// Nach dem Rennen kommen genau diese Teile der Datei wieder auf den alten Stand.
+const SR = require("./shiprace.js");
+async function shipRacePrep(g, e, race) {
+  const defs = (require("./rando-defs.json"))[g.emu] || [], seed = String(race.seed || "").replace(/\D/g, "").slice(0, 9);
+  if (!/^\d{1,9}$/.test(seed)) throw new Error("Kein gültiger Seed vom Raum.");
+  const settings = race.settings && typeof race.settings === "object" ? race.settings : {};
+  const rw = { title: g.t, how: g.emu === "soh" ? "soh" : "manual", ship: g.emu, stop: null, restore: null, on: null }, since = Date.now(), stops = [];
+  const log = t => olog("Rennen", t);
+  const seedOut = r => { if (raceCur !== rw && raceCur) return; log("Seed im Spiel erstellt: Prüfsumme " + r.hash + (r.icons ? ", Symbole " + r.icons : "") + (r.version ? ", Version " + r.version : ""));
+    if (win) win.webContents.send("race-seed", { title: g.t, hash: r.hash, icons: r.icons || "", version: r.version || "" }); };
+  let port = 0;
+  if (g.emu === "soh") {
+    const s = SR.sail({ seed, exe: e.exe, log, onSeed: seedOut, on: (st, why) => { if (rw.on) rw.on(st === "run" ? "ready" : st, why); } });
+    stops.push(s.stop); port = await s.ready;
+  } else stops.push(SR.watchSpoiler("2s2h", e.exe, seed, since, seedOut));
+  let sp; try { sp = SR.prepare(g.emu, e.exe, seed, settings, defs, port); } catch (x) { stops.forEach(f => f()); throw new Error("Einstellungen für " + g.emu + " konnten nicht geschrieben werden: " + x.message); }
+  log("Rennen: " + Object.keys(settings).filter(k => k !== "seed").length + " Raum-Einstellungen und Seed " + seed + " in " + path.basename(sp.file) + " eingetragen");
+  rw.restore = keepRestore({ how: "ship", file: sp.file, keys: sp.keys, old: sp.old }, null);
+  rw.stop = () => stops.forEach(f => { try { f(); } catch (x) {} });
+  return rw;
+}
 function racePrep(g, e, args) {
   const G = RACEW.goal(g.t), rw = { title: g.t, how: G && G.how, stop: null, restore: null };
   if (!G || cfg.custom[g.t]) { raceSend({ title: g.t, state: "manual", why: cfg.custom[g.t] ? "Eigenes Programm für dieses Spiel: keine Ziel-Erkennung." : "Für dieses Spiel gibt es noch keine Ziel-Erkennung." }); return null; }
@@ -622,7 +648,8 @@ function raceStart(rw, g, e, ch) {
   raceCur = rw; rw.ch = ch; const on = (st, why) => { if (raceCur !== rw) return; raceSend({ title: g.t, state: st, why: why || "", log: "Ziel-Erkennung " + g.t + ": " + st + (why ? " (" + why + ")" : "") }); };
   const log = t => olog("Rennen", t);
   raceSend({ title: g.t, state: "wait", log: "Rennen: " + g.t + " gestartet mit " + g.emu + ", Ziel-Erkennung wartet auf das Spiel" });
-  if (rw.how === "mesen") rw.stop = RACEW.watchFile(rw.done, on);
+  if (rw.ship) { rw.on = on; if (rw.how === "manual") raceSend({ title: g.t, state: "manual", why: "2 Ship 2 Harkinian meldet das Ziel nicht von selbst." }); }
+  else if (rw.how === "mesen") rw.stop = RACEW.watchFile(rw.done, on);
   else if (rw.how === "azahar") rw.stop = RACEW.watchAzahar(g.t, on, log, Number(process.env.ZL_RPC_PORT) || 45987);
   else if (rw.how === "dolphin") { const t0 = setTimeout(() => { rw.stop = RACEW.watchDolphin(process.env.ZL_MEMWATCH || rw.mw, ch.pid, g.t, on, log); }, 3000); rw.stop = () => clearTimeout(t0); }
   ch.on("exit", () => { if (raceCur !== rw) return; setTimeout(() => { if (raceCur === rw) { raceSend({ title: g.t, state: "closed", log: "Rennen: Emulator geschlossen" }); raceStop(); } }, 1500); });
@@ -646,7 +673,7 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
     // Läuft das Spiel aus dem letzten Rennen noch, wird es geschlossen. Sonst könnte es (z. B. über Azahars Speicher-Server)
     // ein „Ziel erreicht“ aus dem alten Rennen melden. Spielstände von Rennen liegen ohnehin in eigenen Ordnern.
     const tag = String(race.tag || "");
-    if (raceChild && raceChild.exitCode === null && !raceChild.killed) {
+    if (raceChild && alive(raceChild)) {
       if (raceChild.__tag === tag) throw new Error("Das Spiel läuft noch. Falls es hängt, schließ es zuerst und öffne es dann nochmal.");
       olog("Rennen", "Spiel aus dem letzten Rennen wird geschlossen"); try { raceChild.kill(); } catch (x) {} await new Promise(r => setTimeout(r, 1500));
     }
@@ -662,7 +689,8 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   if (!cfg.custom[g.t] && mode !== "netplay") { const env = padEnv(); if (g.emu === "dolphin") { try { env.dolphinUser = path.dirname(PADS.dolphinConf(e.exe, env)); } catch (x) {} } sv = SAVES.prepare(g, mode, e.exe, rom, env, cfg); if (sv.note && win) win.webContents.send("game-error", { title, msg: sv.note, info: true }); }
   if ((mode === "rando" || race) && g.t === "Twilight Princess" && g.emu === "dolphin" && !cfg.custom[g.t]) extra = await RANDO.tpCard(g, slot, sv.gciDir);
   let args = mode === "netplay" ? [] : langArgs(g).concat(extra, sv.args || [], e.args(rom));
-  const rw = race ? racePrep(g, e, args) : null;
+  const shipRace = race && (g.emu === "soh" || g.emu === "2s2h") && !cfg.custom[g.t];
+  const rw = shipRace ? await shipRacePrep(g, e, race) : race ? racePrep(g, e, args) : null;
   if (mode === "netplay" && g.emu === "dolphin" && !cfg.custom[g.t]) {
     np = np && typeof np === "object" ? np : {};
     if (rom && fs.existsSync(rom)) dolphinIsoPath(e.exe, path.dirname(rom));

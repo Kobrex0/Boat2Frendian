@@ -30,9 +30,12 @@
     if (tf) { var tc = ((D.cfg.cands || {})[tk] || []).find(function (x) { return x.p === tf; }); o.tfh = (tc && tc.reg) || "?"; }
     if (R && R.myRc) o.rc = R.myRc;
     if (R && R.myRom) o.rr = R.myRom;
+    if (R && R.shipSeed && R.race && R.shipSeed.run === R.race.run) o.sh = R.shipSeed;
     return o;
   }
-  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, az: !!i.az, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, tfh: typeof i.tfh === "string" ? i.tfh.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "", rc: cleanRc(i.rc), rr: cleanRr(i.rr) }; }
+  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, az: !!i.az, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, tfh: typeof i.tfh === "string" ? i.tfh.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "", rc: cleanRc(i.rc), rr: cleanRr(i.rr), sh: cleanSh(i.sh) }; }
+  // Seed, den Ship of Harkinian / 2 Ship 2 Harkinian im Spiel erstellt hat (Prüfsumme über alle Orte)
+  function cleanSh(x) { if (!x || typeof x !== "object" || !/^[0-9a-f]{16}$/.test(x.h)) return null; return { h: x.h, i: /^[0-9-]{2,20}$/.test(x.i || "") ? x.i : "", run: Number(x.run) | 0 }; }
   function cleanRr(x) { if (!x || typeof x !== "object") return null; return { k: clean(x.k, 120), has: !!x.has, ok: !!x.ok, reg: clean(x.reg, 4), fp: /^[0-9a-f]{12}$/.test(x.fp) ? x.fp : "" }; }
   // Launcher-Versionen vergleichen: Im Online-Raum sollen alle die neueste haben
   function vcmp(a, b) { a = String(a || "0").split(".").map(Number); b = String(b || "0").split(".").map(Number); for (var i = 0; i < Math.max(a.length, b.length); i++) { var d = (a[i] || 0) - (b[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; }
@@ -143,6 +146,7 @@
     mem.seen = Date.now();
     if (m.t === "ready") { mem.ready = !!m.on; if (m.info) mem.info = cleanInfo(m.info); if (R.game === "race" && mem.ready && !raceRcOk(mem.info.rc)) mem.ready = false; sync(); }
     else if (m.t === "rrom") { mem.info = mem.info || {}; mem.info.rr = cleanRr(m.rr); sync(); }
+    else if (m.t === "rsh") { mem.info = mem.info || {}; mem.info.sh = cleanSh(m.sh); sync(); }
     else if (m.t === "rst") { mem.info = mem.info || {}; mem.info.rc = cleanRc(m.rc); if (!raceRcOk(mem.info.rc)) mem.ready = false; sync(); }
     else if ((m.t === "fin" || m.t === "ff") && R.race) raceResult(mem, m);
     else if (m.t === "chat") { var tx = clean(m.text, 300); if (tx) { send({ t: "chat", from: mem.name, text: tx }); addChat(mem.name, tx); } }
@@ -330,7 +334,7 @@
   /* ----- Randomizer-Rennen: alle bekommen denselben Seed, jeder erstellt ihn mit seiner eigenen Spieldatei.
      Der Launcher erkennt das Ziel selbst (racewatch.js), die Zeit misst jeder bei sich ab dem gemeinsamen Start. ----- */
   var RG = null, RGI = null, RCOUNT = 10000;
-  var RC_ST = { idle: 1, build: 1, ok: 1, err: 1, wait: 1, man: 1 }, PHASES = { setup: 1, count: 1, run: 1, done: 1 };
+  var RC_ST = { idle: 1, build: 1, ok: 1, err: 1, wait: 1, man: 1, ship: 1 }, PHASES = { setup: 1, count: 1, run: 1, done: 1 };
   function loadRaceMeta(force) {
     if (!RG || force) api.raceGoals().then(function (o) { RG = o || {}; redraw(); }, function () { RG = RG || {}; });
     if (!RGI || force) return api.randoInfo().then(function (o) { RGI = o; redraw(); return o; }, function () { return RGI; });
@@ -346,7 +350,7 @@
   function raceInit(o) { o = o || {}; R.race = { t: o.t, slot: o.slot | 0, seed: newSeed(), cfg: 1, run: 0, phase: "setup", settings: hostSettings(o.t, o.slot | 0), res: {} }; R.myRc = null; R.members[0].ready = false; }
   function raceP() { var r = R.race; return { t: r.t, slot: r.slot, seed: r.seed, cfg: r.cfg, run: r.run, phase: r.phase, settings: r.settings, res: r.res, left: r.goAt && (r.phase === "count" || r.phase === "run") ? r.goAt - Date.now() : null }; }
   function cleanRc(rc) { if (!rc || typeof rc !== "object" || !RC_ST[rc.st]) return null; return { st: rc.st, h: /^[0-9a-f]{16}$/.test(rc.h) ? rc.h : "", v: clean(rc.v, 40), c: Number(rc.c) | 0, why: clean(rc.why, 160), src: rc.src !== false }; }
-  function raceRcOk(rc) { return !!(rc && R && R.race && rc.c === R.race.cfg && (rc.st === "ok" || rc.st === "man")); }
+  function raceRcOk(rc) { return !!(rc && R && R.race && rc.c === R.race.cfg && (rc.st === "ok" || rc.st === "man" || rc.st === "ship")); }
   function cleanRace(s, prev) {
     if (!s || typeof s !== "object" || !gByT(s.t)) return null;
     var set = s.settings && typeof s.settings === "object" ? s.settings : {}; try { if (JSON.stringify(set).length > 60000) set = {}; } catch (e) { set = {}; }
@@ -383,12 +387,17 @@
     if (rc.st === "man") return true;
     var h = R.members.find(function (y) { return y.host; }), hr = h && (R.role === "host" ? R.myRc : h.info && h.info.rc); if (m.host) return true;
     if (!raceRcOk(hr)) return null; if (hr.st === "man") return true;
+    if (rc.st === "ship" || hr.st === "ship") { // Seed entsteht erst im Spiel: vorher zählt die Programmversion, danach die Prüfsumme
+      var ms = shipOf(m), hs = shipOf(h); if (ms && hs) return ms.h === hs.h;
+      return rc.st === "ship" && hr.st === "ship" && rc.v && hr.v ? rc.v === hr.v : null; }
     if (hr.h && rc.h) return hr.h === rc.h; return null;
   }
+  function shipOf(m) { var x = m && (m.host && R.role === "host" ? (R.shipSeed || null) : m.info && m.info.sh); return x && R.race && x.run === R.race.run ? x : null; }
   function raceInfoText(m) {
     var r = R.race, rc = m.info && m.info.rc, x = []; if (!r) return "";
     var res = r.res[m.seat]; if (res) return res.ff ? "hat aufgegeben" : "im Ziel: " + fmtMs(res.ms) + (res.man ? " (von Hand gemeldet)" : "");
-    if (r.phase !== "setup") return "";
+    if (r.phase !== "setup") { var ms0 = shipOf(m); if (!ms0) return ""; var sm0 = seedMatch(m);
+      return "Seed im Spiel erstellt" + (ms0.i ? " (Symbole " + ms0.i + ")" : "") + (m.host ? "" : sm0 === true ? ", gleich wie beim Host" : sm0 === false ? ", ANDERS als beim Host, passt nicht zusammen" : ""); }
     var rt = romText(m), I = RGI && RGI.games[r.t]; if (!(I && I.type === "builtin")) x.push(rt);
     if (/^keine|^falsche/.test(rt)) return x.join(" · ");
     if (!rc || rc.c !== r.cfg) x.push("Seed wird vorbereitet …");
@@ -396,6 +405,10 @@
     else if (rc.st === "wait") x.push("erstellt den Seed im Randomizer-Programm …");
     else if (rc.st === "err") x.push("Fehler: " + (rc.why || "Seed konnte nicht erstellt werden"));
     else if (rc.st === "man") x.push("Seed von Hand im Spiel");
+    else if (rc.st === "ship") {
+      var hS = R.members.find(function (y) { return y.host; }), hrS = hS && (R.role === "host" ? R.myRc : hS.info && hS.info.rc), smS = seedMatch(m), pn = I && I.tool === "2s2h" ? "2 Ship 2 Harkinian" : "Ship of Harkinian";
+      x.push(m.host ? "Seed und Einstellungen gibt der Launcher an " + pn + (rc.v ? " (" + rc.v + ")" : "") : smS === true ? "gleiche " + pn + "-Version wie der Host, passt zusammen" : smS === false ? "andere " + pn + "-Version (" + (rc.v || "?") + ", Host " + (hrS && hrS.v || "?") + "), passt nicht zusammen" : pn + (rc.v ? " " + rc.v : "") + ", Seed entsteht im Spiel");
+    }
     else {
       var h = R.members.find(function (y) { return y.host; }), hr = h && h.info && h.info.rc, sm = seedMatch(m);
       if (!m.host && hr && raceRcOk(hr) && hr.v && rc.v && hr.v !== rc.v) x.push("andere Randomizer-Version (" + rc.v + ", Host " + hr.v + ")");
@@ -420,12 +433,17 @@
     LG("Rennen: erstelle Seed " + r.seed + " für " + raceTitle());
     loadRaceMeta(true).then(function () { return api.raceInfo(r.t); }).then(function (I) {
       if (!I) throw new Error("Unbekanntes Spiel.");
-      if (I.type === "builtin") return { man: true };
+      if (I.type === "builtin") {
+        if (!I.ship || I.custom) return { man: true };
+        if (!I.installed) throw new Error((I.tool === "2s2h" ? "2 Ship 2 Harkinian" : "Ship of Harkinian") + " ist noch nicht installiert (Seite „Emulatoren“).");
+        return { ship: true, version: I.version || "" };
+      }
       if (!I.sourceOk) throw new Error("Keine passende Spieldatei für den Randomizer (siehe Spielseite).");
       return api.raceMake(key, Object.assign({}, r.settings, { seed: r.seed }));
     }).then(function (res) {
       if (R !== me || !R.race || R.race.cfg !== cfg) return;
       if (res.man) return setRc({ st: "man", c: cfg });
+      if (res.ship) { LG("Rennen: Seed " + r.seed + " wird im Spiel erstellt (" + (res.version || "?") + ")"); return setRc({ st: "ship", c: cfg, v: res.version }); }
       if (res.external) { setRc({ st: "wait", c: cfg }); return racePoll(cfg); }
       setRc({ st: "ok", c: cfg, h: res.hash || "", v: res.version || "" }); LG("Rennen: Seed fertig, Prüfsumme " + (res.hash || "?"));
     }).catch(function (e) { if (R === me && R.race && R.race.cfg === cfg) { setRc({ st: "err", c: cfg, why: errText(e) }); LG("Rennen: Seed-Fehler " + errText(e)); } })
@@ -455,7 +473,7 @@
     var tag = new Date(r.goLocal || Date.now()).toISOString().slice(0, 16).replace(/[T:]/g, "-") + " Seed " + r.seed;
     var emu = (RG && RG._emu && RG._emu[r.t]) || g.emu;
     LG("Rennen: starte " + raceTitle() + " (" + emu + ")");
-    api.launch(g.t, r.slot, "race", { tag: tag }).then(function () { addChat("", raceTitle() + " startet" + (emu !== g.emu ? " (im Rennen mit Mesen 2, wegen der Ziel-Erkennung)" : "") + ". Die Zeit läuft ab „Los!“.", true); }, function (e) { toast(errText(e)); addChat("", "Spiel konnte nicht starten: " + errText(e), true); });
+    api.launch(g.t, r.slot, "race", { tag: tag, seed: r.seed, settings: r.settings || {} }).then(function () { addChat("", raceTitle() + " startet" + (emu !== g.emu ? " (im Rennen mit Mesen 2, wegen der Ziel-Erkennung)" : "") + ". Die Zeit läuft ab „Los!“.", true); }, function (e) { toast(errText(e)); addChat("", "Spiel konnte nicht starten: " + errText(e), true); });
   }
   function raceTimer() {
     var r = R && R.race, on = r && (r.phase === "count" || r.phase === "run") && r.goLocal;
@@ -514,6 +532,12 @@
     a.sort(function (p, q) { var pv = !p.x ? 2 : p.x.ff ? 1 : 0, qv = !q.x ? 2 : q.x.ff ? 1 : 0; if (pv !== qv) return pv - qv; return pv === 0 ? p.x.ms - q.x.ms : p.m.seat - q.m.seat; });
     return a;
   }
+  if (api.onRaceSeed) api.onRaceSeed(function (d) {
+    if (!R || !R.race || !d || d.title !== R.race.t || !/^[0-9a-f]{16}$/.test(d.hash || "")) return;
+    R.shipSeed = { h: d.hash, i: d.icons || "", run: R.race.run }; LG("Rennen: Seed im Spiel erstellt, Prüfsumme " + d.hash + (d.icons ? ", Symbole " + d.icons : ""));
+    addChat("", "Dein Seed ist im Spiel fertig" + (d.icons ? " (Symbole " + d.icons + ")" : "") + ".", true);
+    if (R.role === "host") { R.members[0].info = myInfo(); sync(); } else { send({ t: "rsh", sh: R.shipSeed }); redraw(); }
+  });
   api.onRaceGoal(function (d) {
     if (!R || !R.race || !d || d.title !== R.race.t) return;
     R.goal = d; LG("Rennen: Ziel-Erkennung " + d.state + (d.why ? " (" + d.why + ")" : ""));
@@ -535,8 +559,8 @@
   // Passen alle zusammen? (gleicher Seed wie beim Host)
   function raceMatchText() {
     var ms = R.members.map(seedMatch); if (R.members.length < 2) return null;
-    if (ms.some(function (x) { return x === false; })) { var bad = R.members.filter(function (m, i) { return ms[i] === false; }).map(function (m) { return m.name; }); return { warn: true, t: "Passt nicht zusammen: " + bad.join(", ") + (bad.length > 1 ? " haben" : " hat") + " einen anderen Seed als der Host. Meist liegt das an einer anderen Version der Spieldatei." }; }
-    if (ms.every(function (x) { return x === true; })) return { warn: false, t: "Passt zusammen: alle haben denselben Seed." };
+    if (ms.some(function (x) { return x === false; })) { var bad = R.members.filter(function (m, i) { return ms[i] === false; }).map(function (m) { return m.name; }); return { warn: true, t: "Passt nicht zusammen: " + bad.join(", ") + (bad.length > 1 ? " haben" : " hat") + " einen anderen Seed als der Host. " + (R.myRc && R.myRc.st === "ship" ? "Das liegt an einer anderen Version von Ship of Harkinian bzw. 2 Ship 2 Harkinian. Alle brauchen dieselbe (Seite „Emulatoren“ → Aktualisieren)." : "Meist liegt das an einer anderen Version der Spieldatei.") }; }
+    if (ms.every(function (x) { return x === true; })) return { warn: false, t: R.myRc && R.myRc.st === "ship" && !R.members.every(shipOf) ? "Passt zusammen: alle haben dieselbe Programmversion. Der Seed entsteht beim Start im Spiel und wird dann nochmal verglichen." : "Passt zusammen: alle haben denselben Seed." };
     return null;
   }
   function raceCard(c) {
@@ -549,7 +573,8 @@
     c.appendChild(el("p", "emsg", G && G.auto ? "Ziel-Erkennung automatisch: " + G.text + "." + (emu ? " Läuft im Rennen in Mesen 2 statt " + (g.emu === "mgba" ? "mGBA" : g.emu) + ", weil nur dort die Ziel-Erkennung geht." : "") : "Für dieses Spiel gibt es noch keine automatische Ziel-Erkennung. Wer fertig ist, drückt „Ziel erreicht“."));
     if (r.phase === "setup") {
       var rc = R.myRc;
-      if (I && I.type === "builtin") c.appendChild(el("p", "emsg warn", "Dieses Spiel erstellt den Seed selbst: Im Spiel unter Randomizer den Seed „" + r.seed + "“ und dieselben Einstellungen wie der Host eintragen, dann neue Randomizer-Datei anlegen."));
+      if (I && I.type === "builtin") c.appendChild(I.ship && !I.custom ? el("p", "emsg", I.tool === "2s2h" ? "2 Ship 2 Harkinian: Der Launcher stellt Seed " + r.seed + " und die Einstellungen vom Host im Spiel ein. Nach dem Start einfach eine neue Datei anlegen, sie wird automatisch zum Randomizer." : "Ship of Harkinian: Der Launcher stellt die Einstellungen vom Host ein und lässt das Spiel den Seed " + r.seed + " selbst erstellen. Nach dem Start: neue Datei → „Randomizer“ wählen. Die Symbole über der Datei sind bei allen gleich.")
+        : el("p", "emsg warn", "Dieses Spiel erstellt den Seed selbst: Im Spiel unter Randomizer den Seed „" + r.seed + "“ und dieselben Einstellungen wie der Host eintragen, dann neue Randomizer-Datei anlegen."));
       if (rc && rc.c === r.cfg && rc.st === "wait") c.appendChild(el("p", "emsg warn", I && I.tool === "ctr" ? "Azahar hat den Randomizer geöffnet. Stellt dort alle dieselben Einstellungen ein (und den Seed " + r.seed + ", falls das Programm das anbietet), erstellt den Seed und schließt Azahar. Ob alle denselben Seed haben, zeigt der Launcher danach." : "Der Randomizer ist offen, Einstellungen und Seed sind schon eingetragen. Klick dort auf „Randomize“ und schließ ihn danach."));
       if (rc && rc.c === r.cfg && rc.st === "err") { c.appendChild(el("p", "emsg warn", "Dein Seed: " + (rc.why || "Fehler"))); var re = row(); re.appendChild(btn("refresh", "Nochmal versuchen", "sm", function () { R.myRc = null; raceAfterState(); })); c.appendChild(re); }
       var mt = raceMatchText(); if (mt) c.appendChild(el("p", "emsg" + (mt.warn ? " warn" : " okmsg"), mt.t));
@@ -576,7 +601,7 @@
         r2.appendChild(ab);
         var b = btn("timer", "Rennen starten", "sm go", raceGo); b.disabled = !others || !allOk; r2.appendChild(b); c.appendChild(r2);
         var an = el("p", "emsg"); c.appendChild(an); R.applyUI = { b: ab, p: an, start: b, others: others, allOk: allOk }; applyState();
-      } else if (!(rc && rc.c === r.cfg && rc.st === "err")) c.appendChild(el("p", null, raceRcOk(R.myRc) ? "Dein Seed ist fertig. Drück „Bereit“, dann startet der Host das Rennen." : rc && rc.c === r.cfg && rc.st === "wait" ? "Warte auf deinen Seed …" : "Dein Seed wird erstellt …"));
+      } else if (!(rc && rc.c === r.cfg && rc.st === "err")) c.appendChild(el("p", null, raceRcOk(R.myRc) ? (R.myRc.st === "ship" ? "Drück „Bereit“. Den Seed erstellt das Spiel beim Start, danach zeigt der Raum, ob alle denselben haben." : "Dein Seed ist fertig. Drück „Bereit“, dann startet der Host das Rennen.") : rc && rc.c === r.cfg && rc.st === "wait" ? "Warte auf deinen Seed …" : "Dein Seed wird erstellt …"));
       return;
     }
     var tm = el("div", "roomcode racetime", ""); tm.id = "racetime"; c.appendChild(tm);

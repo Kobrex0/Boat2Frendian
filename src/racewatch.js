@@ -8,6 +8,8 @@
 const path = require("path"), fs = require("fs"), dgram = require("dgram"), { spawn } = require("child_process");
 
 const GOALS = {
+  // Ship of Harkinian meldet Szenenwechsel über seine Fernsteuerung (siehe shiprace.js), kein Speicher-Lesen nötig
+  "Ocarina of Time": { how: "soh", text: "Ganon besiegt (Ship of Harkinian meldet den Raum der Weisen nach dem Endkampf)" },
   "The Legend of Zelda": { how: "mesen", mt: "nesDebug", lua: "return r(0x0012) == 0x13", text: "Abspann (Ganon besiegt, Zelda gerettet)" },
   "Zelda II: The Adventure of Link": { how: "mesen", mt: "nesDebug", lua: "return r(0x076C) == 0x04", text: "Abspann" },
   "A Link to the Past": { how: "mesen", mt: "snesDebug", lua: "local m = r(0x7E0010) return m == 0x19 or m == 0x1A", text: "Triforce-Raum bzw. Abspann (je nach Ziel: Ganon, Triforce-Jagd, Pedestal …)" },

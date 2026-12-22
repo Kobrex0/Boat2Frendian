@@ -22,8 +22,8 @@ const RANDO = {
   "Majora’s Mask 3D": { want: { reg: ["E"], ext: [".3ds", ".cci", ".cxi"] }, name: "MM3D Randomizer", type: "cli", tool: "ctr", id: "mm3dr", gh: "Z3DR/MM3D_Randomizer", asset: /\.3dsx$/i, exe: /\.3dsx$/i, tids: { E: "0004000000125500" }, src: "https://github.com/Z3DR/MM3D_Randomizer", need: "US-Version, entschlüsselt (.3ds)" },
   "The Wind Waker HD": { want: { reg: ["E"], wiiu: "0005000010143500", ext: [".rpx"] }, name: "Wind Waker HD Randomizer", type: "cli", tool: "wwhd", gh: "SuperDude88/TWWHD-Randomizer", asset: /_windows\.zip$/i, exe: /^wwhd_rando\.exe$/i, src: "https://github.com/SuperDude88/TWWHD-Randomizer", need: "US-Version als entpackter Spielordner (mit code, content und meta), z. B. mit Dumpling von deiner Wii U gesichert oder in Cemu installiert" },
   "Twilight Princess HD": { type: "none", why: "Für Twilight Princess HD gibt es bisher keinen Randomizer. Den Twilight Princess Randomizer gibt es für die GameCube-Fassung, die findest du beim Spiel „Twilight Princess“." },
-  "Ocarina of Time": { name: "Ship of Harkinian", type: "builtin", hint: "Im Spiel F1 drücken → Randomizer → Seed erstellen. Danach eine neue Randomizer-Datei im Spielmenü anlegen." },
-  "Majora’s Mask": { name: "2 Ship 2 Harkinian", type: "builtin", hint: "Im Spiel Esc drücken → Randomizer → Seed erstellen. Danach eine neue Randomizer-Datei im Spielmenü anlegen." },
+  "Ocarina of Time": { name: "Ship of Harkinian", type: "builtin", tool: "soh", emu: "soh", hint: "Im Spiel das Menü öffnen (Esc bzw. F1) → Randomizer → Seed erstellen. Danach eine neue Randomizer-Datei im Spielmenü anlegen." },
+  "Majora’s Mask": { name: "2 Ship 2 Harkinian", type: "builtin", tool: "2s2h", emu: "2s2h", hint: "Im Spiel Esc drücken → Randomizer einschalten, Seed und Einstellungen wählen. Danach eine neue Datei im Spielmenü anlegen." },
   "Four Swords": { type: "none", why: "Für Four Swords gibt es bisher keinen Open-Source-Randomizer." },
   "Phantom Hourglass": { type: "none", why: "Der Open-Source-Randomizer für Phantom Hourglass ist noch in Entwicklung und funktioniert noch nicht.", src: "https://github.com/phst-randomizer/ph-randomizer" },
   "Spirit Tracks": { type: "none", why: "Für Spirit Tracks gibt es bisher keinen Open-Source-Randomizer." },
@@ -572,7 +572,7 @@ function init(o) {
   const gameOf = t => games().find(g => g.t === t);
   ipcMain.handle("rando-info", async () => {
     W(); const out = {};
-    for (const t of Object.keys(RANDO)) { const d = RANDO[t]; const sp = randoSource(t + "#0"); out[t] = { source: sp ? sp.p : null, sourceOk: !!(sp && sp.ok), name: d.name, type: d.type, url: d.url, src: d.src, need: d.need, hint: d.hint, why: d.why, extra: d.extra, seedFile: !!d.seedFile, installed: !!toolOf(t), tool: d.tool || d.maker || null, hasCli: d.tool !== "mc" || !!(toolOf(t) && toolOf(t).cli), web: d.web || null, version: (toolOf(t) || {}).version || null }; }
+    for (const t of Object.keys(RANDO)) { const d = RANDO[t]; const sp = randoSource(t + "#0"); out[t] = { source: sp ? sp.p : null, sourceOk: !!(sp && sp.ok), name: d.name, type: d.type, url: d.url, src: d.src, need: d.need, hint: d.hint, why: d.why, extra: d.extra, seedFile: !!d.seedFile, installed: !!toolOf(t), tool: d.tool || d.maker || null, hasCli: d.tool !== "mc" || !!(toolOf(t) && toolOf(t).cli), web: d.web || null, version: (toolOf(t) || {}).version || null, ship: d.type === "builtin" && !!d.emu, custom: !!(cfg.custom || {})[t] }; }
     return { games: out, ladxr: LADXR_DEFS, albw: await albwDefs(), defs: DEFS, state: R(), dir: RDIR() };
   });
   ipcMain.handle("rando-zora", async (_, req) => { if (!req || !["meta", "state", "change", "zchange"].includes(req.cmd)) throw new Error("Unbekannt."); return zora(req); });
@@ -591,7 +591,10 @@ function init(o) {
   });
   ipcMain.handle("rando-open", async (_, key, what) => { const p = what === "base" ? path.join(gameDir(key), "Basis") : outDir(key); await fsp.mkdir(p, { recursive: true }); shell.openPath(p); });
   // ---- Randomizer-Rennen ----
-  ipcMain.handle("race-info", async (_, title) => { const d = RANDO[title], t = toolOf(title); return d ? { type: d.type, tool: d.tool || d.maker || null, installed: !!t, version: t && t.version ? String(t.version) : "", sourceOk: !!(randoSource(title + "#0") || {}).ok } : null; });
+  ipcMain.handle("race-info", async (_, title) => { const d = RANDO[title], t = toolOf(title); if (!d) return null;
+    if (d.type === "builtin") { const e = (cfg.emuPaths || {})[d.emu] || null, custom = !!(cfg.custom || {})[title];
+      return { type: d.type, tool: d.tool, installed: !!(e && e.exe && fs.existsSync(e.exe)) && !custom, custom, version: e && e.version ? String(e.version) : "", sourceOk: true, ship: true }; }
+    return { type: d.type, tool: d.tool || d.maker || null, installed: !!t, version: t && t.version ? String(t.version) : "", sourceOk: !!(randoSource(title + "#0") || {}).ok }; });
   ipcMain.handle("race-make", async (_, key, s) => {
     W(); const title = String(key).split("#")[0], d = RANDO[title]; if (!d) throw new Error("Unbekanntes Spiel.");
     if (raceBusy[key]) throw new Error("Wird schon erstellt."); raceBusy[key] = true;

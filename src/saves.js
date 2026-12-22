@@ -180,14 +180,18 @@ function cemu(g, mode, exe, rom, env, cfg) {
 }
 
 // ---- SoH / 2S2H ----
-function ship(folder) { return (g, mode, exe) => { linkDir(path.join(path.dirname(exe), folder), gameDir(g)); return { args: [] }; }; }
+// Randomizer-Dateien legt man bei SoH/2S2H im Spiel an, sie liegen bei den normalen Spielständen.
+// Rennen bekommen einen eigenen Ordner (neue Datei, kein Überschreiben). Danach zeigt die Verknüpfung wieder auf die normalen.
+function ship(folder) { return (g, mode, exe) => { const place = path.join(path.dirname(exe), folder);
+  if (mode !== "race") { linkDir(place, gameDir(g)); return { args: [] }; }
+  linkDir(place, gameDir(g, "race")); return { args: [], after: () => { try { linkDir(place, gameDir(g)); } catch (e) { console.error(e); } } }; }; }
 
 const BY_EMU = { mesen, mgba, melonds, dolphin, azahar, cemu, soh: ship("Save"), "2s2h": ship("saves") };
 
 // -> { args: [...], after?: fn, note?: string, gciDir? }
 function prepare(g, mode, exe, rom, env, cfg) {
   const fn = BY_EMU[g.emu]; if (!fn || mode === "netplay") return { args: [] };
-  try { fs.mkdirSync(gameDir(g), { recursive: true }); return fn(g, mode, exe, rom, env, cfg) || { args: [] }; }
+  try { fs.mkdirSync(gameDir(g, mode === "race" ? "race" : g.emu === "soh" || g.emu === "2s2h" ? "normal" : mode), { recursive: true }); return fn(g, mode, exe, rom, env, cfg) || { args: [] }; }
   catch (e) { console.error(e); return { args: [], note: "Spielstand-Ordner konnte nicht eingerichtet werden: " + e.message }; }
 }
 // Beim Start und nach jeder Suche: Spielstände aller zugeordneten Spiele, die noch woanders liegen, an ihren Platz verschieben.
