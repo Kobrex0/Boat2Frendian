@@ -24,6 +24,10 @@ Fan-Übersetzung von Tingle’s Balloon Trip of Love: Der Patch stammt von [Team
 
 Mitgeliefert (tools/2ship-koop.7z): 2 Ship 2 Harkinian mit Koop „Anchor“, von uns unverändert gebaut aus [garrettjoecox/2ship2harkinian](https://github.com/garrettjoecox/2ship2harkinian/tree/anchor), Stand bc54b04 (CC0 1.0). Bauanleitung: .github/workflows/koop-2ship.yml. Enthält keine Spieldaten von Nintendo.
 
+### Mods
+
+Werden nur bei Bedarf von der offiziellen Seite geladen und liegen dem Launcher nicht bei: [Dusklight](https://github.com/TwilitRealm/dusklight) (CC0 1.0), [UKMM](https://github.com/NiceneNerd/UKMM) (GPL-3.0). Mods selbst liefert der Launcher nicht mit.
+
 ### Archipelago und PopTracker
 
 Der Launcher lädt diese Programme erst, wenn der Benutzer auf der Spielseite auf „Alles einrichten“ klickt. Nichts davon ist im Repository oder in der App enthalten.

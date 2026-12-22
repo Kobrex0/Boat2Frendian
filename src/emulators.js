@@ -9,6 +9,9 @@ module.exports = {
   cemu:   { name: "Cemu", systems: "Wii U", gh: "cemu-project/Cemu", asset: /windows-x64\.zip$/i, exe: /^Cemu\.exe$/i, args: r => ["-g", r], page: "https://github.com/cemu-project/Cemu/releases" },
   // Nur für Archipelago (ap.js). "opt": „Alle installieren“ lässt es aus.
   bizhawk:{ name: "BizHawk", systems: "NES · SNES · GB · GBA · N64 · DS (nur für Archipelago)", opt: true, gh: "TASEmulators/BizHawk", asset: /win-x64\.zip$/i, exe: /^EmuHawk\.exe$/i, args: r => [r], page: "https://github.com/TASEmulators/BizHawk/releases" },
+  // Nur für Mods (mods.js)
+  dusklight:{ name: "Dusklight", systems: "Twilight Princess (PC-Port mit Mod-Loader)", opt: true, note: "Wird beim ersten Start von Twilight Princess mit Mods installiert.", gh: "TwilitRealm/dusklight", asset: /win32-x86_64\.zip$/i, exe: /^Dusklight\.exe$/i, args: r => ["--dvd", r], page: "https://github.com/TwilitRealm/dusklight/releases" },
+  ukmm:   { name: "UKMM", systems: "Breath of the Wild (Mod-Manager)", opt: true, note: "Nur für Breath-of-the-Wild-Mods im Format .bnp nötig.", gh: "NiceneNerd/UKMM", asset: /windows-msvc\.zip$/i, exe: /^ukmm\.exe$/i, args: () => [], page: "https://github.com/NiceneNerd/UKMM/releases" },
   soh:    { name: "Ship of Harkinian", systems: "Ocarina of Time (PC-Port)", gh: "HarbourMasters/Shipwright", asset: /win.*\.zip$/i, exe: /^soh\.exe$/i, args: () => [], noRom: true, page: "https://github.com/HarbourMasters/Shipwright/releases" },
   "2s2h": { name: "2 Ship 2 Harkinian", systems: "Majora’s Mask (PC-Port)", gh: "HarbourMasters/2ship2harkinian", asset: /win.*\.zip$/i, exe: /^2ship\.exe$/i, args: () => [], noRom: true, page: "https://github.com/HarbourMasters/2ship2harkinian/releases" },
   // Eigener Bau aus offenem Quellcode (.github/workflows/koop-2ship.yml), liegt als Archiv im Launcher. Nur für den Koop, getrennt vom normalen 2 Ship.

@@ -47,7 +47,8 @@ async function ghAsset(o) {
     if (hit) return hit; err = new Error("Keine passende Datei bei " + o.gh + " gefunden.");
   } catch (e) { err = e; }
   try {
-    const html = await (await get(`https://github.com/${o.gh}/releases`)).text(), tags = [...new Set([...html.matchAll(/\/releases\/tag\/([^"'?#<>\s]+)/g)].map(m => decodeURIComponent(m[1])))].filter(okTag);
+    let html = ""; for (let n = 1; n <= (o.tag ? 4 : 1); n++) html += await (await get(`https://github.com/${o.gh}/releases?page=${n}`)).text();
+    const tags = [...new Set([...html.matchAll(/\/releases\/tag\/([^"'?#<>\s]+)/g)].map(m => decodeURIComponent(m[1])))].filter(okTag);
     for (const t of tags.slice(0, 6)) {
       const h2 = await (await get(`https://github.com/${o.gh}/releases/expanded_assets/${encodeURIComponent(t)}`)).text();
       for (const m of h2.matchAll(/href="(\/[^"]+\/releases\/download\/[^"]+)"/g)) { const n = decodeURIComponent(m[1].split("/").pop()); if (m[1].toLowerCase().startsWith("/" + o.gh.toLowerCase() + "/") && okFile(n)) return { url: "https://github.com" + m[1].replace(/&amp;/g, "&"), name: n, version: t }; }
@@ -129,6 +130,7 @@ function parseServer(s) {
   const m = s.match(/^(?:[a-z]+:\/\/)?(?:([^@/]*)@)?([^/?#\s]+)/i); if (!m) return o;
   const dec = x => { try { return decodeURIComponent(x); } catch (e) { return x; } };
   if (m[1]) { const i = m[1].indexOf(":"); o.slot = dec(i < 0 ? m[1] : m[1].slice(0, i)); if (i >= 0) { const p = dec(m[1].slice(i + 1)); if (p && p !== "None") o.pw = p; } }
+  if (/^https?:\/\/[^/]+\/./i.test(s)) return o; // Link zur Raum-Seite: Die Adresse mit dem richtigen Port steht erst auf der Seite
   let h = m[2]; if (!/:\d+$/.test(h)) h += ":38281";
   if (/^(\[[0-9a-f:.]+\]|[a-z0-9.-]+):\d{1,5}$/i.test(h) && +h.split(":").pop() > 0 && +h.split(":").pop() < 65536) o.server = h; return o;
 }
@@ -136,7 +138,7 @@ function parseServer(s) {
 function netloc(c) { return encodeURIComponent(c.slot) + ":" + encodeURIComponent(c.pw || "") + "@" + c.server; }
 function trackerArgs(c, uid, variant) { return ["--load-pack", uid].concat(variant ? ["--pack-variant", variant] : [], ["--ap-host", c.server, "--ap-slot", c.slot], c.pw ? ["--ap-password", c.pw] : []); }
 const conn = key => (A().conn[key] = A().conn[key] || { server: "", slot: "", pw: "" });
-function needConn(key) { const c = conn(key); if (!parseServer(c.server).server) throw new Error("Trag zuerst die Server-Adresse ein, z. B. archipelago.gg:38281."); if (!c.slot) throw new Error("Trag zuerst deinen Slot-Namen ein. Das ist der Name, mit dem du im Raum angemeldet bist."); return c; }
+function needConn(key) { const c = conn(key); if (/^https?:\/\//i.test(c.server)) throw new Error("Das ist der Link zur Raum-Seite. Öffne ihn im Browser und trag die Adresse ein, die dort hinter „/connect“ steht, z. B. archipelago.gg:38281."); if (!parseServer(c.server).server) throw new Error("Trag zuerst die Server-Adresse ein, z. B. archipelago.gg:38281."); if (!c.slot) throw new Error("Trag zuerst deinen Slot-Namen ein. Das ist der Name, mit dem du im Raum angemeldet bist."); return c; }
 
 // ---------- Patch-Dateien ----------
 function patchInfo(file) {
@@ -150,7 +152,7 @@ async function setPatch(key, file) {
   if (ext !== d.ext) { const k = EXTS()[ext]; throw new Error(k ? "Diese Patch-Datei gehört zu „" + DEFS[k].game + "“." : "Das ist keine Patch-Datei für dieses Spiel. Gebraucht wird eine Datei mit der Endung " + d.ext + "."); }
   const dst = path.join(gameDir(key), path.basename(file)); await fsp.mkdir(path.dirname(dst), { recursive: true });
   if (path.resolve(dst).toLowerCase() !== path.resolve(file).toLowerCase()) await fsp.copyFile(file, dst);
-  const c = conn(key), i = patchInfo(dst); if (c.patch !== dst) delete c.iso; c.patch = dst;
+  const c = conn(key), i = patchInfo(dst); if (c.patch !== dst) { delete c.iso; delete c.prep; } c.patch = dst; // die ISO vom alten Raum passt nicht zum neuen Patch
   if (i) { const s = parseServer(i.server); if (s.server) c.server = s.server; if (i.player) c.slot = i.player; }
   await H.save(); return true;
 }
@@ -274,10 +276,14 @@ let busy = null;
 async function exclusive(key, fn) { if (busy) throw new Error("Gerade wird schon etwas eingerichtet. Bitte kurz warten."); busy = key; try { H.reload(); return await fn(); } finally { busy = null; } }
 async function setup(key, all) {
   const DO = { ap: installAp, world: installWorld, tool: installTool, pop: installPop, pack: installPack };
-  for (const p of parts(key)) {
+  // Was nur für eigene Räume nötig ist, kommt zuletzt und hält den Rest nicht auf (z. B. wenn man die Windows-Abfrage ablehnt)
+  const L = parts(key); let opt = null;
+  for (const p of L.filter(x => !x.opt).concat(L.filter(x => x.opt))) {
     if (p.ok && !all) continue; log("Archipelago einrichten: " + p.name); send(key, p.name + " …", null);
-    if (p.id.startsWith("emu:")) await H.install(p.id.slice(4)); else await DO[p.id](key);
+    try { if (p.id.startsWith("emu:")) await H.install(p.id.slice(4)); else await DO[p.id](key); }
+    catch (e) { if (!p.opt) throw e; log(p.name + ": " + e.message); opt = opt || e.message; }
   }
+  if (opt) hint(key, "Zum Spielen ist alles da. Für eigene Räume fehlt noch etwas: " + opt);
   send(key, "Fertig eingerichtet.", 100); return true;
 }
 
@@ -327,6 +333,8 @@ async function luaFor(d) {
 async function writeHost(key, rom) {
   const d = def(key), g = {}; if (!d.host && !d.sys) return;
   for (const [n, v] of Object.entries(d.host || {})) { g[n] = {}; if (Array.isArray(v)) v.forEach(k => { g[n][k] = rom; }); else Object.entries(v).forEach(([k, x]) => { g[n][k] = x === 1 ? rom : x; }); }
+  // zweite Spieldatei, die nur manche Räume brauchen (Oracle of Seasons mit „Cross Items“ braucht auch Ages)
+  if (d.also) { const x = await romState(d.also.key); if (x.file) g[d.also.group][d.also.field] = x.file; }
   if (d.flow === "patch" && !d.ladxStart) g.bizhawkclient_options = { emuhawk_path: BIZ(), rom_start: true };
   if (d.ladxStart) { const s = p => '"' + p.replace(/\\/g, "/") + '"'; g.ladx_options.rom_start = s(BIZ()) + " " + s("--lua=" + path.join(apDir(), "data", "lua", "connector_ladx_bizhawk.lua")); }
   if (d.flow === "albw") { const m = albwOut(); await fsp.rm(m, { recursive: true, force: true }); await fsp.mkdir(m, { recursive: true }); g.albw_settings.mod_path = m.replace(/\\/g, "/"); }
@@ -398,13 +406,14 @@ async function prep(key) {
   if (d.ext && !exists(c.patch)) throw new Error("Wähle zuerst deine Patch-Datei (" + d.ext + ").");
   const t = d.tool && A().tools[d.tool]; if (d.tool && !(t && exists(t.exe))) throw new Error(TOOLS[d.tool].name + " ist noch nicht eingerichtet. Klick zuerst auf „Alles einrichten“.");
   if (d.prep === "fsa") {
-    const src = path.join(od, "Four Swords Adventures AP.iso"); send(key, "Kopiere die ISO …", null); await fsp.copyFile(r.file, src);
+    const src = path.join(od, "Four Swords Adventures AP.iso"); try { send(key, "Kopiere die ISO …", null); await fsp.copyFile(r.file, src);
     const dn = await H.dotnet(key, 10, m => send(key, m, null)); send(key, "Passe die ISO an (dauert ein paar Minuten) …", null);
     const since = Date.now(), out = await new Promise((res, rej) => { const ch = spawn(t.exe, [], { cwd: od, windowsHide: true, env: Object.assign({}, process.env, { DOTNET_ROOT: path.dirname(dn) }) }); let l = ""; const on = b => { l = (l + b).slice(-4000); };
       const tm = setTimeout(() => ch.kill(), 30 * 60000); ch.stdout.on("data", on); ch.stderr.on("data", on); ch.stdin.on("error", () => {}); ch.stdin.end(src + "\n\n"); ch.on("error", e => { clearTimeout(tm); rej(e); }); ch.on("close", () => { clearTimeout(tm); res(l); }); });
     let iso = null; for (const p of await walk(od)) if (/\.iso$/i.test(p) && p !== src && (await fsp.stat(p)).mtimeMs >= since - 2000 && (await fsp.stat(p)).size > 1e8) iso = p;
-    await fsp.rm(src, { force: true }); if (!iso) { log("FSA AP Patcher: " + out); throw new Error("Der FSA AP Patcher hat keine ISO erstellt. " + (out.trim().split(/\r?\n/).pop() || "")); }
-    c.iso = iso; await H.save(); send(key, "Die ISO ist fertig.", 100); return { done: true };
+    if (!iso) { log("FSA AP Patcher: " + out); throw new Error("Der FSA AP Patcher hat keine ISO erstellt. " + (out.trim().split(/\r?\n/).pop() || "")); }
+    c.iso = iso; await H.save(); send(key, "Die ISO ist fertig.", 100); return { done: true }; }
+    finally { await fsp.rm(src, { force: true }).catch(() => {}); }
   }
   delete c.iso; c.prep = Date.now(); await H.save();
   if (d.prep === "ww") {

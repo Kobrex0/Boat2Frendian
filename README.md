@@ -27,6 +27,21 @@ Das Ergebnis liegt danach in `dist/`.
 - `tools/` – mitgelieferte, fertig gebaute Randomizer-Kommandozeilen (Four Swords Adventures, Twilight Princess), beide MIT-Lizenz
 - `randomizer-cli/` – Quellcode bzw. Commit-Stand dieser Kommandozeilen
 
+## Mods
+
+Neben „Normal“ gibt es auf jeder Spielseite „Mit Mods“. Jedes Spiel benutzt dabei seinen eigenen Weg:
+
+| Spiele | So werden Mods geladen |
+| --- | --- |
+| Ocarina of Time, Majora’s Mask | eingebauter Mod-Loader von Ship of Harkinian und 2 Ship 2 Harkinian (.o2r, .otr) |
+| Twilight Princess | PC-Port Dusklight mit eingebautem Mod-Loader (.dusk, Textur-Pakete), wird beim ersten Start mit Mods installiert |
+| Skyward Sword, The Wind Waker, Four Swords Adventures | Dolphin: Riivolution-Mods, Textur-Pakete, .xdelta auf eine Kopie der ISO |
+| Ocarina of Time 3D, Majora’s Mask 3D, A Link Between Worlds, Tri Force Heroes | Azahar: Mod-Ordner (romfs, exefs, code.ips) und Textur-Pakete |
+| The Wind Waker HD, Twilight Princess HD, Breath of the Wild | Cemu: Graphic Packs. Für Breath-of-the-Wild-Mods im Format .bnp lässt sich UKMM installieren |
+| alle übrigen (NES, SNES, Game Boy, GBA, DS) | kein Mod-Loader vorhanden: ROM-Hacks (.ips, .ups, .bps, .xdelta) werden auf eine Kopie der Spieldatei angewendet. Bei den NES-Spielen gehen auch HD-Pakete |
+
+Die Mods liegen in `Resourcen\Mods\<Spiel>`. „Normal“, Randomizer, Rennen und Koop starten immer ohne Mods.
+
 ## Archipelago
 
 Auf den Spielseiten gibt es neben „Normal“ und „Randomizer“ die Auswahl „Archipelago“. Der Launcher holt Archipelago, die Spielwelt, den Emulator, PopTracker und das passende Tracker-Paket aus den offiziellen Quellen. Er zeigt an, welche ROM-Version gebraucht wird, und startet Spiel und PopTracker mit derselben Server-Adresse. Welches Spiel was braucht, steht in `src/ap-defs.js`, der Ablauf in `src/ap.js`, die Karte auf der Spielseite in `src/ap-ui.js`.
