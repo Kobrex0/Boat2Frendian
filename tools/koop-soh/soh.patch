@@ -433,10 +433,10 @@ index 000000000..d6f3ab375
 +// clang-format on
 diff --git a/soh/soh/Network/Anchor/ActorMirror.cpp b/soh/soh/Network/Anchor/ActorMirror.cpp
 new file mode 100644
-index 000000000..f77918195
+index 000000000..791f9c874
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/ActorMirror.cpp
-@@ -0,0 +1,871 @@
+@@ -0,0 +1,977 @@
 +#include "ActorMirror.h"
 +#include "Anchor.h"
 +#include "soh/ActorDB.h"
@@ -450,7 +450,9 @@ index 000000000..f77918195
 +#ifndef WIN32_LEAN_AND_MEAN
 +#define WIN32_LEAN_AND_MEAN
 +#endif
++#ifndef NOMINMAX
 +#define NOMINMAX
++#endif
 +#include <windows.h>
 +extern "C" IMAGE_DOS_HEADER __ImageBase;
 +#elif defined(__linux__)
@@ -665,7 +667,14 @@ index 000000000..f77918195
 +    return id != 0 ? (TAG_ACTOR << 56) | id : TAG_LOCAL << 56;
 +}
 +
-+void* UnpackPointer(uint64_t packed, void* current, Actor* self, size_t size, bool mustBeCode) {
++enum PointerUse {
++    TO_ANYTHING,
++    TO_CODE,
++    TO_ACTOR,
++};
++
++void* UnpackPointer(uint64_t packed, void* current, Actor* self, size_t size, PointerUse use) {
++    bool mustBeCode = use == TO_CODE;
 +    uint64_t value = packed & VALUE_MASK;
 +    uint64_t currentTag = PackPointer(current, self, size) >> 56;
 +
@@ -684,11 +693,16 @@ index 000000000..f77918195
 +        }
 +        case TAG_ACTOR: {
 +            Actor* actor = ActorMirror::Find(value);
-+            return !mustBeCode && actor != nullptr ? actor : current;
++            if (!mustBeCode && actor != nullptr) {
++                return actor;
++            }
++            break;
 +        }
 +        default:
-+            return current;
++            break;
 +    }
++    // The actor it used to lead to may be long gone
++    return use == TO_ACTOR && currentTag == TAG_LOCAL ? NULL : current;
 +}
 +
 +uint64_t ReadNumber(const uint8_t* data) {
@@ -730,14 +744,14 @@ index 000000000..f77918195
 +        memcpy(copy + offset, &value, sizeof(T));
 +    }
 +
-+    void Pointer(size_t offset, bool mustBeCode = false) {
++    void Pointer(size_t offset, PointerUse use = TO_ANYTHING) {
 +        void* current;
 +        memcpy(&current, (uint8_t*)self + offset, sizeof(current));
 +        if (isPacking) {
 +            WriteNumber(copy + offset, PackPointer(current, self, size));
 +        } else {
 +            WriteNumber(copy + offset,
-+                        (uint64_t)UnpackPointer(ReadNumber(copy + offset), current, self, size, mustBeCode));
++                        (uint64_t)UnpackPointer(ReadNumber(copy + offset), current, self, size, use));
 +        }
 +    }
 +
@@ -753,15 +767,15 @@ index 000000000..f77918195
 +        Pointer(offsetof(Actor, colChkInfo.damageTable));
 +        KEEP(colChkInfo.displacement, colChkInfo.displacement);
 +        KEEP(colChkInfo.damage, colChkInfo.acHitEffect);
-+        Pointer(offsetof(Actor, shape.shadowDraw), true);
++        Pointer(offsetof(Actor, shape.shadowDraw), TO_CODE);
 +        KEEP(projectedPos, projectedW);
 +        KEEP(prevPos, textId);
 +        KEEP(isDrawn, isDrawn);
-+        Pointer(offsetof(Actor, parent));
-+        Pointer(offsetof(Actor, child));
++        Pointer(offsetof(Actor, parent), TO_ACTOR);
++        Pointer(offsetof(Actor, child), TO_ACTOR);
 +        KEEP(prev, destroy);
-+        Pointer(offsetof(Actor, update), true);
-+        Pointer(offsetof(Actor, draw), true);
++        Pointer(offsetof(Actor, update), TO_CODE);
++        Pointer(offsetof(Actor, draw), TO_CODE);
 +        KEEP(reset, dbgPad);
 +#undef KEEP
 +        // Only Actor_Kill ends an actor
@@ -778,11 +792,13 @@ index 000000000..f77918195
 +                Keep(offset, field.length);
 +                break;
 +            case POINTER:
-+            case ACTOR:
 +                Pointer(offset);
 +                break;
++            case ACTOR:
++                Pointer(offset, TO_ACTOR);
++                break;
 +            case CODE:
-+                Pointer(offset, true);
++                Pointer(offset, TO_CODE);
 +                break;
 +            case SKEL:
 +                Keep(offset + offsetof(SkelAnime, limbCount), 1);
@@ -791,7 +807,7 @@ index 000000000..f77918195
 +                Pointer(offset + offsetof(SkelAnime, animation));
 +                Keep(offset + offsetof(SkelAnime, jointTable), sizeof(void*));
 +                Keep(offset + offsetof(SkelAnime, morphTable), sizeof(void*));
-+                Pointer(offset + offsetof(SkelAnime, update), true);
++                Pointer(offset + offsetof(SkelAnime, update), TO_CODE);
 +                Keep(offset + offsetof(SkelAnime, skeletonHeader), sizeof(void*));
 +                break;
 +            case COLLIDER:
@@ -1066,6 +1082,24 @@ index 000000000..f77918195
 +    return true;
 +}
 +
++static bool ApplyPose(Actor* actor, const Layout& layout, const std::vector<Table>& tables, int parts,
++                      const Bytes& state) {
++    const uint8_t* source = state.data() + sizeof(Header);
++    size_t pos = sizeof(Header) + layout.size;
++    for (const Table& table : tables) {
++        if (!(parts & PART_POSE)) {
++            break;
++        }
++        if (IsInside(table, actor, layout.size)) {
++            memcpy(table.data, source + ((uint8_t*)table.data - (uint8_t*)actor), table.size);
++        } else {
++            memcpy(table.data, &state[pos], table.size);
++            pos += table.size;
++        }
++    }
++    return true;
++}
++
 +bool Apply(Actor* actor, int parts, const Bytes& state) {
 +    const Layout* layout = GetLayout(actor->id);
 +    Header header;
@@ -1096,7 +1130,7 @@ index 000000000..f77918195
 +    if (expected != state.size()) {
 +        return false;
 +    }
-+    parts &= header.parts;
++    parts &= header.parts | PART_LOOK;
 +
 +    const uint8_t* source = state.data() + sizeof(Header);
 +
@@ -1110,6 +1144,11 @@ index 000000000..f77918195
 +            }
 +        }
 +        memcpy(actor, copy.data(), layout->size);
++
++        if (parts & PART_LOOK) {
++            // Everything outside of the instance stays as it is
++            return ApplyPose(actor, *layout, tables, parts, state);
++        }
 +
 +        auto identity = identities.find(actor);
 +        if (identity != identities.end()) {
@@ -1131,24 +1170,13 @@ index 000000000..f77918195
 +            for (size_t k = 0; range.kind == RANGE_POINTERS && k + 8 <= range.size; k += 8) {
 +                void* current = (void*)ReadNumber(range.data + k);
 +                WriteNumber(range.data + k, (uint64_t)UnpackPointer(ReadNumber(&state[pos + k]), current, actor,
-+                                                                    layout->size, false));
++                                                                    layout->size, TO_ANYTHING));
 +            }
 +            pos += range.size;
 +        }
 +    }
 +
-+    if (parts & PART_POSE) {
-+        size_t pos = sizeof(Header) + layout->size;
-+        for (const Table& table : tables) {
-+            if (IsInside(table, actor, layout->size)) {
-+                memcpy(table.data, source + ((uint8_t*)table.data - (uint8_t*)actor), table.size);
-+            } else {
-+                memcpy(table.data, &state[pos], table.size);
-+                pos += table.size;
-+            }
-+        }
-+    }
-+    return true;
++    return ApplyPose(actor, *layout, tables, parts, state);
 +}
 +
 +u8 GetCategory(const Bytes& state) {
@@ -1161,7 +1189,8 @@ index 000000000..f77918195
 +    return state.size() >= sizeof(Header) + sizeof(Actor) ? (const Actor*)(state.data() + sizeof(Header)) : nullptr;
 +}
 +
-+bool HasSameCode(const Bytes& a, const Bytes& b) {
++// Compares one number in every field of a kind
++static bool HasSameNumbers(const Bytes& a, const Bytes& b, FieldKind kind, size_t offsetInField) {
 +    Header headerA, headerB;
 +    if (a.size() < sizeof(Header) || b.size() < sizeof(Header)) {
 +        return false;
@@ -1174,14 +1203,91 @@ index 000000000..f77918195
 +        return false;
 +    }
 +    for (const Field& field : layout->fields) {
-+        for (uint32_t i = 0; field.kind == CODE && i < field.count; i++) {
-+            size_t offset = sizeof(Header) + field.offset + i * field.distance;
++        for (uint32_t i = 0; field.kind == kind && i < field.count; i++) {
++            size_t offset = sizeof(Header) + field.offset + i * field.distance + offsetInField;
 +            if (ReadNumber(&a[offset]) != ReadNumber(&b[offset])) {
 +                return false;
 +            }
 +        }
 +    }
 +    return true;
++}
++
++bool HasSameCode(const Bytes& a, const Bytes& b) {
++    return HasSameNumbers(a, b, CODE, 0);
++}
++
++bool HasSameAnimation(const Bytes& a, const Bytes& b) {
++    return HasSameNumbers(a, b, SKEL, offsetof(SkelAnime, animation));
++}
++
++std::vector<SkelAnime*> GetSkeletons(const Actor* actor) {
++    std::vector<SkelAnime*> skeletons;
++    const Layout* layout = GetLayout(actor->id);
++    if (layout != nullptr) {
++        for (const Field& field : layout->fields) {
++            for (uint32_t i = 0; field.kind == SKEL && i < field.count; i++) {
++                skeletons.push_back((SkelAnime*)((uint8_t*)actor + field.offset + i * field.distance));
++            }
++        }
++    }
++    return skeletons;
++}
++
++bool IsPlatform(const Actor* actor) {
++    const Layout* layout = GetLayout(actor->id);
++    if (layout != nullptr) {
++        for (const Field& field : layout->fields) {
++            if (field.kind == DYNA) {
++                return true;
++            }
++        }
++    }
++    return false;
++}
++
++bool IsHit(const Actor* actor) {
++    const Layout* layout = GetLayout(actor->id);
++    if (layout == nullptr) {
++        return false;
++    }
++    for (const Field& field : layout->fields) {
++        for (uint32_t i = 0; field.kind == COLLIDER && i < field.count; i++) {
++            auto* collider = (const Collider*)((const uint8_t*)actor + field.offset + i * field.distance);
++            if ((collider->atFlags & AT_HIT) || (collider->acFlags & AC_HIT)) {
++                return true;
++            }
++        }
++    }
++    return false;
++}
++
++// MARK: - Untranslated copies
++
++bool Save(const Actor* actor, Bytes& out) {
++    const Layout* layout = GetLayout(actor->id);
++    if (layout == nullptr) {
++        return false;
++    }
++    out.assign((const uint8_t*)actor, (const uint8_t*)actor + layout->size);
++    for (const Table& table : GetTables(actor, *layout)) {
++        if (!IsInside(table, actor, layout->size)) {
++            out.insert(out.end(), (uint8_t*)table.data, (uint8_t*)table.data + table.size);
++        }
++    }
++    return true;
++}
++
++void Restore(Actor* actor, const Bytes& saved) {
++    const Layout* layout = GetLayout(actor->id);
++    memcpy(actor, saved.data(), layout->size);
++    size_t pos = layout->size;
++    for (const Table& table : GetTables(actor, *layout)) {
++        if (!IsInside(table, actor, layout->size)) {
++            memcpy(table.data, &saved[pos], table.size);
++            pos += table.size;
++        }
++    }
 +}
 +
 +// MARK: - Transfer
@@ -1310,10 +1416,10 @@ index 000000000..f77918195
 +}
 diff --git a/soh/soh/Network/Anchor/ActorMirror.h b/soh/soh/Network/Anchor/ActorMirror.h
 new file mode 100644
-index 000000000..6b596211c
+index 000000000..663459765
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/ActorMirror.h
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,100 @@
 +#pragma once
 +
 +#include "z64.h"
@@ -1339,6 +1445,7 @@ index 000000000..6b596211c
 +    PART_STATE = 1, // The instance itself
 +    PART_POSE = 2,  // Joint and morph tables of all skeletons
 +    PART_ALL = PART_STATE | PART_POSE,
++    PART_LOOK = 4, // For Apply: only touches the instance, meant for showing a state for the moment
 +};
 +
 +enum RangeKind {
@@ -1374,11 +1481,21 @@ index 000000000..6b596211c
 +// False if the state doesn't fit the actor. The category is not changed, see GetCategory.
 +bool Apply(Actor* actor, int parts, const Bytes& state);
 +
++// Whether the local player (or something of theirs) hit the actor or was hit by it. Only valid before its update.
++bool IsHit(const Actor* actor);
++std::vector<SkelAnime*> GetSkeletons(const Actor* actor);
++bool IsPlatform(const Actor* actor); // Whether it is a DynaPolyActor
++
++// Copies for this world only, to put an actor back exactly as it was
++bool Save(const Actor* actor, Bytes& out);
++void Restore(Actor* actor, const Bytes& saved);
++
 +// Reading single values from a captured state
 +u8 GetCategory(const Bytes& state);
 +const Actor* GetActorValues(const Bytes& state); // Only the plain values are valid, no pointers
 +// Compares the action functions (and all other function pointers) of a captured state with an actor or another state
 +bool HasSameCode(const Bytes& a, const Bytes& b);
++bool HasSameAnimation(const Bytes& a, const Bytes& b);
 +
 +// MARK: - Transfer
 +
@@ -1404,7 +1521,7 @@ index 000000000..6b596211c
 +}
 +#endif
 diff --git a/soh/soh/Network/Anchor/Anchor.cpp b/soh/soh/Network/Anchor/Anchor.cpp
-index 76a6e98f0..f36f64ae3 100644
+index 76a6e98f0..7f80f8ab7 100644
 --- a/soh/soh/Network/Anchor/Anchor.cpp
 +++ b/soh/soh/Network/Anchor/Anchor.cpp
 @@ -139,6 +139,8 @@ void Anchor::ProcessIncomingPacketQueue() {
@@ -1416,8 +1533,26 @@ index 76a6e98f0..f36f64ae3 100644
              else if (packetType == OCARINA_SFX)
                  HandlePacket_OcarinaSfx(payload);
              else if (packetType == PLAYER_UPDATE)
+@@ -157,6 +159,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+                 HandlePacket_SetCheckStatus(payload);
+             else if (packetType == SET_FLAG)
+                 HandlePacket_SetFlag(payload);
++            else if (packetType == SHARED_DEATH)
++                HandlePacket_SharedDeath(payload);
+             else if (packetType == TELEPORT_TO)
+                 HandlePacket_TeleportTo(payload);
+             else if (packetType == UNSET_FLAG)
+@@ -169,6 +173,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+                 HandlePacket_UpdateRoomState(payload);
+             else if (packetType == UPDATE_DUNGEON_ITEMS)
+                 HandlePacket_UpdateDungeonItems(payload);
++            else if (packetType == WORLD_SYNC)
++                HandlePacket_WorldSync(payload);
+         } catch (const std::exception& e) {
+             SPDLOG_ERROR("[Anchor] Exception while processing incoming packet {}", e.what());
+             SPDLOG_ERROR("[Anchor] Packet: {}", payload.dump());
 diff --git a/soh/soh/Network/Anchor/Anchor.h b/soh/soh/Network/Anchor/Anchor.h
-index 9cd7608be..25b66ffbb 100644
+index 9cd7608be..ca8a5d25e 100644
 --- a/soh/soh/Network/Anchor/Anchor.h
 +++ b/soh/soh/Network/Anchor/Anchor.h
 @@ -39,7 +39,6 @@ typedef struct {
@@ -1437,16 +1572,19 @@ index 9cd7608be..25b66ffbb 100644
      bool justLoadedSave = false;
      bool isHandlingUpdateTeamState = false;
      bool isProcessingIncomingPacket = false;
-@@ -85,6 +86,8 @@ class Anchor : public Network {
+@@ -85,6 +86,11 @@ class Anchor : public Network {
      nlohmann::json PrepClientState();
      nlohmann::json PrepRoomState();
      void RegisterHooks();
 +    void RegisterObjectSyncHooks();
 +    void ProcessObjectSync();
++    void RegisterWorldSyncHooks();
++    void ProcessWorldSync();
++    void ProcessSharedDeath();
      void RefreshClientActors();
      void SetDummyPlayerClientId(const Actor* actor, uint32_t clientId);
  
-@@ -95,6 +98,7 @@ class Anchor : public Network {
+@@ -95,11 +101,13 @@ class Anchor : public Network {
      void HandlePacket_EntranceDiscovered(nlohmann::json payload);
      void HandlePacket_GameComplete(nlohmann::json payload);
      void HandlePacket_GiveItem(nlohmann::json payload);
@@ -1454,7 +1592,21 @@ index 9cd7608be..25b66ffbb 100644
      void HandlePacket_OcarinaSfx(nlohmann::json payload);
      void HandlePacket_PlayerSfx(nlohmann::json payload);
      void HandlePacket_PlayerUpdate(nlohmann::json payload);
-@@ -123,6 +127,7 @@ class Anchor : public Network {
+     void HandlePacket_RequestTeamState(nlohmann::json payload);
+     void HandlePacket_RequestTeleport(nlohmann::json payload);
++    void HandlePacket_SharedDeath(nlohmann::json payload);
+     void HandlePacket_ServerMessage(nlohmann::json payload);
+     void HandlePacket_SetCheckStatus(nlohmann::json payload);
+     void HandlePacket_SetFlag(nlohmann::json payload);
+@@ -110,6 +118,7 @@ class Anchor : public Network {
+     void HandlePacket_UpdateDungeonItems(nlohmann::json payload);
+     void HandlePacket_UpdateRoomState(nlohmann::json payload);
+     void HandlePacket_UpdateTeamState(nlohmann::json payload);
++    void HandlePacket_WorldSync(nlohmann::json payload);
+ 
+   public:
+     uint32_t ownClientId;
+@@ -123,6 +132,7 @@ class Anchor : public Network {
      inline static const std::string GAME_COMPLETE = "GAME_COMPLETE";
      inline static const std::string GIVE_ITEM = "GIVE_ITEM";
      inline static const std::string HANDSHAKE = "HANDSHAKE";
@@ -1462,6 +1614,30 @@ index 9cd7608be..25b66ffbb 100644
      inline static const std::string OCARINA_SFX = "OCARINA_SFX";
      inline static const std::string PLAYER_SFX = "PLAYER_SFX";
      inline static const std::string PLAYER_UPDATE = "PLAYER_UPDATE";
+@@ -131,6 +141,7 @@ class Anchor : public Network {
+     inline static const std::string SERVER_MESSAGE = "SERVER_MESSAGE";
+     inline static const std::string SET_CHECK_STATUS = "SET_CHECK_STATUS";
+     inline static const std::string SET_FLAG = "SET_FLAG";
++    inline static const std::string SHARED_DEATH = "SHARED_DEATH";
+     inline static const std::string TELEPORT_TO = "TELEPORT_TO";
+     inline static const std::string UNSET_FLAG = "UNSET_FLAG";
+     inline static const std::string UPDATE_BEANS_COUNT = "UPDATE_BEANS_COUNT";
+@@ -138,6 +149,7 @@ class Anchor : public Network {
+     inline static const std::string UPDATE_DUNGEON_ITEMS = "UPDATE_DUNGEON_ITEMS";
+     inline static const std::string UPDATE_ROOM_STATE = "UPDATE_ROOM_STATE";
+     inline static const std::string UPDATE_TEAM_STATE = "UPDATE_TEAM_STATE";
++    inline static const std::string WORLD_SYNC = "WORLD_SYNC";
+ 
+     static Anchor* Instance;
+     std::map<uint32_t, AnchorClient> clients;
+@@ -169,6 +181,7 @@ class Anchor : public Network {
+     void SendPacket_RequestTeleport(u32 clientId);
+     void SendPacket_SetCheckStatus(RandomizerCheck rc);
+     void SendPacket_SetFlag(s16 sceneNum, s16 flagType, s16 flag);
++    void SendPacket_SharedDeath();
+     void SendPacket_TeleportTo(u32 clientId);
+     void SendPacket_UnsetFlag(s16 sceneNum, s16 flagType, s16 flag);
+     void SendPacket_UpdateBeansCount();
 diff --git a/soh/soh/Network/Anchor/DummyPlayer.cpp b/soh/soh/Network/Anchor/DummyPlayer.cpp
 index 71943745c..82923b3db 100644
 --- a/soh/soh/Network/Anchor/DummyPlayer.cpp
@@ -1504,7 +1680,7 @@ index 71943745c..82923b3db 100644
          // Hack to account for usage of gSaveContext
          s32 originalAge = gSaveContext.linkAge;
 diff --git a/soh/soh/Network/Anchor/HookHandlers.cpp b/soh/soh/Network/Anchor/HookHandlers.cpp
-index a2084e816..42b475bb8 100644
+index a2084e816..943ff7ff6 100644
 --- a/soh/soh/Network/Anchor/HookHandlers.cpp
 +++ b/soh/soh/Network/Anchor/HookHandlers.cpp
 @@ -57,7 +57,10 @@ void Anchor::RegisterHooks() {
@@ -1518,7 +1694,7 @@ index a2084e816..42b475bb8 100644
          SendPacket_UpdateClientState();
  
          if (IsSaveLoaded()) {
-@@ -90,15 +93,33 @@ void Anchor::RegisterHooks() {
+@@ -90,15 +93,35 @@ void Anchor::RegisterHooks() {
              SendPacket_RequestTeamState();
          }
  
@@ -1550,11 +1726,13 @@ index a2084e816..42b475bb8 100644
 +
 +        ProcessIncomingPacketQueue();
 +        ProcessObjectSync();
++        ProcessWorldSync();
++        ProcessSharedDeath();
 +    });
  
      COND_HOOK(OnPlayerSfx, isConnected, [&](u16 sfxId) { SendPacket_PlayerSfx(sfxId); });
      COND_HOOK(OnOcarinaNote, isConnected,
-@@ -207,7 +228,10 @@ void Anchor::RegisterHooks() {
+@@ -207,7 +230,10 @@ void Anchor::RegisterHooks() {
      COND_ID_HOOK(OnActorUpdate, ACTOR_EN_ITEM00, isConnected, [&](void* refActor) {
          EnItem00* actor = static_cast<EnItem00*>(refActor);
  
@@ -1566,21 +1744,22 @@ index a2084e816..42b475bb8 100644
              Actor_Kill(&actor->actor);
          }
      });
-@@ -415,6 +439,8 @@ void Anchor::RegisterHooks() {
+@@ -415,6 +441,9 @@ void Anchor::RegisterHooks() {
  
      // #endregion
  
 +    RegisterObjectSyncHooks();
++    RegisterWorldSyncHooks();
 +
      // #region Hooks for visual effects that don't affect gameplay
  
      struct CompassIcon {
 diff --git a/soh/soh/Network/Anchor/ObjectSync.cpp b/soh/soh/Network/Anchor/ObjectSync.cpp
 new file mode 100644
-index 000000000..d13d60d67
+index 000000000..40982df2e
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/ObjectSync.cpp
-@@ -0,0 +1,1339 @@
+@@ -0,0 +1,1336 @@
 +#include "Anchor.h"
 +#include "JsonConversions.hpp"
 +#include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -1605,7 +1784,6 @@ index 000000000..d13d60d67
 +#include "src/overlays/actors/ovl_Bg_Po_Event/z_bg_po_event.h"
 +#include "src/overlays/actors/ovl_Bg_Spot15_Rrbox/z_bg_spot15_rrbox.h"
 +#include "src/overlays/actors/ovl_Bg_Spot18_Obj/z_bg_spot18_obj.h"
-+#include "src/overlays/actors/ovl_En_Am/z_en_am.h"
 +#include "src/overlays/actors/ovl_En_Bom/z_en_bom.h"
 +#include "src/overlays/actors/ovl_En_Bom_Chu/z_en_bom_chu.h"
 +#include "src/overlays/actors/ovl_En_Bombf/z_en_bombf.h"
@@ -1755,8 +1933,6 @@ index 000000000..d13d60d67
 +            return (actor->params & 0xFF) == BGHAKAGATE_STATUE ? KIND_PUSH : KIND_NONE;
 +        case ACTOR_BG_PO_EVENT:
 +            return ((actor->params >> 8) & 0xF) < 2 ? KIND_PUSH : KIND_NONE;
-+        case ACTOR_EN_AM:
-+            return actor->params == ARMOS_STATUE ? KIND_PUSH : KIND_NONE;
 +        default:
 +            return KIND_NONE;
 +    }
@@ -2959,19 +3135,1494 @@ index b43ae0a48..29f80360e 100644
          client.upperLimbRot = payload.value("upperLimbRot", Vec3s{ 0 });
          client.currentBoots = payload.value("currentBoots", (s8)0);
          client.currentShield = payload.value("currentShield", (s8)0);
+diff --git a/soh/soh/Network/Anchor/Packets/SetFlag.cpp b/soh/soh/Network/Anchor/Packets/SetFlag.cpp
+index f77a7f40d..b8519c8b3 100644
+--- a/soh/soh/Network/Anchor/Packets/SetFlag.cpp
++++ b/soh/soh/Network/Anchor/Packets/SetFlag.cpp
+@@ -1,6 +1,7 @@
+ #include <nlohmann/json.hpp>
+ 
+ #include "soh/Network/Anchor/Anchor.h"
++#include "soh/Network/Anchor/WorldSync.h"
+ #include "soh/Enhancements/game-interactor/GameInteractionEffect.h"
+ 
+ extern "C" {
+@@ -85,5 +86,9 @@ void Anchor::HandlePacket_SetFlag(nlohmann::json payload) {
+         effect->parameters[1] = flagType;
+         effect->parameters[2] = flag;
+         effect->Apply();
++
++        if (flagType == FLAG_SCENE_SWITCH && sceneNum == gPlayState->sceneNum) {
++            WorldSync::OnRemoteSwitchFlag(flag);
++        }
+     }
+ }
+diff --git a/soh/soh/Network/Anchor/Packets/SharedDeath.cpp b/soh/soh/Network/Anchor/Packets/SharedDeath.cpp
+new file mode 100644
+index 000000000..5a99c0c98
+--- /dev/null
++++ b/soh/soh/Network/Anchor/Packets/SharedDeath.cpp
+@@ -0,0 +1,78 @@
++#include "soh/Network/Anchor/Anchor.h"
++#include "soh/Network/Anchor/SharedDeath.h"
++#include "soh/Notification/Notification.h"
++#include <nlohmann/json.hpp>
++
++extern "C" {
++#include "macros.h"
++#include "functions.h"
++extern PlayState* gPlayState;
++
++u8 gKoopSharedDeath = false;
++}
++
++/**
++ * SHARED_DEATH
++ *
++ * Fired when the local player dies while the room setting "one player dies, all die" is on
++ *
++ * The launcher gives everyone in a room the same setting. Being saved by a fairy doesn't count as dying. The death of
++ * someone else can't be survived with a fairy though, and it isn't passed on.
++ */
++
++static bool wasDying = false;
++static bool isDeathPending = false; // Someone else died, but the local player is still standing
++
++static bool IsSharedDeathOn() {
++    return CVarGetInteger("gRemote.AnchorKoopDeathLink", 0) != 0;
++}
++
++static bool IsDying() {
++    return gPlayState->gameOverCtx.state >= GAMEOVER_DEATH_START &&
++           gPlayState->gameOverCtx.state <= GAMEOVER_DEATH_MENU;
++}
++
++void Anchor::SendPacket_SharedDeath() {
++    nlohmann::json payload;
++    payload["type"] = SHARED_DEATH;
++    payload["targetTeamId"] = CVarGetString(CVAR_REMOTE_ANCHOR("TeamId"), "default");
++
++    SendJsonToRemote(payload);
++}
++
++void Anchor::HandlePacket_SharedDeath(nlohmann::json payload) {
++    uint32_t clientId = payload.at("clientId").get<uint32_t>();
++    if (!IsSharedDeathOn() || !IsSaveLoaded() || clientId == ownClientId || !clients.contains(clientId) || IsDying()) {
++        return;
++    }
++
++    Notification::Emit({
++        .prefix = clients[clientId].name,
++        .message = "died",
++    });
++
++    gKoopSharedDeath = true;
++    isDeathPending = true;
++}
++
++void Anchor::ProcessSharedDeath() {
++    if (!IsSaveLoaded()) {
++        isDeathPending = false;
++        return;
++    }
++
++    bool isDying = IsDying();
++    if (isDying && !wasDying && !gKoopSharedDeath && IsSharedDeathOn()) {
++        SendPacket_SharedDeath();
++    }
++    if (isDying) {
++        isDeathPending = false;
++    } else if (isDeathPending) {
++        // The game does the rest as soon as the player is able to fall over
++        gSaveContext.healthAccumulator = 0;
++        gSaveContext.health = 0;
++    } else if (gSaveContext.health > 0) {
++        gKoopSharedDeath = false;
++    }
++    wasDying = isDying;
++}
+diff --git a/soh/soh/Network/Anchor/Packets/UnsetFlag.cpp b/soh/soh/Network/Anchor/Packets/UnsetFlag.cpp
+index 57cf9e309..2fb0f3d2b 100644
+--- a/soh/soh/Network/Anchor/Packets/UnsetFlag.cpp
++++ b/soh/soh/Network/Anchor/Packets/UnsetFlag.cpp
+@@ -1,6 +1,7 @@
+ #include <nlohmann/json.hpp>
+ 
+ #include "soh/Network/Anchor/Anchor.h"
++#include "soh/Network/Anchor/WorldSync.h"
+ #include "soh/Enhancements/game-interactor/GameInteractionEffect.h"
+ 
+ extern "C" {
+@@ -111,5 +112,9 @@ void Anchor::HandlePacket_UnsetFlag(nlohmann::json payload) {
+         effect->parameters[1] = flagType;
+         effect->parameters[2] = flag;
+         effect->Apply();
++
++        if (flagType == FLAG_SCENE_SWITCH && sceneNum == gPlayState->sceneNum) {
++            WorldSync::OnRemoteSwitchFlag(flag);
++        }
+     }
+ }
+diff --git a/soh/soh/Network/Anchor/Packets/UpdateRoomState.cpp b/soh/soh/Network/Anchor/Packets/UpdateRoomState.cpp
+index a49aacad1..f26a21a59 100644
+--- a/soh/soh/Network/Anchor/Packets/UpdateRoomState.cpp
++++ b/soh/soh/Network/Anchor/Packets/UpdateRoomState.cpp
+@@ -49,4 +49,10 @@ void Anchor::HandlePacket_UpdateRoomState(nlohmann::json payload) {
+     roomState.showLocationsMode = payload["state"]["showLocationsMode"].get<u8>();
+     roomState.teleportMode = payload["state"]["teleportMode"].get<u8>();
+     roomState.syncItemsAndFlags = payload["state"]["syncItemsAndFlags"].get<u8>();
++
++    // The launcher gives everyone in its rooms the same settings. The server still has the old ones if the settings were
++    // changed after the room was opened there.
++    if (std::string(CVarGetString(CVAR_REMOTE_ANCHOR("RoomId"), "")).starts_with("b2f-")) {
++        roomState.pvpMode = CVarGetInteger(CVAR_REMOTE_ANCHOR("RoomSettings.PvpMode"), 1);
++    }
+ }
+diff --git a/soh/soh/Network/Anchor/SharedDeath.h b/soh/soh/Network/Anchor/SharedDeath.h
+new file mode 100644
+index 000000000..858ec2d05
+--- /dev/null
++++ b/soh/soh/Network/Anchor/SharedDeath.h
+@@ -0,0 +1,14 @@
++#pragma once
++
++#include "z64.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++// Set while the local player dies because someone else did
++extern u8 gKoopSharedDeath;
++
++#ifdef __cplusplus
++}
++#endif
+diff --git a/soh/soh/Network/Anchor/WorldSync.cpp b/soh/soh/Network/Anchor/WorldSync.cpp
+new file mode 100644
+index 000000000..c99727e49
+--- /dev/null
++++ b/soh/soh/Network/Anchor/WorldSync.cpp
+@@ -0,0 +1,1277 @@
++#include "Anchor.h"
++#include "ActorMirror.h"
++#include "WorldSync.h"
++#include "soh/Enhancements/game-interactor/GameInteractor.h"
++#include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++
++#include <cmath>
++#include <set>
++#include <unordered_map>
++
++extern "C" {
++#include "macros.h"
++#include "variables.h"
++#include "functions.h"
++#include "src/overlays/actors/ovl_Bg_Bdan_Switch/z_bg_bdan_switch.h"
++#include "src/overlays/actors/ovl_Bg_Ice_Turara/z_bg_ice_turara.h"
++#include "src/overlays/actors/ovl_Door_Shutter/z_door_shutter.h"
++#include "src/overlays/actors/ovl_En_Box/z_en_box.h"
++#include "src/overlays/actors/ovl_En_Door/z_en_door.h"
++#include "src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.h"
++#include "src/overlays/actors/ovl_En_Ge2/z_en_ge2.h"
++#include "src/overlays/actors/ovl_En_Md/z_en_md.h"
++#include "src/overlays/actors/ovl_Obj_Comb/z_obj_comb.h"
++#include "src/overlays/actors/ovl_Obj_Lightswitch/z_obj_lightswitch.h"
++#include "src/overlays/actors/ovl_Obj_Switch/z_obj_switch.h"
++#include "src/overlays/actors/ovl_Obj_Syokudai/z_obj_syokudai.h"
++extern PlayState* gPlayState;
++extern s16 sCollectedCount; // z_en_g_switch.c
++extern s32 sLitTorchCount;  // z_obj_syokudai.c
++
++void func_8086D5E0(BgBdanSwitch* bdanSwitch, PlayState* play);
++void BgIceTurara_Break(BgIceTurara* icicle, PlayState* play, f32 height);
++void EnBox_AppearOnRoomClear(EnBox* box, PlayState* play);
++void EnDoor_Open(EnDoor* door, PlayState* play);
++void EnGSwitch_SilverRupeeIdle(EnGSwitch* rupee, PlayState* play);
++void EnGSwitch_SilverRupeeCollected(EnGSwitch* rupee, PlayState* play);
++void EnMd_BlockPath(EnMd* mido, PlayState* play);
++void ObjComb_Break(ObjComb* comb, PlayState* play);
++void ObjLightswitch_Off(ObjLightswitch* lightswitch, PlayState* play);
++void ObjSwitch_FloorDown(ObjSwitch* floorSwitch, PlayState* play);
++void ObjSwitch_FloorUp(ObjSwitch* floorSwitch, PlayState* play);
++}
++
++/**
++ * WORLD_SYNC
++ *
++ * Keeps everything that moves without being an enemy in step for everyone in the same scene: platforms, traps, switches,
++ * doors, boulders, animals and characters. Objects the players carry or push are handled by OBJECT_SYNC.
++ *
++ * Every world runs the original code of all actors, so usually nothing has to be corrected. On top of that, one client
++ * owns each actor and sends its state now and then, and whenever it changes. The others compare it with their copy:
++ * - MODE_FULL:  the copy takes over the whole state if it is off. For things that work the same for every player. While
++ *               the owner's player is using it (standing on a platform), the copy only follows.
++ * - MODE_LOOK:  the copy keeps thinking for itself (it may be talking to the local player), but it stands where the
++ *               owner's stands and is drawn like the owner's.
++ * - MODE_ACTION: like MODE_LOOK, but only while something is happening, and it stays in its place. For doors and for
++ *               switches that a player has to stay on.
++ * - MODE_COLLECT: only its end is synced
++ *
++ * An actor belongs to whoever touches, uses or talks to it. If nobody does, the last owner keeps it. Every change of
++ * hands raises a counter, so everybody agrees on the latest owner no matter in which order the packets arrive.
++ *
++ * Operations ("op"):
++ * - up:   states of actors the sender owns, "a" is a list of [id, counter, flags, state]
++ * - need: asks for complete states, sent for everything that was just loaded and if a difference couldn't be applied
++ * - gone: these actors ended (broken, caught, collected)
++ */
++
++namespace {
++
++using ActorMirror::Bytes;
++
++enum Mode {
++    MODE_NONE,
++    MODE_FULL,
++    MODE_LOOK,
++    MODE_ACTION,
++    MODE_COLLECT,
++};
++
++enum StateFlags {
++    FLAG_BUSY = 1,    // The owner's player is using it
++    FLAG_RELEASE = 2, // The owner doesn't look after it any longer
++    FLAG_STILL = 4,   // It didn't change since the last time
++};
++
++struct Synced {
++    uint64_t id = 0;
++    Mode mode = MODE_NONE;
++    s8 room = -1;
++    uint32_t owner = 0; // Current or last owner
++    uint32_t counter = 0;
++    bool live = false; // The owner is looking after it
++    bool ownerBusy = false;
++    s16 silence = 0; // Frames since the owner sent something
++    s16 vacant = 0;  // Frames without an owner
++    s16 asleep = 0;  // Frames since its last update
++    s16 hold = 0;    // Frames for which the local player still counts as using it
++    s16 sendTimer = 0;
++    bool wasHit = false;
++    bool wasLit = false; // Torches
++    bool urgent = false;
++    Bytes sent;     // What the others know, if it is ours
++    Bytes received; // What we know, if it isn't
++    Bytes look;     // Received state that keeps being animated
++    Vec3f target = { 0 };
++    Vec3f ahead = { 0 };
++    Vec3f speed = { 0 };
++    s16 speedFrames = 0;
++};
++
++constexpr s16 HOLD_FRAMES = 10;
++constexpr s16 OWNER_TIMEOUT_FRAMES = 70;
++constexpr s16 SLOW_FRAMES = 20;
++constexpr s16 FAST_FRAMES = 4;
++constexpr f32 JUMP_DISTANCE = 200.0f;
++constexpr size_t MAX_PACKET_SIZE = 24000;
++
++std::unordered_map<const Actor*, Synced> actors;
++std::unordered_map<uint64_t, s8> dead; // Actors that ended and the room they belong to
++std::set<uint64_t> needed;
++bool applyingRemote = false;
++
++// Draw calls don't nest
++Bytes drawOriginal;
++Bytes drawApplied;
++bool isDrawingLook = false;
++
++// MARK: - What is synced
++
++Mode GetMode(const Actor* actor) {
++    switch (actor->id) {
++        // Platforms, traps, gates and everything else that moves by itself or by being touched
++        case ACTOR_BG_DDAN_JD:
++        case ACTOR_BG_DDAN_KD:
++        case ACTOR_BG_GATE_SHUTTER:
++        case ACTOR_BG_GND_FIREMEIRO:
++        case ACTOR_BG_GND_SOULMEIRO:
++        case ACTOR_BG_HAKA_MEGANEBG:
++        case ACTOR_BG_HAKA_SGAMI:
++        case ACTOR_BG_HAKA_SHIP:
++        case ACTOR_BG_HAKA_TRAP:
++        case ACTOR_BG_HAKA_WATER:
++        case ACTOR_BG_HIDAN_CURTAIN:
++        case ACTOR_BG_HIDAN_FSLIFT:
++        case ACTOR_BG_HIDAN_KOUSI:
++        case ACTOR_BG_HIDAN_RSEKIZOU:
++        case ACTOR_BG_HIDAN_SIMA:
++        case ACTOR_BG_HIDAN_SYOKU:
++        case ACTOR_BG_ICE_TURARA:
++        case ACTOR_BG_JYA_1FLIFT:
++        case ACTOR_BG_JYA_GOROIWA:
++        case ACTOR_BG_JYA_IRONOBJ:
++        case ACTOR_BG_JYA_KANAAMI:
++        case ACTOR_BG_JYA_LIFT:
++        case ACTOR_BG_JYA_ZURERUKABE:
++        case ACTOR_BG_MENKURI_KAITEN:
++        case ACTOR_BG_MIZU_MOVEBG:
++        case ACTOR_BG_MIZU_SHUTTER:
++        case ACTOR_BG_MORI_ELEVATOR:
++        case ACTOR_BG_MORI_HASHIGO:
++        case ACTOR_BG_MORI_HASHIRA4:
++        case ACTOR_BG_MORI_RAKKATENJO:
++        case ACTOR_BG_SPOT01_FUSYA:
++        case ACTOR_BG_SPOT08_ICEBLOCK:
++        case ACTOR_BG_SPOT15_SAKU:
++        case ACTOR_BG_SPOT18_BASKET:
++        case ACTOR_BG_SPOT18_FUTA:
++        case ACTOR_BG_SPOT18_SHUTTER:
++        case ACTOR_BG_YDAN_HASI:
++        case ACTOR_BG_YDAN_MARUTA:
++        case ACTOR_EN_GOROIWA:
++        case ACTOR_EN_KANBAN:
++        case ACTOR_EN_PU_BOX:
++        case ACTOR_EN_SIOFUKI:
++        case ACTOR_OBJ_BEAN:
++        case ACTOR_OBJ_COMB:
++        case ACTOR_OBJ_ELEVATOR:
++        case ACTOR_OBJ_HSBLOCK:
++        case ACTOR_OBJ_ICE_POLY:
++        case ACTOR_OBJ_LIFT:
++        case ACTOR_OBJ_SYOKUDAI:
++        case ACTOR_OBJ_TIMEBLOCK:
++        case ACTOR_OBJ_WARP2BLOCK:
++            return MODE_FULL;
++        case ACTOR_EN_GE2:
++            // Before they are friendly, they patrol and can be knocked out
++            return CHECK_QUEST_ITEM(QUEST_GERUDO_CARD) || (actor->params & 0xFF) > 1 ? MODE_LOOK : MODE_FULL;
++        case ACTOR_BG_HIDAN_ROCK:
++            // The other one is pushed
++            return (actor->params & 0xFF) != 0 ? MODE_FULL : MODE_NONE;
++
++        // These close or release themselves in a world where nobody stands there
++        case ACTOR_OBJ_SWITCH: {
++            s32 type = actor->params & 7;
++            s32 subType = (actor->params >> 4) & 7;
++            return type == OBJSWITCH_TYPE_FLOOR &&
++                           (subType == OBJSWITCH_SUBTYPE_FLOOR_2 || subType == OBJSWITCH_SUBTYPE_FLOOR_3)
++                       ? MODE_ACTION
++                       : MODE_FULL;
++        }
++        case ACTOR_BG_BDAN_SWITCH:
++            return (actor->params & 0xFF) == BLUE ? MODE_ACTION : MODE_FULL;
++        case ACTOR_OBJ_LIGHTSWITCH:
++            return ((actor->params >> 4) & 3) == OBJLIGHTSWITCH_TYPE_2 ? MODE_ACTION : MODE_FULL;
++        case ACTOR_BG_JYA_AMISHUTTER:
++        case ACTOR_DOOR_SHUTTER:
++        case ACTOR_EN_DOOR:
++            return MODE_ACTION;
++
++        // Characters and animals
++        case ACTOR_EN_ANI:
++        case ACTOR_EN_BIRD:
++        case ACTOR_EN_BUTTE:
++        case ACTOR_EN_COW:
++        case ACTOR_EN_CS:
++        case ACTOR_EN_DAIKU:
++        case ACTOR_EN_DAIKU_KAKARIKO:
++        case ACTOR_EN_DNS:
++        case ACTOR_EN_DOG:
++        case ACTOR_EN_DS:
++        case ACTOR_EN_DU:
++        case ACTOR_EN_FISH:
++        case ACTOR_EN_FU:
++        case ACTOR_EN_GE1:
++        case ACTOR_EN_GE3:
++        case ACTOR_EN_GM:
++        case ACTOR_EN_GO:
++        case ACTOR_EN_GO2:
++        case ACTOR_EN_GS:
++        case ACTOR_EN_GUEST:
++        case ACTOR_EN_HEISHI1:
++        case ACTOR_EN_HEISHI2:
++        case ACTOR_EN_HEISHI3:
++        case ACTOR_EN_HEISHI4:
++        case ACTOR_EN_HS:
++        case ACTOR_EN_HS2:
++        case ACTOR_EN_HY:
++        case ACTOR_EN_INSECT:
++        case ACTOR_EN_JS:
++        case ACTOR_EN_KO:
++        case ACTOR_EN_KZ:
++        case ACTOR_EN_MA1:
++        case ACTOR_EN_MA2:
++        case ACTOR_EN_MA3:
++        case ACTOR_EN_MD:
++        case ACTOR_EN_MK:
++        case ACTOR_EN_MM:
++        case ACTOR_EN_MM2:
++        case ACTOR_EN_MS:
++        case ACTOR_EN_MU:
++        case ACTOR_EN_NIW_GIRL:
++        case ACTOR_EN_NIW_LADY:
++        case ACTOR_EN_NWC:
++        case ACTOR_EN_RU1:
++        case ACTOR_EN_SA:
++        case ACTOR_EN_SSH:
++        case ACTOR_EN_STH:
++        case ACTOR_EN_TA:
++        case ACTOR_EN_TG:
++        case ACTOR_EN_TK:
++        case ACTOR_EN_TORYO:
++        case ACTOR_EN_ZO:
++            return MODE_LOOK;
++
++        case ACTOR_EN_G_SWITCH:
++            return ((actor->params >> 0xC) & 0xF) == ENGSWITCH_SILVER_RUPEE ? MODE_COLLECT : MODE_NONE;
++
++        default:
++            return MODE_NONE;
++    }
++}
++
++// Characters only leave through the story, which is synced by its flags. Everything else is gone for everyone.
++bool IsGoneForEveryone(const Actor* actor, Mode mode) {
++    if (mode != MODE_LOOK) {
++        return mode != MODE_ACTION;
++    }
++    return actor->id == ACTOR_EN_BUTTE || actor->id == ACTOR_EN_FISH || actor->id == ACTOR_EN_GS ||
++           actor->id == ACTOR_EN_INSECT || actor->id == ACTOR_EN_MD;
++}
++
++// MARK: - Clients
++
++Anchor& GetAnchor() {
++    return *Anchor::Instance;
++}
++
++uint32_t GetOwnId() {
++    return GetAnchor().ownClientId;
++}
++
++// A child and an adult live in different versions of the same scene, and so do day and night in some places
++bool IsPartner(const AnchorClient& client) {
++    auto own = GetAnchor().clients.find(GetOwnId());
++    return own != GetAnchor().clients.end() && !client.self && client.online && client.isSaveLoaded &&
++           client.sceneNum == gPlayState->sceneNum && client.clientVersion == Anchor::clientVersion &&
++           client.teamId == own->second.teamId && client.linkAge == gSaveContext.linkAge;
++}
++
++bool IsPartner(uint32_t clientId) {
++    auto it = GetAnchor().clients.find(clientId);
++    return it != GetAnchor().clients.end() && IsPartner(it->second);
++}
++
++bool HasActor(const AnchorClient& client, s8 room) {
++    return room < 0 || client.curRoomNum == room;
++}
++
++bool IsAnyoneAt(s8 room) {
++    for (auto& [clientId, client] : GetAnchor().clients) {
++        if (IsPartner(client) && HasActor(client, room)) {
++            return true;
++        }
++    }
++    return false;
++}
++
++bool IsRoomInUse(s8 room) {
++    if (room < 0 || room == gPlayState->roomCtx.curRoom.num || room == gPlayState->roomCtx.prevRoom.num) {
++        return true;
++    }
++    return IsAnyoneAt(room);
++}
++
++// MARK: - The local player
++
++bool IsInOwnCutscene() {
++    return gPlayState->csCtx.state != CS_STATE_IDLE;
++}
++
++bool IsHeld(const Actor* actor) {
++    Player* player = GET_PLAYER(gPlayState);
++    return actor->parent == &player->actor || player->heldActor == actor;
++}
++
++// Something is going on that ends by itself or when the player leaves
++bool IsInAction(const Actor* actor) {
++    switch (actor->id) {
++        case ACTOR_EN_DOOR:
++            return ((const EnDoor*)actor)->playerIsOpening || ((const EnDoor*)actor)->actionFunc == EnDoor_Open;
++        case ACTOR_DOOR_SHUTTER:
++            return ((const DoorShutter*)actor)->unk_164 != 0;
++        case ACTOR_BG_JYA_AMISHUTTER:
++            return actor->world.pos.y != actor->home.pos.y;
++        case ACTOR_OBJ_SWITCH:
++            return ((const ObjSwitch*)actor)->actionFunc != ObjSwitch_FloorUp;
++        case ACTOR_BG_BDAN_SWITCH:
++            return ((const BgBdanSwitch*)actor)->actionFunc != func_8086D5E0;
++        case ACTOR_OBJ_LIGHTSWITCH:
++            return ((const ObjLightswitch*)actor)->actionFunc != ObjLightswitch_Off;
++        default:
++            return false;
++    }
++}
++
++bool IsLit(const Actor* torch) {
++    return ((const ObjSyokudai*)torch)->litTimer != 0;
++}
++
++bool IsUsedLocally(const Actor* actor, const Synced& synced) {
++    Player* player = GET_PLAYER(gPlayState);
++    if (synced.mode == MODE_ACTION) {
++        return IsInAction(actor);
++    }
++    if (IsHeld(actor) || synced.wasHit) {
++        return true;
++    }
++    if (actor->id == ACTOR_OBJ_SYOKUDAI) {
++        return IsLit(actor) && !synced.wasLit;
++    }
++    if ((player->stateFlags1 & PLAYER_STATE1_TALKING) && player->talkActor == actor) {
++        return true;
++    }
++    if ((player->stateFlags2 & PLAYER_STATE2_OCARINA_PLAYING) && player->unk_6A8 == actor) {
++        return true;
++    }
++    if (actor->id == ACTOR_EN_GOROIWA) {
++        // It reacts to players in its way
++        return actor->xzDistToPlayer < 150.0f;
++    }
++    if (synced.mode == MODE_FULL && ActorMirror::IsPlatform(actor)) {
++        const DynaPolyActor* dyna = (const DynaPolyActor*)actor;
++        return (dyna->interactFlags & (DYNA_INTERACT_PLAYER_ON_TOP | DYNA_INTERACT_PLAYER_ABOVE)) ||
++               dyna->unk_150 != 0.0f;
++    }
++    return false;
++}
++
++// The owner's player is moving it, so its own code would only work against that
++bool IsFollowing(const Actor* actor, const Synced& synced) {
++    return synced.mode == MODE_FULL && synced.live && synced.owner != GetOwnId() && synced.ownerBusy &&
++           synced.hold == 0 && !synced.received.empty() && actor->id != ACTOR_OBJ_SYOKUDAI &&
++           !IsUsedLocally(actor, synced);
++}
++
++// The local player sees their own version of it
++bool IsOwnVersionShown(const Synced& synced) {
++    return synced.hold > 0 || IsInOwnCutscene();
++}
++
++bool HasLook(const Synced& synced) {
++    return !synced.look.empty() && synced.live && synced.owner != GetOwnId() && !IsOwnVersionShown(synced);
++}
++
++// MARK: - Packets
++
++nlohmann::json MakePacket(const char* op) {
++    nlohmann::json packet;
++    packet["type"] = Anchor::WORLD_SYNC;
++    packet["quiet"] = true;
++    packet["op"] = op;
++    packet["sceneNum"] = gPlayState->sceneNum;
++    packet["layer"] = gSaveContext.sceneLayer;
++    return packet;
++}
++
++void SendToPartners(nlohmann::json& packet) {
++    for (auto& [clientId, client] : GetAnchor().clients) {
++        if (IsPartner(client)) {
++            packet["targetClientId"] = clientId;
++            GetAnchor().SendJsonToRemote(packet);
++        }
++    }
++}
++
++struct Update {
++    uint64_t id;
++    uint32_t counter;
++    int flags;
++    std::string text;
++};
++
++void SendUpdates(const std::vector<Update>& updates, uint32_t targetClientId = 0) {
++    for (size_t next = 0; next < updates.size();) {
++        nlohmann::json packet = MakePacket("up");
++        packet["time"] = gPlayState->gameplayFrames;
++        nlohmann::json list = nlohmann::json::array();
++        for (size_t size = 0; next < updates.size() && size < MAX_PACKET_SIZE; next++) {
++            const Update& update = updates[next];
++            list.push_back({ update.id, update.counter, update.flags, update.text });
++            size += update.text.size() + 30;
++        }
++        packet["a"] = std::move(list);
++        if (targetClientId != 0) {
++            packet["targetClientId"] = targetClientId;
++            GetAnchor().SendJsonToRemote(packet);
++        } else {
++            SendToPartners(packet);
++        }
++    }
++}
++
++void SendGone(const std::vector<std::pair<uint64_t, s8>>& ended, uint32_t targetClientId = 0) {
++    nlohmann::json packet = MakePacket("gone");
++    packet["a"] = ended;
++    if (targetClientId != 0) {
++        packet["targetClientId"] = targetClientId;
++        GetAnchor().SendJsonToRemote(packet);
++    } else {
++        SendToPartners(packet);
++    }
++}
++
++// MARK: - Looks
++
++int GetParts(const Synced& synced) {
++    // The others animate a look by themselves, so the pose isn't needed
++    return synced.mode == MODE_FULL ? ActorMirror::PART_ALL : ActorMirror::PART_STATE;
++}
++
++// The fields every actor has, readable and writable in a captured state
++Actor* GetValues(Bytes& state) {
++    return const_cast<Actor*>(ActorMirror::GetActorValues(state));
++}
++
++f32 GetDistance(const Vec3f& a, const Vec3f& b) {
++    return sqrtf(SQ(a.x - b.x) + SQ(a.y - b.y) + SQ(a.z - b.z));
++}
++
++bool IsFinite(const Vec3f& vec) {
++    return std::isfinite(vec.x) && std::isfinite(vec.y) && std::isfinite(vec.z);
++}
++
++bool IsReasonable(Bytes& state) {
++    Actor* values = GetValues(state);
++    return values != nullptr && IsFinite(values->world.pos) && IsFinite(values->home.pos) && IsFinite(values->scale) &&
++           IsFinite(values->velocity) && std::isfinite(values->speedXZ);
++}
++
++void PlayActionSound(Actor* actor, bool isStarting) {
++    if (actor->id == ACTOR_EN_DOOR) {
++        Audio_PlayActorSound2(actor, isStarting ? NA_SE_OC_DOOR_OPEN : NA_SE_EV_DOOR_CLOSE);
++    } else if (actor->id == ACTOR_DOOR_SHUTTER) {
++        Audio_PlayActorSound2(actor, isStarting ? NA_SE_EV_SLIDE_DOOR_OPEN : NA_SE_EV_SLIDE_DOOR_CLOSE);
++    } else {
++        Audio_PlayActorSound2(actor, NA_SE_EV_FOOT_SWITCH);
++    }
++}
++
++// States arrive every few frames. In between, the movement since the last one is continued.
++void SetTarget(Synced& synced, const Vec3f& target, bool isNew) {
++    s16 elapsed = synced.silence;
++    if (!isNew && elapsed > 0 && elapsed <= 2 * SLOW_FRAMES && GetDistance(target, synced.target) < JUMP_DISTANCE) {
++        synced.speed.x = (target.x - synced.target.x) / elapsed;
++        synced.speed.y = (target.y - synced.target.y) / elapsed;
++        synced.speed.z = (target.z - synced.target.z) / elapsed;
++        synced.speedFrames = elapsed;
++    } else {
++        synced.speed = { 0.0f, 0.0f, 0.0f };
++        synced.speedFrames = 0;
++    }
++    synced.target = target;
++    // Where it should be when the next state arrives
++    synced.ahead.x = target.x + synced.speed.x * synced.speedFrames;
++    synced.ahead.y = target.y + synced.speed.y * synced.speedFrames;
++    synced.ahead.z = target.z + synced.speed.z * synced.speedFrames;
++}
++
++void MoveToTarget(Synced& synced, Vec3f& pos) {
++    if (GetDistance(pos, synced.ahead) > 2 * JUMP_DISTANCE) {
++        pos = synced.target;
++        return;
++    }
++    f32 step = synced.speedFrames > 0 ? 1.0f / synced.speedFrames : 0.4f;
++    pos.x += (synced.ahead.x - pos.x) * step;
++    pos.y += (synced.ahead.y - pos.y) * step;
++    pos.z += (synced.ahead.z - pos.z) * step;
++    if (synced.speedFrames > 0) {
++        synced.speedFrames--;
++    }
++}
++
++// Merges a received state into the look. The pose goes on from where it is right now.
++void UpdateLook(Actor* actor, Synced& synced) {
++    Bytes original;
++    bool isNew = synced.look.empty();
++    Vec3f oldPos = actor->world.pos;
++    s16 oldYaw = actor->shape.rot.y;
++
++    ActorMirror::Save(actor, original);
++    if (!isNew) {
++        ActorMirror::Apply(actor, ActorMirror::PART_ALL | ActorMirror::PART_LOOK, synced.look);
++        oldPos = actor->world.pos;
++        oldYaw = actor->shape.rot.y;
++    }
++
++    std::vector<SkelAnime*> skeletons = ActorMirror::GetSkeletons(actor);
++    std::vector<std::pair<void*, f32>> old;
++    for (SkelAnime* skelAnime : skeletons) {
++        old.push_back({ skelAnime->animation, skelAnime->curFrame });
++    }
++
++    ActorMirror::Apply(actor, ActorMirror::PART_STATE | ActorMirror::PART_LOOK, synced.received);
++
++    for (size_t i = 0; i < skeletons.size(); i++) {
++        SkelAnime* skelAnime = skeletons[i];
++        if (skelAnime->animation == old[i].first) {
++            // A few frames more or less are only the way the packets arrive
++            if (fabsf(skelAnime->curFrame - old[i].second) < 4.0f * fabsf(skelAnime->playSpeed) + 1.0f) {
++                skelAnime->curFrame = old[i].second;
++            }
++        } else if (skelAnime->morphWeight != 0.0f && skelAnime->morphTable != NULL && skelAnime->jointTable != NULL) {
++            memcpy(skelAnime->morphTable, skelAnime->jointTable, skelAnime->limbCount * sizeof(Vec3s));
++        }
++    }
++
++    SetTarget(synced, actor->world.pos, isNew);
++    if (GetDistance(oldPos, synced.target) < JUMP_DISTANCE) {
++        actor->world.pos = oldPos;
++        actor->shape.rot.y = oldYaw + (s16)(actor->shape.rot.y - oldYaw) / 2;
++    }
++
++    ActorMirror::Capture(actor, ActorMirror::PART_ALL, synced.look);
++    ActorMirror::Restore(actor, original);
++}
++
++// One frame further
++void AnimateLook(Actor* actor, Synced& synced) {
++    Bytes original;
++    ActorMirror::Save(actor, original);
++    ActorMirror::Apply(actor, ActorMirror::PART_ALL | ActorMirror::PART_LOOK, synced.look);
++
++    for (SkelAnime* skelAnime : ActorMirror::GetSkeletons(actor)) {
++        if (skelAnime->animation != NULL && skelAnime->jointTable != NULL && skelAnime->update.normal != NULL) {
++            SkelAnime_Update(skelAnime);
++        }
++    }
++
++    MoveToTarget(synced, actor->world.pos);
++
++    ActorMirror::Capture(actor, ActorMirror::PART_ALL, synced.look);
++    ActorMirror::Restore(actor, original);
++}
++
++void MoveToLook(Actor* actor, Synced& synced) {
++    const Actor* values = ActorMirror::GetActorValues(synced.look);
++    actor->world.pos = values->world.pos;
++    actor->world.rot = values->world.rot;
++    actor->shape.rot = values->shape.rot;
++}
++
++void DropLook(Synced& synced) {
++    synced.look.clear();
++    synced.speedFrames = 0;
++}
++
++// MARK: - Taking over states
++
++// Torches count how many of their group are burning
++void ApplyTorch(ObjSyokudai* torch, const ObjSyokudai* values, Synced& synced) {
++    bool isLit = values->litTimer != 0;
++    s32 type = torch->actor.params & 0xF000;
++    s32 groupSize = (torch->actor.params >> 6) & 0xF;
++    s32 switchFlag = torch->actor.params & 0x3F;
++    groupSize = groupSize == 10 ? 24 : groupSize;
++
++    if ((torch->litTimer != 0) != isLit) {
++        if (type != 0 && groupSize != 0) {
++            sLitTorchCount = MAX(sLitTorchCount + (isLit ? 1 : -1), 0);
++            // If two players lit the last two at the same time, neither of them saw all of them burning
++            if (isLit && sLitTorchCount >= groupSize && !Flags_GetSwitch(gPlayState, switchFlag)) {
++                Flags_SetSwitch(gPlayState, switchFlag);
++            }
++        }
++        if (isLit) {
++            Audio_PlayActorSound2(&torch->actor, NA_SE_EV_FLAME_IGNITION);
++        }
++    }
++    torch->litTimer = values->litTimer;
++    synced.wasLit = isLit;
++}
++
++// Whether a copy is far enough off to be corrected. Between two worlds there are always a few frames of difference, the
++// time the packets are on their way.
++bool IsOff(Actor* actor, Bytes& own, Bytes& received, bool isStill) {
++    const Actor* values = GetValues(received);
++
++    if (actor->id == ACTOR_OBJ_SYOKUDAI) {
++        s16 ownTimer = ((ObjSyokudai*)actor)->litTimer;
++        s16 timer = ((const ObjSyokudai*)values)->litTimer;
++        return (ownTimer != 0) != (timer != 0) || (ownTimer < 0) != (timer < 0) || ABS(ownTimer - timer) > 20;
++    }
++    if (isStill && own != received) {
++        return true;
++    }
++    if (!ActorMirror::HasSameCode(own, received)) {
++        return true;
++    }
++    f32 step = GetDistance(actor->world.pos, actor->prevPos);
++    step = MAX(step, sqrtf(SQ(values->velocity.x) + SQ(values->velocity.y) + SQ(values->velocity.z)));
++    if (GetDistance(actor->world.pos, values->world.pos) > 5.0f + 2.5f * MIN(step, 60.0f)) {
++        return true;
++    }
++    for (auto [a, b] : { std::pair{ actor->shape.rot.x, values->shape.rot.x },
++                         std::pair{ actor->shape.rot.y, values->shape.rot.y },
++                         std::pair{ actor->shape.rot.z, values->shape.rot.z } }) {
++        s16 difference = a - b;
++        if (ABS(difference) > 0xC00) {
++            return true;
++        }
++    }
++    return fabsf(actor->scale.x - values->scale.x) > 0.1f * fabsf(actor->scale.x) ||
++           fabsf(actor->scale.y - values->scale.y) > 0.1f * fabsf(actor->scale.y);
++}
++
++void ApplyFull(Actor* actor, Synced& synced, bool isStill, bool isNew) {
++    // Some platforms only react to players in the same room, like the elevator in the Forest Temple
++    if (IsHeld(actor) || GetAnchor().clients[synced.owner].curRoomNum != gPlayState->roomCtx.curRoom.num) {
++        return;
++    }
++    if (IsFollowing(actor, synced)) {
++        Vec3f oldPos = actor->world.pos;
++        ActorMirror::Apply(actor, ActorMirror::PART_ALL, synced.received);
++        SetTarget(synced, actor->world.pos, isNew);
++        if (GetDistance(oldPos, synced.target) < JUMP_DISTANCE) {
++            actor->world.pos = oldPos;
++        }
++        return;
++    }
++    Bytes own;
++    if (!ActorMirror::Capture(actor, GetParts(synced), own) || !IsOff(actor, own, synced.received, isStill)) {
++        return;
++    }
++    if (actor->id == ACTOR_OBJ_SYOKUDAI) {
++        ApplyTorch((ObjSyokudai*)actor, (const ObjSyokudai*)GetValues(synced.received), synced);
++        return;
++    }
++    ActorMirror::Apply(actor, ActorMirror::PART_ALL, synced.received);
++}
++
++// MARK: - Owning
++
++void SetVacant(Synced& synced) {
++    synced.live = false;
++    synced.vacant = 0;
++    DropLook(synced);
++}
++
++void Claim(Actor* actor, Synced& synced) {
++    bool wasForeign = synced.live && synced.owner != GetOwnId();
++    // Go on where the other one stopped, unless they were in the middle of something we aren't
++    if (synced.mode == MODE_LOOK && wasForeign && !synced.look.empty() && synced.hold == 0) {
++        Bytes own;
++        ActorMirror::Capture(actor, ActorMirror::PART_STATE, own);
++        if (ActorMirror::HasSameCode(own, synced.look)) {
++            ActorMirror::Apply(actor, ActorMirror::PART_ALL, synced.look);
++        }
++    }
++    synced.owner = GetOwnId();
++    synced.counter++;
++    synced.live = true;
++    synced.ownerBusy = false;
++    synced.vacant = 0;
++    synced.sent.clear();
++    synced.received.clear();
++    synced.urgent = true;
++    DropLook(synced);
++}
++
++// Characters look at the nearest player and some traps react to them, so they belong to whoever is close
++bool IsMuchCloser(const Actor* actor, const Synced& synced) {
++    auto it = GetAnchor().clients.find(synced.owner);
++    if (it == GetAnchor().clients.end()) {
++        return false;
++    }
++    const Vec3f& pos = actor->world.pos;
++    f32 distance = GetDistance(pos, GET_PLAYER(gPlayState)->actor.world.pos);
++    return distance < 500.0f && distance < 0.6f * GetDistance(pos, it->second.posRot.pos) - 20.0f;
++}
++
++bool ShouldClaim(const Actor* actor, Synced& synced) {
++    bool isForeign = synced.live && synced.owner != GetOwnId();
++
++    if (synced.hold > 0) {
++        return !(isForeign && synced.ownerBusy);
++    }
++    if (synced.mode == MODE_ACTION || synced.asleep > 1) {
++        return false;
++    }
++    if (isForeign) {
++        return !synced.ownerBusy && synced.silence < SLOW_FRAMES && IsMuchCloser(actor, synced);
++    }
++    s32 rank = 0;
++    for (auto& [clientId, client] : GetAnchor().clients) {
++        if (clientId < GetOwnId() && IsPartner(client) && HasActor(client, synced.room)) {
++            rank++;
++        }
++    }
++    return ++synced.vacant > 3 + rank * 8;
++}
++
++void SendOwn(Actor* actor, Synced& synced, std::vector<Update>& updates) {
++    bool isBusy = synced.hold > 0;
++
++    // What a guard does while catching someone only concerns that player
++    if (actor->id == ACTOR_EN_GE2 && Player_InCsMode(gPlayState)) {
++        return;
++    }
++
++    // Nothing to look after: a door that closed again, or it isn't running here (out of sight)
++    if (synced.mode == MODE_ACTION ? !isBusy : synced.asleep > 3) {
++        SetVacant(synced);
++        updates.push_back({ synced.id, synced.counter, FLAG_RELEASE, "" });
++        return;
++    }
++
++    synced.sendTimer++;
++    Bytes state;
++    if (!ActorMirror::Capture(actor, GetParts(synced), state)) {
++        return;
++    }
++
++    bool isFirst = synced.sent.empty();
++    bool isNewAction = !isFirst && !ActorMirror::HasSameCode(state, synced.sent);
++    bool isLively = isBusy;
++    if (!isFirst && synced.mode == MODE_LOOK) {
++        const Actor* sent = GetValues(synced.sent);
++        isLively |= GetDistance(sent->world.pos, actor->world.pos) > 2.0f ||
++                    ABS((s16)(sent->shape.rot.y - actor->shape.rot.y)) > 0x400 ||
++                    !ActorMirror::HasSameAnimation(state, synced.sent);
++    }
++
++    s16 pause = !isLively ? SLOW_FRAMES : synced.mode == MODE_ACTION ? 2 : FAST_FRAMES;
++    if (!isFirst && !synced.urgent && !(isNewAction && synced.sendTimer >= 2) && synced.sendTimer < pause) {
++        return;
++    }
++
++    int flags = isBusy ? FLAG_BUSY : 0;
++    if (!isFirst && state == synced.sent) {
++        flags |= FLAG_STILL;
++    }
++    updates.push_back({ synced.id, synced.counter, flags, ActorMirror::Encode(synced.sent, state) });
++    synced.sent = std::move(state);
++    synced.sendTimer = 0;
++    synced.urgent = false;
++}
++
++// MARK: - Ending
++
++void EndCopy(Actor* actor) {
++    applyingRemote = true;
++    switch (actor->id) {
++        case ACTOR_OBJ_COMB:
++            ObjComb_Break((ObjComb*)actor, gPlayState);
++            break;
++        case ACTOR_BG_ICE_TURARA:
++            BgIceTurara_Break((BgIceTurara*)actor, gPlayState, 40.0f);
++            SoundSource_PlaySfxAtFixedWorldPos(gPlayState, &actor->world.pos, 30, NA_SE_EV_ICE_BROKEN);
++            break;
++        case ACTOR_EN_G_SWITCH:
++            if (((EnGSwitch*)actor)->actionFunc != EnGSwitch_SilverRupeeIdle) {
++                applyingRemote = false;
++                return;
++            }
++            sCollectedCount++;
++            Sfx_PlaySfxCentered(NA_SE_SY_GET_RUPY);
++            break;
++        default:
++            break;
++    }
++    Actor_Kill(actor);
++    applyingRemote = false;
++}
++
++void ReportGone(const Synced& synced) {
++    dead[synced.id] = synced.room;
++    SendGone({ { synced.id, synced.room } });
++}
++
++void CleanDead() {
++    for (auto it = dead.begin(); it != dead.end();) {
++        it = IsRoomInUse(it->second) ? std::next(it) : dead.erase(it);
++    }
++}
++
++// MARK: - Hooks
++
++void OnBeforeInit(Actor* actor) {
++    Mode mode = GetMode(actor);
++    if (mode == MODE_NONE || (mode != MODE_COLLECT && !ActorMirror::IsSupported(actor))) {
++        return;
++    }
++    Synced synced;
++    synced.id = ActorMirror::GetId(actor);
++    synced.mode = mode;
++    synced.room = actor->room;
++    if (synced.id != 0) {
++        actors[actor] = std::move(synced);
++    }
++}
++
++void OnAfterInit(Actor* actor) {
++    auto it = actors.find(actor);
++    if (it == actors.end()) {
++        return;
++    }
++    if (actor->update == NULL) {
++        actors.erase(it);
++        return;
++    }
++    // A room that nobody was in starts afresh
++    if (!IsAnyoneAt(it->second.room)) {
++        dead.erase(it->second.id);
++    }
++    needed.insert(it->second.id);
++}
++
++void OnBeforeUpdate(Actor* actor, bool* should) {
++    auto it = actors.find(actor);
++    if (it == actors.end() || it->second.mode == MODE_COLLECT) {
++        return;
++    }
++    Synced& synced = it->second;
++    synced.asleep = 0;
++    synced.wasHit |= ActorMirror::IsHit(actor);
++    if (IsFollowing(actor, synced)) {
++        *should = false;
++    }
++}
++
++void OnKill(Actor* actor) {
++    auto it = actors.find(actor);
++    // Only if it ended itself: actors are also killed when their room is unloaded
++    if (it == actors.end() || applyingRemote || actor->init != NULL || ActorMirror::GetCurrent() != actor ||
++        !IsGoneForEveryone(actor, it->second.mode)) {
++        return;
++    }
++    if (it->second.mode != MODE_COLLECT) {
++        ReportGone(it->second);
++    }
++}
++
++void ProcessActor(Actor* actor, Synced& synced, std::vector<Update>& updates) {
++    if (synced.mode == MODE_COLLECT) {
++        if (((EnGSwitch*)actor)->actionFunc == EnGSwitch_SilverRupeeCollected && !dead.contains(synced.id)) {
++            ReportGone(synced);
++        }
++        return;
++    }
++
++    bool isUsed = synced.asleep <= 1 && !IsInOwnCutscene() && IsUsedLocally(actor, synced);
++    synced.wasHit = false;
++    synced.wasLit = actor->id == ACTOR_OBJ_SYOKUDAI && IsLit(actor);
++    if (isUsed) {
++        synced.hold = synced.mode == MODE_ACTION ? 2 : HOLD_FRAMES;
++    } else if (synced.hold > 0) {
++        synced.hold--;
++    }
++
++    if (synced.live && synced.owner != GetOwnId()) {
++        if (++synced.silence > OWNER_TIMEOUT_FRAMES || !IsPartner(synced.owner)) {
++            SetVacant(synced);
++        }
++    }
++
++    if (!(synced.live && synced.owner == GetOwnId()) && ShouldClaim(actor, synced)) {
++        Claim(actor, synced);
++    }
++
++    if (synced.live && synced.owner == GetOwnId()) {
++        SendOwn(actor, synced, updates);
++    } else if (!synced.look.empty()) {
++        AnimateLook(actor, synced);
++        if (synced.mode == MODE_LOOK && HasLook(synced)) {
++            MoveToLook(actor, synced);
++        }
++    } else if (IsFollowing(actor, synced)) {
++        MoveToTarget(synced, actor->world.pos);
++    }
++
++    if (synced.asleep < 100) {
++        synced.asleep++;
++    }
++}
++
++void OnFrameEnd() {
++    if (!GetAnchor().IsSaveLoaded() || gPlayState->transitionTrigger != TRANS_TRIGGER_OFF) {
++        return;
++    }
++
++    bool hasPartner = false;
++    for (auto& [clientId, client] : GetAnchor().clients) {
++        hasPartner |= IsPartner(client);
++    }
++    if (!hasPartner) {
++        // Whoever comes in later gets everything the way it is by then
++        for (auto& [actor, synced] : actors) {
++            SetVacant(synced);
++        }
++        needed.clear();
++        return;
++    }
++
++    std::vector<Update> updates;
++    for (auto& [key, synced] : actors) {
++        if (key->update != NULL && key->init == NULL) {
++            ProcessActor((Actor*)key, synced, updates);
++        }
++    }
++    SendUpdates(updates);
++
++    if (!needed.empty()) {
++        nlohmann::json packet = MakePacket("need");
++        packet["ids"] = std::vector<uint64_t>(needed.begin(), needed.end());
++        SendToPartners(packet);
++        needed.clear();
++    }
++    if (gPlayState->gameplayFrames % 20 == 0) {
++        CleanDead();
++    }
++}
++
++void OnSceneLeave() {
++    actors.clear();
++    dead.clear();
++    needed.clear();
++}
++
++// MARK: - Receiving
++
++Actor* FindSynced(uint64_t id, Synced*& synced) {
++    Actor* actor = ActorMirror::Find(id);
++    auto it = actors.find(actor);
++    if (actor == nullptr || it == actors.end() || actor->init != NULL) {
++        return nullptr;
++    }
++    synced = &it->second;
++    return actor;
++}
++
++// Some platforms move by the frame counter of the scene. The client with the lowest id sets the pace.
++void AdjustTime(uint32_t clientId, uint32_t time) {
++    if (clientId > GetOwnId()) {
++        return;
++    }
++    for (auto& [otherId, client] : GetAnchor().clients) {
++        if (otherId < clientId && IsPartner(client)) {
++            return;
++        }
++    }
++    s32 difference = (s32)(time - gPlayState->gameplayFrames);
++    if (ABS(difference) > 6) {
++        gPlayState->gameplayFrames = time;
++    }
++}
++
++void ApplyUpdate(uint32_t clientId, const nlohmann::json& entry) {
++    uint64_t id = entry.at(0).get<uint64_t>();
++    uint32_t counter = entry.at(1).get<uint32_t>();
++    int flags = entry.at(2).get<int>();
++    Synced* found = nullptr;
++    Actor* actor = FindSynced(id, found);
++    if (actor == nullptr || found->mode == MODE_COLLECT) {
++        return;
++    }
++    Synced& synced = *found;
++
++    // The latest change of hands counts. If two took it at the same time, everyone agrees on the lower client id.
++    if (counter < synced.counter || (counter == synced.counter && synced.owner != clientId && synced.owner != 0 &&
++                                     synced.owner < clientId)) {
++        return;
++    }
++    if (synced.owner != clientId || counter != synced.counter) {
++        synced.received.clear();
++        synced.sent.clear();
++        DropLook(synced);
++    }
++    synced.owner = clientId;
++    synced.counter = counter;
++
++    if (flags & FLAG_RELEASE) {
++        if (synced.mode == MODE_ACTION && HasLook(synced)) {
++            PlayActionSound(actor, false);
++        }
++        std::string text = entry.at(3).get<std::string>();
++        if (!text.empty() && synced.mode == MODE_FULL && ActorMirror::Decode(synced.received, text) &&
++            IsReasonable(synced.received)) {
++            ApplyFull(actor, synced, true, true);
++        }
++        SetVacant(synced);
++        return;
++    }
++
++    bool isNew = synced.received.empty();
++    synced.live = true;
++    synced.ownerBusy = flags & FLAG_BUSY;
++    if (!ActorMirror::Decode(synced.received, entry.at(3).get_ref<const std::string&>())) {
++        synced.received.clear();
++        needed.insert(id);
++        return;
++    }
++    if (!IsReasonable(synced.received)) {
++        synced.received.clear();
++        return;
++    }
++
++    if (synced.mode == MODE_FULL) {
++        ApplyFull(actor, synced, flags & FLAG_STILL, isNew);
++    } else {
++        bool isStarting = synced.mode == MODE_ACTION && synced.look.empty();
++        UpdateLook(actor, synced);
++        if (isStarting && HasLook(synced)) {
++            PlayActionSound(actor, true);
++        }
++    }
++    synced.silence = 0;
++}
++
++void AnswerNeed(uint32_t clientId, const nlohmann::json& ids) {
++    std::vector<Update> updates;
++    std::vector<std::pair<uint64_t, s8>> gone;
++
++    CleanDead();
++
++    // If the owner left, one of those who are still here has to answer
++    auto isDeputy = [&](const Synced& synced) {
++        for (auto& [otherId, client] : GetAnchor().clients) {
++            if (otherId < GetOwnId() && otherId != clientId && IsPartner(client) && HasActor(client, synced.room)) {
++                return false;
++            }
++        }
++        return true;
++    };
++
++    for (const auto& value : ids) {
++        uint64_t id = value.get<uint64_t>();
++        if (dead.contains(id)) {
++            gone.push_back({ id, dead[id] });
++            continue;
++        }
++        Synced* found = nullptr;
++        Actor* actor = FindSynced(id, found);
++        if (actor == nullptr || found->mode == MODE_COLLECT) {
++            continue;
++        }
++        Synced& synced = *found;
++        bool isOwn = synced.owner == GetOwnId();
++        if (!isOwn && (IsPartner(synced.owner) || !isDeputy(synced))) {
++            continue;
++        }
++        if (isOwn && synced.live) {
++            // The one who asked gets the state the others already have, so the next difference fits for everyone
++            if (!synced.sent.empty()) {
++                updates.push_back({ id, synced.counter, synced.hold > 0 ? FLAG_BUSY : 0,
++                                    ActorMirror::Encode(Bytes(), synced.sent) });
++            }
++        } else if (synced.mode == MODE_FULL) {
++            Bytes state;
++            if (ActorMirror::Capture(actor, GetParts(synced), state)) {
++                if (!isOwn) {
++                    synced.owner = GetOwnId();
++                    synced.counter++;
++                }
++                updates.push_back({ id, synced.counter, FLAG_RELEASE, ActorMirror::Encode(Bytes(), state) });
++            }
++        }
++    }
++
++    if (!updates.empty()) {
++        SendUpdates(updates, clientId);
++    }
++    if (!gone.empty()) {
++        SendGone(gone, clientId);
++    }
++}
++
++void ApplyGone(const nlohmann::json& ended) {
++    for (const auto& entry : ended) {
++        uint64_t id = entry.at(0).get<uint64_t>();
++        Synced* found = nullptr;
++        Actor* actor = FindSynced(id, found);
++        dead[id] = entry.at(1).get<s8>();
++        if (actor != nullptr && IsGoneForEveryone(actor, found->mode) && !IsHeld(actor)) {
++            EndCopy(actor);
++        }
++    }
++}
++
++} // namespace
++
++void Anchor::HandlePacket_WorldSync(nlohmann::json payload) {
++    if (!IsSaveLoaded() || payload.value("sceneNum", (s16)SCENE_ID_MAX) != gPlayState->sceneNum ||
++        payload.value("layer", (s32)-1) != gSaveContext.sceneLayer) {
++        return;
++    }
++
++    uint32_t clientId = payload.at("clientId").get<uint32_t>();
++    if (!IsPartner(clientId)) {
++        return;
++    }
++
++    std::string op = payload.at("op").get<std::string>();
++    if (op == "up") {
++        AdjustTime(clientId, payload.value("time", gPlayState->gameplayFrames));
++        for (const auto& entry : payload.at("a")) {
++            ApplyUpdate(clientId, entry);
++        }
++    } else if (op == "need") {
++        AnswerNeed(clientId, payload.at("ids"));
++    } else if (op == "gone") {
++        ApplyGone(payload.at("a"));
++    }
++}
++
++void Anchor::RegisterWorldSyncHooks() {
++    if (!isConnected) {
++        for (auto& [actor, synced] : actors) {
++            SetVacant(synced);
++        }
++        dead.clear();
++    }
++
++    COND_HOOK(ShouldActorInit, isConnected, [](void* actor, bool* should) { OnBeforeInit((Actor*)actor); });
++    COND_HOOK(OnActorInit, isConnected, [](void* actor) { OnAfterInit((Actor*)actor); });
++    COND_HOOK(OnActorDestroy, true, [](void* actor) { actors.erase((Actor*)actor); });
++    COND_HOOK(OnActorKill, isConnected, [](void* actor) { OnKill((Actor*)actor); });
++    COND_HOOK(ShouldActorUpdate, isConnected, [](void* actor, bool* should) { OnBeforeUpdate((Actor*)actor, should); });
++    COND_HOOK(OnPlayDestroy, true, []() { OnSceneLeave(); });
++
++    // Mido only decides once whether he lets someone pass: when he is spoken to. For everyone else he has to notice that
++    // it already happened in another world.
++    COND_VB_SHOULD(VB_MOVE_MIDO_IN_KOKIRI_FOREST, isConnected, {
++        EnMd* mido = va_arg(args, EnMd*);
++        Player* player = GET_PLAYER(gPlayState);
++        bool hasMoved = false;
++
++        if (gPlayState->sceneNum == SCENE_KOKIRI_FOREST) {
++            hasMoved = GameInteractor_Should(VB_MIDO_CONSIDER_DEKU_TREE_DEAD, CHECK_QUEST_ITEM(QUEST_KOKIRI_EMERALD),
++                                             mido)
++                           ? Flags_GetEventChkInf(EVENTCHKINF_SPOKE_TO_MIDO_AFTER_DEKU_TREES_DEATH)
++                           : Flags_GetEventChkInf(EVENTCHKINF_SHOWED_MIDO_SWORD_SHIELD);
++        } else if (gPlayState->sceneNum == SCENE_LOST_WOODS) {
++            hasMoved = Flags_GetEventChkInf(EVENTCHKINF_PLAYED_SARIAS_SONG_FOR_MIDO_AS_ADULT);
++        }
++        if (!hasMoved || mido->interactInfo.talkState == NPC_TALK_STATE_ACTION) {
++            return;
++        }
++
++        *should = true;
++        if (mido->interactInfo.talkState != NPC_TALK_STATE_IDLE && player->talkActor == &mido->actor) {
++            Message_CloseTextbox(gPlayState);
++        }
++        mido->interactInfo.talkState = NPC_TALK_STATE_ACTION;
++    });
++
++    // Chests appear once a room was cleared here. If someone else cleared it, only the permanent flag is known.
++    COND_ID_HOOK(ShouldActorUpdate, ACTOR_EN_BOX, isConnected, [](void* refActor, bool* should) {
++        EnBox* box = (EnBox*)refActor;
++        s8 room = box->dyna.actor.room;
++        if (box->actionFunc == EnBox_AppearOnRoomClear && room >= 0 && Flags_GetClear(gPlayState, room) &&
++            !Flags_GetTempClear(gPlayState, room)) {
++            Flags_SetTempClear(gPlayState, room);
++        }
++    });
++}
++
++void Anchor::ProcessWorldSync() {
++    OnFrameEnd();
++}
++
++// Someone else released a switch, but the local player (or a block) is still holding it down
++void WorldSync::OnRemoteSwitchFlag(s32 flag) {
++    for (auto& [key, synced] : actors) {
++        if (key->id != ACTOR_OBJ_SWITCH || synced.mode != MODE_ACTION || key->update == NULL) {
++            continue;
++        }
++        ObjSwitch* floorSwitch = (ObjSwitch*)key;
++        if (((key->params >> 8) & 0x3F) != flag || floorSwitch->actionFunc != ObjSwitch_FloorDown ||
++            !DynaPolyActor_IsSwitchPressed(&floorSwitch->dyna)) {
++            continue;
++        }
++        bool isSetWhileDown = ((key->params >> 4) & 7) == OBJSWITCH_SUBTYPE_FLOOR_2;
++        if (isSetWhileDown && !Flags_GetSwitch(gPlayState, flag)) {
++            Flags_SetSwitch(gPlayState, flag);
++        } else if (!isSetWhileDown && Flags_GetSwitch(gPlayState, flag)) {
++            Flags_UnsetSwitch(gPlayState, flag);
++        }
++    }
++}
++
++// MARK: - Called by z_actor.c
++
++extern "C" bool WorldSync_BeginDraw(Actor* actor) {
++    auto it = actors.find(actor);
++    isDrawingLook = false;
++    if (it == actors.end() || it->second.look.empty() || !HasLook(it->second) ||
++        !ActorMirror::Save(actor, drawOriginal)) {
++        return true;
++    }
++
++    ActorMirror::Apply(actor, ActorMirror::PART_ALL | ActorMirror::PART_LOOK, it->second.look);
++    if (actor->draw == NULL) {
++        ActorMirror::Restore(actor, drawOriginal);
++        return false;
++    }
++    ActorMirror::Save(actor, drawApplied);
++    isDrawingLook = true;
++    return true;
++}
++
++extern "C" void WorldSync_EndDraw(Actor* actor) {
++    if (!isDrawingLook) {
++        return;
++    }
++    isDrawingLook = false;
++
++    // Drawing also calculates a few things, like where to aim at. Keep those.
++    Bytes drawn;
++    ActorMirror::Save(actor, drawn);
++    for (size_t i = 0; i < drawn.size(); i++) {
++        if (drawn[i] != drawApplied[i]) {
++            drawOriginal[i] = drawn[i];
++        }
++    }
++    ActorMirror::Restore(actor, drawOriginal);
++}
+diff --git a/soh/soh/Network/Anchor/WorldSync.h b/soh/soh/Network/Anchor/WorldSync.h
+new file mode 100644
+index 000000000..44f191365
+--- /dev/null
++++ b/soh/soh/Network/Anchor/WorldSync.h
+@@ -0,0 +1,22 @@
++#pragma once
++
++#include "z64.h"
++
++#ifdef __cplusplus
++namespace WorldSync {
++
++// Call after another client changed a switch flag of the current scene
++void OnRemoteSwitchFlag(s32 flag);
++
++} // namespace WorldSync
++
++extern "C" {
++#endif
++
++// Shows an actor the way its owner sees it. If BeginDraw returns false, it is invisible there and must not be drawn.
++bool WorldSync_BeginDraw(Actor* actor);
++void WorldSync_EndDraw(Actor* actor);
++
++#ifdef __cplusplus
++}
++#endif
 diff --git a/soh/src/code/z_actor.c b/soh/src/code/z_actor.c
-index 77c5abce3..fda643363 100644
+index 77c5abce3..587145ad4 100644
 --- a/soh/src/code/z_actor.c
 +++ b/soh/src/code/z_actor.c
-@@ -14,6 +14,7 @@
+@@ -14,6 +14,8 @@
  #include "soh/Enhancements/game-interactor/GameInteractor.h"
  #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
  #include "soh/Enhancements/nametag.h"
 +#include "soh/Network/Anchor/ActorMirror.h"
++#include "soh/Network/Anchor/WorldSync.h"
  
  #include "soh/ActorDB.h"
  #include "soh/OTRGlobals.h"
-@@ -1259,7 +1260,9 @@ void Actor_Init(Actor* actor, PlayState* play) {
+@@ -1259,7 +1261,9 @@ void Actor_Init(Actor* actor, PlayState* play) {
          Actor_SetObjectDependency(play, actor);
  
          if (GameInteractor_ShouldActorInit(actor)) {
@@ -2981,7 +4632,7 @@ index 77c5abce3..fda643363 100644
              actor->init = NULL;
  
              GameInteractor_ExecuteOnActorInit(actor);
-@@ -2643,7 +2646,9 @@ void Actor_UpdateAll(PlayState* play, ActorContext* actorCtx) {
+@@ -2643,7 +2647,9 @@ void Actor_UpdateAll(PlayState* play, ActorContext* actorCtx) {
                      Actor_SetObjectDependency(play, actor);
  
                      if (GameInteractor_ShouldActorInit(actor)) {
@@ -2991,7 +4642,7 @@ index 77c5abce3..fda643363 100644
                          actor->init = NULL;
  
                          GameInteractor_ExecuteOnActorInit(actor);
-@@ -2694,7 +2699,9 @@ void Actor_UpdateAll(PlayState* play, ActorContext* actorCtx) {
+@@ -2694,7 +2700,9 @@ void Actor_UpdateAll(PlayState* play, ActorContext* actorCtx) {
                          actor->colorFilterTimer--;
                      }
                      if (GameInteractor_ShouldActorUpdate(actor)) {
@@ -3001,7 +4652,27 @@ index 77c5abce3..fda643363 100644
                          GameInteractor_ExecuteOnActorUpdate(actor);
                      }
                      func_8003F8EC(play, &play->colCtx.dyna, actor);
-@@ -3408,6 +3415,8 @@ Actor* Actor_Spawn(ActorContext* actorCtx, PlayState* play, s16 actorId, f32 pos
+@@ -2756,6 +2764,10 @@ void Actor_Draw(PlayState* play, Actor* actor) {
+     FaultClient faultClient;
+     Lights* lights;
+ 
++    if (!WorldSync_BeginDraw(actor)) {
++        return;
++    }
++
+     Fault_AddClient(&faultClient, Actor_FaultPrint, actor, "Actor_draw");
+ 
+     FrameInterpolation_RecordOpenChild(actor, 0);
+@@ -2819,6 +2831,8 @@ void Actor_Draw(PlayState* play, Actor* actor) {
+     CLOSE_DISPS(play->state.gfxCtx);
+     FrameInterpolation_RecordCloseChild();
+ 
++    WorldSync_EndDraw(actor);
++
+     Fault_RemoveClient(&faultClient);
+ }
+ 
+@@ -3408,6 +3422,8 @@ Actor* Actor_Spawn(ActorContext* actorCtx, PlayState* play, s16 actorId, f32 pos
  
      Actor_AddToCategory(actorCtx, actor, dbEntry->category);
  
@@ -3010,7 +4681,7 @@ index 77c5abce3..fda643363 100644
      temp = gSegments[6];
      Actor_Init(actor, play);
      gSegments[6] = temp;
-@@ -3519,6 +3528,8 @@ Actor* Actor_Delete(ActorContext* actorCtx, Actor* actor, PlayState* play) {
+@@ -3519,6 +3535,8 @@ Actor* Actor_Delete(ActorContext* actorCtx, Actor* actor, PlayState* play) {
  
      newHead = Actor_RemoveFromCategory(play, actorCtx, actor);
  
@@ -3019,3 +4690,50 @@ index 77c5abce3..fda643363 100644
      // #region SOH [ObjectExtension]
      ObjectExtension_Free(actor);
      // #endregion
+diff --git a/soh/src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.c b/soh/src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.c
+index 689ce5674..e93109694 100644
+--- a/soh/src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.c
++++ b/soh/src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.c
+@@ -41,7 +41,7 @@ void EnGSwitch_SpawnEffects(EnGSwitch* this, Vec3f* pos, s16 scale, s16 colorIdx
+ void EnGSwitch_UpdateEffects(EnGSwitch* this, PlayState* play);
+ void EnGSwitch_DrawEffects(EnGSwitch* this, PlayState* play);
+ 
+-static s16 sCollectedCount = 0;
++s16 sCollectedCount = 0; // not static: used by WorldSync.cpp
+ 
+ static ColliderCylinderInit sCylinderInit = {
+     {
+diff --git a/soh/src/overlays/actors/ovl_Obj_Syokudai/z_obj_syokudai.c b/soh/src/overlays/actors/ovl_Obj_Syokudai/z_obj_syokudai.c
+index de8f5530a..97a1b1bad 100644
+--- a/soh/src/overlays/actors/ovl_Obj_Syokudai/z_obj_syokudai.c
++++ b/soh/src/overlays/actors/ovl_Obj_Syokudai/z_obj_syokudai.c
+@@ -77,7 +77,7 @@ static InitChainEntry sInitChain[] = {
+     ICHAIN_F32(uncullZoneDownward, 800, ICHAIN_STOP),
+ };
+ 
+-static s32 sLitTorchCount;
++s32 sLitTorchCount; // not static: used by WorldSync.cpp
+ 
+ void ObjSyokudai_Init(Actor* thisx, PlayState* play) {
+     static u8 sColTypesStand[] = { 0x09, 0x0B, 0x0B };
+diff --git a/soh/src/overlays/actors/ovl_player_actor/z_player.c b/soh/src/overlays/actors/ovl_player_actor/z_player.c
+index b778464db..0f49a52ef 100644
+--- a/soh/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/soh/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -21,6 +21,7 @@
+ #include "objects/gameplay_keep/gameplay_keep.h"
+ #include "objects/object_link_child/object_link_child.h"
+ #include <soh/Enhancements/custom-message/CustomMessageTypes.h>
++#include "soh/Network/Anchor/SharedDeath.h"
+ #include "soh/Enhancements/game-interactor/vanilla-behavior/GIVanillaBehavior.h"
+ #include "soh/Enhancements/item-tables/ItemTableTypes.h"
+ #include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
+@@ -3535,7 +3536,7 @@ void func_80836448(PlayState* play, Player* this, LinkAnimationHeader* anim) {
+     if (this->actor.category == ACTORCAT_PLAYER) {
+         Audio_SetBgmVolumeOffDuringFanfare();
+ 
+-        if (Inventory_ConsumeFairy(play)) {
++        if (!gKoopSharedDeath && Inventory_ConsumeFairy(play)) {
+             play->gameOverCtx.state = GAMEOVER_REVIVE_START;
+             this->av1.actionVar1 = 1;
+         } else {
