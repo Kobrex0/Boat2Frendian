@@ -12,7 +12,7 @@ index 25b66ffbb..224ab1a06 100644
      void SendPacket_ClearTeamState(std::string teamId);
      void SendPacket_DamagePlayer(u32 clientId, u8 damageEffect, u8 damage);
 diff --git a/soh/soh/Network/Anchor/HookHandlers.cpp b/soh/soh/Network/Anchor/HookHandlers.cpp
-index 42b475bb8..6ee649b52 100644
+index 42b475bb8..5098d75ac 100644
 --- a/soh/soh/Network/Anchor/HookHandlers.cpp
 +++ b/soh/soh/Network/Anchor/HookHandlers.cpp
 @@ -119,6 +119,7 @@ void Anchor::RegisterHooks() {
@@ -45,6 +45,30 @@ index 42b475bb8..6ee649b52 100644
          if (!Anchor::Instance->clients.contains(clientId)) {
              return;
          }
+@@ -451,10 +450,9 @@ void Anchor::RegisterHooks() {
+     };
+ 
+     COND_HOOK(OnMinimapDrawCompassIcons, isConnected, [&]() {
+-        if (!CVarGetInteger(CVAR_REMOTE_ANCHOR("ShowOtherPlayersOnMinimap"), 1) ||
+-            Anchor::Instance->roomState.showLocationsMode == 0) {
+-            return;
+-        }
++        // The own icon always follows the tunic color, even if the others are hidden
++        bool showOtherPlayers = CVarGetInteger(CVAR_REMOTE_ANCHOR("ShowOtherPlayersOnMinimap"), 1) &&
++                                Anchor::Instance->roomState.showLocationsMode != 0;
+ 
+         std::vector<CompassIcon> compassIcons;
+ 
+@@ -474,7 +472,8 @@ void Anchor::RegisterHooks() {
+             // Show compass icons for other players in the current scene. Also require them to be in the current room
+             // within dungeons. If showLocationsMode isn't all players (2), only show compass icons for players of the
+             // same team
+-            if (!client.self && client.online && client.player && client.sceneNum == gPlayState->sceneNum &&
++            if (showOtherPlayers && !client.self && client.online && client.player &&
++                client.sceneNum == gPlayState->sceneNum &&
+                 (!isInDungeon || client.curRoomNum == displayedRoomNum) &&
+                 (Anchor::Instance->roomState.showLocationsMode == 2 || client.teamId == teamId)) {
+                 compassIcons.push_back(
 @@ -485,7 +484,7 @@ void Anchor::RegisterHooks() {
          // The local player's compass icon is always last so it gets drawn above the others
          Player* player = GET_PLAYER(gPlayState);
@@ -54,8 +78,237 @@ index 42b475bb8..6ee649b52 100644
  
          // Adapted internals of Minimap_DrawCompassIcons()
          s16 leftMinimapMargin = CVarGetInteger(CVAR_COSMETIC("HUD.Margin.L"), 0);
+diff --git a/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp b/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
+index 29f80360e..87b2c7aca 100644
+--- a/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
++++ b/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
+@@ -1,11 +1,19 @@
+ #include "soh/Network/Anchor/Anchor.h"
+ #include "soh/Network/Anchor/JsonConversions.hpp"
++#include "soh/ResourceManagerHelpers.h"
+ #include <nlohmann/json.hpp>
++#include <algorithm>
++#include <array>
++#include <cmath>
+ 
+ extern "C" {
+ #include "macros.h"
++#include "functions.h"
+ #include "variables.h"
++#include "objects/gameplay_keep/gameplay_keep.h"
+ extern PlayState* gPlayState;
++
++void Player_Action_8084C760(Player* player, PlayState* play);
+ }
+ 
+ /**
+@@ -18,6 +26,177 @@ extern PlayState* gPlayState;
+  * Note: This packet is sent _a lot_, so please do not include any unnecessary data in it
+  */
+ 
++// #region Crawling
++//
++// The game has no pose for moving inside a crawlspace, because the camera is in first person there: Link stays on the
++// last frame of the entering animation, whose root is also still far ahead of the actor. The others would see him glide
++// along frozen, in the wrong place. The entering animation itself contains crawling steps, so one cycle of it is
++// repeated here, driven by the distance Link really covers.
++
++using LinkPose = std::array<Vec3s, PLAYER_LIMB_MAX>;
++
++static constexpr s32 CRAWL_FIRST_FRAME = 40; // First frame with a crawling step sound in Player_Action_8084C760
++static constexpr s32 CRAWL_LAST_FRAME = 100;
++static constexpr s32 CRAWL_FADE_FRAMES = 4;
++static constexpr f32 CRAWL_MAX_STEP = 1.0f / 6; // Of a cycle, per update
++
++struct CrawlCycle {
++    const void* animData = nullptr;
++    s32 start = 0;
++    s32 length = 0; // 0 = nothing usable found
++    f32 stride = 0; // Distance covered by one cycle
++};
++
++static struct {
++    bool active = false;
++    f32 frame = 0;
++    f32 cycleWeight = 0; // 0 = last frame of the entering animation, 1 = crawling cycle
++    s32 fadeOut = 0;
++    u32 lastUpdate = 0;
++    Vec3f prevPos;
++    LinkPose pose;
++} crawl;
++
++static LinkPose GetAnimFrame(const LinkAnimationHeader* anim, s32 frame) {
++    LinkPose pose;
++    // A frame is one Vec3s per limb plus the face
++    memcpy(pose.data(), (const u8*)anim->segment + frame * (sizeof(LinkPose) + sizeof(s16)), sizeof(LinkPose));
++    return pose;
++}
++
++static f32 GetPoseDifference(const LinkPose& a, const LinkPose& b) {
++    f32 sum = 0;
++    for (size_t i = 1; i < a.size(); i++) {
++        sum += SQ((f32)(s16)(a[i].x - b[i].x)) + SQ((f32)(s16)(a[i].y - b[i].y)) + SQ((f32)(s16)(a[i].z - b[i].z));
++    }
++    return sum;
++}
++
++static LinkPose BlendPoses(const LinkPose& a, const LinkPose& b, f32 weight) {
++    LinkPose pose;
++    for (size_t i = 0; i < a.size(); i++) {
++        pose[i].x = a[i].x + (s16)((s16)(b[i].x - a[i].x) * weight);
++        pose[i].y = a[i].y + (s16)((s16)(b[i].y - a[i].y) * weight);
++        pose[i].z = a[i].z + (s16)((s16)(b[i].z - a[i].z) * weight);
++    }
++    return pose;
++}
++
++// Finds the part of the entering animation that repeats itself best
++static const CrawlCycle& GetCrawlCycle(const LinkAnimationHeader* anim) {
++    static CrawlCycle cycle;
++    if (cycle.animData == anim->segment) {
++        return cycle;
++    }
++
++    cycle = CrawlCycle{ anim->segment };
++    s32 lastFrame = std::min<s32>(CRAWL_LAST_FRAME, anim->common.frameCount - 1);
++    f32 bestError = 0;
++
++    for (s32 length = 12; length <= 36; length++) {
++        for (s32 start = CRAWL_FIRST_FRAME; start + length <= lastFrame; start++) {
++            LinkPose first = GetAnimFrame(anim, start);
++            LinkPose last = GetAnimFrame(anim, start + length);
++            f32 movement = 0;
++            for (s32 i = 1; i < length; i++) {
++                movement = std::max(movement, GetPoseDifference(first, GetAnimFrame(anim, start + i)));
++            }
++            f32 stride = std::hypot((f32)(last[0].x - first[0].x), (f32)(last[0].z - first[0].z));
++            if (movement == 0 || stride == 0) {
++                continue; // Link rests here
++            }
++            // A longer cycle has to be clearly better, otherwise it only contains the short one twice
++            f32 error = GetPoseDifference(first, last) / movement;
++            if (cycle.length == 0 || error < (length > cycle.length ? bestError * 0.8f : bestError)) {
++                bestError = error;
++                cycle.start = start;
++                cycle.length = length;
++                cycle.stride = stride;
++            }
++        }
++    }
++
++    return cycle;
++}
++
++static LinkPose GetCrawlCyclePose(const LinkAnimationHeader* anim, const CrawlCycle& cycle, f32 frame) {
++    s32 whole = (s32)frame;
++    LinkPose pose =
++        BlendPoses(GetAnimFrame(anim, cycle.start + whole), GetAnimFrame(anim, cycle.start + whole + 1), frame - whole);
++
++    // Blend the end of the cycle into the frames before its start, so there is no jump when it repeats
++    f32 fade = (frame - (cycle.length - CRAWL_FADE_FRAMES)) / CRAWL_FADE_FRAMES;
++    if (fade > 0) {
++        s32 before = cycle.start + whole - cycle.length;
++        pose = BlendPoses(pose, BlendPoses(GetAnimFrame(anim, before), GetAnimFrame(anim, before + 1), frame - whole),
++                          fade);
++    }
++    return pose;
++}
++
++// Changes the pose that is sent to the others while Link is in a crawlspace. The own Link is not touched.
++static void ApplyCrawlPose(Player* player, LinkPose& pose, u8& movementFlags) {
++    // Nothing is sent while nobody else is in the scene, so the last state can be outdated
++    if (gPlayState->gameplayFrames - crawl.lastUpdate > CRAWL_FADE_FRAMES) {
++        crawl.active = false;
++        crawl.fadeOut = 0;
++    }
++    crawl.lastUpdate = gPlayState->gameplayFrames;
++
++    // While entering and leaving, the game's own animations are playing and movementFlags is set
++    if (player->actionFunc != Player_Action_8084C760 || player->skelAnime.movementFlags != 0) {
++        if (crawl.active) {
++            crawl.active = false;
++            crawl.fadeOut = CRAWL_FADE_FRAMES;
++        }
++        if (crawl.fadeOut > 0) {
++            Vec3s root = pose[0];
++            pose = BlendPoses(pose, crawl.pose, crawl.fadeOut / (CRAWL_FADE_FRAMES + 1.0f));
++            pose[0].x = root.x;
++            pose[0].z = root.z;
++            crawl.fadeOut--;
++        }
++        return;
++    }
++
++    Vec3f pos = player->actor.world.pos;
++    if (!crawl.active) {
++        crawl.active = true;
++        crawl.frame = 0;
++        crawl.cycleWeight = 0;
++        crawl.prevPos = pos;
++    }
++
++    const LinkAnimationHeader* anim =
++        (const LinkAnimationHeader*)ResourceMgr_LoadAnimByName(gPlayerAnim_link_child_tunnel_start);
++    if (anim != nullptr && anim->segment != nullptr) {
++        const CrawlCycle& cycle = GetCrawlCycle(anim);
++        if (cycle.length != 0) {
++            f32 moved = (pos.x - crawl.prevPos.x) * Math_SinS(player->actor.shape.rot.y) +
++                        (pos.z - crawl.prevPos.z) * Math_CosS(player->actor.shape.rot.y);
++            // Link can crawl a lot faster than in the animation (even more with the Crawl Speed enhancement). Rather
++            // let the hands slide a little than have them blur.
++            f32 step = std::clamp(moved / (cycle.stride * player->actor.scale.x), -CRAWL_MAX_STEP, CRAWL_MAX_STEP) *
++                       cycle.length;
++            crawl.frame = std::fmod(crawl.frame + step + cycle.length, (f32)cycle.length);
++            if (std::fabs(moved) > 0.01f) {
++                crawl.cycleWeight = std::min(crawl.cycleWeight + 1.0f / CRAWL_FADE_FRAMES, 1.0f);
++            }
++            pose = BlendPoses(pose, GetCrawlCyclePose(anim, cycle, crawl.frame), crawl.cycleWeight);
++        }
++    }
++
++    // Same place and height as during the entering animation (see Player_OverrideLimbDrawGameplayCommon)
++    pose[0].x = player->skelAnime.baseTransl.x;
++    pose[0].z = player->skelAnime.baseTransl.z;
++    movementFlags = 1 | 4;
++
++    crawl.prevPos = pos;
++    crawl.pose = pose;
++}
++
++// #endregion
++
+ void Anchor::SendPacket_PlayerUpdate() {
+     if (!IsSaveLoaded()) {
+         return;
+@@ -43,17 +222,21 @@ void Anchor::SendPacket_PlayerUpdate() {
+     payload["linkAge"] = gSaveContext.linkAge;
+     payload["posRot"]["pos"] = player->actor.world.pos;
+     payload["posRot"]["rot"] = player->actor.shape.rot;
++    LinkPose pose;
++    std::copy_n(player->skelAnime.jointTable, pose.size(), pose.begin());
++    u8 movementFlags = player->skelAnime.movementFlags;
++    ApplyCrawlPose(player, pose, movementFlags);
+     std::vector<int> jointArray;
+     for (size_t i = 0; i < 24; i++) {
+-        Vec3s joint = player->skelAnime.jointTable[i];
++        Vec3s joint = i < pose.size() ? pose[i] : player->skelAnime.jointTable[i];
+         jointArray.push_back(joint.x);
+         jointArray.push_back(joint.y);
+         jointArray.push_back(joint.z);
+     }
+-    // The animation movement is already part of the position. Older versions apply the difference between the root joint
+-    // and prevTransl once more, so both have to be the same for them.
+-    payload["prevTransl"] = player->skelAnime.jointTable[0];
+-    payload["movementFlags"] = player->skelAnime.movementFlags;
++    // The animation movement is already part of the position. Older versions apply the difference between the root
++    // joint and prevTransl once more, so both have to be the same for them.
++    payload["prevTransl"] = pose[0];
++    payload["movementFlags"] = movementFlags;
+     payload["jointTable"] = jointArray;
+     payload["upperLimbRot"] = player->upperLimbRot;
+     payload["currentBoots"] = player->currentBoots;
 diff --git a/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp b/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp
-index 2e05d6869..d993a2bb5 100644
+index 2e05d6869..0458f0a10 100644
 --- a/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp
 +++ b/soh/soh/Network/Anchor/Packets/UpdateClientState.cpp
 @@ -5,6 +5,7 @@
@@ -66,31 +319,58 @@ index 2e05d6869..d993a2bb5 100644
  #include "variables.h"
  extern PlayState* gPlayState;
  }
-@@ -20,10 +21,51 @@ extern PlayState* gPlayState;
+@@ -20,10 +21,88 @@ extern PlayState* gPlayState;
   * providing it, consider doing a `contains` check before accessing any version specific data
   */
  
 +static Color_RGB8 sentTunicColor = { 0, 0, 0 };
 +
++struct TunicCosmetic {
++    const char* changedCvar;
++    const char* valueCvar;
++    const char* rainbowCvar;
++    Color_RGB8 defaultColor;
++};
++
++static const TunicCosmetic tunicCosmetics[] = {
++    { CVAR_COSMETIC("Link.KokiriTunic.Changed"),
++      CVAR_COSMETIC("Link.KokiriTunic.Value"),
++      CVAR_COSMETIC("Link.KokiriTunic.Rainbow"),
++      { 30, 105, 27 } },
++    { CVAR_COSMETIC("Link.GoronTunic.Changed"),
++      CVAR_COSMETIC("Link.GoronTunic.Value"),
++      CVAR_COSMETIC("Link.GoronTunic.Rainbow"),
++      { 100, 20, 0 } },
++    { CVAR_COSMETIC("Link.ZoraTunic.Changed"),
++      CVAR_COSMETIC("Link.ZoraTunic.Value"),
++      CVAR_COSMETIC("Link.ZoraTunic.Rainbow"),
++      { 0, 60, 100 } },
++};
++
++static const TunicCosmetic& GetWornTunicCosmetic(bool isSaveLoaded) {
++    s32 tunic = PLAYER_TUNIC_KOKIRI;
++    if (isSaveLoaded && GET_PLAYER(gPlayState) != nullptr) {
++        tunic = GET_PLAYER(gPlayState)->currentTunic;
++    }
++    return tunicCosmetics[tunic >= PLAYER_TUNIC_KOKIRI && tunic < PLAYER_TUNIC_MAX ? tunic : PLAYER_TUNIC_KOKIRI];
++}
++
++static Color_RGB8 GetAnchorColor() {
++    return CVarGetColor24(CVAR_REMOTE_ANCHOR("Color.Value"), { 100, 255, 100 });
++}
++
++static bool IsSameColor(Color_RGB8 a, Color_RGB8 b) {
++    return a.r == b.r && a.g == b.g && a.b == b.b;
++}
++
 +// The tunic color picked in the Cosmetics Editor wins. Without one for the tunic Link is wearing, the Anchor color is
 +// used, so players can still be told apart.
 +Color_RGB8 Anchor::GetOwnTunicColor() {
-+    s32 tunic = PLAYER_TUNIC_KOKIRI;
-+    if (IsSaveLoaded() && GET_PLAYER(gPlayState) != nullptr) {
-+        tunic = GET_PLAYER(gPlayState)->currentTunic;
++    const TunicCosmetic& cosmetic = GetWornTunicCosmetic(IsSaveLoaded());
++    if (CVarGetInteger(cosmetic.changedCvar, 0)) {
++        return CVarGetColor24(cosmetic.valueCvar, cosmetic.defaultColor);
 +    }
-+
-+    if (tunic == PLAYER_TUNIC_KOKIRI && CVarGetInteger(CVAR_COSMETIC("Link.KokiriTunic.Changed"), 0)) {
-+        return CVarGetColor24(CVAR_COSMETIC("Link.KokiriTunic.Value"), { 30, 105, 27 });
-+    }
-+    if (tunic == PLAYER_TUNIC_GORON && CVarGetInteger(CVAR_COSMETIC("Link.GoronTunic.Changed"), 0)) {
-+        return CVarGetColor24(CVAR_COSMETIC("Link.GoronTunic.Value"), { 100, 20, 0 });
-+    }
-+    if (tunic == PLAYER_TUNIC_ZORA && CVarGetInteger(CVAR_COSMETIC("Link.ZoraTunic.Changed"), 0)) {
-+        return CVarGetColor24(CVAR_COSMETIC("Link.ZoraTunic.Value"), { 0, 60, 100 });
-+    }
-+
-+    return CVarGetColor24(CVAR_REMOTE_ANCHOR("Color.Value"), { 100, 255, 100 });
++    return GetAnchorColor();
 +}
 +
 +// Client state is otherwise only sent on scene changes. Send it when the color changed too (picked in the menu, other
@@ -99,12 +379,22 @@ index 2e05d6869..d993a2bb5 100644
 +    static u32 framesSinceSent = 0;
 +    framesSinceSent++;
 +
++    // Picking a color under Network > Anchor has to show even if the Cosmetics Editor already has one for this tunic
++    static Color_RGB8 anchorColor = GetAnchorColor();
++    if (!IsSameColor(anchorColor, GetAnchorColor())) {
++        anchorColor = GetAnchorColor();
++        const TunicCosmetic& cosmetic = GetWornTunicCosmetic(IsSaveLoaded());
++        if (CVarGetInteger(cosmetic.changedCvar, 0)) {
++            CVarSetInteger(cosmetic.rainbowCvar, 0);
++            CVarSetColor(cosmetic.valueCvar, { anchorColor.r, anchorColor.g, anchorColor.b, 255 });
++        }
++    }
++
 +    if (framesSinceSent < 20 || !IsSaveLoaded()) {
 +        return;
 +    }
 +
-+    Color_RGB8 color = GetOwnTunicColor();
-+    if (color.r != sentTunicColor.r || color.g != sentTunicColor.g || color.b != sentTunicColor.b) {
++    if (!IsSameColor(GetOwnTunicColor(), sentTunicColor)) {
 +        framesSinceSent = 0;
 +        SendPacket_UpdateClientState();
 +    }
