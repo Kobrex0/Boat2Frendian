@@ -68,7 +68,7 @@ function fixRomDirs() {
   cfg.romDefault = ROM_DEFAULT;
 }
 fixRomDirs();
-["saves", "covers", "patches", "rando", "inbox"].forEach(k => { try { fs.mkdirSync(DIRS.get(k), { recursive: true }); } catch (e) {} });
+["saves", "covers", "patches", "rando", "ap", "inbox"].forEach(k => { try { fs.mkdirSync(DIRS.get(k), { recursive: true }); } catch (e) {} });
 const BIOS = require("./bios.js"); try { BIOS.folder(); } catch (e) { console.error(e); }
 // Alle Fenster teilen sich config.json: vor dem Speichern nichts überschreiben, was ein anderes Fenster gerade geschrieben hat
 let lastCfg = "";
@@ -245,7 +245,7 @@ ipcMain.handle("pads-save", async (_, pads, info) => {
   cfg.pads = pads && typeof pads === "object" ? pads : {}; if (info && typeof info === "object") cfg.padInfo = { kind: String(info.kind || ""), id: String(info.id || "").slice(0, 200) };
   await save(); return ["dolphin", "mgba", "cemu"].filter(applyPads).map(id => EMU[id].name);
 });
-ipcMain.handle("state", () => ({ version: VERSION, dirs: DIRS.info(), cats: PADS.CATS, cfg, emus: Object.fromEntries(Object.entries(EMU).map(([k, v]) => [k, { name: v.name, systems: v.systems, page: v.page, noRom: !!v.noRom }])) }));
+ipcMain.handle("state", () => ({ version: VERSION, dirs: DIRS.info(), cats: PADS.CATS, cfg, emus: Object.fromEntries(Object.entries(EMU).map(([k, v]) => [k, { name: v.name, systems: v.systems, page: v.page, noRom: !!v.noRom, opt: !!v.opt }])) }));
 ipcMain.handle("install", (_, id) => install(id));
 ipcMain.handle("add-dir", async () => {
   const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"], title: "Ordner mit deinen Spielen wählen", defaultPath: ROM_DEFAULT });
@@ -719,7 +719,9 @@ function raceStart(rw, g, e, ch) {
 ipcMain.handle("race-goals", () => { const o = {}; Object.keys(RACEW.GOALS).forEach(t => o[t] = RACEW.info(t)); o._emu = RACEW.RACE_EMU; return o; });
 ipcMain.handle("race-stop", () => { raceStop(); return true; });
 ipcMain.handle("race-last", () => raceLast);
-ipcMain.handle("launch", async (_, title, slot, mode, np) => {
+// Modus "ap" (Archipelago) startet nur ap.js, mit eigener Spieldatei und eigenem Spielstand-Ordner
+ipcMain.handle("launch", (_, title, slot, mode, np) => launchGame(title, slot, mode === "ap" ? undefined : mode, np));
+async function launchGame(title, slot, mode, np) {
   const g0 = ZELDA.flatMap(s => s.g).find(x => x.t === title); if (!g0) throw new Error("Unbekanntes Spiel.");
   const race = mode === "race" ? (np && typeof np === "object" ? np : {}) : null;
   if (!race) undoOpenRaces();
@@ -731,7 +733,7 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   if (!e) throw new Error("Für dieses Spiel ist noch kein Programm installiert.");
   if (!fs.existsSync(e.exe)) throw new Error(cfg.custom[g.t] ? "Das gewählte Programm gibt es nicht mehr: " + e.exe : (EMU[g.emu] ? EMU[g.emu].name : "Der Emulator") + " wurde nicht gefunden (" + e.exe + "). Bitte unter „Emulatoren“ neu installieren.");
   let rom = cfg.files[title + "#" + slot];
-  let extra = [];
+  let extra = [], apUndo = null;
   if (race) { SAVES.setRaceTag(race.tag || new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-")); 
     // Läuft das Spiel aus dem letzten Rennen noch, wird es geschlossen. Sonst könnte es (z. B. über Azahars Speicher-Server)
     // ein „Ziel erreicht“ aus dem alten Rennen melden. Spielstände von Rennen liegen ohnehin in eigenen Ordnern.
@@ -743,7 +745,9 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
     raceChild = null; raceStop(); }
   // Koop und normales Spiel nutzen dasselbe Programm: nie beide gleichzeitig, sonst landen Spielstände im falschen Ordner
   const sc = !cfg.custom[g.t] && shipCh[g.emu]; if (sc && alive(sc) && (coop || sc.__coop)) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
+  if (mode === "ap") { SAVES.setApTag(np.tag); rom = np.rom; }
   if (mode === "rando" || race || RANDO.needsPrep(g)) { const rf = await RANDO.prepareLaunch(g, slot, race ? "rando" : mode, rom); if (rf) rom = rf; }
+  if (mode === "ap" && np.mod) await RANDO.albwMod(true, np.mod);
   const needsRom = !(EMU[g.emu] && EMU[g.emu].noRom) || cfg.custom[g.t];
   // Tri Force Heroes online: ganz normal mit Spieldatei und Spielständen starten, Azahar-Raumfelder sind vorausgefüllt
   const tfhNet = mode === "netplay" && g.emu === "azahar";
@@ -772,6 +776,11 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   // Dolphin: Warnung bei NKit-Abbildern und die Frage nach Nutzungsdaten überspringen, beides hält den Start an.
   // Gilt nur für diesen Start, Nutzungsdaten bleiben dabei aus.
   if (g.emu === "dolphin" && !cfg.custom[g.t]) args = ["-C", "Dolphin.Interface.SkipNKitWarning=True", "-C", "Dolphin.Analytics.PermissionAsked=True"].concat(args);
+  if (mode === "ap" && !cfg.custom[g.t]) {
+    // Die Archipelago-Clients lesen den Speicher des Emulators: Übertaktung und geänderte Speichergröße stören dabei
+    if (g.emu === "dolphin") args = ["-C", "Dolphin.Core.OverclockEnable=False", "-C", "Dolphin.Core.RAMOverrideEnable=False"].concat(args);
+    if (g.emu === "azahar") { azaharIni(e.exe, "Debugging", { enable_rpc_server: "true" }); apUndo = keepRestore({ how: "azahar", exe: e.exe }, null); }
+  }
   if (tfhNet) {
     np = np && typeof np === "object" ? np : {}; const tp = Number(np.tunPort) | 0;
     const mp = np.tun === "host" ? { room_name: "Boat2Frendian " + String(np.room || "").replace(/[^A-Z0-9-]/gi, "").slice(0, 8), room_port: String(TUN_PORT.tfh), host_type: 1, max_player: 3, room_description: "Tri Force Heroes" }
@@ -806,7 +815,7 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
   if (g.emu === "soh" || g.emu === "2s2h") { shipCh[g.emu] = ch; ch.__coop = coop; }
   if (coopEnd) { let done = false; const fin = () => { if (!done) { done = true; coopEnd(); } }; ch.on("exit", fin); ch.on("error", () => { fin(); if (sv.after) sv.after(); }); }
   ch.on("error", err => { end(); if (rw && raceCur === rw) raceStop(); if (win) { win.webContents.send("game-error", { title, msg: err.message }); if (mode !== "netplay") win.webContents.send("game-run", { title, on: false, play: cfg.play[title] }); } });
-  ch.on("exit", end);
+  ch.on("exit", end); if (apUndo) ch.on("exit", () => setTimeout(apUndo, 1000));
   if (shipOut) ch.on("exit", () => { SHIP.cleanup(shipOut);
     // ältere Versionen beenden sich nach dem Erstellen der Spieldaten: dann einfach nochmal starten lassen
     if (shipOut.extracting && SHIP.haveArchive(g.emu, path.dirname(e.exe)) && Date.now() - t0 < 10 * 60000 && win) win.webContents.send("game-error", { title, info: true, msg: "Die Spieldaten sind fertig erstellt. Falls sich das Spiel danach geschlossen hat: einfach nochmal auf „Spielen“ klicken." }); });
@@ -817,7 +826,11 @@ ipcMain.handle("launch", async (_, title, slot, mode, np) => {
     ch.on("exit", () => { p.min = (p.min || 0) + (Date.now() - t0) / 60000; if (sv.after) { try { sv.after(); } catch (x) { console.error(x); } } save(); if (win) win.webContents.send("game-run", { title, on: false, play: p }); }); }
   ch.unref();
   return true;
-});
+}
+// ---- Archipelago (Multiworld) mit PopTracker ----
+require("./ap.js").init({ cfg: () => cfg, save, reload: reloadCfg, EMU, sevenZip, win: () => win, install, launch: (t, s, o) => launchGame(t, s, "ap", o), log: t => olog("Archipelago", t),
+  dotnet: (key, ver) => RANDO.ensureDotnet(key, sevenZip, ver),
+  played: (title, ch) => { const t0 = Date.now(), p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save(); if (ch) ch.on("exit", () => { const q = cfg.play[title] = cfg.play[title] || { min: 0 }; q.min = (q.min || 0) + (Date.now() - t0) / 60000; save(); }); } });
 
 // ---- Rangliste als eigenes großes Fenster (lässt sich z. B. auf einen zweiten Bildschirm ziehen) ----
 let rankWin = null, rankData = null;

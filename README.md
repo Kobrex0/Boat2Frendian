@@ -27,6 +27,10 @@ Das Ergebnis liegt danach in `dist/`.
 - `tools/` – mitgelieferte, fertig gebaute Randomizer-Kommandozeilen (Four Swords Adventures, Twilight Princess), beide MIT-Lizenz
 - `randomizer-cli/` – Quellcode bzw. Commit-Stand dieser Kommandozeilen
 
+## Archipelago
+
+Auf den Spielseiten gibt es neben „Normal“ und „Randomizer“ die Auswahl „Archipelago“. Der Launcher holt Archipelago, die Spielwelt, den Emulator, PopTracker und das passende Tracker-Paket aus den offiziellen Quellen. Er zeigt an, welche ROM-Version gebraucht wird, und startet Spiel und PopTracker mit derselben Server-Adresse. Welches Spiel was braucht, steht in `src/ap-defs.js`, der Ablauf in `src/ap.js`, die Karte auf der Spielseite in `src/ap-ui.js`.
+
 Lizenzen fremder Projekte: siehe [THIRD-PARTY.md](THIRD-PARTY.md).
 
 *Zelda ist eine Marke von Nintendo. Dies ist ein privates Fanprojekt ohne Verbindung zu Nintendo.*
