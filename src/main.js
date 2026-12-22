@@ -744,16 +744,18 @@ async function launchGame(title, slot, mode, np) {
   const g0 = ZELDA.flatMap(s => s.g).find(x => x.t === title); if (!g0) throw new Error("Unbekanntes Spiel.");
   const race = mode === "race" ? (np && typeof np === "object" ? np : {}) : null;
   if (!race) undoOpenRaces();
-  const coop = mode === "coop", COOPEMU = { soh: "soh", "2s2h": "2s2hkoop" }; if (coop && (!COOPEMU[g0.emu] || cfg.custom[g0.t])) throw new Error(cfg.custom[g0.t] ? "Koop geht nur mit " + (EMU[g0.emu] || {}).name + ". Für dieses Spiel ist ein eigenes Programm eingestellt." : "Für dieses Spiel gibt es keinen Koop.");
+  const coop = mode === "coop", COOPEMU = { soh: "sohkoop", "2s2h": "2s2hkoop" }; if (coop && (!COOPEMU[g0.emu] || cfg.custom[g0.t])) throw new Error(cfg.custom[g0.t] ? "Koop geht nur mit " + (EMU[g0.emu] || {}).name + ". Für dieses Spiel ist ein eigenes Programm eingestellt." : "Für dieses Spiel gibt es keinen Koop.");
   // Im Rennen läuft Minish Cap in Mesen (mGBA kann kein Skript von außen laden)
   const g = race && RACEW.RACE_EMU[g0.t] && !cfg.custom[g0.t] ? Object.assign({}, g0, { emu: RACEW.RACE_EMU[g0.t] }) : coop ? Object.assign({}, g0, { emu: COOPEMU[g0.emu] }) : g0;
   if (race && g !== g0 && !cfg.emuPaths[g.emu]) await install(g.emu);
-  // Majora’s Mask Koop: eigenes Programm aus dem Launcher, wird bei Bedarf eingerichtet oder erneuert
+  // Koop: eigenes Programm aus dem Launcher, wird bei Bedarf eingerichtet oder erneuert
   if (coop && EMU[g.emu].bundle && !(cfg.emuPaths[g.emu] && cfg.emuPaths[g.emu].version === EMU[g.emu].ver && fs.existsSync(cfg.emuPaths[g.emu].exe))) {
     if (shipCh[g.emu] && alive(shipCh[g.emu])) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
     await install(g.emu);
-    // Steuerung und Grafik beim ersten Mal vom normalen 2 Ship übernehmen
-    try { const n = cfg.emuPaths[g0.emu], a = n && SR.confFile(g0.emu, n.exe), b = SR.confFile(g.emu, cfg.emuPaths[g.emu].exe); if (a && fs.existsSync(a) && !fs.existsSync(b)) fs.copyFileSync(a, b); } catch (x) { console.warn(x.message); }
+    // Steuerung und Grafik beim ersten Mal vom normalen Programm übernehmen
+    try { const n = cfg.emuPaths[g0.emu], a = n && SR.confFile(g0.emu, n.exe), b = SR.confFile(g.emu, cfg.emuPaths[g.emu].exe); if (a && fs.existsSync(a) && !fs.existsSync(b)) fs.copyFileSync(a, b);
+      if (n && EMU[g.emu].data && String(n.version).replace(/^v/i, "") === EMU[g.emu].data) for (const f of SHIP.ARCHIVES[g.emu]) { const p = path.join(path.dirname(n.exe), f), q = path.join(path.dirname(cfg.emuPaths[g.emu].exe), f); if (fs.existsSync(p) && !fs.existsSync(q)) await fsp.copyFile(p, q); }
+    } catch (x) { console.warn(x.message); }
   }
   const e = emuFor(g);
   if (!e) throw new Error("Für dieses Spiel ist noch kein Programm installiert.");
@@ -819,7 +821,7 @@ async function launchGame(title, slot, mode, np) {
   }
   // Ship of Harkinian / 2 Ship 2 Harkinian: fehlt die .o2r-Datei, bekommt das Programm gleich eine passende ROM mit
   let shipOut = null;
-  if ((g.emu === "soh" || g.emu === "2s2h" || g.emu === "2s2hkoop") && !cfg.custom[g.t] && mode !== "netplay") {
+  if (SHIP.ARCHIVES[g.emu] && !cfg.custom[g.t] && mode !== "netplay") {
     try {
       const k0 = g.t + "#0", cands = [cfg.files[k0]].concat(((cfg.cands || {})[k0] || []).map(c => c.p)).filter(Boolean);
       shipOut = await SHIP.prepare(g.emu, e.exe, cands, cfg, save); args = args.concat(shipOut.args);
@@ -838,7 +840,7 @@ async function launchGame(title, slot, mode, np) {
   }
   running++; let ended = false; const end = () => { if (!ended) { ended = true; running = Math.max(0, running - 1); } };
   const t0 = Date.now(), ch = spawn(e.exe, args, { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" });
-  if (g.emu === "soh" || g.emu === "2s2h" || g.emu === "2s2hkoop") { shipCh[g.emu] = ch; ch.__coop = coop; }
+  if (SHIP.ARCHIVES[g.emu]) { shipCh[g.emu] = ch; ch.__coop = coop; }
   if (coopEnd) { let done = false; const fin = () => { if (!done) { done = true; coopEnd(); } }; ch.on("exit", fin); ch.on("error", () => { fin(); if (sv.after) sv.after(); }); }
   ch.on("error", err => { end(); if (rw && raceCur === rw) raceStop(); if (win) { win.webContents.send("game-error", { title, msg: err.message }); if (mode !== "netplay") win.webContents.send("game-run", { title, on: false, play: cfg.play[title] }); } });
   ch.on("exit", end); if (apUndo) ch.on("exit", () => setTimeout(apUndo, 1000));

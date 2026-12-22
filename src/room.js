@@ -16,7 +16,8 @@
   function fsg() { return ALL.find(function (g) { return g.online === "gba"; }); }
   function tfhG() { return ALL.find(function (g) { return g.online === "tfh"; }); }
   // Koop über Anchor: Ocarina of Time im normalen Ship of Harkinian, Majora’s Mask in einem eigenen Programm (liegt im Launcher)
-  var COOPS = { coop: { emu: "soh", inst: "soh", name: "Ship of Harkinian" }, coopmm: { emu: "2s2h", inst: "2s2hkoop", name: "2 Ship 2 Harkinian Koop", own: true } };
+  var COOPS = { coop: { emu: "soh", inst: "sohkoop", name: "Ship of Harkinian Koop", menu: "F1", rom: "Ocarina of Time", extra: "Auch Krüge, Kisten, Steine, Büsche, Bomben, Hühner und Schiebeblöcke sind in beiden Welten gleich." },
+    coopmm: { emu: "2s2h", inst: "2s2hkoop", name: "2 Ship 2 Harkinian Koop", menu: "Esc", rom: "Majora’s Mask (USA)", extra: "Der Koop für Majora’s Mask ist noch eine Beta." } };
   function coopG(k) { return ALL.find(function (g) { return g.emu === COOPS[k].emu; }); }
   function gameOf(k) { return COOPS[k] ? coopG(k) : k === "tfh" ? tfhG() : k === "gba" ? fsg() : fsa(); }
   function errText(e) { return String(e && e.message || e).replace(/^.*Error: /, ""); }
@@ -31,13 +32,12 @@
     o.gba = gl.some(function (p) { return p && /\.gba$/i.test(p); });
     var tg = tfhG(), tk = tg && tg.t + "#0", tf = tk && D.cfg.files[tk]; o.az = !!(D && D.cfg.emuPaths && D.cfg.emuPaths.azahar);
     if (tf) { var tc = ((D.cfg.cands || {})[tk] || []).find(function (x) { return x.p === tf; }); o.tfh = (tc && tc.reg) || "?"; }
-    var og = coopG("coop"), sp = D && D.cfg.emuPaths && D.cfg.emuPaths.soh; o.soh = sp && og && !D.cfg.custom[og.t] ? clean(sp.version, 24) || "?" : "";
     if (R && R.myRc) o.rc = R.myRc;
     if (R && R.myRom) o.rr = R.myRom;
     if (R && R.shipSeed && R.race && R.shipSeed.run === R.race.run) o.sh = R.shipSeed;
     return o;
   }
-  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, az: !!i.az, soh: typeof i.soh === "string" ? clean(i.soh, 24) : "", fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, tfh: typeof i.tfh === "string" ? i.tfh.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "", rc: cleanRc(i.rc), rr: cleanRr(i.rr), sh: cleanSh(i.sh) }; }
+  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, az: !!i.az, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, tfh: typeof i.tfh === "string" ? i.tfh.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "", rc: cleanRc(i.rc), rr: cleanRr(i.rr), sh: cleanSh(i.sh) }; }
   // Seed, den Ship of Harkinian / 2 Ship 2 Harkinian im Spiel erstellt hat (Prüfsumme über alle Orte)
   function cleanSh(x) { if (!x || typeof x !== "object" || !/^[0-9a-f]{16}$/.test(x.h)) return null; return { h: x.h, i: /^[0-9-]{2,20}$/.test(x.i || "") ? x.i : "", run: Number(x.run) | 0 }; }
   function cleanRr(x) { if (!x || typeof x !== "object") return null; return { k: clean(x.k, 120), has: !!x.has, ok: !!x.ok, reg: clean(x.reg, 4), fp: /^[0-9a-f]{12}$/.test(x.fp) ? x.fp : "" }; }
@@ -55,9 +55,7 @@
   function infoText(m) { if (!R || !m.info) return ""; var a = lvText(m), b = infoText0(m); return a && b ? a + " · " + b : a || b; }
   function infoText0(m) {
     if (R.game === "race") return raceInfoText(m);
-    if (R.game === "coopmm") return "";
-    if (R.game === "coop") { if (!m.info.soh) return "Ship of Harkinian wird beim Start installiert"; var hc = R.members.find(function (y) { return y.host; }), hv = hc && hc.info && hc.info.soh;
-      return hv && hv !== m.info.soh ? "andere Version von Ship of Harkinian als der Host (" + m.info.soh + " statt " + hv + ")" : ""; }
+    if (COOPS[R.game]) return ""; // das Koop-Programm steckt im Launcher, seine Version hängt also an der Launcher-Version
     if (R.game === "dolphin") { var x = []; if (!m.info.fsa) x.push("keine Spieldatei"); if (!m.info.dol && !m.host) x.push("Dolphin wird beim Start installiert");
       var h = R.members.find(function (y) { return y.host; }); if (m.info.fsa && h && h.info && h.info.fsa && m.info.fsa !== "?" && h.info.fsa !== "?" && m.info.fsa !== h.info.fsa) x.push("andere Version als der Host (" + regName(m.info.fsa) + ")");
       return x.join(" · "); }
@@ -265,8 +263,8 @@
   function toHost(msg) { send(msg); }
   // Koop: Das Spiel verbindet sich selbst mit dem Anchor-Server, alle mit derselben Raum-ID
   function launchCoop() {
-    if (!R || !COOPS[R.game]) return; var me = R, C = COOPS[R.game], g = coopG(R.game), seat = R.role === "host" ? 0 : R.seat;
-    return (C.own || emuReady(g) ? Promise.resolve() : install("soh")).then(function () { if (R === me) return api.launch(g.t, 0, "coop", { room: me.code, name: roomName(), seat: seat }); }).catch(function (e) { toast(errText(e)); LG("Koop-Start: " + errText(e)); });
+    if (!R || !COOPS[R.game]) return; var me = R, g = coopG(R.game), seat = R.role === "host" ? 0 : R.seat;
+    return api.launch(g.t, 0, "coop", { room: me.code, name: roomName(), seat: seat }).catch(function (e) { toast(errText(e)); LG("Koop-Start: " + errText(e)); });
   }
   function onStartGuest() {
     if (COOPS[R.game] && R.rejoined) { R.rejoined = false; addChat("", "Du bist wieder im Raum. Läuft dein Spiel noch, spielst du einfach weiter. Sonst unten auf „Spiel nochmal öffnen“ klicken.", true); return; }
@@ -842,18 +840,18 @@
     if (atBottom) log.scrollTop = log.scrollHeight; else log.scrollTop = chatScroll.scrollTop;
   }
   function coopCard(c) {
-    var host = R.role === "host", mi = myInfo(), ready = R.members.every(function (m) { return m.ready; }), C = COOPS[R.game], G = coopG(R.game), cust = D.cfg.custom[G.t];
+    var host = R.role === "host", ready = R.members.every(function (m) { return m.ready; }), C = COOPS[R.game], G = coopG(R.game), cust = D.cfg.custom[G.t];
     if (!R.started) {
       c.appendChild(el("p", null, host ? (R.members.length < 2 ? "Warte auf Mitspieler …" : ready ? "Alle sind bereit. Du kannst starten." : "Warte, bis alle auf „Bereit“ gedrückt haben.") : "Warte, bis der Host das Spiel startet."));
-      c.appendChild(el("p", "emsg", "Jeder spielt auf seinem PC in derselben Welt: Ihr seht euch gegenseitig, Gegenstände und Fortschritt werden geteilt. " + (C.own ? "Alle brauchen dieselbe Launcher-Version und eine eigene N64-Spieldatei von Majora’s Mask (USA)." : "Alle brauchen dieselbe Version von Ship of Harkinian und eine eigene Spieldatei von Ocarina of Time.")));
-      c.appendChild(el("p", "emsg", (C.own ? "Der Koop läuft in einem eigenen Programm, das schon im Launcher steckt, und ist noch eine Beta. " : "") + "Koop hat eigene Spielstände (Ordner „Koop“). Dein normales Spiel bleibt unverändert."));
+      c.appendChild(el("p", "emsg", "Jeder spielt auf seinem PC in derselben Welt: Ihr seht euch gegenseitig, Gegenstände und Fortschritt werden geteilt. " + C.extra + " Alle brauchen dieselbe Launcher-Version und eine eigene N64-Spieldatei von " + C.rom + "."));
+      c.appendChild(el("p", "emsg", "Der Koop läuft in einem eigenen Programm, das schon im Launcher steckt. Er hat eigene Spielstände (Ordner „Koop“). Dein normales Spiel bleibt unverändert."));
       c.appendChild(el("p", "emsg", "Die Verbindung läuft über den Anchor-Server der Entwickler (anchor.hm64.org). Dein Raum-Name ist dort für die Mitspieler sichtbar."));
-      if (cust || (!C.own && !mi.soh)) c.appendChild(el("p", "emsg warn", cust ? "Für " + G.t + " ist ein eigenes Programm eingestellt. Koop geht nur mit " + C.name + "." : "Ship of Harkinian ist noch nicht installiert. Der Launcher lädt es beim Start."));
+      if (cust) c.appendChild(el("p", "emsg warn", "Für " + G.t + " ist ein eigenes Programm eingestellt. Koop geht nur mit " + C.name + "."));
       if (host) { var r = row(), b = btn("play", "Spiel starten", "sm go", start); b.disabled = R.members.length < 2 || !ready; r.appendChild(b); c.appendChild(r); }
       return;
     }
     c.appendChild(el("p", null, "Der Koop läuft. " + C.name + " verbindet sich von selbst.")); var ol = el("ol");
-    ["Beim ersten Mal legt jeder im Spielmenü eine neue Datei an.", "Beim Weiterspielen lädt zuerst der Spieler mit dem meisten Fortschritt seine Datei, danach die anderen.", "Fehlt dir etwas? Im Spiel " + (C.own ? "Esc" : "F1") + " → Network → Anchor → „Request Team State“. Dort steht auch, ob die Verbindung steht."].forEach(function (t) { ol.appendChild(el("li", null, t)); });
+    ["Beim ersten Mal legt jeder im Spielmenü eine neue Datei an.", "Beim Weiterspielen lädt zuerst der Spieler mit dem meisten Fortschritt seine Datei, danach die anderen.", "Fehlt dir etwas? Im Spiel " + C.menu + " → Network → Anchor → „Request Team State“. Dort steht auch, ob die Verbindung steht."].forEach(function (t) { ol.appendChild(el("li", null, t)); });
     c.appendChild(ol); var r2 = row(); r2.appendChild(btn("play", "Spiel nochmal öffnen", "sm", launchCoop)); c.appendChild(r2);
   }
   function gameCard(c) {
@@ -946,7 +944,7 @@
         se.value = rsel.t + "#" + rsel.slot; se.onchange = function () { var p = se.value.split("#"); st.raceGame = p[0]; st.raceSlot = Number(p[1]) | 0; save(); redraw(); }; sw.appendChild(se); var rr0 = row(); rr0.appendChild(sw); cc.appendChild(rr0);
         var G0 = RG && RG[rsel.t]; cc.appendChild(el("p", "emsg", "Alle bekommen denselben Seed mit deinen Randomizer-Einstellungen für dieses Spiel. " + (G0 && G0.auto ? "Das Ziel erkennt der Launcher selbst." : "Für dieses Spiel gibt es noch keine automatische Ziel-Erkennung, dann drückt jeder „Ziel erreicht“."))); }
     }
-    if (sel === "coop") cc.appendChild(el("p", "emsg", "Ocarina of Time zusammen in Ship of Harkinian, mit geteilten Gegenständen und eigenen Koop-Spielständen. Das normale Spiel ändert sich nicht."));
+    if (sel === "coop") cc.appendChild(el("p", "emsg", "Ocarina of Time zusammen, mit geteilten Gegenständen. Krüge, Kisten, Steine, Bomben und Schiebeblöcke bewegen sich in beiden Welten gleich. Läuft in einem eigenen Koop-Programm mit eigenen Spielständen, das normale Ship of Harkinian ändert sich nicht."));
     if (sel === "coopmm") cc.appendChild(el("p", "emsg", "Majora’s Mask zusammen, mit geteilten Gegenständen. Läuft in einem eigenen Koop-Programm mit eigenen Spielständen, das normale 2 Ship 2 Harkinian ändert sich nicht. Der Koop ist noch eine Beta."));
     if (sel === "race" || COOPS[sel]) { // Rennen und Koop: 2 bis 10 Spieler als Auswahlliste (so viele Knöpfe passen nicht in eine Reihe)
       var pw = el("span", "selw sm"), ps = el("select"); pw.innerHTML = ic("crown"); ps.setAttribute("aria-label", "Anzahl Spieler");
