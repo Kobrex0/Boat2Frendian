@@ -22,7 +22,7 @@
   function gameOf(k) { return COOPS[k] ? coopG(k) : k === "tfh" ? tfhG() : k === "gba" ? fsg() : fsa(); }
   function errText(e) { return String(e && e.message || e).replace(/^.*Error: /, ""); }
 
-  function pub() { return { rev: R.rev || 0, code: R.code, game: R.game, players: R.players, assist: !!R.assist, started: !!R.started, dolphinCode: R.dolphinCode || "", race: R.race ? raceP() : null,
+  function pub() { return { rev: R.rev || 0, code: R.code, game: R.game, players: R.players, assist: !!R.assist, started: !!R.started, dolphinCode: R.dolphinCode || "", race: R.race ? raceP() : null, coopOpt: R.coopOpt || null,
     members: R.members.map(function (m) { return { name: m.name, seat: m.seat, ready: !!m.ready, host: !!m.host, info: m.info || {} }; }) }; }
   // Was hat dieser Launcher für das Online-Spiel? (Spieldatei, Region, Dolphin)
   function myInfo() {
@@ -35,6 +35,7 @@
     if (R && R.myRc) o.rc = R.myRc;
     if (R && R.myRom) o.rr = R.myRom;
     if (R && R.shipSeed && R.race && R.shipSeed.run === R.race.run) o.sh = R.shipSeed;
+    if (R && R.coopSeed && coopRando() && R.coopSeed.run === Number(coopRando().seed)) o.sh = R.coopSeed;
     return o;
   }
   function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, az: !!i.az, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, tfh: typeof i.tfh === "string" ? i.tfh.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "", rc: cleanRc(i.rc), rr: cleanRr(i.rr), sh: cleanSh(i.sh) }; }
@@ -55,6 +56,7 @@
   function infoText(m) { if (!R || !m.info) return ""; var a = lvText(m), b = infoText0(m); return a && b ? a + " · " + b : a || b; }
   function infoText0(m) {
     if (R.game === "race") return raceInfoText(m);
+    if (coopRando()) return coopSeedText(m);
     if (COOPS[R.game]) return ""; // das Koop-Programm steckt im Launcher, seine Version hängt also an der Launcher-Version
     if (R.game === "dolphin") { var x = []; if (!m.info.fsa) x.push("keine Spieldatei"); if (!m.info.dol && !m.host) x.push("Dolphin wird beim Start installiert");
       var h = R.members.find(function (y) { return y.host; }); if (m.info.fsa && h && h.info && h.info.fsa && m.info.fsa !== "?" && h.info.fsa !== "?" && m.info.fsa !== h.info.fsa) x.push("andere Version als der Host (" + regName(m.info.fsa) + ")");
@@ -109,7 +111,7 @@
     if (R) leave(true);
     var code = newCode(); api.ologNew(); LG("Raum erstellt: " + GAMES[game] + ", " + players + " Spieler, Launcher " + api.version + ", meine Daten " + JSON.stringify(myInfo()));
     R = { role: "host", code: code, game: game, players: players, assist: assist, members: [{ name: myName(), seat: 0, ready: true, host: true, info: myInfo() }], chat: [], connecting: true, servers: 0 };
-    if (game === "race") raceInit(race);
+    if (game === "race") raceInit(race); if (game === "coop") coopInit();
     var me = R; redraw();
     ZLRelay.open(code, function (m) { if (R === me) hostMsg(m); }, function (n) { if (R === me) status(n); }).then(function (ch) {
       if (R !== me) return ch.close(); R.ch = ch; R.members[0].id = ch.id; ch.prepareBye(byeMsg(R));
@@ -213,7 +215,7 @@
     if (!/^[0-9a-f]{16}$/.test(P[k] || "")) { var a = new Uint8Array(8); crypto.getRandomValues(a); P[k] = Array.from(a, function (b) { return b.toString(16).padStart(2, "0"); }).join(""); var ks = Object.keys(P); while (ks.length > 12) delete P[ks.shift()]; st.roomPids = P; save(); }
     return P[k];
   }
-  function apply(s) { if (!R || !s) return; R.game = GAMES[s.game] ? s.game : "dolphin"; var pr = R.race; R.race = R.game === "race" ? cleanRace(s.race, pr) : null; if (R.race) raceNews(pr, R.race, s.members); R.players = Math.max(2, Math.min(MAXP, Number(s.players) || 2)); R.assist = !!s.assist; R.started = !!s.started; R.dolphinCode = clean(s.dolphinCode, 40);
+  function apply(s) { if (!R || !s) return; R.game = GAMES[s.game] ? s.game : "dolphin"; var pr = R.race; R.race = R.game === "race" ? cleanRace(s.race, pr) : null; R.coopOpt = R.game === "coop" ? cleanCoop(s.coopOpt) : null; if (R.race) raceNews(pr, R.race, s.members); R.players = Math.max(2, Math.min(MAXP, Number(s.players) || 2)); R.assist = !!s.assist; R.started = !!s.started; R.dolphinCode = clean(s.dolphinCode, 40);
     R.members = (s.members || []).slice(0, MAXP).map(function (m) { return { name: clean(m.name, 24), seat: Number(m.seat) || 0, ready: !!m.ready, host: !!m.host, info: cleanInfo(m.info) }; }); }
   function guestMsg(m) {
     if (!R || !m || typeof m.t !== "string") return; if (!QUIET[m.t] && (!m.to || m.to === R.ch.id)) LG("empfange " + m.t + (m.t === "invite" ? " (Einladung" + (m.turn ? ", mit eigenem Relais des Hosts" : "") + ")" : ""));
@@ -264,8 +266,86 @@
   // Koop: Das Spiel verbindet sich selbst mit dem Anchor-Server, alle mit derselben Raum-ID
   function launchCoop() {
     if (!R || !COOPS[R.game]) return; var me = R, g = coopG(R.game), seat = R.role === "host" ? 0 : R.seat;
-    return api.launch(g.t, 0, "coop", { room: me.code, name: roomName(), seat: seat }).catch(function (e) { toast(errText(e)); LG("Koop-Start: " + errText(e)); });
+    if (coopRando()) coopRemember();
+    return api.launch(g.t, 0, "coop", { room: me.code, name: roomName(), seat: seat, opt: R.coopOpt || null }).catch(function (e) { toast(errText(e)); LG("Koop-Start: " + errText(e)); });
   }
+  /* Koop-Einstellungen (nur Ocarina of Time): Der Host stellt sie vor dem Start im Raum ein, alle bekommen dieselben.
+     ff = Friendly Fire, deathLink = stirbt einer, sterben alle, rando = { seed, settings } oder null (normales Spiel) */
+  var OOTKEY = null;
+  function ootKey() { return OOTKEY || (OOTKEY = coopG("coop").t + "#0"); }
+  function coopRando() { return R && R.game === "coop" && R.coopOpt && R.coopOpt.rando || null; }
+  function cleanCoopRando(x) {
+    if (!x || typeof x !== "object" || !/^\d{1,9}$/.test(String(x.seed))) return null;
+    var S = x.settings && typeof x.settings === "object" && !Array.isArray(x.settings) ? x.settings : {}, o = {};
+    Object.keys(S).slice(0, 300).forEach(function (k) { var v = S[k]; if (/^\w{1,60}$/.test(k) && k !== "seed" && (typeof v === "boolean" || typeof v === "number" || typeof v === "string")) o[k] = typeof v === "string" ? v.slice(0, 40) : v; });
+    return { seed: String(x.seed), settings: o };
+  }
+  function cleanCoop(o) { o = o && typeof o === "object" ? o : {}; return { ff: !!o.ff, deathLink: !!o.deathLink, rando: cleanCoopRando(o.rando) }; }
+  // Schon gespielte Randomizer, zum Weiterspielen in einem neuen Raum. Die Spielstände liegen bei jedem in einem Ordner pro Seed.
+  function coopRuns() { return (Array.isArray(st.coopRuns) ? st.coopRuns : []).filter(function (x) { return !!cleanCoopRando(x); }); }
+  function coopRemember() {
+    var r = coopRando(), seat = R.role === "host" ? 0 : R.seat, w = R.members.filter(function (m) { return m.seat !== seat; }).map(function (m) { return m.name; });
+    var L = coopRuns(), old = L.find(function (x) { return x.seed === r.seed; });
+    st.coopRuns = [{ seed: r.seed, settings: r.settings, at: Date.now(), who: w.length || !old ? w : old.who }].concat(L.filter(function (x) { return x !== old; })).slice(0, 10); save();
+  }
+  function coopNewRando() { return { seed: newSeed(), settings: coopLive() }; }
+  function coopLive() { return cleanCoopRando({ seed: "1", settings: window.randoCurSettings ? window.randoCurSettings(ootKey()) : {} }).settings; }
+  function coopInit() { var o = st.coopOpt || {}, L = coopRuns(); R.coopOpt = { ff: !!o.ff, deathLink: !!o.deathLink, rando: null }; if (o.rando) R.coopOpt.rando = L.length ? cleanCoopRando(L[0]) : coopNewRando(); }
+  function coopSet(k, v) { if (!R || R.role !== "host" || R.started || !R.coopOpt) return; R.coopOpt[k] = v; st.coopOpt = { ff: R.coopOpt.ff, deathLink: R.coopOpt.deathLink, rando: !!R.coopOpt.rando }; save(); sync(); }
+  function coopIsOld() { var r = coopRando(); return !!r && coopRuns().some(function (x) { return x.seed === r.seed; }); }
+  // Geänderte Einstellungen lesbar: „Kokiri-Wald: Offen“
+  function coopChanged(S) {
+    var defs = RGI && RGI.defs && RGI.defs.soh || [], out = [];
+    defs.forEach(function (d) { var v = S[d.key]; if (v === undefined || String(v) === String(d.def)) return; var o = d.opts && d.opts.find(function (x) { return String(x[0]) === String(v); }); out.push(d.label + ": " + (typeof d.def === "boolean" ? (v === true || v === "true" ? "an" : "aus") : o ? o[1] : v)); });
+    return out;
+  }
+  function coopSeedOf(m) { var r = coopRando(), x = m && (m.host && R.role === "host" ? R.coopSeed : m.info && m.info.sh); return r && x && x.run === Number(r.seed) ? x : null; }
+  function coopSeedText(m) {
+    var x = coopSeedOf(m), h = coopSeedOf(R.members.find(function (y) { return y.host; })); if (!R.started || !x) return "";
+    return "Seed im Spiel erstellt" + (x.i ? " (Symbole " + x.i + ")" : "") + (m.host || !h ? "" : x.h === h.h ? ", passt zusammen mit dem Host" : ", ANDERS als beim Host, passt nicht zusammen");
+  }
+  function coopSettings(c) {
+    var O = R.coopOpt, host = R.role === "host" && !R.started, r = O && O.rando; if (!O) return;
+    if (r && !RGI) loadRaceMeta();
+    c.appendChild(el("h4", "coopset", "Einstellungen für alle"));
+    [["ff", "Friendly Fire", "Mitspieler verletzen sich: Kokiri-Schwert 1 Herz, Master-Schwert 2, Biggoron-Schwert 3, geworfene Krüge und Steine ½ Herz."],
+     ["deathLink", "Stirbt einer, sterben alle", "Wenn ein Spieler stirbt, sterben auch alle anderen."],
+     ["rando", "Randomizer", "Alle spielen zusammen denselben Randomizer. Gefundene Gegenstände bekommt jeder. Eigene Spielstände, der normale Koop bleibt unverändert."]].forEach(function (x) {
+      if (!host) { var p = el("p", "emsg"); p.appendChild(el("b", null, x[1] + ": " + (O[x[0]] ? "an" : "aus"))); c.appendChild(p); return; }
+      var lab = el("label", "chk"), cb = el("input"), t = el("span", null, x[1]); cb.type = "checkbox"; cb.checked = !!O[x[0]]; cb.dataset.k = "coop-" + x[0]; t.appendChild(el("small", "pwarn pinfo", x[2]));
+      cb.onchange = function () {
+        if (x[0] !== "rando") return coopSet(x[0], cb.checked);
+        if (!cb.checked) return coopSet("rando", null);
+        var me = R; loadRaceMeta(true).then(function () { if (R === me) { var L = coopRuns(); coopSet("rando", L.length ? cleanCoopRando(L[0]) : coopNewRando()); } });
+      };
+      lab.appendChild(cb); lab.appendChild(t); c.appendChild(lab);
+    });
+    if (!r) return;
+    var ch = coopChanged(r.settings), old = coopIsOld();
+    if (host) {
+      var L = coopRuns(), sw = el("span", "selw sm racesel"), se = el("select"); sw.innerHTML = ic("sparkle"); se.setAttribute("aria-label", "Randomizer für den Koop");
+      var o0 = el("option", null, "Neuer Randomizer"); o0.value = ""; se.appendChild(o0);
+      L.forEach(function (x) { var o = el("option", null, "Weiterspielen: Seed " + x.seed + " (" + new Date(Number(x.at) || 0).toLocaleDateString("de-DE") + (x.who && x.who.length ? ", mit " + clean(x.who.join(", "), 60) : "") + ")"); o.value = x.seed; se.appendChild(o); });
+      se.value = old ? r.seed : ""; se.onchange = function () { var x = L.find(function (y) { return y.seed === se.value; }); coopSet("rando", x ? cleanCoopRando(x) : coopNewRando()); }; sw.appendChild(se); var r1 = row(); r1.appendChild(sw); c.appendChild(r1);
+    }
+    c.appendChild(el("p", "emsg", "Seed " + r.seed + " · " + (ch.length ? ch.length + (ch.length > 1 ? " Einstellungen" : " Einstellung") + " geändert" : "Standard-Einstellungen") + (old && !R.started ? " · schon gespielt, jeder lädt im Spiel seine Datei weiter" : "")));
+    if (host && !old) { // dieselben Einstellungen wie auf der Spielseite und im Rennen. Jede Änderung geht sofort an alle, mit neuem Seed.
+      if (!R.setPanel) {
+        var det = el("details", "rfold racefold"); det.open = st.coopSetOpen !== false; det.appendChild(el("summary", null, "Randomizer-Einstellungen"));
+        det.addEventListener("toggle", function (e) { if (e.target === det) { st.coopSetOpen = det.open; save(); } });
+        var inner = window.randoPanel ? window.randoPanel(coopG("coop").t, 0, { note: "Gilt für alle im Raum, sobald du etwas änderst. Der Seed wechselt dabei, damit alle denselben Randomizer bekommen.", onChange: coopPanelChange, redraw: function () { R.setPanel = null; redraw(); } }) : null;
+        if (inner) det.appendChild(inner); R.setPanel = { el: det };
+      }
+      c.appendChild(R.setPanel.el);
+      var r2 = row(); r2.appendChild(btn("refresh", "Neuer Seed", "sm", function () { coopSet("rando", { seed: newSeed(), settings: r.settings }); })); c.appendChild(r2);
+    } else if (ch.length) { var d2 = el("details", "oldway"); d2.appendChild(el("summary", null, "Geänderte Einstellungen ansehen")); var ul = el("ul"); ch.forEach(function (t) { ul.appendChild(el("li", null, t)); }); d2.appendChild(ul); c.appendChild(d2); }
+  }
+  function coopPanelChange() {
+    var r = coopRando(); if (!r || R.role !== "host" || R.started || coopIsOld()) return;
+    var S = coopLive(); if (canon(S) !== canon(r.settings)) coopSet("rando", { seed: newSeed(), settings: S });
+  }
+  // Eine Änderung in den letzten 0,3 s ist noch nicht gespeichert. Vor dem Start nachholen, sonst startet der alte Stand.
+  function startClick() { if (!coopRando() || !window.randoFlush) return start(); var me = R; window.randoFlush(ootKey()).catch(function () {}).then(function () { if (R === me && !R.started) { coopPanelChange(); start(); } }); }
   function onStartGuest() {
     if (COOPS[R.game] && R.rejoined) { R.rejoined = false; addChat("", "Du bist wieder im Raum. Läuft dein Spiel noch, spielst du einfach weiter. Sonst unten auf „Spiel nochmal öffnen“ klicken.", true); return; }
     if (COOPS[R.game]) { launchCoop(); addChat("", COOPS[R.game].name + " startet und verbindet sich von selbst mit dem Koop-Raum.", true); return; }
@@ -687,6 +767,12 @@
     R.rankLive = R.race.phase !== "done"; api.rankData(rankState());
   }
   if (api.onRaceSeed) api.onRaceSeed(function (d) {
+    if (d && d.coop) {
+      var cr = coopRando(); if (!cr || d.seed !== cr.seed || !/^[0-9a-f]{16}$/.test(d.hash || "")) return;
+      R.coopSeed = { h: d.hash, i: d.icons || "", run: Number(cr.seed) }; LG("Koop: Seed im Spiel erstellt, Prüfsumme " + d.hash);
+      addChat("", "Dein Randomizer ist im Spiel fertig" + (d.icons ? " (Symbole " + d.icons + ")" : "") + ".", true);
+      if (R.role === "host") { R.members[0].info = myInfo(); sync(); } else { send({ t: "rsh", sh: R.coopSeed }); redraw(); } return;
+    }
     if (!R || !R.race || !d || d.title !== R.race.t || !/^[0-9a-f]{16}$/.test(d.hash || "")) return;
     R.shipSeed = { h: d.hash, i: d.icons || "", run: R.race.run }; LG("Rennen: Seed im Spiel erstellt, Prüfsumme " + d.hash + (d.icons ? ", Symbole " + d.icons : ""));
     addChat("", "Dein Seed ist im Spiel fertig" + (d.icons ? " (Symbole " + d.icons + ")" : "") + ".", true);
@@ -826,7 +912,7 @@
     for (var s = 0; s < R.players; s++) {
       var m = R.members.find(function (x) { return x.seat === s; }), li = el("div", "pl" + (m ? "" : " empty"));
       li.appendChild(el("span", "pseat p" + (s + 1), "P" + (s + 1)));
-      var pn = el("span", "pname", m ? m.name + (m.host ? " (Host)" : "") + (R.role === "guest" && s === R.seat ? " · du" : "") : "Freier Platz"); var it = m ? infoText(m) : ""; if (it) { pn.appendChild(el("small", R.game === "race" && !/Fehler|passt nicht|^keine|falsche|bitte|andere Randomizer/.test(it) ? "pwarn pinfo" + (/passt zusammen/.test(it) ? " pgood" : "") : "pwarn", it)); } li.appendChild(pn);
+      var pn = el("span", "pname", m ? m.name + (m.host ? " (Host)" : "") + (R.role === "guest" && s === R.seat ? " · du" : "") : "Freier Platz"); var it = m ? infoText(m) : ""; if (it) { pn.appendChild(el("small", (R.game === "race" || R.game === "coop") && !/Fehler|passt nicht|^keine|falsche|bitte|andere Randomizer/.test(it) ? "pwarn pinfo" + (/passt zusammen/.test(it) ? " pgood" : "") : "pwarn", it)); } li.appendChild(pn);
       if (m) { var rd = el("span", "pready" + (m.ready ? " ok" : "")); rd.innerHTML = m.ready ? ic("check", "s14") : ""; rd.appendChild(document.createTextNode(m.ready ? "Bereit" : "Wartet")); li.appendChild(rd); }
       ul.appendChild(li);
     }
@@ -857,12 +943,13 @@
       c.appendChild(el("p", "emsg", "Der Koop läuft in einem eigenen Programm, das schon im Launcher steckt. Er hat eigene Spielstände (Ordner „Koop“). Dein normales Spiel bleibt unverändert."));
       c.appendChild(el("p", "emsg", "Die Verbindung läuft über den Anchor-Server der Entwickler (anchor.hm64.org). Dein Raum-Name ist dort für die Mitspieler sichtbar."));
       if (cust) c.appendChild(el("p", "emsg warn", "Für " + G.t + " ist ein eigenes Programm eingestellt. Koop geht nur mit " + C.name + "."));
-      if (host) { var r = row(), b = btn("play", "Spiel starten", "sm go", start); b.disabled = R.members.length < 2 || !ready; r.appendChild(b); c.appendChild(r); }
+      coopSettings(c);
+      if (host) { var r = row(), b = btn("play", "Spiel starten", "sm go", startClick); b.disabled = R.members.length < 2 || !ready; r.appendChild(b); c.appendChild(r); }
       return;
     }
     c.appendChild(el("p", null, "Der Koop läuft. " + C.name + " verbindet sich von selbst.")); var ol = el("ol");
-    ["Beim ersten Mal legt jeder im Spielmenü eine neue Datei an.", "Beim Weiterspielen lädt zuerst der Spieler mit dem meisten Fortschritt seine Datei, danach die anderen.", "Fehlt dir etwas? Im Spiel " + C.menu + " → Network → Anchor → „Request Team State“. Dort steht auch, ob die Verbindung steht."].forEach(function (t) { ol.appendChild(el("li", null, t)); });
-    c.appendChild(ol); var r2 = row(); r2.appendChild(btn("play", "Spiel nochmal öffnen", "sm", launchCoop)); c.appendChild(r2);
+    (coopRando() ? ["Warte im Spiel, bis der Seed fertig ist (Musik und Fanfare, meist wenige Sekunden).", "Beim ersten Mal: leere Datei wählen, dann „Start Randomizer“ und einen Namen eingeben. Die Einstellungen dort nicht ändern."] : ["Beim ersten Mal legt jeder im Spielmenü eine neue Datei an."]).concat([ "Beim Weiterspielen lädt zuerst der Spieler mit dem meisten Fortschritt seine Datei, danach die anderen.", "Fehlt dir etwas? Im Spiel " + C.menu + " → Network → Anchor → „Request Team State“. Dort steht auch, ob die Verbindung steht."]).forEach(function (t) { ol.appendChild(el("li", null, t)); });
+    c.appendChild(ol); var r2 = row(); r2.appendChild(btn("play", "Spiel nochmal öffnen", "sm", launchCoop)); c.appendChild(r2); coopSettings(c);
   }
   function gameCard(c) {
     if (COOPS[R.game]) return coopCard(c);
@@ -954,7 +1041,7 @@
         se.value = rsel.t + "#" + rsel.slot; se.onchange = function () { var p = se.value.split("#"); st.raceGame = p[0]; st.raceSlot = Number(p[1]) | 0; save(); redraw(); }; sw.appendChild(se); var rr0 = row(); rr0.appendChild(sw); cc.appendChild(rr0);
         var G0 = RG && RG[rsel.t]; cc.appendChild(el("p", "emsg", "Alle bekommen denselben Seed mit deinen Randomizer-Einstellungen für dieses Spiel. " + (G0 && G0.auto ? "Das Ziel erkennt der Launcher selbst." : "Für dieses Spiel gibt es noch keine automatische Ziel-Erkennung, dann drückt jeder „Ziel erreicht“."))); }
     }
-    if (sel === "coop") cc.appendChild(el("p", "emsg", "Ocarina of Time zusammen, mit geteilten Gegenständen. Krüge, Kisten, Steine, Bomben und Schiebeblöcke bewegen sich in beiden Welten gleich. Läuft in einem eigenen Koop-Programm mit eigenen Spielständen, das normale Ship of Harkinian ändert sich nicht."));
+    if (sel === "coop") cc.appendChild(el("p", "emsg", "Ocarina of Time zusammen, mit geteilten Gegenständen. Krüge, Kisten, Steine, Bomben und Schiebeblöcke bewegen sich in beiden Welten gleich. Im Raum lassen sich Friendly Fire, gemeinsamer Tod und der Randomizer einschalten. Läuft in einem eigenen Koop-Programm mit eigenen Spielständen, das normale Ship of Harkinian ändert sich nicht."));
     if (sel === "coopmm") cc.appendChild(el("p", "emsg", "Majora’s Mask zusammen, mit geteilten Gegenständen. Läuft in einem eigenen Koop-Programm mit eigenen Spielständen, das normale 2 Ship 2 Harkinian ändert sich nicht. Der Koop ist noch eine Beta."));
     if (sel === "race" || COOPS[sel]) { // Rennen und Koop: 2 bis 10 Spieler als Auswahlliste (so viele Knöpfe passen nicht in eine Reihe)
       var pw = el("span", "selw sm"), ps = el("select"); pw.innerHTML = ic("crown"); ps.setAttribute("aria-label", "Anzahl Spieler");
@@ -970,7 +1057,7 @@
     ["Randomizer-Rennen: 2 bis 10 Spieler, alle bekommen denselben Seed und erstellen ihn mit ihrer eigenen Spieldatei. Gemeinsamer Countdown, der Launcher stoppt die Zeit, sobald jemand das Ziel erreicht hat.", "Four Swords (GBA): Nur der Host braucht die Spieldatei. Das Spiel läuft über die mgba-splitscreen-Web-Version in einem eigenen Fenster.", "Four Swords Adventures: Läuft über Dolphin-Netplay. Alle brauchen Dolphin und dieselbe Spieldatei.", "Tri Force Heroes: Läuft über Azahar-Räume, für die Abenteuer zu dritt. Alle brauchen ihre eigene Spieldatei (dieselbe Version).", "Ocarina of Time Koop: Läuft über Ship of Harkinian (Anchor) mit 2 bis 10 Spielern. Alle brauchen dieselbe Programm-Version und ihre eigene Spieldatei.", "Majora’s Mask Koop: Läuft in einem eigenen Koop-Programm, das im Launcher steckt (Beta). Alle brauchen ihre eigene N64-Spieldatei.", "Four Swords Adventures und Tri Force Heroes verbinden sich über den Launcher (direkt oder über den Relais-Server des Hosts). Niemand muss im Router Ports freigeben.", "Der Raum läuft verschlüsselt über mehrere Online-Server. Ihr braucht keine Portfreigabe, das klappt auch hinter strengen Routern."].forEach(function (t) { ol.appendChild(el("li", null, t)); });
     ci.appendChild(ol); grid.appendChild(ci);
   }
-  window.__room = { create: create, join: join, leave: leave, now: function () { return R; }, raceMeta: function () { return loadRaceMeta(true); }, chat: function (t) { if (!R) return; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); }, ready: function (on) { toHost({ t: "ready", on: on, info: myInfo() }); }, dolphin: function (c) { R.dolphinCode = c; send({ t: "dolphin", code: c }); sync(); } };
+  window.__room = { create: create, coopSet: coopSet, join: join, leave: leave, now: function () { return R; }, raceMeta: function () { return loadRaceMeta(true); }, chat: function (t) { if (!R) return; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); }, ready: function (on) { toHost({ t: "ready", on: on, info: myInfo() }); }, dolphin: function (c) { R.dolphinCode = c; send({ t: "dolphin", code: c }); sync(); } };
   api.onGbaClosed(function () { if (R) addChat("", "Four-Swords-Fenster geschlossen.", true); });
   window.addEventListener("beforeunload", function () { leave(true); });
 })();
