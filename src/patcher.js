@@ -1,6 +1,6 @@
 // Fan-Übersetzungen: wendet eine Patch-Datei (.xdelta), die der Benutzer selbst hat, auf seine eigene Spieldatei an.
 // Der Launcher bringt weder Patch noch Spiel mit. Die Original-Spieldatei bleibt unverändert, es entsteht eine zweite Datei.
-// Patch-Dateien liegen in Spiele\<Spiel>\Patch.
+// Patch-Dateien liegen in Resourcen\Patches\<Spiel> (Ordner "patches", in den Einstellungen änderbar).
 const path = require("path"), fs = require("fs"), fsp = fs.promises, { execFile } = require("child_process");
 const DIRS = require("./dirs.js"), ROMID = require("./romid.js"), VCD = require("./vcdiff.js");
 
@@ -15,8 +15,12 @@ const PATCHES = {
 const ARCH = /\.(zip|7z|rar)$/i;
 const folderName = t => String(t).replace(/[<>:"/\\|?*\u0000-\u001F]/g, " -").replace(/\s+/g, " ").replace(/[ .]+$/, "").trim().slice(0, 80);
 const gameDir = t => path.join(DIRS.get("roms"), folderName(t));
-const patchDir = t => path.join(gameDir(t), "Patch");
+const patchDir = t => path.join(DIRS.get("patches"), folderName(t));
 
+function isXdelta(file) {
+  if (!/\.xdelta$/i.test(file)) return false;
+  try { const fd = fs.openSync(file, "r"); try { const b = Buffer.alloc(8); return VCD.isPatch(b.slice(0, fs.readSync(fd, b, 0, 8, 0))); } finally { fs.closeSync(fd); } } catch (e) { return false; }
+}
 // → { title, kind: "main"|"fix" } oder null
 function patchOf(file) {
   if (!/\.xdelta$/i.test(file)) return null;
@@ -31,13 +35,15 @@ function patchOf(file) {
 function find(title) {
   const out = { main: null, fix: null }, d = patchDir(title); let L = []; try { L = fs.readdirSync(d); } catch (e) {}
   // höchste Versionsnummer im Namen zuerst
-  L.sort((a, b) => b.localeCompare(a, "de", { numeric: true })).forEach(n => { const p = patchOf(path.join(d, n)); if (p && p.title === title && !out[p.kind]) out[p.kind] = path.join(d, n); });
+  L.sort((a, b) => b.localeCompare(a, "de", { numeric: true })).forEach(n => {
+    // Im Ordner des Spiels zählt jeder lesbare Patch, egal wie die Datei heißt
+    if (!isXdelta(path.join(d, n))) return; const k = PATCHES[title].fix.test(n) ? "fix" : "main"; if (!out[k]) out[k] = path.join(d, n); });
   return out;
 }
 async function walk(dir, depth) { const out = []; for (const f of await fsp.readdir(dir, { withFileTypes: true })) { const p = path.join(dir, f.name); if (f.isDirectory()) { if (depth > 0) out.push(...await walk(p, depth - 1)); } else if (f.isFile()) out.push(p); } return out; }
 
 // Patch-Datei oder Archiv mit Patch-Dateien in den Patch-Ordner kopieren (das Original bleibt liegen). → Anzahl der Patches
-async function add(title, file, sevenZip) {
+async function add(title, file, sevenZip, any) {
   const dir = patchDir(title); let files = [file], tmp = null, n = 0;
   await fsp.mkdir(dir, { recursive: true });
   try {
@@ -46,11 +52,22 @@ async function add(title, file, sevenZip) {
       await new Promise((ok, no) => execFile(sevenZip(), ["x", "-y", "-o" + tmp, file, "*.xdelta", "-r"], e => e ? no(new Error("Das Archiv ließ sich nicht entpacken.")) : ok()));
       files = fs.existsSync(tmp) ? await walk(tmp, 4) : [];
     }
-    for (const f of files) { const p = patchOf(f); if (!p || p.title !== title) continue;
+    for (const f of files) { const p = patchOf(f); if (any ? !isXdelta(f) : !p || p.title !== title) continue; // any: liegt schon im Ordner des Spiels
       const to = path.join(dir, path.basename(f)); if (path.resolve(f).toLowerCase() !== path.resolve(to).toLowerCase()) await fsp.copyFile(f, to); n++; }
   } finally { if (tmp) await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); }
   return n;
 }
+// Ordner pro Spiel anlegen, lose Dateien im Patches-Ordner einsortieren und Archive in den Spiel-Ordnern auspacken
+let collecting = Promise.resolve();
+function collect(sevenZip) { return (collecting = collecting.then(async () => {
+  for (const t of Object.keys(PATCHES)) {
+    const dir = patchDir(t); await fsp.mkdir(dir, { recursive: true });
+    if (find(t).main) continue;
+    for (const n of await fsp.readdir(DIRS.get("patches"))) { const f = path.join(DIRS.get("patches"), n); if (!ARCH.test(n) && !/\.xdelta$/i.test(n)) continue; await add(t, f, sevenZip).catch(e => console.warn("Patch:", n, e.message)); }
+    if (find(t).main) continue;
+    for (const n of await fsp.readdir(dir)) if (ARCH.test(n)) await add(t, path.join(dir, n), sevenZip, true).catch(e => console.warn("Patch:", n, e.message));
+  }
+}).catch(e => console.error(e))); }
 // Liegt der Download von der Projektseite noch im Download-Ordner, von dort übernehmen
 async function fromDownloads(title, downloads, sevenZip) {
   const p = PATCHES[title]; let L; try { L = await fsp.readdir(downloads); } catch (e) { return 0; }
@@ -83,4 +100,4 @@ async function run(title, rom, onPct) {
   } finally { await fsp.rm(t1, { force: true }).catch(() => {}); await fsp.rm(t2, { force: true }).catch(() => {}); }
 }
 
-module.exports = { PATCHES, patchOf, patchDir, find, add, fromDownloads, run };
+module.exports = { PATCHES, patchOf, patchDir, find, add, collect, fromDownloads, run };

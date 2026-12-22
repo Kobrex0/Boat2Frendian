@@ -12,6 +12,7 @@ const LIST = [
   { k: "roms", name: "Spiele", desc: "Ein Unterordner pro Spiel, alle Versionen (EU, US, JP …) zusammen. Wird immer durchsucht.", def: () => path.join(RES(), "Spiele") },
   { k: "saves", name: "Spielstände (Saves)", desc: "Ein Unterordner pro Spiel, z. B. Saves\\Ocarina of Time. Randomizer-Spielstände liegen getrennt im Unterordner „Randomizer“, Spielstände aus Rennen unter „Rennen“.", def: () => path.join(RES(), "Saves") },
   { k: "covers", name: "Cover", desc: "Bilder für die Bibliothek, ein Unterordner pro Spiel.", def: () => path.join(RES(), "Cover") },
+  { k: "patches", name: "Patches", desc: "Patch-Dateien für Fan-Übersetzungen (.xdelta, auch als .zip/.7z), ein Unterordner pro Spiel. Der Launcher holt sich von hier den Patch und wendet ihn auf eine Kopie deiner Spieldatei an.", def: () => path.join(RES(), "Patches") },
   { k: "rando", name: "Randomizer", desc: "Randomizer-Programme, Kopien der Spiele und erzeugte Seeds.", def: () => path.join(RES(), "Randomizer") },
   { k: "logs", name: "Protokolle", desc: "Protokolle zur Fehlersuche: was online beim Verbinden passiert (auch von deinen Mitspielern) und warum ein Randomizer fehlgeschlagen ist. Keine Passwörter, keine IP-Adressen.", def: () => path.join(RES(), "Protokolle") },
   { k: "emus", name: "Emulatoren", desc: "Hier installiert der Launcher Dolphin, mGBA, Mesen und Co.", def: () => path.join(app.getPath("userData"), "emulators") }
