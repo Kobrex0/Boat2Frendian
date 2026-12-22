@@ -28,7 +28,7 @@ const CFG = path.join(DATA, "config.json");
 let win, cfg = { romDirs: [], files: {}, cands: {}, lang: {}, custom: {}, emuPaths: {}, play: {} };
 try { cfg = Object.assign(cfg, JSON.parse(fs.readFileSync(CFG, "utf8"))); } catch (e) {}
 // 1.0: Der Datenordner heißt jetzt Dokumente\Boat2Frendian (vorher Dokumente\Zelda Launcher). Normalerweise benennt
-// ZUSAMMENSETZEN.bat ihn um. Hat das nicht geklappt, versucht es der Launcher selbst (nur wenn er nicht selbst darin liegt).
+// ZUSAMMENSETZEN.bat (über ORDNER-UMBENENNEN.bat) ihn um. Hat das nicht geklappt, versucht es der Launcher selbst (nur wenn er nicht selbst darin liegt).
 // Danach werden alle gespeicherten Pfade, die in den alten Ordner zeigen, auf den neuen umgeschrieben.
 let ROOT_MOVED = 0;
 (function dataRootMove() {
