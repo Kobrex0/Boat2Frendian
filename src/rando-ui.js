@@ -100,7 +100,7 @@
       } else {
         if (CLINOTE[I.tool]) c.appendChild(el("p", "note", CLINOTE[I.tool]));
         if (I.tool === "ctr") { var ol3 = el("ol");
-          ["„Seed erstellen“ öffnet den Randomizer in Azahar.", "Stell dort alles ein (Steuerkreuz und A), dann „Generate Randomizer“ wählen.", "Bei „How will you play?“ „Citra Emulator“ wählen, danach deine Region (North America für die US-Version).", "Wenn er fertig ist, Azahar schließen. Der Launcher übernimmt den Seed von selbst."].forEach(function (t) { ol3.appendChild(el("li", null, t)); });
+          ["„Seed erstellen“ öffnet den Randomizer in Azahar.", "Stell dort alles ein (Steuerkreuz und A), dann „Generate Randomizer“ wählen.", g.t === "Majora’s Mask 3D" ? "Vorher im Menü bei „Console/Emulator“ „Emulator“ und bei „Game Region“ deine Region einstellen (North America für die US-Version)." : "Bei „How will you play?“ „Citra Emulator“ wählen, danach deine Region (North America für die US-Version).", "Wenn er fertig ist, Azahar schließen. Der Launcher übernimmt den Seed von selbst."].forEach(function (t) { ol3.appendChild(el("li", null, t)); });
           c.appendChild(ol3); }
         else c.appendChild(fold(g, I.tool === "zora" ? zoraBox(g, key) : settingsBox(g, key, I)));
         row.appendChild(btn("sparkle", R.file ? "Neuen Seed erstellen" : "Seed erstellen", "sm go", function () { doMake(g, key); }));
@@ -231,8 +231,8 @@
     return box;
   }
   var CLINOTE = {
-    ww: "Stell hier alles ein. „Seed erstellen“ öffnet den Wind Waker Randomizer mit genau diesen Einstellungen, dort klickst du nur noch auf „Randomize“. Die fertige ISO erkennt der Launcher von selbst.",
-    ss: "Beim ersten Mal öffnet sich der Randomizer einmal, damit er deine ISO-Kopie entpacken kann. Danach erstellt der Launcher die Seeds selbst.",
+    ww: "Stell hier alles ein. „Seed erstellen“ startet den Wind Waker Randomizer mit genau diesen Einstellungen. Er mischt sofort los und schließt sich selbst, wenn die ISO fertig ist.",
+    ss: "Der Launcher macht alles selbst. Beim ersten Mal entpackt er deine ISO, das dauert ein paar Minuten und braucht etwa 15 GB freien Platz. Deine Original-ISO bleibt unverändert.",
     mc: "Der Launcher erstellt den Seed mit dem Kommandozeilen-Programm des Randomizers.",
     alttp: "Der Launcher nutzt den ALttP Door Randomizer (mit Python). Türen „vanilla“ ergibt einen normalen Gegenstands-Randomizer.",
     zora: "Der Launcher erstellt den Seed mit ZORA selbst, genau wie zora.gg. Die Einstellungen kommen direkt aus ZORA, Regeln zwischen den Optionen werden beim Ändern geprüft.",
@@ -255,7 +255,7 @@
     var P = PROG[key]; if (P) { P.pr.style.display = ""; P.pm.textContent = "Lege eine Kopie deiner Spieldatei an …"; }
     try {
       var r = await api.randoMake(key); await load();
-      if (r && r.z2) toast("Der Zelda II Randomizer ist offen, alles ist schon eingestellt. Klick dort auf „Generate“."); else if (r && r.ww) toast("Der Wind Waker Randomizer ist offen. Klick dort auf „Randomize“."); else if (r && r.wwhd) toast("Der Wind Waker HD Randomizer ist offen. Klick dort auf „Randomize“ und schließ ihn danach."); else if (r && r.ctr) toast("Azahar öffnet den Randomizer. Schließ Azahar, wenn der Seed fertig ist."); else if (r && r.external) toast("Kopie angelegt. Der Pfad ist in der Zwischenablage."); else { toast("Randomizer-Version ist fertig."); st.rmode = st.rmode || {}; st.rmode[g.t] = "rando"; save(); }
+      if (r && r.z2) toast("Der Zelda II Randomizer ist offen, alles ist schon eingestellt. Klick dort auf „Generate“."); else if (r && r.wwhd) toast("Der Wind Waker HD Randomizer ist offen. Klick dort auf „Randomize“ und schließ ihn danach."); else if (r && r.ctr) toast("Azahar öffnet den Randomizer. Schließ Azahar, wenn der Seed fertig ist."); else if (r && r.external) toast("Kopie angelegt. Der Pfad ist in der Zwischenablage."); else { toast("Randomizer-Version ist fertig."); st.rmode = st.rmode || {}; st.rmode[g.t] = "rando"; save(); }
       drawGame(g);
     } catch (e) { if (P) P.pm.textContent = "Fehler: " + msg(e); toast(msg(e)); }
   }

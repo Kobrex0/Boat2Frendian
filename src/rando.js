@@ -22,6 +22,7 @@ const RANDO = {
   "Majora’s Mask 3D": { want: { reg: ["E"], ext: [".3ds", ".cci", ".cxi"] }, name: "MM3D Randomizer", type: "cli", tool: "ctr", id: "mm3dr", gh: "Z3DR/MM3D_Randomizer", asset: /\.3dsx$/i, exe: /\.3dsx$/i, tids: { E: "0004000000125500" }, src: "https://github.com/Z3DR/MM3D_Randomizer", need: "US-Version, entschlüsselt (.3ds)" },
   "The Wind Waker HD": { want: { reg: ["E"], wiiu: "0005000010143500", ext: [".rpx"] }, name: "Wind Waker HD Randomizer", type: "cli", tool: "wwhd", gh: "SuperDude88/TWWHD-Randomizer", asset: /_windows\.zip$/i, exe: /^wwhd_rando\.exe$/i, src: "https://github.com/SuperDude88/TWWHD-Randomizer", need: "US-Version als entpackter Spielordner (mit code, content und meta), z. B. mit Dumpling von deiner Wii U gesichert oder in Cemu installiert" },
   "Twilight Princess HD": { type: "none", why: "Für Twilight Princess HD gibt es bisher keinen Randomizer. Den Twilight Princess Randomizer gibt es für die GameCube-Fassung, die findest du beim Spiel „Twilight Princess“." },
+  "Breath of the Wild": { type: "none", why: "Für Breath of the Wild gibt es Randomizer von Fans, sie sind aber noch nicht in den Launcher eingebaut.", src: "https://github.com/MelonSpeedruns/BotwRandomizer" },
   "Ocarina of Time": { name: "Ship of Harkinian", type: "builtin", tool: "soh", emu: "soh", hint: "Im Spiel das Menü öffnen (Esc bzw. F1) → Randomizer → Seed erstellen. Danach eine neue Randomizer-Datei im Spielmenü anlegen." },
   "Majora’s Mask": { name: "2 Ship 2 Harkinian", type: "builtin", tool: "2s2h", emu: "2s2h", hint: "Im Spiel Esc drücken → Randomizer einschalten, Seed und Einstellungen wählen. Danach eine neue Datei im Spielmenü anlegen." },
   "Four Swords": { type: "none", why: "Für Four Swords gibt es bisher keinen Open-Source-Randomizer." },
@@ -199,13 +200,17 @@ async function newestOut(key, exts, since) {
 }
 
 // ---------- LADXR ----------
-function runLog(exe, args, opts, key, input) {
+let lastLog = ""; // letzte Ausgabe eines Randomizers, fürs Protokoll bei Fehlern
+function runLog(exe, args, opts, key, input, limit) {
   return new Promise((res, rej) => {
-    const ch = spawn(exe, args, Object.assign({ windowsHide: true }, opts)); let log = "";
-    const on = b => { log += b.toString(); if (!key) return; const l = log.trim().split(/\r?\n/).pop(); send(key, l.slice(0, 140), null); };
+    const ch = spawn(exe, args, Object.assign({ windowsHide: true }, opts)); let log = "", timer = null, late = false;
+    const on = b => { log += b.toString(); lastLog = log; if (!key) return; const l = log.trim().split(/\r?\n/).pop();
+      const p = l.match(/^@@P (\d+) (.*)$/); if (p) send(key, p[2], +p[1]); else if (!l.startsWith("@@")) send(key, l.slice(0, 140), null); };
     ch.stdout.on("data", on); ch.stderr.on("data", on);
-    if (input != null) { ch.stdin.write(input); ch.stdin.end(); }
-    ch.on("error", rej); ch.on("close", code => res({ code, log }));
+    // Eingabe immer schließen: Fragt ein Randomizer bei einem Fehler nach („Press Enter to exit“), würde er sonst ewig warten
+    ch.stdin.on("error", () => {}); ch.stdin.end(input != null ? input : "");
+    if (limit) timer = setTimeout(() => { late = true; ch.kill(); }, limit);
+    ch.on("error", e => { clearTimeout(timer); rej(e); }); ch.on("close", code => { clearTimeout(timer); res({ code, log, late }); });
   });
 }
 const LADXR_DEFS = require("./rando-ladxr.json");
@@ -214,17 +219,25 @@ async function makeLadxr(key, settings) {
   const base = await baseCopy(key), od = outDir(key); await fsp.mkdir(od, { recursive: true });
   const seedTxt = String((settings && settings.seed) || "").replace(/[^0-9A-Za-z]/g, "").slice(0, 32);
   const out = path.join(od, "LADX Randomizer " + (seedTxt || new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")) + ".gbc");
-  const args = ["-I", "-c", "import sys,os,runpy;d=sys.argv[1];sys.path.insert(0,d);os.chdir(d);sys.argv=[os.path.join(d,'main.py')]+sys.argv[2:];runpy.run_path(sys.argv[0],run_name='__main__')", t.dir, base, "-o", out, "--spoilerformat", "text", "--spoilerfilename", out.replace(/\.gbc$/, " Spoiler.txt")];
+  await fsp.rm(out, { force: true }); // sonst würde bei einem Fehler eine ältere Datei mit demselben Seed als neu gelten
+  const base0 = ["-I", "-c", "import sys,os,runpy;d=sys.argv[1];sys.path.insert(0,d);os.chdir(d);sys.argv=[os.path.join(d,'main.py')]+sys.argv[2:];runpy.run_path(sys.argv[0],run_name='__main__')", t.dir, base, "-o", out, "--spoilerformat", "text", "--spoilerfilename", out.replace(/\.gbc$/, " Spoiler.txt")];
   LADXR_DEFS.forEach(o => {
-    const v = settings ? settings[o.key] : undefined; if (v === undefined || v === null) return;
-    if (o.key === "seed") { if (seedTxt) args.push("-s", "seed=" + seedTxt); return; }
-    if (typeof o.def === "boolean") args.push("-s", o.key + "=" + (v ? "1" : "0"));
-    else if (o.opts) { if (o.opts.some(x => x[0] === v)) args.push("-s", o.key + "=" + v); }
+    const v = settings ? settings[o.key] : undefined; if (v === undefined || v === null || o.key === "seed") return;
+    if (typeof o.def === "boolean") base0.push("-s", o.key + "=" + (v ? "1" : "0"));
+    else if (o.opts) { if (o.opts.some(x => x[0] === v)) base0.push("-s", o.key + "=" + v); }
   });
   send(key, "LADXR erstellt deinen Seed …", 20);
-  const r = await runLog(t.py, args, { cwd: t.dir }, key);
+  // Etwa jeder zweite feste Seed ist in LADXR nicht lösbar, dann bricht LADXR ab (ohne festen Seed versucht es selbst den nächsten).
+  // Deshalb der Reihe nach Seed, Seedx1, Seedx2 … probieren. Die Reihenfolge ist fest, im Rennen landen alle beim selben Seed.
+  let r = null, used = seedTxt;
+  for (let i = 0; i <= 60; i++) {
+    used = seedTxt && i ? seedTxt + "x" + i : seedTxt;
+    r = await runLog(t.py, base0.concat(used ? ["-s", "seed=" + used] : []), { cwd: t.dir }, key);
+    if (!seedTxt || r.code === 0 || !/does not produce a valid result/i.test(r.log)) break;
+    send(key, "Seed " + used + " ist nicht lösbar, nehme den nächsten …", 20);
+  }
   if (r.code !== 0 || !fs.existsSync(out)) throw new Error("LADXR ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
-  return out;
+  return { file: out, seed: used || null };
 }
 
 // ---------- weitere Randomizer mit Einstellungen im Launcher ----------
@@ -233,35 +246,54 @@ function valOf(defs, S, k) { const o = defs.find(x => x.key === k); const v = S[
 function seedStr(S, digitsOnly) { const v = String((S && S.seed) || "").trim(); return digitsOnly ? v.replace(/\D/g, "").slice(0, 9) : v.replace(/[^0-9A-Za-z_-]/g, "").slice(0, 32); }
 function stamp() { return new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-"); }
 
-// Wind Waker 1.10: Einstellungen in settings.txt, das Programm öffnet sich damit, dort nur noch „Randomize“ klicken
+// Wind Waker 1.10: Einstellungen in settings.txt, mit „-noui“ mischt das Programm sofort los, schreibt die ISO und beendet sich
 async function makeWW(key, S) {
   const t = toolOf("The Wind Waker"); if (!t || !fs.existsSync(t.exe)) throw new Error("Der Wind Waker Randomizer ist noch nicht installiert.");
   const base = await baseCopy(key), od = outDir(key); await fsp.mkdir(od, { recursive: true });
   const o = { clean_iso_path: base, output_folder: od, seed: seedStr(S) || ("Launcher" + Math.floor(Math.random() * 1e6)) };
   DEFS.ww.forEach(d => { if (d.key !== "seed") o[d.key] = valOf(DEFS.ww, S, d.key); });
   await fsp.writeFile(path.join(path.dirname(t.exe), "settings.txt"), JSON.stringify(o, null, 2));
-  R()[key] = Object.assign(R()[key] || {}, { pending: Date.now() }); await save();
-  spawn(t.exe, [], { cwd: path.dirname(t.exe), detached: true, stdio: "ignore" }).unref();
-  return { external: true, ww: true };
+  const since = Date.now(); send(key, "Wind Waker Randomizer erstellt deine ISO (dauert ein paar Minuten) …", null);
+  const r = await runLog(t.exe, ["-noui"], { cwd: path.dirname(t.exe) }, key, null, 20 * 60000);
+  const f = await newestOut(key, [".iso", ".gcm"], since);
+  if (r.late || r.code !== 0 || !f) throw new Error("Wind Waker Randomizer ist fehlgeschlagen" + (r.late ? " (keine Antwort nach 20 Minuten)" : "") + ". " + (r.log.trim().split(/\r?\n/).slice(-3).join(" ") || "Ist die Spieldatei eine vollständige US-ISO?"));
+  return { file: f, seed: o.seed };
 }
-// Skyward Sword: Kommandozeile (--noui). Braucht einmal die entpackte ISO im Programmordner.
+// Skyward Sword: Die Kommandozeile (--noui) mischt nur. Entpacken und neue ISO bauen übernimmt ss_glue.py mit derselben Bibliothek.
+const SS_DOL = "450a6806f46d59dcf8278db08e06f94865a4b18a"; // main.dol der US-Version 1.00
+async function ensureSSPython(key) {
+  const py = await ensurePython(key, SEVEN);
+  if ((await runLog(py, ["-I", "-c", "import disc_riider_py"], {}, null)).code === 0) return py;
+  send(key, "Installiere das ISO-Werkzeug …", 60);
+  const r = await runLog(py, ["-I", "-m", "pip", "install", "--disable-pip-version-check", "--no-warn-script-location", "--only-binary", ":all:", "disc-riider-py==0.3.2"], {}, key);
+  if (r.code !== 0) throw new Error("Das ISO-Werkzeug konnte nicht installiert werden: " + r.log.trim().split(/\r?\n/).slice(-2).join(" "));
+  return py;
+}
+async function ssGlue(py, req, key) {
+  const glue = path.join(TOOLS(), "ss_glue.py"); await fsp.writeFile(glue, fs.readFileSync(path.join(__dirname, "ss_glue.py")));
+  const r = await runLog(py, ["-I", glue], { cwd: TOOLS() }, key, JSON.stringify(req));
+  if (r.code === 0 && r.log.includes("@@OK")) return;
+  const m = r.log.match(/@@ERR (.*)/); throw new Error(m ? m[1].trim() : "Skyward Sword: " + (r.log.trim().split(/\r?\n/).slice(-2).join(" ") || "unbekannter Fehler"));
+}
 async function makeSS(key, S) {
   const t = toolOf("Skyward Sword"); if (!t || !fs.existsSync(t.exe)) throw new Error("Der Skyward Sword Randomizer ist noch nicht installiert.");
-  const dir = path.dirname(t.exe);
-  if (!fs.existsSync(path.join(dir, "actual-extract", "DATA", "sys", "main.dol")) || !fs.existsSync(path.join(dir, "modified-extract", "DATA"))) {
-    const base = await baseCopy(key); clipboard.writeText(base);
-    spawn(t.exe, [], { cwd: dir, detached: true, stdio: "ignore" }).unref();
-    throw new Error("Einmalig nötig: Der Randomizer hat sich geöffnet. Wähle dort deine ISO-Kopie (Pfad ist in der Zwischenablage) und lass sie entpacken. Danach hier nochmal „Seed erstellen“.");
-  }
-  const od = outDir(key); await fsp.mkdir(od, { recursive: true });
-  const args = ["--noui", "--output-folder", od];
-  const sd = seedStr(S, true); if (sd) args.push("--seed", sd);
+  const dir = path.dirname(t.exe), od = outDir(key); await fsp.mkdir(od, { recursive: true });
+  const pick = randoSource(key);
+  if (!pick || !pick.p || !fs.existsSync(pick.p)) throw new Error("Für dieses Spiel ist noch keine Spieldatei zugeordnet.");
+  if (!pick.ok) throw new Error("Keine passende Version gefunden. Der Randomizer braucht: " + RANDO["Skyward Sword"].need + ". Leg sie in den Einsortier-Ordner.");
+  const py = await ensureSSPython(key);
+  // Entpackt wird direkt aus der Original-ISO (nur gelesen), das Entpackte ist schon die Arbeitskopie
+  await ssGlue(py, { cmd: "extract", iso: pick.p, dir, dol: SS_DOL }, key);
+  const sd = seedStr(S, true) || String(1 + Math.floor(Math.random() * 999999998));
+  const args = ["--noui", "--output-folder", od, "--seed", sd];
   DEFS.ss.forEach(d => { if (d.key === "seed") return; const v = valOf(DEFS.ss, S, d.key); if (v === undefined || v === null || v === "") return; args.push("--" + d.key, typeof v === "boolean" ? (v ? "true" : "false") : String(v)); });
-  const since = Date.now(); send(key, "Skyward Sword Randomizer erstellt deinen Seed …", 10);
+  send(key, "Skyward Sword Randomizer mischt …", 10);
   const r = await runLog(t.exe, args, { cwd: dir }, key);
-  const f = await newestOut(key, [".iso", ".wbfs"], since);
-  if (r.code !== 0 || !f) throw new Error("Skyward Sword Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
-  return { file: f };
+  if (r.code !== 0) throw new Error("Skyward Sword Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
+  // Immer dieselbe Datei überschreiben, jede ISO ist über 4 GB groß
+  const out = path.join(od, "Skyward Sword Randomizer.iso"); await ssGlue(py, { cmd: "pack", dir, out }, key);
+  try { await fsp.copyFile(path.join(dir, "logs", "SS Random " + sd + " - Spoiler Log.txt"), path.join(od, "Skyward Sword Randomizer Spoiler.txt")); } catch (e) { await fsp.rm(path.join(od, "Skyward Sword Randomizer Spoiler.txt"), { force: true }); }
+  return { file: out, seed: sd };
 }
 // Minish Cap: Kommandozeilen-Programm mit Befehlsdatei und YAML-Voreinstellung
 async function makeMC(key, S) {
@@ -292,7 +324,8 @@ async function makeAlttp(key, S) {
   const sd = seedStr(S, true); if (sd) args.push("--seed", sd);
   DEFS.alttp.forEach(d => { if (d.key === "seed") return; const v = valOf(DEFS.alttp, S, d.key); if (typeof d.def === "boolean") { if (v) args.push("--" + d.key); } else if (v !== undefined && v !== "") args.push("--" + d.key, String(v)); });
   const since = Date.now(); send(key, "ALttP Randomizer erstellt deinen Seed …", 10);
-  const r = await runLog(t.py, args, { cwd: t.dir }, key);
+  // PYTHONHASHSEED: gleicher Seed ergibt auf jedem PC genau dieselbe Datei (wichtig fürs Rennen)
+  const r = await runLog(t.py, args, { cwd: t.dir, env: Object.assign({}, process.env, { PYTHONHASHSEED: "0" }) }, key);
   const f = await newestOut(key, [".sfc", ".smc"], since);
   if (!f) throw new Error("ALttP Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
   return { file: f };
@@ -440,11 +473,16 @@ async function makeAlbw(key, settings) {
   const seed = parseInt(settings && settings.seed, 10);
   await fsp.writeFile(path.join(dir, "presets", "ZeldaLauncher.json"), JSON.stringify({ seed: seed > 0 ? seed : 0, version: info.version, settings: st }, null, 2));
   await fsp.writeFile(path.join(dir, "config.json"), JSON.stringify({ rom: base.replace(/\\/g, "/"), output: od.replace(/\\/g, "/") }, null, 2));
-  const before = fs.existsSync(path.join(od, ALBW_ID)) ? (await fsp.stat(path.join(od, ALBW_ID))).mtimeMs : 0;
+  // Alten Seed zur Seite legen: Der Randomizer überschreibt sonst nur einzelne Dateien und Reste vom alten Seed blieben drin
+  const modSrc = path.join(od, ALBW_ID), old = modSrc + ".alt";
+  if (fs.existsSync(modSrc)) { await fsp.rm(old, { recursive: true, force: true }); await fsp.rename(modSrc, old); }
   send(key, "ALBW Randomizer erstellt deinen Seed …", 20);
-  const r = await runLog(t.exe, ["--preset", "ZeldaLauncher"], { cwd: dir, stdio: ["pipe", "pipe", "pipe"] }, key, "\n\n");
-  const modSrc = path.join(od, ALBW_ID);
-  if (!/Successfully Generated/i.test(r.log) || !fs.existsSync(modSrc) || (await fsp.stat(modSrc)).mtimeMs <= before) throw new Error("ALBW Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).filter(Boolean).slice(-3).join(" "));
+  let r = null, err = null; try { r = await runLog(t.exe, ["--preset", "ZeldaLauncher"], { cwd: dir }, key, "\n\n"); } catch (e) { err = e; }
+  if (err || !/Successfully Generated/i.test(r.log) || !fs.existsSync(modSrc)) {
+    if (fs.existsSync(old)) { await fsp.rm(modSrc, { recursive: true, force: true }); await fsp.rename(old, modSrc); } // alter Seed bleibt spielbar
+    throw err || new Error("ALBW Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).filter(Boolean).slice(-3).join(" "));
+  }
+  await fsp.rm(old, { recursive: true, force: true });
   const sm = r.log.match(/Seed:\s+(\d+)/); return { mod: modSrc, seed: sm ? sm[1] : null };
 }
 async function copyDir(a, b) { await fsp.mkdir(b, { recursive: true }); for (const f of await fsp.readdir(a, { withFileTypes: true })) { const s = path.join(a, f.name), d = path.join(b, f.name); if (f.isDirectory()) await copyDir(s, d); else await fsp.copyFile(s, d); } }
@@ -620,8 +658,22 @@ function init(o) {
 
 // Randomizer-Version erstellen (Einstellungen s). Für das Rennen kommen die Einstellungen vom Host.
 async function makeWith(key, s) {
+  lastLog = "";
+  try { return await makeSeed(key, s); }
+  catch (e) { await logFail(key, e); throw e; }
+}
+// Schlägt ein Randomizer fehl, landet seine letzte Ausgabe in Protokolle\Randomizer-Protokoll.txt
+async function logFail(key, e) {
+  try {
+    const dir = require("./dirs.js").get("logs"), f = path.join(dir, "Randomizer-Protokoll.txt"); await fsp.mkdir(dir, { recursive: true });
+    const t = toolOf(key.split("#")[0]) || {}, st = await fsp.stat(f).catch(() => null);
+    if (st && st.size > 1e6) await fsp.rm(f, { force: true });
+    await fsp.appendFile(f, "==== " + new Date().toLocaleString("de-DE") + " · " + key.replace("#0", "") + " · Randomizer " + (t.version || "nicht installiert") + " · Launcher " + app.getVersion() + "\r\n" + String(e && e.message || e) + "\r\n" + lastLog.trim().split(/\r?\n/).slice(-40).join("\r\n") + "\r\n\r\n");
+  } catch (x) {}
+}
+async function makeSeed(key, s) {
   const title = key.split("#")[0], d = RANDO[title], g = GAMES().find(x => x.t === title); if (!d || !g) throw new Error("Unbekanntes Spiel.");
-    if (d.tool === "ladxr") { const f = await makeLadxr(key, s); R()[key] = Object.assign(R()[key] || {}, { file: f, made: new Date().toISOString(), seed: s.seed || null }); await save(); send(key, "Fertig", 100); return { done: true, file: f }; }
+    if (d.tool === "ladxr") { const r = await makeLadxr(key, s); R()[key] = Object.assign(R()[key] || {}, { file: r.file, made: new Date().toISOString(), seed: r.seed }); await save(); send(key, "Fertig", 100); return { done: true, file: r.file }; }
     if (d.tool === "albw") { const r = await makeAlbw(key, s); R()[key] = Object.assign(R()[key] || {}, { mod: r.mod, file: r.mod, made: new Date().toISOString(), seed: r.seed }); await save(); send(key, "Fertig", 100); return { done: true, file: r.mod, seed: r.seed }; }
     const mk = MAKERS[d.tool || d.maker]; if (mk) { const r = await mk(key, s); if (r.external) return r; R()[key] = Object.assign(R()[key] || {}, { file: r.file, made: new Date().toISOString(), seed: r.seed || s.seed || null, pending: null }); await save(); send(key, "Fertig", 100); return { done: true, file: r.file }; }
     if (d.type === "gui" || d.type === "web") { const r = await startExternal(key, title, g.ext); return { external: true, base: r.base, out: r.out }; }

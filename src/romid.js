@@ -20,10 +20,11 @@ const CTR = {
 // Wii U: Title-ID (meta.xml) → [Spieltitel, Region]
 const WUP = {
   "0005000010143400": ["The Wind Waker HD", "J"], "0005000010143500": ["The Wind Waker HD", "E"], "0005000010143600": ["The Wind Waker HD", "P"], "0005000010143599": ["The Wind Waker HD", "E"],
-  "000500001019C800": ["Twilight Princess HD", "J"], "000500001019E500": ["Twilight Princess HD", "E"], "000500001019E600": ["Twilight Princess HD", "P"]
+  "000500001019C800": ["Twilight Princess HD", "J"], "000500001019E500": ["Twilight Princess HD", "E"], "000500001019E600": ["Twilight Princess HD", "P"],
+  "00050000101C9300": ["Breath of the Wild", "J"], "00050000101C9400": ["Breath of the Wild", "E"], "00050000101C9500": ["Breath of the Wild", "P"]
 };
 // Wii U Produktcode (WUP-P-XXXX) → Spieltitel
-const WUPCODES = { BCZ: "The Wind Waker HD", AZA: "Twilight Princess HD" };
+const WUPCODES = { BCZ: "The Wind Waker HD", AZA: "Twilight Princess HD", ALZ: "Breath of the Wild" };
 // Game Boy Color (Kennung bei 0x13F)
 const GBCODES = { AZ7: ["Oracle of Seasons & Oracle of Ages", 0], AZ8: ["Oracle of Seasons & Oracle of Ages", 1], AZL: ["Link’s Awakening", 0] };
 const REGION = { E: "USA", P: "Europa", J: "Japan", D: "Deutschland", F: "Frankreich", S: "Spanien", I: "Italien", H: "Niederlande", U: "Australien", K: "Korea", X: "Europa", Y: "Europa" };
@@ -33,7 +34,7 @@ const MULTI = {
   GZL: ["en", "de", "fr", "es", "it"], G4S: ["en", "de", "fr", "es", "it"], GZ2: ["en", "de", "fr", "es", "it"], RZD: ["en", "de", "fr", "es", "it"], SOU: ["en", "de", "fr", "es", "it"],
   BZM: ["en", "de", "fr", "es", "it"], AZL: ["en", "de", "fr", "es", "it"], AZE: ["en", "de", "fr", "es", "it"], BKI: ["en", "de", "fr", "es", "it", "nl"]
 };
-const TAGLANG = { en: "en", de: "de", fr: "fr", es: "es", it: "it", nl: "nl", ja: "ja", pt: "pt", sv: "sv", da: "da", ko: "ko" };
+const TAGLANG = { en: "en", de: "de", fr: "fr", es: "es", it: "it", nl: "nl", ja: "ja", pt: "pt", sv: "sv", da: "da", ko: "ko", ru: "ru" };
 const TAGREG = { europe: "P", germany: "D", usa: "E", "u": "E", "e": "P", japan: "J", "j": "J", "g": "D", france: "F", spain: "S", italy: "I", australia: "U", netherlands: "H", korea: "K" };
 
 function readAt(fd, pos, len) { const b = Buffer.alloc(len); const n = fs.readSync(fd, b, 0, len, pos); return b.slice(0, n); }
