@@ -104,3 +104,20 @@ jobs:
           path: out
           if-no-files-found: error
           retention-days: 30
+      - name: Startprobe (bis zur Frage nach der Spieldatei)
+        continue-on-error: true
+        run: |
+          $p = Start-Process -FilePath "$PWD\out\soh.exe" -WorkingDirectory "$PWD\out" -PassThru
+          Start-Sleep 25
+          if ($p.HasExited) { "Programm ist beendet, Code $($p.ExitCode)" } else { "Programm läuft" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("$PWD\startprobe.png")
+          if (!$p.HasExited) { $p.Kill() } else { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: startprobe
+          path: startprobe.png
+          if-no-files-found: ignore
+          retention-days: 7
