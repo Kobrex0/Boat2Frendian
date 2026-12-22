@@ -30,7 +30,8 @@ var META = {
   "Twilight Princess HD": ["2016-03-04", 3], "Four Swords Adventures": ["2004-03-18", 2], "The Wind Waker": ["2002-12-13", 3], "The Wind Waker HD": ["2013-09-20", 3],
   "Phantom Hourglass": ["2007-06-23", 2], "Spirit Tracks": ["2009-12-07", 2], "A Link to the Past": ["1991-11-21", 2], "Link’s Awakening": ["1993-06-06", 2],
   "Oracle of Seasons & Oracle of Ages": ["2001-02-27", 2], "A Link Between Worlds": ["2013-11-22", 2], "Tri Force Heroes": ["2015-10-22", 2],
-  "The Legend of Zelda": ["1986-02-21", 2], "Zelda II: The Adventure of Link": ["1987-01-14", 2], "Breath of the Wild": ["2017-03-03", 3]
+  "The Legend of Zelda": ["1986-02-21", 2], "Zelda II: The Adventure of Link": ["1987-01-14", 2], "Breath of the Wild": ["2017-03-03", 3],
+  "Freshly-Picked Tingle’s Rosy Rupeeland": ["2006-09-02", 2], "Tingle’s Balloon Trip of Love": ["2009-08-12", 2]
 };
 function gDate(g) { return (META[g.t] || ["9999"])[0]; }
 function gDim(g) { return (META[g.t] || [0, 3])[1]; }
@@ -101,7 +102,7 @@ function buildTabs() {
     secs[si] = { btn: nh, tabs: [], k: fk };
     nh.onclick = function () { if (st.nf[fk]) delete st.nf[fk]; else st.nf[fk] = 1; save(); fold(si); };
     sec.g.forEach(function (g) {
-      var tb = el("button", "tab"); tb.appendChild(document.createTextNode(g.s)); var sm = el("small"); tb.appendChild(sm); g._ts = sm;
+      var tb = el("button", "tab sub"); tb.appendChild(document.createTextNode(g.s)); var sm = el("small"); tb.appendChild(sm); g._ts = sm;
       tb.onclick = function () { show("game", g); }; tabs.appendChild(tb); tabEls[g.t] = tb; secs[si].tabs.push(tb);
     });
     fold(si);
@@ -208,13 +209,14 @@ function drawGame(g) {
     var C = (D.cfg.cands || {})[key] || [], cur = C.find(function (c) { return c.p === f; });
     if (C.length > 1) {
       var sw = el("span", "selw romsel"), se = el("select"); sw.innerHTML = ic("folder"); se.setAttribute("aria-label", "Spieldatei wechseln");
-      C.forEach(function (c) { var o = el("option", null, (c.region ? c.region + " · " : "") + fileLabel(c.p)); o.value = c.p; se.appendChild(o); });
+      C.forEach(function (c) { var o = el("option", null, (c.region ? c.region + " · " : "") + (c.trans ? "Fan-Übersetzung · " : "") + fileLabel(c.p)); o.value = c.p; se.appendChild(o); });
       se.value = f; se.onchange = async function () { try { await api.setFile(key, se.value); D.cfg.files[key] = se.value; drawGame(g); } catch (x) { toast(String(x.message || x).replace(/^.*Error: /, "")); } };
       sw.appendChild(se); cf.appendChild(el("p", "note", C.length + " Versionen gefunden. Wähle, welche gestartet wird:")); cf.appendChild(sw);
     }
     cf.appendChild(el("div", "path", f || (noRom(g) ? "Nicht nötig: Der PC-Port fragt beim ersten Start einmal nach deiner Spieldatei." : "Noch keine Datei zugeordnet.")));
     if (g.emu === "cemu" && !D.cfg.custom[g.t]) cf.appendChild(el("p", "note", "Cemu spielt .wua-Dateien, entpackte Spielordner (mit code, content und meta, darin wählst du code → .rpx) und .wud/.wux-Abbilder. Für .wud/.wux braucht Cemu die keys.txt von deiner eigenen Konsole. Updates und DLC (z. B. Erweiterungspässe) installierst du einmal in Cemu unter Datei → „Installiere Spiel, Update oder DLC“."));
-    if (cur && (cur.region || (cur.langs && cur.langs.length > 1))) cf.appendChild(el("p", "note", [cur.region, cur.langs && cur.langs.length > 1 ? cur.langs.map(function (l) { return LANGN[l] || l; }).join(", ") : ""].filter(Boolean).join(" · ")));
+    if (cur && cur.trans) cf.appendChild(el("p", "note", "Fan-Übersetzung · " + (LANGN[cur.trans] || cur.trans)));
+    else if (cur && (cur.region || (cur.langs && cur.langs.length > 1))) cf.appendChild(el("p", "note", [cur.region, cur.langs && cur.langs.length > 1 ? cur.langs.map(function (l) { return LANGN[l] || l; }).join(", ") : ""].filter(Boolean).join(" · ")));
     var r = el("div", "row");
     r.appendChild(btn("folderplus", "Datei wählen", "sm", async function () { var x = await api.pickFile(key); if (x) { D = await api.state(); drawGame(g); refreshTabs(); } }));
     if (f) r.appendChild(btn("external", "Im Ordner zeigen", "sm", function () { api.openDir(f); }));
@@ -222,6 +224,7 @@ function drawGame(g) {
     cf.appendChild(r);
   });
   grid.appendChild(cf);
+  if (g.patch) grid.appendChild(patchCard(g));
 
   // Sprache (bei Versionen mit mehreren Sprachen, z. B. aus Europa)
   var langs = []; g.slots.forEach(function (s, i) { var k = g.t + "#" + i, c = ((D.cfg.cands || {})[k] || []).find(function (x) { return x.p === D.cfg.files[k]; }); if (c && c.langs) c.langs.forEach(function (l) { if (langs.indexOf(l) < 0) langs.push(l); }); });
@@ -261,6 +264,32 @@ function drawGame(g) {
   var r3 = el("div", "row"); r3.appendChild(btn("folder", "Cover-Ordner öffnen", "sm", function () { api.openCovers(g.t); })); r3.appendChild(btn("folder", "Spielstände öffnen", "sm", function () { api.dirOpen("saves", g.t); })); cc.appendChild(r3);
   grid.appendChild(cc);
 }
+
+/* ---------- Fan-Übersetzung (Patch-Datei auf die eigene Spieldatei anwenden) ---------- */
+var PATCHP = {};
+function patchCard(g) {
+  var c = card("info", "Übersetzung"), again = async function () { D = await api.state(); refreshTabs(); if (view === "game" && curGame === g) drawGame(g); };
+  var fail = function (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); };
+  api.patchInfo(g.t).then(function (s) {
+    c.appendChild(el("p", null, s.translated ? "Übersetzte Spieldatei gefunden (" + s.lang + ")." : s.busy ? "Die Übersetzung wird erstellt …"
+      : s.original && s.patch ? "Spieldatei und Patch sind da. Der Launcher erstellt daraus eine übersetzte Kopie, dein Original bleibt unverändert."
+      : s.original ? "Es fehlt noch die Patch-Datei der Fan-Übersetzung. Lade sie von der Projektseite und leg sie in den Patches-Ordner oder wähle sie hier aus, auch als .zip."
+      : "Es fehlt noch deine Spieldatei: die japanische Version oder eine schon übersetzte Datei."));
+    if (s.patch) c.appendChild(el("div", "path", "Patch: " + s.patch));
+    var pr = el("div", "eprog"), pi = el("i"); pr.appendChild(pi); c.appendChild(pr); pr.style.display = s.busy ? "" : "none"; PATCHP[g.t] = { pr: pr, pi: pi };
+    var r = el("div", "row");
+    if (s.original && s.patch && !s.translated) { var b = btn("sparkle", "Übersetzen", "sm go", async function () { b.disabled = true; try { await api.patchRun(g.t); toast("Die Übersetzung ist fertig."); } catch (e) { fail(e); } again(); }); b.disabled = s.busy; r.appendChild(b); }
+    if (!s.translated) r.appendChild(btn("folderplus", "Patch-Datei wählen", "sm", async function () { try { if (await api.patchAdd(g.t)) again(); } catch (e) { fail(e); } }));
+    r.appendChild(btn("folder", "Patches-Ordner öffnen", "sm", function () { api.dirOpen("patches", g.t); }));
+    r.appendChild(btn("external", "Projektseite", "sm", function () { api.open(s.page); }));
+    c.appendChild(r);
+  }).catch(fail);
+  return c;
+}
+api.onPatch(async function (d) {
+  var x = PATCHP[d.title]; if (x) { x.pr.style.display = ""; x.pi.style.width = d.pct + "%"; }
+  if (d.done) { D = await api.state(); refreshTabs(); if (view === "lib") drawGrid(); if (view === "game" && curGame && curGame.t === d.title) drawGame(curGame); }
+});
 
 async function play(g, slot) {
   if (RUN[g.t]) return toast(g.t + " läuft bereits.");

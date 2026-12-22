@@ -22,6 +22,7 @@ dist/
 *.sav
 *.srm
 *.gci
+*.xdelta
 # Vorlagen des Twilight Princess Randomizers (eigener Code des Projekts, keine Spielstände)
 !/tools/tp/Assets/gci/*.gci
 /Cover/
