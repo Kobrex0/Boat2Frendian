@@ -1,0 +1,44 @@
+diff --git a/src/ship/controller/controldevice/controller/ControllerButton.cpp b/src/ship/controller/controldevice/controller/ControllerButton.cpp
+index eced487..d8ff8a6 100644
+--- a/src/ship/controller/controldevice/controller/ControllerButton.cpp
++++ b/src/ship/controller/controldevice/controller/ControllerButton.cpp
+@@ -205,7 +205,7 @@ bool ControllerButton::ProcessKeyboardEvent(KbEventType eventType, KbScancode sc
+             std::shared_ptr<KeyboardKeyToButtonMapping> ktobMapping =
+                 std::dynamic_pointer_cast<KeyboardKeyToButtonMapping>(mapping);
+             if (ktobMapping != nullptr) {
+-                result = result || ktobMapping->ProcessKeyboardEvent(eventType, scancode);
++                result = ktobMapping->ProcessKeyboardEvent(eventType, scancode) || result;
+             }
+         }
+     }
+@@ -228,7 +228,7 @@ bool ControllerButton::ProcessMouseButtonEvent(bool isPressed, MouseBtn button)
+             std::shared_ptr<MouseButtonToButtonMapping> mtobMapping =
+                 std::dynamic_pointer_cast<MouseButtonToButtonMapping>(mapping);
+             if (mtobMapping != nullptr) {
+-                result = result || mtobMapping->ProcessMouseButtonEvent(isPressed, button);
++                result = mtobMapping->ProcessMouseButtonEvent(isPressed, button) || result;
+             }
+         }
+     }
+diff --git a/src/ship/controller/controldevice/controller/ControllerStick.cpp b/src/ship/controller/controldevice/controller/ControllerStick.cpp
+index e3ba480..df99a77 100644
+--- a/src/ship/controller/controldevice/controller/ControllerStick.cpp
++++ b/src/ship/controller/controldevice/controller/ControllerStick.cpp
+@@ -353,7 +353,7 @@ bool ControllerStick::ProcessKeyboardEvent(KbEventType eventType, KbScancode sca
+                 std::shared_ptr<KeyboardKeyToAxisDirectionMapping> ktoadMapping =
+                     std::dynamic_pointer_cast<KeyboardKeyToAxisDirectionMapping>(mapping);
+                 if (ktoadMapping != nullptr) {
+-                    result = result || ktoadMapping->ProcessKeyboardEvent(eventType, scancode);
++                    result = ktoadMapping->ProcessKeyboardEvent(eventType, scancode) || result;
+                 }
+             }
+         }
+@@ -378,7 +378,7 @@ bool ControllerStick::ProcessMouseButtonEvent(bool isPressed, MouseBtn button) {
+                 std::shared_ptr<MouseButtonToAxisDirectionMapping> mtoadMapping =
+                     std::dynamic_pointer_cast<MouseButtonToAxisDirectionMapping>(mapping);
+                 if (mtoadMapping != nullptr) {
+-                    result = result || mtoadMapping->ProcessMouseButtonEvent(isPressed, button);
++                    result = mtoadMapping->ProcessMouseButtonEvent(isPressed, button) || result;
+                 }
+             }
+         }

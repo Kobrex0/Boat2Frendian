@@ -1,0 +1,1422 @@
+diff --git a/soh/soh/Network/Anchor/Anchor.cpp b/soh/soh/Network/Anchor/Anchor.cpp
+index 76a6e98f..f36f64ae 100644
+--- a/soh/soh/Network/Anchor/Anchor.cpp
++++ b/soh/soh/Network/Anchor/Anchor.cpp
+@@ -139,6 +139,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+                 HandlePacket_GameComplete(payload);
+             else if (packetType == GIVE_ITEM)
+                 HandlePacket_GiveItem(payload);
++            else if (packetType == OBJECT_SYNC)
++                HandlePacket_ObjectSync(payload);
+             else if (packetType == OCARINA_SFX)
+                 HandlePacket_OcarinaSfx(payload);
+             else if (packetType == PLAYER_UPDATE)
+diff --git a/soh/soh/Network/Anchor/Anchor.h b/soh/soh/Network/Anchor/Anchor.h
+index 9cd7608b..44c4ae1c 100644
+--- a/soh/soh/Network/Anchor/Anchor.h
++++ b/soh/soh/Network/Anchor/Anchor.h
+@@ -85,6 +85,8 @@ class Anchor : public Network {
+     nlohmann::json PrepClientState();
+     nlohmann::json PrepRoomState();
+     void RegisterHooks();
++    void RegisterObjectSyncHooks();
++    void ProcessObjectSync();
+     void RefreshClientActors();
+     void SetDummyPlayerClientId(const Actor* actor, uint32_t clientId);
+ 
+@@ -95,6 +97,7 @@ class Anchor : public Network {
+     void HandlePacket_EntranceDiscovered(nlohmann::json payload);
+     void HandlePacket_GameComplete(nlohmann::json payload);
+     void HandlePacket_GiveItem(nlohmann::json payload);
++    void HandlePacket_ObjectSync(nlohmann::json payload);
+     void HandlePacket_OcarinaSfx(nlohmann::json payload);
+     void HandlePacket_PlayerSfx(nlohmann::json payload);
+     void HandlePacket_PlayerUpdate(nlohmann::json payload);
+@@ -123,6 +126,7 @@ class Anchor : public Network {
+     inline static const std::string GAME_COMPLETE = "GAME_COMPLETE";
+     inline static const std::string GIVE_ITEM = "GIVE_ITEM";
+     inline static const std::string HANDSHAKE = "HANDSHAKE";
++    inline static const std::string OBJECT_SYNC = "OBJECT_SYNC";
+     inline static const std::string OCARINA_SFX = "OCARINA_SFX";
+     inline static const std::string PLAYER_SFX = "PLAYER_SFX";
+     inline static const std::string PLAYER_UPDATE = "PLAYER_UPDATE";
+diff --git a/soh/soh/Network/Anchor/HookHandlers.cpp b/soh/soh/Network/Anchor/HookHandlers.cpp
+index a2084e81..f8ce6e44 100644
+--- a/soh/soh/Network/Anchor/HookHandlers.cpp
++++ b/soh/soh/Network/Anchor/HookHandlers.cpp
+@@ -98,7 +98,10 @@ void Anchor::RegisterHooks() {
+         SendPacket_PlayerUpdate();
+     });
+ 
+-    COND_HOOK(OnGameFrameUpdate, isConnected, [&]() { ProcessIncomingPacketQueue(); });
++    COND_HOOK(OnGameFrameUpdate, isConnected, [&]() {
++        ProcessIncomingPacketQueue();
++        ProcessObjectSync();
++    });
+ 
+     COND_HOOK(OnPlayerSfx, isConnected, [&](u16 sfxId) { SendPacket_PlayerSfx(sfxId); });
+     COND_HOOK(OnOcarinaNote, isConnected,
+@@ -207,7 +210,10 @@ void Anchor::RegisterHooks() {
+     COND_ID_HOOK(OnActorUpdate, ACTOR_EN_ITEM00, isConnected, [&](void* refActor) {
+         EnItem00* actor = static_cast<EnItem00*>(refActor);
+ 
+-        if (Flags_GetCollectible(gPlayState, actor->collectibleFlag)) {
++        // With object sync the same shuffled item can lie on the ground in both worlds
++        if (Flags_GetCollectible(gPlayState, actor->collectibleFlag) ||
++            (IS_RANDO && actor->actor.params == ITEM00_SOH_DUMMY && actor->randoInf != RAND_INF_MAX &&
++             Flags_GetRandomizerInf(actor->randoInf))) {
+             Actor_Kill(&actor->actor);
+         }
+     });
+@@ -415,6 +421,8 @@ void Anchor::RegisterHooks() {
+ 
+     // #endregion
+ 
++    RegisterObjectSyncHooks();
++
+     // #region Hooks for visual effects that don't affect gameplay
+ 
+     struct CompassIcon {
+diff --git a/soh/soh/Network/Anchor/ObjectSync.cpp b/soh/soh/Network/Anchor/ObjectSync.cpp
+new file mode 100644
+index 00000000..16f99638
+--- /dev/null
++++ b/soh/soh/Network/Anchor/ObjectSync.cpp
+@@ -0,0 +1,1317 @@
++#include "Anchor.h"
++#include "JsonConversions.hpp"
++#include "soh/Enhancements/game-interactor/GameInteractor.h"
++
++#include <chrono>
++#include <cmath>
++#include <cstring>
++#include <set>
++#include <unordered_map>
++
++extern "C" {
++#include "macros.h"
++#include "variables.h"
++#include "functions.h"
++#include "src/overlays/actors/ovl_Bg_Gnd_Iceblock/z_bg_gnd_iceblock.h"
++#include "src/overlays/actors/ovl_Bg_Haka/z_bg_haka.h"
++#include "src/overlays/actors/ovl_Bg_Haka_Gate/z_bg_haka_gate.h"
++#include "src/overlays/actors/ovl_Bg_Hidan_Rock/z_bg_hidan_rock.h"
++#include "src/overlays/actors/ovl_Bg_Ice_Objects/z_bg_ice_objects.h"
++#include "src/overlays/actors/ovl_Bg_Jya_Cobra/z_bg_jya_cobra.h"
++#include "src/overlays/actors/ovl_Bg_Mori_Kaitenkabe/z_bg_mori_kaitenkabe.h"
++#include "src/overlays/actors/ovl_Bg_Po_Event/z_bg_po_event.h"
++#include "src/overlays/actors/ovl_Bg_Spot15_Rrbox/z_bg_spot15_rrbox.h"
++#include "src/overlays/actors/ovl_Bg_Spot18_Obj/z_bg_spot18_obj.h"
++#include "src/overlays/actors/ovl_En_Am/z_en_am.h"
++#include "src/overlays/actors/ovl_En_Bom/z_en_bom.h"
++#include "src/overlays/actors/ovl_En_Bom_Chu/z_en_bom_chu.h"
++#include "src/overlays/actors/ovl_En_Bombf/z_en_bombf.h"
++#include "src/overlays/actors/ovl_En_Ishi/z_en_ishi.h"
++#include "src/overlays/actors/ovl_En_Kusa/z_en_kusa.h"
++#include "src/overlays/actors/ovl_En_Niw/z_en_niw.h"
++#include "src/overlays/actors/ovl_Obj_Kibako/z_obj_kibako.h"
++#include "src/overlays/actors/ovl_Obj_Kibako2/z_obj_kibako2.h"
++#include "src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.h"
++#include "src/overlays/actors/ovl_Obj_Tsubo/z_obj_tsubo.h"
++extern PlayState* gPlayState;
++
++void BgGndIceblock_Idle(BgGndIceblock* iceblock, PlayState* play);
++void BgGndIceblock_SetPosition(BgGndIceblock* iceblock, s32 blockPosition);
++void BgHaka_IdleClosed(BgHaka* haka, PlayState* play);
++void BgHaka_IdleOpened(BgHaka* haka, PlayState* play);
++void BgHaka_Pull(BgHaka* haka, PlayState* play);
++void BgHakaGate_StatueIdle(BgHakaGate* gate, PlayState* play);
++void BgIceObjects_Idle(BgIceObjects* ice, PlayState* play);
++void BgIceObjects_Stuck(BgIceObjects* ice, PlayState* play);
++void func_80896918(BgJyaCobra* cobra, PlayState* play);
++void BgPoEvent_BlockIdle(BgPoEvent* block, PlayState* play);
++void BgPoEvent_CheckBlock(BgPoEvent* block);
++void func_8088B268(BgHidanRock* rock, PlayState* play);
++void func_808B4084(BgSpot15Rrbox* box, PlayState* play);
++void func_808B8E7C(BgSpot18Obj* obj, PlayState* play);
++void func_808B8EE0(BgSpot18Obj* obj);
++void EnBomChu_WaitForKill(EnBomChu* chu, PlayState* play);
++void EnIshi_DropCollectible(EnIshi* ishi, PlayState* play);
++void EnIshi_SpawnDustLarge(EnIshi* ishi, PlayState* play);
++void EnIshi_SpawnDustSmall(EnIshi* ishi, PlayState* play);
++void EnIshi_SpawnFragmentsLarge(EnIshi* ishi, PlayState* play);
++void EnIshi_SpawnFragmentsSmall(EnIshi* ishi, PlayState* play);
++void EnKusa_DropCollectible(EnKusa* kusa, PlayState* play);
++void EnKusa_Fall(EnKusa* kusa, PlayState* play);
++void EnKusa_SetupCut(EnKusa* kusa);
++void EnKusa_SetupUprootedWaitRegrow(EnKusa* kusa);
++void EnKusa_SpawnFragments(EnKusa* kusa, PlayState* play);
++void ObjKibako_AirBreak(ObjKibako* kibako, PlayState* play);
++void ObjKibako_SpawnCollectible(ObjKibako* kibako, PlayState* play);
++void ObjOshihiki_SetupOnActor(ObjOshihiki* block, PlayState* play);
++void ObjTsubo_AirBreak(ObjTsubo* tsubo, PlayState* play);
++void ObjTsubo_SpawnCollectible(ObjTsubo* tsubo, PlayState* play);
++}
++
++/**
++ * OBJECT_SYNC
++ *
++ * Keeps objects the players can lift, throw, push or break in the same state for everyone in the same scene.
++ * The client that is currently moving an object owns it and streams its pose, everyone else only displays it.
++ *
++ * Operations ("op"):
++ * - move:  the owner is moving the object, sent every frame while it changes
++ * - rest:  the object came to rest and is up for grabs again
++ * - break: a pot, crate, rock or bush was broken
++ * - boom:  a bomb, bomb flower or bombchu exploded
++ * - gone:  the owner took the object out of the scene
++ * - req:   asks everyone in the scene for objects that were changed before we arrived
++ * - state: answer to req
++ */
++
++namespace {
++
++enum ObjectKind {
++    KIND_NONE,
++    KIND_CARRY,  // Lifted and thrown, breaks or comes to rest
++    KIND_CUCCO,  // Moves on its own, one client is in charge of all movement
++    KIND_BOMB,   // Spawned by a player, exists only as long as the fuse burns
++    KIND_CHU,    // Same as above, but moves along walls and can't be lifted
++    KIND_FLOWER, // Bomb flower the bombs are taken from
++    KIND_CRATE,  // Large crate, can only be broken
++    KIND_PUSH,   // Pushed, pulled or turned
++};
++
++struct ObjectState {
++    std::string id;
++    ObjectKind kind = KIND_NONE;
++    s16 actorId = 0;
++    s8 room = -1;
++    bool ghost = false;        // Spawned here on behalf of another client
++    bool done = false;         // Broken or exploded, nothing left to report
++    bool own = false;          // We are moving it
++    uint32_t owner = 0;        // Other client that is moving it
++    bool held = false;         // The owner has it in their hands
++    s16 silence = 0;           // Frames since the owner last sent something
++    s16 still = 0;             // Frames without movement while we own it
++    s16 armed = 0;             // Frames in which movement is attributed to the local player
++    s16 fuse = 0;              // Remaining frames until a remote bomb explodes
++    std::string flower;        // Bomb flower a bomb was taken from
++    Vec3f lastPos = { 0 };     // Pose at the end of the last frame
++    Vec3s lastRot = { 0 };     //
++    PosRot target = { { 0 } }; // Pose given by the owner
++};
++
++struct LogEntry {
++    nlohmann::json packet;
++    std::chrono::steady_clock::time_point time;
++};
++
++constexpr s16 REST_FRAMES = 3;
++constexpr s16 HEARTBEAT_FRAMES = 10;
++constexpr s16 OWNER_TIMEOUT_FRAMES = 60;
++constexpr auto REGROW_TIME = std::chrono::seconds(120);
++
++std::unordered_map<const Actor*, ObjectState> objects;
++std::unordered_map<std::string, Actor*> actorsById;
++std::map<std::string, LogEntry> roomLog; // Broken and moved objects of all rooms that are in use
++std::set<std::string> finishedIds;       // Bombs that already exploded
++std::string spawningId;
++bool applyingRemote = false;
++bool shouldRequestState = true;
++uint32_t nextBombId = 0;
++
++ObjectKind GetKind(const Actor* actor) {
++    switch (actor->id) {
++        case ACTOR_OBJ_TSUBO:
++        case ACTOR_OBJ_KIBAKO:
++        case ACTOR_EN_ISHI:
++        case ACTOR_EN_KUSA:
++            return KIND_CARRY;
++        case ACTOR_EN_NIW:
++            // These belong to the cucco games in Lon Lon Ranch and to cutscenes
++            return (actor->params == 0xA || actor->params == 0xD || actor->params == 0xE) ? KIND_NONE : KIND_CUCCO;
++        case ACTOR_EN_BOM:
++            return KIND_BOMB;
++        case ACTOR_EN_BOMBF:
++            return actor->params == BOMBFLOWER_BODY ? KIND_BOMB : KIND_FLOWER;
++        case ACTOR_EN_BOM_CHU:
++            return KIND_CHU;
++        case ACTOR_OBJ_KIBAKO2:
++            return KIND_CRATE;
++        case ACTOR_BG_GND_ICEBLOCK:
++        case ACTOR_BG_HAKA:
++        case ACTOR_BG_ICE_OBJECTS:
++        case ACTOR_BG_JYA_COBRA:
++        case ACTOR_BG_MORI_KAITENKABE:
++        case ACTOR_BG_PUSHBOX:
++        case ACTOR_BG_SPOT15_RRBOX:
++        case ACTOR_BG_SPOT18_OBJ:
++        case ACTOR_OBJ_OSHIHIKI:
++            return KIND_PUSH;
++        case ACTOR_BG_HIDAN_ROCK:
++            return (actor->params & 0xFF) == 0 ? KIND_PUSH : KIND_NONE;
++        case ACTOR_BG_HAKA_GATE:
++            return (actor->params & 0xFF) == BGHAKAGATE_STATUE ? KIND_PUSH : KIND_NONE;
++        case ACTOR_BG_PO_EVENT:
++            return ((actor->params >> 8) & 0xF) < 2 ? KIND_PUSH : KIND_NONE;
++        case ACTOR_EN_AM:
++            return actor->params == ARMOS_STATUE ? KIND_PUSH : KIND_NONE;
++        default:
++            return KIND_NONE;
++    }
++}
++
++ObjectState* GetState(const Actor* actor) {
++    auto it = objects.find(actor);
++    return it != objects.end() ? &it->second : nullptr;
++}
++
++Actor* FindActor(const std::string& id) {
++    auto it = actorsById.find(id);
++    return it != actorsById.end() && it->second->update != nullptr ? it->second : nullptr;
++}
++
++bool IsBomb(const ObjectState& state) {
++    return state.kind == KIND_BOMB || state.kind == KIND_CHU;
++}
++
++bool IsRegrowing(s16 actorId) {
++    return actorId == ACTOR_EN_KUSA || actorId == ACTOR_EN_ISHI;
++}
++
++bool IsSharingScene(const AnchorClient& client) {
++    auto own = Anchor::Instance->clients.find(Anchor::Instance->ownClientId);
++    return own != Anchor::Instance->clients.end() && !client.self && client.online && client.isSaveLoaded &&
++           client.sceneNum == gPlayState->sceneNum && client.clientVersion == Anchor::clientVersion &&
++           client.teamId == own->second.teamId;
++}
++
++bool IsClientHere(uint32_t clientId) {
++    Anchor* anchor = Anchor::Instance;
++    return anchor->clients.contains(clientId) && IsSharingScene(anchor->clients[clientId]);
++}
++
++bool IsAnyoneHere() {
++    for (auto& [clientId, client] : Anchor::Instance->clients) {
++        if (IsSharingScene(client)) {
++            return true;
++        }
++    }
++    return false;
++}
++
++bool IsRoomInUse(s8 room) {
++    if (room < 0 || room == gPlayState->roomCtx.curRoom.num || room == gPlayState->roomCtx.prevRoom.num) {
++        return true;
++    }
++    for (auto& [clientId, client] : Anchor::Instance->clients) {
++        if (IsSharingScene(client) && client.curRoomNum == room) {
++            return true;
++        }
++    }
++    return false;
++}
++
++bool IsFinite(const Vec3f& vec) {
++    return std::isfinite(vec.x) && std::isfinite(vec.y) && std::isfinite(vec.z);
++}
++
++bool IsSame(const Vec3f& a, const Vec3f& b) {
++    return a.x == b.x && a.y == b.y && a.z == b.z;
++}
++
++bool IsSame(const Vec3s& a, const Vec3s& b) {
++    return a.x == b.x && a.y == b.y && a.z == b.z;
++}
++
++bool IsHeldLocally(const Actor* actor) {
++    Player* player = GET_PLAYER(gPlayState);
++    return actor->parent == &player->actor || player->heldActor == actor;
++}
++
++s16* GetFuse(Actor* actor) {
++    return actor->id == ACTOR_EN_BOM ? &((EnBom*)actor)->timer : &((EnBombf*)actor)->timer;
++}
++
++void ReleaseLocalPush(Actor* actor) {
++    DynaPolyActor* dyna = (DynaPolyActor*)actor;
++    if (dyna->unk_150 != 0.0f) {
++        dyna->unk_150 = 0.0f;
++        GET_PLAYER(gPlayState)->stateFlags2 &= ~PLAYER_STATE2_MOVING_DYNAPOLY;
++    }
++}
++
++// Takes the object away from the local player
++void ReleaseLocally(Actor* actor, ObjectState& state) {
++    Player* player = GET_PLAYER(gPlayState);
++
++    state.own = false;
++    state.armed = 0;
++    state.still = 0;
++
++    if (state.kind == KIND_PUSH) {
++        ReleaseLocalPush(actor);
++        return;
++    }
++
++    if (player->interactRangeActor == actor) {
++        player->interactRangeActor = NULL;
++    }
++    if (player->heldActor == actor) {
++        player->actor.child = NULL;
++        player->heldActor = NULL;
++        player->stateFlags1 &= ~PLAYER_STATE1_CARRYING_ACTOR;
++    }
++    if (actor->parent == &player->actor) {
++        actor->parent = NULL;
++    }
++}
++
++nlohmann::json MakePacket(const char* op, const std::string& id) {
++    nlohmann::json packet;
++    packet["type"] = Anchor::OBJECT_SYNC;
++    packet["quiet"] = true;
++    packet["op"] = op;
++    packet["id"] = id;
++    return packet;
++}
++
++void SendToScene(nlohmann::json& packet) {
++    packet["sceneNum"] = gPlayState->sceneNum;
++    for (auto& [clientId, client] : Anchor::Instance->clients) {
++        if (IsSharingScene(client)) {
++            packet["targetClientId"] = clientId;
++            Anchor::Instance->SendJsonToRemote(packet);
++        }
++    }
++    packet.erase("targetClientId");
++}
++
++void Remember(const std::string& id, const nlohmann::json& packet) {
++    roomLog[id] = { packet, std::chrono::steady_clock::now() };
++}
++
++void SendPose(const char* op, Actor* actor, ObjectState& state, bool isHeld) {
++    nlohmann::json packet = MakePacket(op, state.id);
++    packet["pos"] = actor->world.pos;
++    packet["rot"] = actor->shape.rot;
++    packet["floor"] = actor->floorHeight;
++    packet["room"] = state.room;
++    packet["in"] = gPlayState->roomCtx.curRoom.num;
++    if (isHeld) {
++        packet["held"] = true;
++    }
++    if (state.kind == KIND_BOMB) {
++        packet["fuse"] = *GetFuse(actor);
++    }
++    if (IsBomb(state)) {
++        packet["actor"] = state.actorId;
++        if (!state.flower.empty()) {
++            packet["flower"] = state.flower;
++        }
++    }
++    if (state.actorId == ACTOR_BG_JYA_COBRA) {
++        packet["turn"] = ((BgJyaCobra*)actor)->unk_16C;
++    }
++    SendToScene(packet);
++
++    if (strcmp(op, "rest") == 0) {
++        Remember(state.id, packet);
++    }
++}
++
++void SendGone(ObjectState& state) {
++    nlohmann::json packet = MakePacket("gone", state.id);
++    SendToScene(packet);
++    state.own = false;
++}
++
++// MARK: - Applying changes of other clients
++
++// The position of a block in the ice puzzle of the water trial is only stored as an index
++void SetIceblockPosition(BgGndIceblock* iceblock) {
++    static const u8 xIndex[] = { 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 6, 6, 6, 6, 6, 6 };
++    static const u8 zIndex[] = { 5, 4, 3, 2, 1, 0, 5, 4, 2, 1, 6, 1, 0, 5, 3, 2, 5, 4, 3, 2, 1, 0 };
++    Vec3f& pos = iceblock->dyna.actor.world.pos;
++
++    for (s32 i = 0; i < ARRAY_COUNT(xIndex); i++) {
++        if (fabsf(pos.x - (2552.0f + xIndex[i] * 120.0f)) < 1.0f &&
++            fabsf(pos.z - (-540.0f - zIndex[i] * 120.0f)) < 1.0f) {
++            BgGndIceblock_SetPosition(iceblock, i);
++            return;
++        }
++    }
++}
++
++// Some objects are done after they were moved once, or move by themselves from there on
++bool IsMovable(Actor* actor) {
++    switch (actor->id) {
++        case ACTOR_BG_HAKA:
++            return ((BgHaka*)actor)->actionFunc == BgHaka_IdleClosed;
++        case ACTOR_BG_HAKA_GATE:
++            return ((BgHakaGate*)actor)->actionFunc == BgHakaGate_StatueIdle;
++        case ACTOR_BG_HIDAN_ROCK:
++            return ((BgHidanRock*)actor)->actionFunc == func_8088B268;
++        case ACTOR_BG_PO_EVENT:
++            return ((BgPoEvent*)actor)->actionFunc == BgPoEvent_BlockIdle;
++        case ACTOR_BG_SPOT18_OBJ:
++            return false;
++        default:
++            return true;
++    }
++}
++
++// Puts the object into the state its own code would have left it in at this pose
++void Settle(Actor* actor, ObjectState& state, const nlohmann::json& packet) {
++    Vec3f pos = packet.at("pos").get<Vec3f>();
++    Vec3s rot = packet.at("rot").get<Vec3s>();
++    if (!IsFinite(pos)) {
++        return;
++    }
++
++    actor->world.pos = pos;
++    actor->shape.rot = rot;
++    actor->speedXZ = 0.0f;
++    actor->velocity.x = actor->velocity.y = actor->velocity.z = 0.0f;
++
++    switch (state.actorId) {
++        case ACTOR_OBJ_OSHIHIKI: {
++            ObjOshihiki* block = (ObjOshihiki*)actor;
++            actor->home.pos.x = pos.x;
++            actor->home.pos.z = pos.z;
++            actor->prevPos = pos;
++            block->pushDist = 0.0f;
++            block->pushSpeed = 0.0f;
++            block->timer = 10;
++            block->blockUnder = NULL;
++            ObjOshihiki_SetupOnActor(block, gPlayState);
++            break;
++        }
++        case ACTOR_BG_SPOT15_RRBOX: {
++            BgSpot15Rrbox* box = (BgSpot15Rrbox*)actor;
++            actor->home.pos.x = pos.x;
++            actor->home.pos.z = pos.z;
++            box->unk_174 = 0.0f;
++            box->unk_178 = 0.0f;
++            box->unk_168 = 10;
++            func_808B4084(box, gPlayState);
++            break;
++        }
++        case ACTOR_BG_HIDAN_ROCK:
++            actor->home.pos.x = pos.x;
++            actor->home.pos.z = pos.z;
++            break;
++        case ACTOR_BG_HAKA: {
++            BgHaka* haka = (BgHaka*)actor;
++            haka->state = haka->state == 0 ? 1 : haka->state;
++            haka->actionFunc = BgHaka_IdleOpened;
++            break;
++        }
++        case ACTOR_BG_MORI_KAITENKABE:
++            actor->home.rot.y = actor->world.rot.y = rot.y;
++            break;
++        case ACTOR_BG_JYA_COBRA: {
++            BgJyaCobra* cobra = (BgJyaCobra*)actor;
++            cobra->unk_16C = packet.value("turn", (s16)0) & 7;
++            func_80896918(cobra, gPlayState);
++            break;
++        }
++        case ACTOR_BG_HAKA_GATE: {
++            // Tenths of a degree
++            ((BgHakaGate*)actor)->actionVar4 = lroundf((u16)rot.y * (3600.0f / 0x10000)) % 3600;
++            break;
++        }
++        case ACTOR_BG_ICE_OBJECTS: {
++            BgIceObjects* ice = (BgIceObjects*)actor;
++            bool isStuck = fabsf(pos.x + 1387.0f) < 1.0f && fabsf(pos.z + 260.0f) < 1.0f;
++            ice->targetPos = pos;
++            ice->actionFunc = isStuck ? BgIceObjects_Stuck : BgIceObjects_Idle;
++            actor->params = 0;
++            break;
++        }
++        case ACTOR_BG_GND_ICEBLOCK: {
++            BgGndIceblock* iceblock = (BgGndIceblock*)actor;
++            SetIceblockPosition(iceblock);
++            iceblock->targetPos = pos;
++            iceblock->actionFunc = BgGndIceblock_Idle;
++            break;
++        }
++        case ACTOR_BG_PO_EVENT: {
++            BgPoEvent* block = (BgPoEvent*)actor;
++            actor->home.pos.x = pos.x;
++            actor->home.pos.z = pos.z;
++            block->direction = 0;
++            if (block->type == 0 && actor->child != NULL && actor->parent != NULL) {
++                BgPoEvent_CheckBlock(block);
++                BgPoEvent_CheckBlock((BgPoEvent*)actor->parent);
++            }
++            break;
++        }
++        default:
++            break;
++    }
++
++    state.lastPos = actor->world.pos;
++    state.lastRot = actor->shape.rot;
++}
++
++void ResetToHome(Actor* actor, ObjectState& state) {
++    actor->world.pos = actor->home.pos;
++    actor->shape.rot = actor->home.rot;
++    actor->speedXZ = 0.0f;
++    actor->velocity.x = actor->velocity.y = actor->velocity.z = 0.0f;
++    state.lastPos = actor->world.pos;
++    state.lastRot = actor->shape.rot;
++}
++
++void BreakSilently(Actor* actor, ObjectState& state, const nlohmann::json& packet) {
++    state.done = true;
++    if (actor->id == ACTOR_EN_KUSA && packet.value("cut", false) && (actor->params & 3) == ENKUSA_TYPE_2) {
++        actor->flags |= ACTOR_FLAG_GRASS_DESTROYED;
++        return;
++    }
++    Actor_Kill(actor);
++}
++
++void ApplyLogEntry(Actor* actor, ObjectState& state, const nlohmann::json& packet) {
++    if (packet.value("op", "") == "break") {
++        BreakSilently(actor, state, packet);
++    } else if ((state.kind == KIND_PUSH || state.actorId == ACTOR_OBJ_KIBAKO) && IsMovable(actor)) {
++        Settle(actor, state, packet);
++    }
++}
++
++void Break(Actor* actor, ObjectState& state, const nlohmann::json& packet) {
++    PlayState* play = gPlayState;
++    Vec3f pos = packet.at("pos").get<Vec3f>();
++    bool isCut = packet.value("cut", false);
++
++    if (state.done) {
++        return;
++    }
++
++    ReleaseLocally(actor, state);
++    state.owner = 0;
++    state.held = false;
++
++    if (IsFinite(pos) && state.kind == KIND_CARRY) {
++        actor->world.pos = pos;
++    }
++
++    applyingRemote = true;
++    switch (actor->id) {
++        case ACTOR_OBJ_TSUBO: {
++            ObjTsubo* tsubo = (ObjTsubo*)actor;
++            ObjTsubo_AirBreak(tsubo, play);
++            ObjTsubo_SpawnCollectible(tsubo, play);
++            SoundSource_PlaySfxAtFixedWorldPos(play, &actor->world.pos, 20, NA_SE_EV_POT_BROKEN);
++            Actor_Kill(actor);
++            break;
++        }
++        case ACTOR_OBJ_KIBAKO: {
++            ObjKibako* kibako = (ObjKibako*)actor;
++            ObjKibako_AirBreak(kibako, play);
++            SoundSource_PlaySfxAtFixedWorldPos(play, &actor->world.pos, 20, NA_SE_EV_WOODBOX_BREAK);
++            ObjKibako_SpawnCollectible(kibako, play);
++            Actor_Kill(actor);
++            break;
++        }
++        case ACTOR_OBJ_KIBAKO2:
++            // Makes the crate break itself on its next update
++            actor->home.rot.z = 1;
++            actor->flags |= ACTOR_FLAG_UPDATE_CULLING_DISABLED;
++            state.done = true;
++            break;
++        case ACTOR_EN_ISHI: {
++            EnIshi* ishi = (EnIshi*)actor;
++            bool isLarge = (actor->params & 1) == ROCK_LARGE;
++            EnIshi_DropCollectible(ishi, play);
++            SoundSource_PlaySfxAtFixedWorldPos(play, &actor->world.pos, isLarge ? 40 : 20,
++                                               isLarge ? NA_SE_EV_WALL_BROKEN : NA_SE_EV_ROCK_BROKEN);
++            (isLarge ? EnIshi_SpawnFragmentsLarge : EnIshi_SpawnFragmentsSmall)(ishi, play);
++            (isLarge ? EnIshi_SpawnDustLarge : EnIshi_SpawnDustSmall)(ishi, play);
++            Actor_Kill(actor);
++            break;
++        }
++        case ACTOR_EN_KUSA: {
++            EnKusa* kusa = (EnKusa*)actor;
++            s16 type = actor->params & 3;
++            if (isCut && (actor->flags & ACTOR_FLAG_GRASS_DESTROYED)) {
++                break;
++            }
++            EnKusa_SpawnFragments(kusa, play);
++            EnKusa_DropCollectible(kusa, play);
++            SoundSource_PlaySfxAtFixedWorldPos(play, &actor->world.pos, 20, NA_SE_EV_PLANT_BROKEN);
++            if (type == ENKUSA_TYPE_0 || (type == ENKUSA_TYPE_2 && !isCut)) {
++                Actor_Kill(actor);
++            } else if (isCut) {
++                EnKusa_SetupCut(kusa);
++                actor->flags |= ACTOR_FLAG_GRASS_DESTROYED;
++            } else {
++                EnKusa_SetupUprootedWaitRegrow(kusa);
++            }
++            break;
++        }
++        default:
++            break;
++    }
++    applyingRemote = false;
++}
++
++// The partner's explosions break objects and hurt enemies, but not the local player
++void MakeHarmless(Actor* actor) {
++    ColliderJntSph* collider =
++        actor->id == ACTOR_EN_BOM ? &((EnBom*)actor)->explosionCollider : &((EnBombf*)actor)->explosionCollider;
++    collider->base.atFlags = AT_ON | AT_TYPE_PLAYER;
++}
++
++Actor* SpawnGhost(const std::string& id, s16 actorId, const Vec3f& pos) {
++    if (actorId != ACTOR_EN_BOM && actorId != ACTOR_EN_BOMBF && actorId != ACTOR_EN_BOM_CHU) {
++        return nullptr;
++    }
++
++    spawningId = id;
++    Actor* actor =
++        Actor_Spawn(&gPlayState->actorCtx, gPlayState, actorId, pos.x, pos.y, pos.z, 0, 0, 0, BOMBFLOWER_BODY);
++    spawningId.clear();
++
++    if (actor == NULL || GetState(actor) == nullptr) {
++        return nullptr;
++    }
++
++    actor->room = -1;
++    actor->flags |= ACTOR_FLAG_UPDATE_CULLING_DISABLED;
++    if (actorId != ACTOR_EN_BOM_CHU) {
++        MakeHarmless(actor);
++    }
++    return actor;
++}
++
++void ApplyMove(uint32_t clientId, const std::string& id, const nlohmann::json& packet) {
++    Vec3f pos = packet.at("pos").get<Vec3f>();
++    Vec3s rot = packet.at("rot").get<Vec3s>();
++    bool isHeld = packet.value("held", false);
++    Actor* actor = FindActor(id);
++
++    if (!IsFinite(pos)) {
++        return;
++    }
++
++    if (actor == nullptr) {
++        if (!packet.contains("actor") || finishedIds.contains(id)) {
++            return;
++        }
++
++        Actor* flower = FindActor(packet.value("flower", ""));
++        if (flower != nullptr && flower->id == ACTOR_EN_BOMBF) {
++            // Both worlds already set off this flower, there is nothing to add
++            if (packet.value("fuse", 0) <= 1 && ((EnBombf*)flower)->flowerBombScale < 1.0f) {
++                finishedIds.insert(id);
++                return;
++            }
++            ((EnBombf*)flower)->flowerBombScale = 0.0f;
++            ((EnBombf*)flower)->timer = 180;
++            flower->flags &= ~ACTOR_FLAG_ATTENTION_ENABLED;
++        }
++
++        actor = SpawnGhost(id, packet["actor"].get<s16>(), pos);
++        if (actor == nullptr) {
++            finishedIds.insert(id);
++            return;
++        }
++    }
++
++    ObjectState& state = *GetState(actor);
++    if (state.done) {
++        return;
++    }
++
++    // Whoever has the object in their hands wins. If that doesn't settle it, everyone agrees on the lower client id
++    bool isHeldHere = state.kind != KIND_PUSH && IsHeldLocally(actor);
++    if (isHeldHere && !isHeld) {
++        return;
++    }
++    if ((isHeldHere || (state.own && !isHeld)) && Anchor::Instance->ownClientId < clientId) {
++        return;
++    }
++    if (state.own || isHeldHere) {
++        ReleaseLocally(actor, state);
++    } else if (isHeld && GET_PLAYER(gPlayState)->interactRangeActor == actor) {
++        GET_PLAYER(gPlayState)->interactRangeActor = NULL;
++    }
++
++    if (state.actorId == ACTOR_BG_HAKA) {
++        BgHaka* haka = (BgHaka*)actor;
++        if (haka->actionFunc == BgHaka_IdleClosed) {
++            actor->world.rot.y = actor->shape.rot.y + 0x8000;
++            haka->actionFunc = BgHaka_Pull;
++        }
++        return;
++    }
++    if (state.actorId == ACTOR_BG_SPOT18_OBJ) {
++        BgSpot18Obj* obj = (BgSpot18Obj*)actor;
++        if (obj->actionFunc == func_808B8E7C) {
++            func_808B8EE0(obj);
++        }
++        return;
++    }
++    if (!IsMovable(actor)) {
++        return;
++    }
++
++    state.owner = clientId;
++    state.silence = 0;
++    state.held = isHeld;
++    state.target.pos = pos;
++    state.target.rot = rot;
++    state.fuse = packet.value("fuse", (s16)0);
++
++    if (state.kind == KIND_CUCCO && !isHeld) {
++        return;
++    }
++    actor->world.pos = pos;
++    actor->shape.rot = rot;
++    if (state.kind != KIND_PUSH) {
++        actor->floorHeight = packet.value("floor", actor->floorHeight);
++    }
++}
++
++void ApplyRest(uint32_t clientId, const std::string& id, const nlohmann::json& packet) {
++    Remember(id, packet);
++
++    Actor* actor = FindActor(id);
++    if (actor == nullptr) {
++        return;
++    }
++    ObjectState& state = *GetState(actor);
++    if (state.done || state.own || (state.owner != 0 && state.owner != clientId)) {
++        return;
++    }
++    state.owner = 0;
++    state.held = false;
++    if (!IsMovable(actor)) {
++        return;
++    }
++    Settle(actor, state, packet);
++    if (state.kind == KIND_CARRY) {
++        actor->room = packet.value("in", (s8)gPlayState->roomCtx.curRoom.num);
++    }
++}
++
++void ApplyBreak(const std::string& id, const nlohmann::json& packet) {
++    if (packet.value("keep", false)) {
++        Remember(id, packet);
++    }
++    Actor* actor = FindActor(id);
++    if (actor != nullptr) {
++        Break(actor, *GetState(actor), packet);
++    }
++}
++
++void ApplyBoom(const std::string& id, const nlohmann::json& packet) {
++    Vec3f pos = packet.at("pos").get<Vec3f>();
++    Actor* actor = FindActor(id);
++
++    if (finishedIds.contains(id) || !IsFinite(pos)) {
++        return;
++    }
++    finishedIds.insert(id);
++
++    if (actor == nullptr) {
++        return;
++    }
++
++    ObjectState* state = GetState(actor);
++    ReleaseLocally(actor, *state);
++    state->owner = 0;
++    state->done = true;
++
++    if (state->kind == KIND_CHU) {
++        Actor_Kill(actor);
++        actor = SpawnGhost(id + "-boom", ACTOR_EN_BOM, pos);
++        if (actor == nullptr) {
++            return;
++        }
++        GetState(actor)->done = true;
++    }
++
++    actor->world.pos = pos;
++    actor->shape.rot.z = 0;
++    actor->flags |= ACTOR_FLAG_UPDATE_CULLING_DISABLED;
++    if (actor->id == ACTOR_EN_BOMBF) {
++        ((EnBombf*)actor)->isFuseEnabled = 1;
++    }
++    *GetFuse(actor) = 1;
++}
++
++void ApplyGone(uint32_t clientId, const std::string& id) {
++    Actor* actor = FindActor(id);
++    if (actor == nullptr) {
++        return;
++    }
++    ObjectState& state = *GetState(actor);
++    if (state.owner != clientId || state.done) {
++        return;
++    }
++    state.owner = 0;
++    state.held = false;
++    if (IsBomb(state)) {
++        state.done = true;
++        finishedIds.insert(id);
++        Actor_Kill(actor);
++    } else if (state.kind == KIND_CARRY) {
++        ResetToHome(actor, state);
++    }
++}
++
++// The owner vanished without saying what happened to the object
++void Abandon(Actor* actor, ObjectState& state) {
++    state.owner = 0;
++    if (state.kind == KIND_CHU) {
++        state.done = true;
++        Actor_Kill(actor);
++    } else if (state.kind == KIND_CARRY) {
++        ResetToHome(actor, state);
++    } else if (state.kind == KIND_PUSH) {
++        nlohmann::json packet;
++        packet["pos"] = actor->world.pos;
++        packet["rot"] = actor->shape.rot;
++        if (state.actorId == ACTOR_BG_JYA_COBRA) {
++            packet["turn"] = ((BgJyaCobra*)actor)->unk_16C;
++        }
++        Settle(actor, state, packet);
++    }
++    state.held = false;
++}
++
++// MARK: - Reporting local changes
++
++void ReportBreak(Actor* actor, bool isCut) {
++    ObjectState* state = GetState(actor);
++    if (state == nullptr || state->done || applyingRemote) {
++        return;
++    }
++
++    nlohmann::json packet = MakePacket("break", state->id);
++    packet["pos"] = actor->world.pos;
++    packet["room"] = state->room;
++    if (isCut) {
++        packet["cut"] = true;
++    }
++
++    // Bushes of this type grow back by themselves
++    bool isRegrowingBush = actor->id == ACTOR_EN_KUSA && (actor->params & 3) == ENKUSA_TYPE_1;
++    if (!isRegrowingBush) {
++        packet["keep"] = true;
++        Remember(state->id, packet);
++        state->done = true;
++    }
++    state->own = false;
++    state->owner = 0;
++    SendToScene(packet);
++}
++
++void ReportBoom(Actor* actor, ObjectState& state) {
++    nlohmann::json packet = MakePacket("boom", state.id);
++    packet["pos"] = actor->world.pos;
++    SendToScene(packet);
++    finishedIds.insert(state.id);
++    state.done = true;
++    state.own = false;
++    state.owner = 0;
++}
++
++bool HasMoved(Actor* actor, ObjectState& state) {
++    return !IsSame(actor->world.pos, state.lastPos) || !IsSame(actor->shape.rot, state.lastRot);
++}
++
++void UpdateCarry(Actor* actor, ObjectState& state) {
++    bool isHeld = IsHeldLocally(actor);
++
++    if (isHeld && !state.own) {
++        state.own = true;
++        state.owner = 0;
++        state.still = 0;
++    }
++    if (!state.own) {
++        return;
++    }
++
++    if (isHeld || HasMoved(actor, state)) {
++        bool isUnchanged = !HasMoved(actor, state);
++        state.still = isUnchanged ? state.still + 1 : 0;
++        if (!isUnchanged || state.still % HEARTBEAT_FRAMES == 1) {
++            SendPose("move", actor, state, isHeld);
++        }
++    } else if (++state.still >= REST_FRAMES) {
++        state.own = false;
++        state.still = 0;
++        SendPose("rest", actor, state, false);
++    }
++}
++
++void UpdateCucco(Actor* actor, ObjectState& state) {
++    bool isHeld = IsHeldLocally(actor);
++
++    if (isHeld && !state.own) {
++        state.own = true;
++        state.owner = 0;
++    }
++    if (!state.own && state.owner == 0) {
++        // Nobody touched it yet, so the client with the lowest id is in charge
++        for (auto& [clientId, client] : Anchor::Instance->clients) {
++            if (IsSharingScene(client) && clientId < Anchor::Instance->ownClientId) {
++                return;
++            }
++        }
++        state.own = true;
++    }
++    if (!state.own) {
++        return;
++    }
++
++    state.still = HasMoved(actor, state) ? 0 : state.still + 1;
++    if (isHeld ? (state.still % HEARTBEAT_FRAMES == 0)
++               : (gPlayState->gameplayFrames % 3 == 0 && state.still < 3) || state.still % HEARTBEAT_FRAMES == 3) {
++        SendPose("move", actor, state, isHeld);
++    }
++}
++
++void UpdateBomb(Actor* actor, ObjectState& state) {
++    bool isHeld = IsHeldLocally(actor);
++    bool isExploded = state.kind == KIND_CHU ? ((EnBomChu*)actor)->actionFunc == EnBomChu_WaitForKill
++                                             : actor->params == BOMB_EXPLOSION;
++
++    if (state.done) {
++        return;
++    }
++
++    if (!state.own && (isHeld || (!state.ghost && state.owner == 0 && actor->id == ACTOR_EN_BOMBF))) {
++        state.own = true;
++        state.owner = 0;
++        if (state.flower.empty() && actor->id == ACTOR_EN_BOMBF && !state.ghost) {
++            f32 nearest = 80.0f;
++            for (auto& [other, otherState] : objects) {
++                if (otherState.kind == KIND_FLOWER && ((EnBombf*)other)->timer >= 178) {
++                    f32 distance = Math_Vec3f_DistXYZ((Vec3f*)&other->world.pos, &actor->world.pos);
++                    if (distance < nearest) {
++                        nearest = distance;
++                        state.flower = otherState.id;
++                    }
++                }
++            }
++        }
++        if (isExploded) {
++            SendPose("move", actor, state, false);
++        }
++    }
++
++    if (isExploded) {
++        // A bomb that was never announced, like the ones enemies leave behind, isn't known to anyone else
++        if (state.own || state.ghost || state.owner != 0) {
++            ReportBoom(actor, state);
++        }
++        state.done = true;
++        return;
++    }
++
++    if (state.own) {
++        SendPose("move", actor, state, isHeld);
++    }
++}
++
++void UpdatePush(Actor* actor, ObjectState& state) {
++    bool hasMoved = HasMoved(actor, state);
++
++    if (state.armed > 0) {
++        state.armed--;
++        if (hasMoved) {
++            state.own = true;
++            state.still = 0;
++        }
++    }
++    if (!state.own) {
++        return;
++    }
++
++    // From here on the platform falls by itself in every world
++    bool isFinished = state.actorId == ACTOR_BG_HIDAN_ROCK && ((BgHidanRock*)actor)->actionFunc != func_8088B268;
++
++    if (hasMoved && !isFinished) {
++        state.still = 0;
++        SendPose("move", actor, state, false);
++    } else if (isFinished || ++state.still >= REST_FRAMES) {
++        state.own = false;
++        state.armed = 0;
++        state.still = 0;
++        SendPose("rest", actor, state, false);
++    }
++}
++
++bool IsPushedByBlockBelow(Actor* actor) {
++    return actor->id == ACTOR_OBJ_OSHIHIKI && ((ObjOshihiki*)actor)->blockUnder != NULL;
++}
++
++void CleanRoomLog() {
++    auto now = std::chrono::steady_clock::now();
++    for (auto it = roomLog.begin(); it != roomLog.end();) {
++        s16 actorId = atoi(it->first.c_str());
++        if (!IsRoomInUse(it->second.packet.value("room", (s8)-1)) ||
++            (IsRegrowing(actorId) && now - it->second.time > REGROW_TIME)) {
++            it = roomLog.erase(it);
++        } else {
++            it++;
++        }
++    }
++}
++
++// MARK: - Hooks
++
++std::string MakeKey(const Actor* actor) {
++    const Vec3f& pos = actor->home.pos;
++    return std::to_string(actor->id) + ":" + std::to_string(actor->params) + ":" + std::to_string(lroundf(pos.x)) +
++           ":" + std::to_string(lroundf(pos.y)) + ":" + std::to_string(lroundf(pos.z));
++}
++
++// Has to run before the actor's own init, which often moves the actor or changes its params
++void OnBeforeInit(Actor* actor) {
++    ObjectKind kind = GetKind(actor);
++    if (kind == KIND_NONE) {
++        return;
++    }
++
++    ObjectState state;
++    state.kind = kind;
++    state.actorId = actor->id;
++    state.room = actor->room;
++
++    if (!spawningId.empty()) {
++        state.id = spawningId;
++        state.ghost = true;
++    } else if (kind == KIND_BOMB || kind == KIND_CHU) {
++        state.id = "bomb-" + std::to_string(Anchor::Instance->ownClientId) + "-" + std::to_string(++nextBombId);
++    } else {
++        std::string key = MakeKey(actor);
++        state.id = key;
++        for (int i = 2; FindActor(state.id) != nullptr && FindActor(state.id) != actor; i++) {
++            state.id = key + "#" + std::to_string(i);
++        }
++    }
++
++    actorsById[state.id] = actor;
++    objects[actor] = state;
++}
++
++void OnAfterInit(Actor* actor) {
++    ObjectState* state = GetState(actor);
++    if (state == nullptr || actor->update == NULL) {
++        return;
++    }
++
++    if (IsAnyoneHere()) {
++        auto it = roomLog.find(state->id);
++        if (it != roomLog.end()) {
++            CleanRoomLog();
++            it = roomLog.find(state->id);
++        }
++        if (it != roomLog.end()) {
++            ApplyLogEntry(actor, *state, it->second.packet);
++        }
++    }
++
++    state->lastPos = actor->world.pos;
++    state->lastRot = actor->shape.rot;
++}
++
++void OnDestroy(const Actor* actor) {
++    auto it = objects.find(actor);
++    if (it == objects.end()) {
++        return;
++    }
++    auto byId = actorsById.find(it->second.id);
++    if (byId != actorsById.end() && byId->second == actor) {
++        actorsById.erase(byId);
++    }
++    objects.erase(it);
++}
++
++void OnBeforeUpdate(Actor* actor, bool* should) {
++    ObjectState* state = GetState(actor);
++    if (state == nullptr) {
++        return;
++    }
++
++    if (state->owner == 0) {
++        if (state->kind == KIND_PUSH && (((DynaPolyActor*)actor)->unk_150 != 0.0f || IsPushedByBlockBelow(actor))) {
++            state->armed = 5;
++        }
++        return;
++    }
++
++    switch (state->kind) {
++        case KIND_CARRY:
++            *should = false;
++            break;
++        case KIND_CHU:
++            Audio_PlayActorSound2(actor, NA_SE_IT_BOMBCHU_MOVE - SFX_FLAG);
++            *should = false;
++            break;
++        case KIND_CUCCO:
++            if (state->held) {
++                SkelAnime_Update(&((EnNiw*)actor)->skelAnime);
++                *should = false;
++            }
++            break;
++        case KIND_BOMB:
++            actor->speedXZ = 0.0f;
++            actor->velocity.x = actor->velocity.y = actor->velocity.z = 0.0f;
++            if (state->held) {
++                actor->bgCheckFlags &= ~(BGCHECKFLAG_GROUND | BGCHECKFLAG_GROUND_TOUCH);
++            }
++            // The owner decides when it explodes
++            *GetFuse(actor) = MAX(state->fuse, 4) + 1;
++            if (actor->id == ACTOR_EN_BOM && state->fuse <= 67 && actor->scale.x == 0.0f) {
++                Actor_SetScale(actor, 0.01f);
++            }
++            break;
++        case KIND_PUSH:
++            ReleaseLocalPush(actor);
++            if (actor->id == ACTOR_BG_JYA_COBRA) {
++                // The light beam follows the statue in its own update
++                actor->shape.rot = state->target.rot;
++                actor->world.rot.y = state->target.rot.y;
++            } else {
++                *should = false;
++            }
++            if (state->silence == 0) {
++                Audio_PlayActorSound2(actor, NA_SE_EV_ROCK_SLIDE - SFX_FLAG);
++            }
++            break;
++        default:
++            break;
++    }
++}
++
++void OnAfterUpdate(Actor* actor) {
++    ObjectState* state = GetState(actor);
++    if (state == nullptr || state->owner == 0 || actor->update == NULL) {
++        return;
++    }
++
++    if (state->kind == KIND_BOMB && actor->params != BOMB_EXPLOSION) {
++        actor->world.pos = state->target.pos;
++        if (state->held) {
++            actor->shape.rot = state->target.rot;
++        }
++        if (actor->id == ACTOR_EN_BOM) {
++            ((EnBom*)actor)->flashSpeedScale = state->fuse > 40 ? 7 : state->fuse > 20 ? 3 : 1;
++        } else {
++            ((EnBombf*)actor)->flashSpeedScale = state->fuse > 70   ? 15
++                                                 : state->fuse > 50 ? 7
++                                                 : state->fuse > 30 ? 3
++                                                                    : 1;
++        }
++    } else if (state->kind == KIND_CUCCO && !state->held) {
++        EnNiw* niw = (EnNiw*)actor;
++        Vec3f& pos = actor->world.pos;
++        Vec3f& target = state->target.pos;
++        f32 factor = Math_Vec3f_DistXYZ(&pos, &target) > 150.0f ? 1.0f : 0.35f;
++        pos.x += (target.x - pos.x) * factor;
++        pos.y += (target.y - pos.y) * factor;
++        pos.z += (target.z - pos.z) * factor;
++        actor->world.rot.y = actor->shape.rot.y = state->target.rot.y;
++        niw->unk_2AC = niw->unk_2B8 = target;
++    }
++}
++
++void OnFrameEnd() {
++    if (!Anchor::Instance->IsSaveLoaded()) {
++        return;
++    }
++
++    if (shouldRequestState) {
++        shouldRequestState = false;
++        nlohmann::json packet = MakePacket("req", "");
++        SendToScene(packet);
++    }
++
++    bool isAnyoneHere = IsAnyoneHere();
++
++    for (auto& [key, state] : objects) {
++        Actor* actor = (Actor*)key;
++
++        if (actor->update == NULL) {
++            if (state.own && !state.done) {
++                SendGone(state);
++            }
++            continue;
++        }
++
++        if (state.owner != 0 && (++state.silence > OWNER_TIMEOUT_FRAMES || !IsClientHere(state.owner))) {
++            Abandon(actor, state);
++            if (actor->update == NULL) {
++                continue;
++            }
++        }
++
++        switch (state.kind) {
++            case KIND_CARRY:
++                UpdateCarry(actor, state);
++                break;
++            case KIND_CUCCO:
++                if (isAnyoneHere) {
++                    UpdateCucco(actor, state);
++                } else {
++                    state.own = false;
++                }
++                break;
++            case KIND_BOMB:
++            case KIND_CHU:
++                UpdateBomb(actor, state);
++                break;
++            case KIND_PUSH:
++                UpdatePush(actor, state);
++                break;
++            default:
++                break;
++        }
++
++        state.lastPos = actor->world.pos;
++        state.lastRot = actor->shape.rot;
++    }
++
++    if (gPlayState->gameplayFrames % 20 == 0) {
++        CleanRoomLog();
++    }
++}
++
++void OnSceneLeave() {
++    if (gPlayState != nullptr) {
++        for (auto& [actor, state] : objects) {
++            if (state.own && !state.done && state.kind != KIND_PUSH && state.kind != KIND_CUCCO) {
++                SendGone(state);
++            }
++        }
++    }
++    objects.clear();
++    actorsById.clear();
++    roomLog.clear();
++    finishedIds.clear();
++    shouldRequestState = true;
++}
++
++} // namespace
++
++void Anchor::HandlePacket_ObjectSync(nlohmann::json payload) {
++    if (!IsSaveLoaded() || payload.value("sceneNum", (s16)SCENE_ID_MAX) != gPlayState->sceneNum) {
++        return;
++    }
++
++    uint32_t clientId = payload.at("clientId").get<uint32_t>();
++    if (!IsClientHere(clientId)) {
++        return;
++    }
++
++    std::string op = payload.at("op").get<std::string>();
++    std::string id = payload.value("id", "");
++
++    if (op == "move") {
++        ApplyMove(clientId, id, payload);
++    } else if (op == "rest") {
++        ApplyRest(clientId, id, payload);
++    } else if (op == "break") {
++        ApplyBreak(id, payload);
++    } else if (op == "boom") {
++        ApplyBoom(id, payload);
++    } else if (op == "gone") {
++        ApplyGone(clientId, id);
++    } else if (op == "req") {
++        CleanRoomLog();
++        if (roomLog.empty()) {
++            return;
++        }
++        nlohmann::json packet = MakePacket("state", "");
++        packet["sceneNum"] = gPlayState->sceneNum;
++        packet["targetClientId"] = clientId;
++        packet["entries"] = nlohmann::json::array();
++        for (auto& [key, entry] : roomLog) {
++            nlohmann::json slim = entry.packet;
++            for (const char* field : { "type", "quiet", "sceneNum", "clientId", "targetClientId" }) {
++                slim.erase(field);
++            }
++            packet["entries"].push_back(slim);
++        }
++        SendJsonToRemote(packet);
++    } else if (op == "state") {
++        for (auto& entry : payload.at("entries")) {
++            std::string entryId = entry.at("id").get<std::string>();
++            if (roomLog.contains(entryId)) {
++                continue;
++            }
++            Remember(entryId, entry);
++            Actor* actor = FindActor(entryId);
++            if (actor != nullptr) {
++                ObjectState& state = *GetState(actor);
++                if (!state.done && !state.own && state.owner == 0 && !IsHeldLocally(actor)) {
++                    ApplyLogEntry(actor, state, entry);
++                }
++            }
++        }
++    }
++}
++
++void Anchor::RegisterObjectSyncHooks() {
++    if (!isConnected) {
++        for (auto& [key, state] : objects) {
++            Actor* actor = (Actor*)key;
++            if (state.owner != 0 && gPlayState != nullptr && actor->update != NULL) {
++                Abandon(actor, state);
++            }
++            state.own = false;
++        }
++        roomLog.clear();
++        shouldRequestState = true;
++    }
++
++    COND_HOOK(ShouldActorInit, isConnected, [](void* actor, bool* should) { OnBeforeInit((Actor*)actor); });
++    COND_HOOK(OnActorInit, isConnected, [](void* actor) { OnAfterInit((Actor*)actor); });
++    COND_HOOK(OnActorDestroy, true, [](void* actor) { OnDestroy((Actor*)actor); });
++    COND_HOOK(ShouldActorUpdate, isConnected, [](void* actor, bool* should) { OnBeforeUpdate((Actor*)actor, should); });
++    COND_HOOK(OnActorUpdate, isConnected, [](void* actor) { OnAfterUpdate((Actor*)actor); });
++    COND_HOOK(OnPlayDestroy, true, []() { OnSceneLeave(); });
++
++    COND_VB_SHOULD(VB_POT_DROP_ITEM, isConnected, { ReportBreak(va_arg(args, Actor*), false); });
++    COND_VB_SHOULD(VB_SMALL_CRATE_DROP_ITEM, isConnected, { ReportBreak(va_arg(args, Actor*), false); });
++    COND_VB_SHOULD(VB_CRATE_DROP_ITEM, isConnected, { ReportBreak(va_arg(args, Actor*), false); });
++    COND_VB_SHOULD(VB_ROCK_DROP_ITEM, isConnected, {
++        // Boulders use the same hook, but are synced by their switch flag
++        Actor* actor = va_arg(args, Actor*);
++        if (actor->id == ACTOR_EN_ISHI) {
++            ReportBreak(actor, false);
++        }
++    });
++    COND_VB_SHOULD(VB_GRASS_DROP_ITEM, isConnected, {
++        EnKusa* kusa = va_arg(args, EnKusa*);
++        ReportBreak(&kusa->actor, kusa->actionFunc != EnKusa_Fall);
++    });
++}
++
++void Anchor::ProcessObjectSync() {
++    OnFrameEnd();
++}
+diff --git a/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp b/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
+index b43ae0a4..ced0653f 100644
+--- a/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
++++ b/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
+@@ -38,6 +38,7 @@ void Anchor::SendPacket_PlayerUpdate() {
+ 
+     payload["type"] = PLAYER_UPDATE;
+     payload["sceneNum"] = gPlayState->sceneNum;
++    payload["curRoomNum"] = gPlayState->roomCtx.curRoom.num;
+     payload["entranceIndex"] = gSaveContext.entranceIndex;
+     payload["linkAge"] = gSaveContext.linkAge;
+     payload["posRot"]["pos"] = player->actor.world.pos;
+@@ -87,6 +88,7 @@ void Anchor::HandlePacket_PlayerUpdate(nlohmann::json payload) {
+         }
+ 
+         client.sceneNum = payload.value("sceneNum", (s16)SCENE_ID_MAX);
++        client.curRoomNum = payload.value("curRoomNum", client.curRoomNum);
+         client.entranceIndex = payload.value("entranceIndex", (s32)0);
+         client.linkAge = payload.value("linkAge", (s32)LINK_AGE_ADULT);
+         client.posRot = payload.value("posRot", PosRot{ 0 });
