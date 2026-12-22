@@ -273,13 +273,14 @@ function patchCard(g) {
   api.patchInfo(g.t).then(function (s) {
     c.appendChild(el("p", null, s.translated ? "Übersetzte Spieldatei gefunden (" + s.lang + ")." : s.busy ? "Die Übersetzung wird erstellt …"
       : s.original && s.patch ? "Spieldatei und Patch sind da. Der Launcher erstellt daraus eine übersetzte Kopie, dein Original bleibt unverändert."
-      : s.original ? "Es fehlt noch die Patch-Datei der Fan-Übersetzung. Lade sie von der Projektseite und wähle sie hier aus, auch als .zip."
+      : s.original ? "Es fehlt noch die Patch-Datei der Fan-Übersetzung. Lade sie von der Projektseite und leg sie in den Patches-Ordner oder wähle sie hier aus, auch als .zip."
       : "Es fehlt noch deine Spieldatei: die japanische Version oder eine schon übersetzte Datei."));
     if (s.patch) c.appendChild(el("div", "path", "Patch: " + s.patch));
     var pr = el("div", "eprog"), pi = el("i"); pr.appendChild(pi); c.appendChild(pr); pr.style.display = s.busy ? "" : "none"; PATCHP[g.t] = { pr: pr, pi: pi };
     var r = el("div", "row");
     if (s.original && s.patch && !s.translated) { var b = btn("sparkle", "Übersetzen", "sm go", async function () { b.disabled = true; try { await api.patchRun(g.t); toast("Die Übersetzung ist fertig."); } catch (e) { fail(e); } again(); }); b.disabled = s.busy; r.appendChild(b); }
     if (!s.translated) r.appendChild(btn("folderplus", "Patch-Datei wählen", "sm", async function () { try { if (await api.patchAdd(g.t)) again(); } catch (e) { fail(e); } }));
+    r.appendChild(btn("folder", "Patches-Ordner öffnen", "sm", function () { api.dirOpen("patches", g.t); }));
     r.appendChild(btn("external", "Projektseite", "sm", function () { api.open(s.page); }));
     c.appendChild(r);
   }).catch(fail);

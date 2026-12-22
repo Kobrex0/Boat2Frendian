@@ -68,7 +68,7 @@ function fixRomDirs() {
   cfg.romDefault = ROM_DEFAULT;
 }
 fixRomDirs();
-["saves", "covers", "rando", "inbox"].forEach(k => { try { fs.mkdirSync(DIRS.get(k), { recursive: true }); } catch (e) {} });
+["saves", "covers", "patches", "rando", "inbox"].forEach(k => { try { fs.mkdirSync(DIRS.get(k), { recursive: true }); } catch (e) {} });
 // Alle Fenster teilen sich config.json: vor dem Speichern nichts überschreiben, was ein anderes Fenster gerade geschrieben hat
 let lastCfg = "";
 try { lastCfg = fs.readFileSync(CFG, "utf8"); } catch (e) {}
@@ -271,6 +271,7 @@ async function runPatch(title) {
 // Sind Original und Patch da, übersetzt der Launcher einmal von selbst. Danach (oder nach einem Fehler mit derselben Datei) nur noch auf Knopfdruck.
 async function autoPatch() {
   if (INSTANCE !== 1) return;
+  await PATCHER.collect(sevenZip);
   for (const title of Object.keys(PATCHER.PATCHES)) {
     try {
       let s = patchState(title); if (s.busy || s.translated || !s.original || (cfg.patched || {})[title]) continue;
@@ -283,7 +284,7 @@ async function autoPatch() {
   }
 }
 const patchTitle = t => { if (!Object.prototype.hasOwnProperty.call(PATCHER.PATCHES, t)) throw new Error("Für dieses Spiel gibt es keine Übersetzung."); return t; };
-ipcMain.handle("patch-info", (_, t) => patchState(patchTitle(t)));
+ipcMain.handle("patch-info", async (_, t) => { patchTitle(t); await PATCHER.collect(sevenZip); return patchState(t); });
 ipcMain.handle("patch-run", (_, t) => runPatch(patchTitle(t)));
 ipcMain.handle("patch-add", async (_, t) => {
   patchTitle(t); let dir; try { dir = app.getPath("downloads"); } catch (e) {}

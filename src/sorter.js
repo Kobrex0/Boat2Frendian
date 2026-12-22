@@ -73,7 +73,7 @@ async function mv(src, dst) { await fsp.mkdir(path.dirname(dst), { recursive: tr
 
 // -> { moved: [{from,to,title}], unknown: n, dup: n, extracted: n }
 async function sortAll({ games, sevenZip, onMove }) {
-  const inbox = DIRS.get("inbox"), roms = DIRS.get("roms"), exts = new Set(games.flatMap(g => g.ext || []).concat(".xdelta")); // .xdelta: Übersetzungs-Patch, kommt nach <Spiel>\Patch
+  const inbox = DIRS.get("inbox"), roms = DIRS.get("roms"), exts = new Set(games.flatMap(g => g.ext || []).concat(".xdelta")); // .xdelta: Übersetzungs-Patch, kommt nach Patches\<Spiel>
   const dirOf = (p, t) => /\.xdelta$/i.test(p) ? PATCHER.patchDir(t) : path.join(roms, folderName(t));
   const res = { moved: [], unknown: 0, dup: 0, extracted: 0, pending: 0 };
   await fsp.mkdir(inbox, { recursive: true }); await fsp.mkdir(roms, { recursive: true });
