@@ -101,7 +101,7 @@ function buildTabs() {
     secs[si] = { btn: nh, tabs: [], k: fk };
     nh.onclick = function () { if (st.nf[fk]) delete st.nf[fk]; else st.nf[fk] = 1; save(); fold(si); };
     sec.g.forEach(function (g) {
-      var tb = el("button", "tab"); tb.appendChild(document.createTextNode(g.s)); var sm = el("small"); tb.appendChild(sm); g._ts = sm;
+      var tb = el("button", "tab sub"); tb.appendChild(document.createTextNode(g.s)); var sm = el("small"); tb.appendChild(sm); g._ts = sm;
       tb.onclick = function () { show("game", g); }; tabs.appendChild(tb); tabEls[g.t] = tb; secs[si].tabs.push(tb);
     });
     fold(si);

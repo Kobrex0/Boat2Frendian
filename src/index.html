@@ -364,11 +364,12 @@ nav .tlab{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}
 nav .tlab small{font-size:11px;font-weight:400;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 nav button.tab.act .tlab small{color:var(--tx2)}
 #muTab.playing .tlab small{color:var(--acc-tx)}
-nav .nh{flex:none;display:flex;align-items:flex-start;gap:6px;width:100%;margin-top:var(--sp3);padding:6px 8px 4px;border:none;border-radius:var(--r-s);background:none;color:var(--tx3);font-size:12px;font-weight:600;line-height:1.3;text-align:left;transition:color var(--t-fast),background var(--t-fast)}
+nav .nh{flex:none;display:flex;align-items:center;gap:10px;width:100%;min-height:34px;margin-top:var(--sp2);padding:6px 10px;border:none;border-radius:var(--r-s);background:none;color:var(--tx2);font-size:13px;font-weight:500;line-height:1.25;text-align:left;transition:color var(--t-fast),background var(--t-fast)}
 nav .nh:hover{color:var(--tx);background:var(--hover)}
-nav .nh .chev{display:flex;flex:none;margin-top:1px;transition:transform var(--t-med) var(--ease)}
-nav .nh .nc{margin-left:auto;padding-left:6px;font-weight:500;color:var(--tx3)}
+nav .nh .chev{display:flex;flex:none;width:18px;justify-content:center;color:var(--tx3);transition:transform var(--t-med) var(--ease)}
+nav .nh .nc{flex:none;margin-left:auto;font-size:11px;color:var(--tx3)}
 nav .nh.folded .chev{transform:rotate(-90deg)}
+nav button.tab.sub{min-height:28px;padding:4px 10px 4px 38px;font-size:12px;font-weight:400}
 nav button.tab.fh{display:none}
 
 /* =========================================================
@@ -700,6 +701,7 @@ html[data-d-head="alt"] .hprog.full #tc{color:var(--tx3)}
 html[data-d-nav="alt"] nav{width:210px;margin-top:18px;height:auto;max-height:calc(100vh - var(--hh,53px) - 36px);top:calc(var(--hh,53px) + 18px);gap:4px;padding:0 4px 24px 0;background:none;border:none}
 html[data-d-nav="alt"] .layout{gap:16px;padding-right:16px}
 html[data-d-nav="alt"] nav button.tab{display:block;min-height:0;padding:8px 26px 7px 11px;border:1px solid var(--bd);border-radius:10px;background:var(--elev);color:var(--tx3);font-size:.84rem;font-weight:400;line-height:1.2}
+html[data-d-nav="alt"] nav button.tab.sub{margin-left:10px;width:calc(100% - 10px);padding:6px 26px 5px 11px;font-size:.74rem}
 html[data-d-nav="alt"] nav button.tab.fh{display:none}
 html[data-d-nav="alt"] nav button.tab:hover{color:var(--tx);background:var(--elev)}
 html[data-d-nav="alt"] nav button.tab.act{background:var(--surf);color:var(--tx);font-weight:650;border-color:var(--fill)}
@@ -711,9 +713,9 @@ html[data-d-nav="alt"] nav button.tab.full::after{content:"✓";position:absolut
 html[data-d-nav="alt"] nav button.tab>.ic{display:none}
 html[data-d-nav="alt"] nav .tlab{display:block}
 html[data-d-nav="alt"] nav .sep{display:block;flex:none;height:1px;background:var(--bd);margin:6px 2px}
-html[data-d-nav="alt"] nav .nh{margin-top:0;padding:2px 4px 2px 2px;font-size:.68rem;font-weight:650;text-transform:uppercase;letter-spacing:.05em;color:var(--tx-sp);background:none}
+html[data-d-nav="alt"] nav .nh{min-height:0;margin-top:0;padding:4px 4px 4px 2px;gap:8px;font-size:.84rem;font-weight:400;line-height:1.2;color:var(--tx3);background:none}
 html[data-d-nav="alt"] nav .nh .chev{width:16px;height:16px;align-items:center;justify-content:center;border:1px solid var(--bd);border-radius:4px}
-html[data-d-nav="alt"] nav .nh .nc{font-weight:400;letter-spacing:0;text-transform:none;color:var(--tx3)}
+html[data-d-nav="alt"] nav .nh .nc{font-size:.7rem}
 
 /* Übersicht */
 html[data-d-ov="alt"] .tl-h{font-size:.95rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--tx3)}
@@ -906,7 +908,8 @@ html[data-d-ov="alt"] .gcard .gimg{order:0;border-bottom-color:var(--bd)}
  .layout{--navw:156px}
  nav{padding:var(--sp2) 6px var(--sp5)}
  nav button.tab{padding:6px 8px;gap:8px;font-size:12px}
- nav .nh{font-size:11px;padding:6px 6px 4px}
+ nav .nh{padding:6px;gap:4px;font-size:12px}
+ nav button.tab.sub{padding:4px 6px 4px 28px;font-size:11px}
  main{padding:var(--sp3) var(--sp3) 36px}
  .groups{columns:1}
  #player{grid-template-columns:1fr;justify-items:center;text-align:center}
@@ -917,7 +920,7 @@ html[data-d-ov="alt"] .gcard .gimg{order:0;border-bottom-color:var(--bd)}
 }
 @media (max-width:720px){.dlg-main{flex-direction:column}.set-nav{flex-direction:row;width:auto;overflow-x:auto;border-right:none;border-bottom:1px solid var(--div);border-radius:0;padding:6px}.set-tab{width:auto;flex:none;min-height:38px}.set-tab small{display:none}.set-tab.act::before{left:10px;right:10px;top:auto;bottom:2px;width:auto;height:2px}}
 @media (max-width:600px){.brand h1{display:none}.gact .lnk span{display:none}}
-@media (pointer:coarse){.ib{width:40px;height:40px}nav button.tab{min-height:42px}.grp label,.hits label{min-height:44px}}
+@media (pointer:coarse){.ib{width:40px;height:40px}nav button.tab,nav button.tab.sub,nav .nh{min-height:42px}.grp label,.hits label{min-height:44px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* 2.3: Main-Theme-Knopf und Beenden */
 .hbtns .mt.on{color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
