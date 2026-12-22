@@ -308,7 +308,7 @@
     var O = R.coopOpt, host = R.role === "host" && !R.started, r = O && O.rando; if (!O) return;
     if (r && !RGI) loadRaceMeta();
     c.appendChild(el("h4", "coopset", "Einstellungen für alle"));
-    [["ff", "Friendly Fire", "Mitspieler verletzen sich: Kokiri-Schwert 1 Herz, Master-Schwert 2, Biggoron-Schwert 3, geworfene Krüge, Kisten und Steine ½ Herz."],
+    [["ff", "Friendly Fire", "Mitspieler verletzen sich. Herzen pro Treffer: Kokiri-Schwert 1, Master-Schwert, Stock und Hammer 2, Biggoron-Schwert 3, Bogen 1, Lichtpfeil 3, Schleuder, Krüge und Steine ½. Jump Slash doppelt."],
      ["deathLink", "Stirbt einer, sterben alle", "Wenn ein Spieler stirbt, sterben auch alle anderen."],
      ["rando", "Randomizer", "Alle spielen zusammen denselben Randomizer. Gefundene Gegenstände bekommt jeder. Eigene Spielstände, der normale Koop bleibt unverändert."]].forEach(function (x) {
       if (!host) { var p = el("p", "emsg"); p.appendChild(el("b", null, x[1] + ": " + (O[x[0]] ? "an" : "aus"))); c.appendChild(p); return; }
