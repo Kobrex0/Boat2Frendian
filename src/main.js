@@ -69,6 +69,7 @@ function fixRomDirs() {
 }
 fixRomDirs();
 ["saves", "covers", "patches", "rando", "inbox"].forEach(k => { try { fs.mkdirSync(DIRS.get(k), { recursive: true }); } catch (e) {} });
+const BIOS = require("./bios.js"); try { BIOS.folder(); } catch (e) { console.error(e); }
 // Alle Fenster teilen sich config.json: vor dem Speichern nichts überschreiben, was ein anderes Fenster gerade geschrieben hat
 let lastCfg = "";
 try { lastCfg = fs.readFileSync(CFG, "utf8"); } catch (e) {}
@@ -237,7 +238,7 @@ function emuFor(g) { return cfg.custom[g.t] ? { exe: cfg.custom[g.t], args: r =>
 
 const PADS = require("./padcfg.js");
 const RANDO = require("./rando.js");
-RANDO.init({ cfg: () => cfg, save, EMU, sevenZip, games: () => ZELDA.flatMap(s => s.g), win: () => win });
+RANDO.init({ cfg: () => cfg, save, reload: reloadCfg, EMU, sevenZip, games: () => ZELDA.flatMap(s => s.g), win: () => win });
 function padEnv() { const e = {}; try { e.documents = app.getPath("documents"); } catch (x) {} try { e.appData = app.getPath("appData"); } catch (x) {} e.localAppData = process.env.LOCALAPPDATA || (e.appData ? path.join(path.dirname(e.appData), "Local") : ""); return e; }
 function applyPads(id) { const e = cfg.emuPaths[id]; try { return e ? PADS.apply(id, e.exe, cfg, padEnv()) : false; } catch (x) { console.error(x); return false; } }
 ipcMain.handle("pads-save", async (_, pads, info) => {
@@ -646,7 +647,7 @@ function raceStop() { if (raceCur) { const rw = raceCur; raceCur = null; try { r
 // Was für das Rennen umgestellt wurde, merkt sich der Launcher in config.json. Wird er beendet, bevor der Emulator zu ist,
 // stellt er es beim nächsten Start bzw. beim nächsten normalen Spielstart zurück.
 function undoRace(o) {
-  try { if (o.how === "mesen" && o.file && fs.existsSync(o.file)) { const j = JSON.parse(fs.readFileSync(o.file, "utf8").replace(/^\uFEFF/, "")); if (j.Debug && j.Debug.ScriptWindow && j.Debug.ScriptWindow.AllowIoOsAccess) { j.Debug.ScriptWindow.AllowIoOsAccess = false; fs.writeFileSync(o.file, JSON.stringify(j, null, 2)); } }
+  try { if (o.how === "mesen" && o.file && fs.existsSync(o.file)) { RACEW.mesenRestore(o.file, o.old || { "Debug.ScriptWindow.AllowIoOsAccess": false }); }
     else if (o.how === "azahar" && o.exe && fs.existsSync(o.exe)) azaharIni(o.exe, "Debugging", { enable_rpc_server: "false" });
     else if (o.how === "ship" && o.file) SR.restore(o); } catch (x) { console.error(x); }
 }
@@ -689,9 +690,11 @@ function racePrep(g, e, args, race, rom) {
     try { for (const n of fs.readdirSync(dir)) if (/^(ziel|Boat2Frendian-Ziel)-\d+\.(txt|txt\.stand|lua)$/.test(n) && Date.now() - fs.statSync(path.join(dir, n)).mtimeMs > 864e5) fs.rmSync(path.join(dir, n), { force: true }); } catch (x) {}
     const id = Date.now(); rw.done = path.join(dir, "ziel-" + id + ".txt");
     const lua = path.join(dir, "Boat2Frendian-Ziel-" + id + ".lua"); fs.writeFileSync(lua, RACEW.luaFor(g.t, rw.done, rw.prog && rw.prog.lua));
-    const m = RACEW.mesenPrep(SAVES.mesenSettings(e.exe, padEnv()));
+    const sf = SAVES.mesenSettings(e.exe, padEnv()); reloadCfg();
+    const open = (cfg.raceRestore || []).find(x => x.how === "mesen" && x.file === sf), m = RACEW.mesenPrep(sf, g.t, open && open.old);
     if (!m.ok) { raceSend({ title: g.t, state: "manual", why: m.why }); return null; }
-    const sf = SAVES.mesenSettings(e.exe, padEnv()); rw.restore = keepRestore({ how: "mesen", file: sf }, m.restore); args.push(lua);
+    rw.restore = keepRestore({ how: "mesen", file: sf, old: m.old }, null); args.push(lua);
+    if (RACEW.RACE_EMU[g.t] === "mesen") { try { const b = BIOS.mesenGba(sf); olog("Rennen", "GBA-BIOS für Mesen: " + (b.kind === "frei" ? "freies Ersatz-BIOS" : "eigene Datei")); } catch (x) { olog("Rennen", "GBA-BIOS für Mesen nicht angelegt: " + x.message); } }
   } else if (G.how === "azahar") {
     azaharIni(e.exe, "Debugging", { enable_rpc_server: "true" });
     rw.restore = keepRestore({ how: "azahar", exe: e.exe }, null);
