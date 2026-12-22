@@ -432,25 +432,37 @@ function fsGbaRom() { // Four-Swords-Spieldatei (.gba) des Hosts
   const L = [f].concat(((cfg.cands || {})[key] || []).map(c => c.p)).filter(p => p && /\.gba$/i.test(p) && fs.existsSync(p));
   return L[0] || null;
 }
-ipcMain.handle("gba-open", (_, o) => {
+// Nacheinander öffnen: Ist noch ein Four-Swords-Fenster offen, muss es erst ganz zu sein. Beim Schließen sichert es die Spielstände,
+// und das geht nur, solange es noch als das aktuelle Fenster gilt.
+let gbaOpenQ = Promise.resolve();
+ipcMain.handle("gba-open", (_, o) => { const p = gbaOpenQ.then(() => gbaOpen(o)); gbaOpenQ = p.catch(() => {}); return p; });
+function gbaCloseWait() {
+  const w = gbaWin; if (!w || w.isDestroyed()) return Promise.resolve();
+  w.__reopen = true;
+  return new Promise(res => { const t = setTimeout(() => { if (!w.isDestroyed()) w.destroy(); }, 4000); w.once("closed", () => { clearTimeout(t); res(); }); w.close(); });
+}
+async function gbaOpen(o) {
   o = o || {};
+  if (o.url && !okGbaUrl(o.url)) throw new Error("Ungültiger Einladungs-Link.");
+  if (o.host && !fsGbaRom()) throw new Error("Keine Four-Swords-Datei (.gba) gefunden. Leg sie in den Einsortier-Ordner.");
+  await gbaCloseWait();
   let url = o.url; gbaRomFile = null; gbaIceExtra = cleanTurn(o.turn);
-  gbaOpts = { names: Array.isArray(o.names) ? o.names.slice(0, 4).map(n => String(n || "").slice(0, 24)) : [], theme: o.theme && typeof o.theme === "object" ? o.theme : null };
+  const nm4 = a => Array.isArray(a) ? a.slice(0, 4).map(n => String(n || "").slice(0, 24)) : [];
+  gbaOpts = { names: nm4(o.names), saves: nm4(o.saves), theme: o.theme && typeof o.theme === "object" ? o.theme : null };
   if (!url) {
     const q = new URLSearchParams(); q.set("players", String(Math.min(4, Math.max(2, Number(o.players) || 4)))); if (o.assist) q.set("fsassist", "1");
     if (o.host) { gbaRomFile = fsGbaRom(); if (!gbaRomFile) throw new Error("Keine Four-Swords-Datei (.gba) gefunden. Leg sie in den Einsortier-Ordner."); q.set("rom", GBA_BASE + "__zelda_launcher_rom__/four-swords.gba"); q.set("zlhost", "1"); }
     url = GBA_BASE + "?" + q.toString();
   }
   if (!okGbaUrl(url)) throw new Error("Ungültiger Einladungs-Link.");
-  if (gbaWin && !gbaWin.isDestroyed()) gbaWin.close();
-  gbaWin = new BrowserWindow({ width: 1100, height: 800, title: "Four Swords – Online", icon: path.join(__dirname, "icon.ico"), autoHideMenuBar: true, backgroundColor: "#000000",
+  const w = gbaWin = new BrowserWindow({ width: 1100, height: 800, title: "Four Swords – Online", icon: path.join(__dirname, "icon.ico"), autoHideMenuBar: true, backgroundColor: "#000000",
     webPreferences: { preload: path.join(__dirname, "gbahook.js"), contextIsolation: false, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" } });
   gbaWin.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
   gbaWin.webContents.on("will-navigate", (e, u) => { if (!okGbaUrl(u)) e.preventDefault(); });
-  gbaWin.on("closed", () => { gbaWin = null; gbaRomFile = null; if (win && !win.isDestroyed()) win.webContents.send("gba-closed"); });
-  gbaWin.loadURL(url);
+  w.on("closed", () => { if (gbaWin === w) { gbaWin = null; gbaRomFile = null; } if (!w.__reopen && win && !win.isDestroyed()) win.webContents.send("gba-closed"); });
+  w.loadURL(url).catch(e => olog("Launcher", "Four-Swords-Seite nicht geladen: " + e.message));
   return true;
-});
+}
 // Relais-Server (TURN) für Verbindungen, die nicht direkt klappen.
 // 1. Open Relay (metered.ca) über dessen öffentlichen Zugang ohne Konto ("staticauth", Ports 80/443, auch TCP/TLS)
 // 2. PeerJS-Relais (Reserve)  3. optional ein eigener Server aus den Einstellungen (beim Host: wird an die Gäste weitergegeben)
@@ -490,8 +502,10 @@ function gbaSaveFile(seat) {
   const g = ZELDA.flatMap(x => x.g).find(x => x.t === "Four Swords"); if (!g || !gbaRomFile) return null;
   const dir = SAVES.gameDir(g, "normal");
   if (seat === 0) return path.join(dir, path.basename(gbaRomFile).replace(/\.[^.]+$/, "") + ".sav");
-  const n = (gbaOpts.names || [])[seat]; if (!n) return null;
-  return path.join(dir, "Online", SAVES.folderName(n) + ".sav");
+  const fn = s => { const n = ((gbaOpts.saves || [])[s]) || (gbaOpts.names || [])[s]; return n ? SAVES.folderName(n) : ""; }, n = fn(seat); if (!n) return null;
+  // Zwei Namen können denselben Dateinamen ergeben (z. B. „Link?“ und „Link“): nie zwei Spieler in eine Datei schreiben
+  for (let s = 1; s < seat; s++) if (fn(s).toLowerCase() === n.toLowerCase()) return path.join(dir, "Online", n + " (Spieler " + (seat + 1) + ").sav");
+  return path.join(dir, "Online", n + ".sav");
 }
 function gbaSavesRead() { const out = {}; for (let s = 0; s < 4; s++) { const f = gbaSaveFile(s); try { if (f && fs.existsSync(f) && fs.statSync(f).size <= 1024 * 1024) out[s] = new Uint8Array(fs.readFileSync(f)); } catch (x) {} } return out; }
 const gbaSaveBak = new Set();
@@ -543,6 +557,7 @@ ipcMain.handle("tun-start", (_, o) => {
   tunReady = new Promise((res, rej) => { w.__res = res; w.__rej = rej; setTimeout(() => rej(new Error("Der Verbindungs-Tunnel ist nicht gestartet.")), 20000); });
   tunReady.catch(() => {});
   w.on("closed", () => { if (tunWin === w) { tunWin = null; tunConf = null; } });
+  w.webContents.on("render-process-gone", () => { if (tunWin !== w) return; tunStop(); if (win && !win.isDestroyed()) win.webContents.send("tun-status", { ev: "gone" }); });
   w.loadFile(path.join(__dirname, "tunnel.html"));
   olog("Launcher", "Tunnel wird gestartet (" + (game === "tfh" ? "Tri Force Heroes / Azahar" : "Four Swords Adventures / Dolphin") + ", " + (role === "host" ? "Host" : "Spieler " + (tunConf.seat + 1)) + ")");
   return tunReady;
@@ -870,7 +885,7 @@ app.whenReady().then(() => {
   win = new BrowserWindow({ width: 1400, height: 900, minWidth: 900, minHeight: 600, backgroundColor: "#0B1110", title: APP_NAME + (INSTANCE > 1 ? " (Fenster " + INSTANCE + ")" : ""), autoHideMenuBar: true, icon: path.join(__dirname, "icon.ico"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false } });
   win.loadFile(path.join(__dirname, "index.html"));
-  win.on("closed", rankClose); // ohne Launcher keine Rangliste, sonst bliebe das Programm offen
+  win.on("closed", () => { win = null; rankClose(); tunStop(); }); // ohne Launcher keine Rangliste und kein unsichtbares Tunnel-Fenster, sonst bliebe das Programm offen
   if (INSTANCE === 1) undoOpenRaces();
   win.webContents.once("did-finish-load", () => setTimeout(async () => { watchInbox(); await inboxRun(); migrateSaves(); }, 2500));
 });

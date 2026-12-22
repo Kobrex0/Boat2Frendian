@@ -6,7 +6,7 @@
   var ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   var GAMES = { gba: "Four Swords (GBA)", dolphin: "Four Swords Adventures (GameCube)", tfh: "Tri Force Heroes (3DS)", coop: "Ocarina of Time Koop", coopmm: "Majora’s Mask Koop", race: "Randomizer-Rennen" };
   var TUNGAME = { dolphin: 1, tfh: 1 }; // laufen über den eigenen Verbindungs-Tunnel
-  var HEART = 4000, LOST = 25000;
+  var HEART = 4000, LOST = 25000, LOSTGAME = 200000; // Im laufenden Spiel wartet ein Gast länger auf den Host: Tunnel und Spiel überbrücken Ausfälle bis 3 Minuten
   function myName() { return (st.name || "").trim() || "Spieler"; }
   function clean(s, n) { return String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n); }
   function fmtCode(c) { return c.slice(0, 3) + "-" + c.slice(3); }
@@ -21,7 +21,7 @@
   function gameOf(k) { return COOPS[k] ? coopG(k) : k === "tfh" ? tfhG() : k === "gba" ? fsg() : fsa(); }
   function errText(e) { return String(e && e.message || e).replace(/^.*Error: /, ""); }
 
-  function pub() { return { code: R.code, game: R.game, players: R.players, assist: !!R.assist, started: !!R.started, dolphinCode: R.dolphinCode || "", race: R.race ? raceP() : null,
+  function pub() { return { rev: R.rev || 0, code: R.code, game: R.game, players: R.players, assist: !!R.assist, started: !!R.started, dolphinCode: R.dolphinCode || "", race: R.race ? raceP() : null,
     members: R.members.map(function (m) { return { name: m.name, seat: m.seat, ready: !!m.ready, host: !!m.host, info: m.info || {} }; }) }; }
   // Was hat dieser Launcher für das Online-Spiel? (Spieldatei, Region, Dolphin)
   function myInfo() {
@@ -47,7 +47,8 @@
   function maxPlayers(game) { return game === "race" || COOPS[game] ? MAXP : game === "tfh" ? 3 : 4; }
   function seatNames() { var a = ["", "", "", ""]; (R ? R.members : []).forEach(function (m) { if (m.seat >= 0 && m.seat < 4) a[m.seat] = m.name || ""; }); return a; }
   function themeVars() { try { var cs = getComputedStyle(document.documentElement), g = function (k) { return (cs.getPropertyValue(k) || "").trim(); }; return { bg: g("--bg"), surf: g("--surf"), elev: g("--elev"), acc: g("--acc"), onAcc: g("--on-acc"), tx: g("--tx"), tx2: g("--tx2"), bd: g("--bd") }; } catch (e) { return null; } }
-  function gbaOpts(o) { o.names = seatNames(); o.theme = themeVars(); return o; }
+  function saveNames() { var a = ["", "", "", ""]; (R ? R.members : []).forEach(function (m) { if (m.seat >= 0 && m.seat < 4) a[m.seat] = m.sname || m.name || ""; }); return a; } // Name der Spielstand-Datei, siehe hostMsg "hello"
+  function gbaOpts(o) { o.names = seatNames(); o.saves = saveNames(); o.theme = themeVars(); return o; }
   function newestLv() { var n = ""; (R ? R.members : []).forEach(function (m) { var v = m.info && m.info.lv; if (v && (!n || vcmp(v, n) > 0)) n = v; }); return n; }
   function lvText(m) { var n = newestLv(), v = m.info && m.info.lv; if (!n) return ""; if (!v) return "alte Launcher-Version (vor 0.9.6), bitte auf " + showVer(n) + " updaten"; return vcmp(v, n) < 0 ? "Launcher " + showVer(v) + ", bitte auf " + showVer(n) + " updaten" : ""; }
   function lvMismatch() { var n = newestLv(); return !!n && R.members.some(function (m) { return lvText(m); }); }
@@ -87,18 +88,22 @@
   api.onOlogGba(function (t) { if (R && R.role === "guest") { R.glog = R.glog || []; if (R.glog.length < 200) R.glog.push("[Four-Swords-Fenster] " + t); } });
   setInterval(flushGlog, 2000);
   function send(msg) { if (R && R.ch) { if (!QUIET[msg.t]) LG("sende " + msg.t + (msg.to ? " an " + String(msg.to).slice(0, 6) : "")); R.ch.send(msg); } }
-  function sync() { if (R && R.role === "host") send({ t: "state", state: pub() }); redraw(); }
+  function sendState() { R.rev = (R.rev || 0) + 1; send({ t: "state", state: pub() }); }
+  function sync() { if (R && R.role === "host") sendState(); redraw(); }
+  function byeMsg(r) { return r.role === "host" ? { t: "closed" } : { t: "bye" }; }
+  function inGame() { return !!(R.started || (R.race && R.race.phase === "done")); }
+  function roomName() { var s = R ? (R.role === "host" ? 0 : R.seat) : -1, m = R && R.members.find(function (x) { return x.seat === s; }); return (m && m.name) || myName(); }
   function addChat(from, text, sys) { if (!R) return; LG((sys ? "Hinweis: " : "Chat " + from + ": ") + text); R.chat.push({ from: from, text: text, sys: !!sys }); if (R.chat.length > 100) R.chat.shift(); redraw(); }
   function redraw() { rankPush(); if (view === "on") drawOnline(); }
   function leave(silent) {
     if (!R) return; var r = R; R = null;
-    clearInterval(r.timer); clearTimeout(r.to); clearInterval(r.clipT);
+    clearInterval(r.timer); clearTimeout(r.to); clearTimeout(r.helloT); clearInterval(r.clipT);
     if (r.tunP) { api.tunStop(); TUNDRAW = ""; }
     clearInterval(r.tick); if (r.race) api.rankClose(); if (r.race && !silent) api.raceStop();
-    var ch = r.ch; if (ch) { try { ch.send(r.role === "host" ? { t: "closed" } : { t: "bye" }); } catch (e) {} setTimeout(function () { ch.close(); }, 600); }
+    var ch = r.ch; if (ch) { try { if (!ch.sendBye()) ch.send(byeMsg(r)); } catch (e) {} setTimeout(function () { ch.close(); }, 600); }
     LG("Raum verlassen" + (silent ? " (automatisch)" : "")); if (!silent) toast("Raum verlassen."); redraw();
   }
-  function status(n) { if (!R) return; if (n !== R.servers) LG("Raum-Server verbunden: " + n + " von 3"); var was = R.servers; R.servers = n; if (R.role === "host" && n && R.connecting && !R.probing) probe(); if (R.role === "guest" && n && !was) hello(); redraw(); }
+  function status(n) { if (!R) return; if (n !== R.servers) LG("Raum-Server verbunden: " + n + " von 3"); var was = R.servers; R.servers = n; if (R.role === "host" && n && R.connecting && !R.probing) probe(); if (R.role === "guest" && n && !was) { if (R.connecting || R.rejoin) hello(); else send({ t: "ping" }); } redraw(); }
 
   /* ----- Host ----- */
   function create(game, players, assist, race) {
@@ -109,7 +114,7 @@
     if (game === "race") raceInit(race);
     var me = R; redraw();
     ZLRelay.open(code, function (m) { if (R === me) hostMsg(m); }, function (n) { if (R === me) status(n); }).then(function (ch) {
-      if (R !== me) return ch.close(); R.ch = ch; R.members[0].id = ch.id;
+      if (R !== me) return ch.close(); R.ch = ch; R.members[0].id = ch.id; ch.prepareBye(byeMsg(R));
       R.to = setTimeout(function () { if (R === me && R.connecting) { toast("Online nicht erreichbar. Prüfe die Internetverbindung."); leave(true); } }, 20000);
     }, function (e) { toast("Raum konnte nicht erstellt werden: " + errText(e)); leave(true); });
   }
@@ -126,12 +131,23 @@
   }
   function hostTick() {
     if (!R || R.role !== "host") return; var now = Date.now(), gone = [];
+    // Ist der Host selbst gerade offline, kann er niemanden hören. Das ist kein Grund, alle aus dem Raum zu nehmen.
+    if (!R.servers) { R.members.forEach(function (m) { m.seen = now; }); return; }
     R.members.forEach(function (m) { if (!m.host && now - m.seen > LOST) gone.push(m); });
-    gone.forEach(function (m) { R.members.splice(R.members.indexOf(m), 1); if (R.started) { R.lostSeats = R.lostSeats || {}; R.lostSeats[m.name] = m.seat; } addChat("", m.name + " hat die Verbindung verloren." + (R.started ? " Wer mit demselben Namen wieder beitritt, bekommt den Platz zurück." : ""), true); });
-    if (gone.length) raceCheckDone();
-    sync();
+    gone.forEach(function (m) { dropMember(m); addChat("", m.name + " hat die Verbindung verloren." + (inGame() ? " Der Platz bleibt frei. Wer zurückkommt, bekommt ihn wieder." : ""), true); });
+    R.ch.prepareBye(byeMsg(R));
+    if (gone.length) { raceCheckDone(); sync(); } else sendState(); // nichts geändert: nur Lebenszeichen, nicht neu zeichnen
   }
-  function freeSeat() { for (var s = 1; s < R.players; s++) if (!R.members.some(function (m) { return m.seat === s; })) return s; return -1; }
+  // Mitspieler aus dem Raum nehmen. Im laufenden Spiel merkt sich der Host den Platz, egal ob die Verbindung weg war oder der Launcher zu ging.
+  function dropMember(m) { R.members.splice(R.members.indexOf(m), 1); if (inGame()) { R.lost = R.lost || {}; R.lost[m.seat] = { id: m.id, pid: m.pid, raw: m.raw, name: m.name, sname: m.sname }; } }
+  function lostSeat(id, pid, raw) {
+    if (!inGame() || !R.lost) return -1; var L = R.lost, k = Object.keys(L).filter(function (s) { return !R.members.some(function (x) { return x.seat === Number(s); }); });
+    function hit(f) { var s = k.find(function (x) { return f(L[x]); }); return s === undefined ? -1 : Number(s); }
+    var s = hit(function (l) { return l.id === id; }); if (s < 0 && pid) s = hit(function (l) { return l.pid === pid; });
+    return s < 0 ? hit(function (l) { return l.raw.toLowerCase() === raw.toLowerCase(); }) : s;
+  }
+  function uniq(raw, used) { var n = raw, i = 2; used = used.map(function (x) { return String(x || "").toLowerCase(); }); while (used.indexOf(n.toLowerCase()) >= 0) { var t = " " + i++; n = raw.slice(0, 24 - t.length).trim() + t; } return n; }
+  function freeSeat() { var last = -1; for (var s = 1; s < R.players; s++) if (!R.members.some(function (m) { return m.seat === s; })) { if (!(inGame() && R.lost && R.lost[s])) return s; if (last < 0) last = s; } return last; } // freigehaltene Plätze zuletzt vergeben
   function hostMsg(m) {
     if (!R || !m || typeof m.t !== "string") return;
     if (R.connecting) { if (m.t === "exists" || m.t === "state") R.taken = true; return; }
@@ -140,11 +156,22 @@
     var mem = R.members.find(function (x) { return x.id === m._f; });
     if (m.t === "hello") {
       if (mem) { mem.seen = Date.now(); return send({ t: "welcome", to: m._f, seat: mem.seat, state: pub() }); }
-      var seat = freeSeat(), nm = clean(m.name, 24) || "Spieler", back = R.started && R.lostSeats && R.lostSeats[nm] != null && !R.members.some(function (x) { return x.seat === R.lostSeats[nm]; });
-      if (back) seat = R.lostSeats[nm];
+      var raw = clean(m.name, 24) || "Spieler", pid = /^[0-9a-f]{16}$/.test(m.pid) ? m.pid : "", old = pid && R.members.find(function (x) { return !x.host && x.pid === pid; });
+      // Derselbe Spieler mit neu gestartetem Launcher, der alte Eintrag ist nur noch nicht abgelaufen: kurz warten (der Gast fragt von selbst wieder), dann ersetzen
+      if (old && Date.now() - old.seen > 7000) { dropMember(old); old = null; }
+      if (old && inGame()) return;
+      var back = lostSeat(m._f, pid, raw), seat = back >= 0 ? back : freeSeat(); back = back >= 0;
       if (seat < 0 || (R.started && !back && !COOPS[R.game])) return send({ t: "full", to: m._f, why: R.started ? "Das Spiel läuft schon." : "Der Raum ist voll." });
-      if (back) { delete R.lostSeats[nm]; mem = { id: m._f, name: nm, seat: seat, ready: true, seen: Date.now(), info: cleanInfo(m.info) }; R.members.push(mem); send({ t: "welcome", to: m._f, seat: seat, state: pub() }); if (TUNGAME[R.game]) send({ t: "tun", to: m._f, turn: myTurn() }); addChat("", nm + " ist zurück (Spieler " + (seat + 1) + ").", true); sync(); return; }
-      mem = { id: m._f, name: clean(m.name, 24) || "Spieler", seat: seat, ready: false, seen: Date.now(), info: cleanInfo(m.info) };
+      if (back) {
+        var l = R.lost[seat]; delete R.lost[seat]; mem = { id: m._f, pid: pid, raw: raw, name: l.name, sname: l.sname, seat: seat, ready: true, seen: Date.now(), info: cleanInfo(m.info) }; R.members.push(mem);
+        send({ t: "welcome", to: m._f, seat: seat, back: true, state: pub() }); if (TUNGAME[R.game]) { send({ t: "tun", to: m._f, turn: myTurn() }); if (R.tun && R.tun.emu != null) send({ t: "emu", to: m._f, on: !!R.tun.emu }); }
+        addChat("", l.name + " ist zurück (Spieler " + (seat + 1) + ").", true); sync(); return;
+      }
+      // Jeder Name nur einmal im Raum, sonst weiß im Chat und in der Rangliste niemand, wer gemeint ist. Der Spielstand (Four Swords GBA)
+      // heißt nach dem eingegebenen Namen, nur bei zwei gleichnamigen Mitspielern bekommt der zweite eine eigene Datei.
+      if (R.lost) delete R.lost[seat];
+      mem = { id: m._f, pid: pid, raw: raw, name: uniq(raw, R.members.map(function (x) { return x.name; })), seat: seat, ready: false, seen: Date.now(), info: cleanInfo(m.info) };
+      mem.sname = uniq(raw, R.members.filter(function (x) { return !x.host; }).map(function (x) { return x.sname; }));
       R.members.push(mem);
       send({ t: "welcome", to: m._f, seat: seat, state: pub() });
       addChat("", mem.name + " ist beigetreten (Spieler " + (seat + 1) + ").", true); sync(); return;
@@ -158,10 +185,10 @@
     else if ((m.t === "fin" || m.t === "ff") && R.race) raceResult(mem, m);
     else if (m.t === "prg" && R.race) { var pg = cleanPrg(m.p); if (pg && (Number(m.run) | 0) === R.race.run && R.race.phase !== "setup") { R.race.prg = R.race.prg || {}; if (JSON.stringify(R.race.prg[mem.seat]) !== JSON.stringify(pg)) { R.race.prg[mem.seat] = pg; sync(); } } }
     else if (m.t === "chat") { var tx = clean(m.text, 300); if (tx) { send({ t: "chat", from: mem.name, text: tx }); addChat(mem.name, tx); } }
-    else if (m.t === "bye") { R.members.splice(R.members.indexOf(mem), 1); addChat("", mem.name + " hat den Raum verlassen.", true); raceCheckDone(); sync(); }
+    else if (m.t === "bye") { dropMember(mem); addChat("", mem.name + " hat den Raum verlassen." + (inGame() ? " Der Platz bleibt frei." : ""), true); raceCheckDone(); sync(); }
     else if (m.t === "glog" && Array.isArray(m.lines)) { m.lines.slice(0, 60).forEach(function (l) { try { api.olog(mem.name, clean(l, 500)); } catch (e) {} }); }
     else if (m.t === "gst" && typeof m.text === "string") { var gt = clean(m.text, 200); if (gt) addChat("", mem.name + ": " + gt, true); }
-    else if (m.t === "need-invite" && mem.url) send({ t: "invite", to: mem.id, url: mem.url, turn: myTurn() });
+    else if (m.t === "need-invite" && R.inv && R.inv[mem.seat]) send({ t: "invite", to: mem.id, url: R.inv[mem.seat], turn: myTurn() });
     else if (m.t === "need-tun" && R.started && TUNGAME[R.game]) { send({ t: "tun", to: mem.id, turn: myTurn() }); if (R.tun && R.tun.emu != null) send({ t: "emu", to: mem.id, on: !!R.tun.emu }); }
   }
 
@@ -174,31 +201,47 @@
     var me = R; redraw();
     R.to = setTimeout(function () { if (R === me && R.connecting) { toast(R.servers ? "Raum " + fmtCode(code) + " nicht gefunden. Stimmt der Code und ist der Raum noch offen?" : "Online nicht erreichbar. Prüfe die Internetverbindung."); leave(true); } }, 20000);
     ZLRelay.open(code, function (m) { if (R === me) guestMsg(m); }, function (n) { if (R === me) status(n); }).then(function (ch) {
-      if (R !== me) return ch.close(); R.ch = ch; if (ch.servers()) hello();
+      if (R !== me) return ch.close(); R.ch = ch; ch.prepareBye(byeMsg(R)); if (ch.servers()) hello();
     }, function (e) { toast("Verbindung fehlgeschlagen: " + errText(e)); leave(true); });
   }
   function hello() {
-    if (!R || !R.ch || !R.connecting) return; var me = R;
-    send({ t: "hello", name: myName(), v: 3, info: myInfo() });
-    clearTimeout(R.helloT); R.helloT = setTimeout(function () { if (R === me && R.connecting) hello(); }, 2500);
+    if (!R || !R.ch || !(R.connecting || R.rejoin)) return; var me = R;
+    send({ t: "hello", name: myName(), v: 3, pid: myPid(), info: myInfo() });
+    clearTimeout(R.helloT); R.helloT = setTimeout(function () { if (R === me && (R.connecting || R.rejoin)) hello(); }, 2500);
+  }
+  // Zufällige Kennung pro Raum und Fenster: Daran erkennt der Host einen Spieler nach einem Neustart des Launchers wieder
+  function myPid() {
+    var k = R.code + "/" + (api.instance || 1), P = st.roomPids && typeof st.roomPids === "object" ? st.roomPids : {};
+    if (!/^[0-9a-f]{16}$/.test(P[k] || "")) { var a = new Uint8Array(8); crypto.getRandomValues(a); P[k] = Array.from(a, function (b) { return b.toString(16).padStart(2, "0"); }).join(""); var ks = Object.keys(P); while (ks.length > 12) delete P[ks.shift()]; st.roomPids = P; save(); }
+    return P[k];
   }
   function apply(s) { if (!R || !s) return; R.game = GAMES[s.game] ? s.game : "dolphin"; var pr = R.race; R.race = R.game === "race" ? cleanRace(s.race, pr) : null; if (R.race) raceNews(pr, R.race, s.members); R.players = Math.max(2, Math.min(MAXP, Number(s.players) || 2)); R.assist = !!s.assist; R.started = !!s.started; R.dolphinCode = clean(s.dolphinCode, 40);
     R.members = (s.members || []).slice(0, MAXP).map(function (m) { return { name: clean(m.name, 24), seat: Number(m.seat) || 0, ready: !!m.ready, host: !!m.host, info: cleanInfo(m.info) }; }); }
   function guestMsg(m) {
     if (!R || !m || typeof m.t !== "string") return; if (!QUIET[m.t] && (!m.to || m.to === R.ch.id)) LG("empfange " + m.t + (m.t === "invite" ? " (Einladung" + (m.turn ? ", mit eigenem Relais des Hosts" : "") + ")" : ""));
     if (m.to && m.to !== R.ch.id) return;
+    if (m.t === "welcome" && R.rejoin && m._f === R.hostId) { // war kurz weg, der Host hat uns wieder aufgenommen. Das laufende Spiel bleibt offen.
+      R.rejoin = false; clearTimeout(R.helloT); R.seat = Number(m.seat); hostBack(); var wasR = R.started; apply(m.state); R.rev = Number(m.state && m.state.rev) || 0; R.stKey = "";
+      addChat("", "Du bist wieder im Raum als Spieler " + (R.seat + 1) + ".", true);
+      if (R.game === "race") raceAfterState(); else if (!wasR && R.started) onStartGuest();
+      return;
+    }
     if (m.t === "welcome" && R.connecting) {
-      R.hostId = m._f; R.connecting = false; clearTimeout(R.to); clearTimeout(R.helloT); R.seat = Number(m.seat); R.last = Date.now(); apply(m.state);
+      R.hostId = m._f; R.connecting = false; clearTimeout(R.to); clearTimeout(R.helloT); R.seat = Number(m.seat); R.last = Date.now(); apply(m.state); R.rev = Number(m.state && m.state.rev) || 0;
       R.timer = setInterval(guestTick, HEART);
       addChat("", "Du bist im Raum " + fmtCode(R.code) + " als Spieler " + (R.seat + 1) + ".", true);
       if (R.game === "race") { raceAfterState(); return; }
-      if (R.started) { if (TUNGAME[R.game]) R.rejoined = true; onStartGuest(); }
+      if (R.started) { if (TUNGAME[R.game] || m.back) R.rejoined = true; onStartGuest(); }
       return;
     }
-    if (m.t === "full" && R.connecting) { clearTimeout(R.to); toast(clean(m.why, 80) || "Der Raum ist voll."); return leave(true); }
+    if (m.t === "full" && (R.connecting || (R.rejoin && m._f === R.hostId))) { clearTimeout(R.to); toast(clean(m.why, 80) || "Der Raum ist voll."); return leave(true); }
     if (!R.hostId || m._f !== R.hostId) return; // nur der Host bestimmt, was im Raum passiert
-    R.last = Date.now();
-    if (m.t === "state") { var was = R.started; apply(m.state); if (was && R.game === "dolphin" && R.dolphinCode && R.oldWay) guestDolphin(); if (!R.members.some(function (x) { return x.seat === R.seat; })) { toast("Du wurdest aus dem Raum entfernt."); return leave(true); } if (R.game === "race") raceAfterState(); else if (!was && R.started) onStartGuest(); redraw(); }
+    hostBack();
+    if (m.t === "state") {
+      // Die Nachricht kommt über mehrere Server. Eine ältere, die später eintrifft, darf den neuen Stand nicht zurückdrehen (sonst startet z. B. das Spiel doppelt).
+      var rev = Number(m.state && m.state.rev) || 0; if (rev && R.rev && rev < R.rev) return; R.rev = rev;
+      var sk = JSON.stringify(m.state, function (k, v) { return k === "rev" || k === "left" ? undefined : v; }); if (sk === R.stKey && !R.rejoin) return; R.stKey = sk;
+      var was = R.started; apply(m.state); if (was && R.game === "dolphin" && R.dolphinCode && R.oldWay) guestDolphin(); if (!R.members.some(function (x) { return x.seat === R.seat; })) { if (!R.rejoin) { R.rejoin = true; LG("Nicht mehr in der Spielerliste, melde mich wieder an"); hello(); } return redraw(); } if (R.game === "race") raceAfterState(); else if (!was && R.started) onStartGuest(); redraw(); }
     else if (m.t === "chat") addChat(clean(m.from, 24), clean(m.text, 300));
     else if (m.t === "closed") { toast("Der Host hat den Raum geschlossen."); leave(true); }
     else if (m.t === "invite" && typeof m.url === "string") { if (R.invite === m.url) return; R.invite = m.url; R.turn = m.turn && typeof m.turn === "object" ? m.turn : null; api.gbaOpen(gbaOpts({ url: m.url, turn: R.turn })).then(function () { addChat("", "Four Swords wird geöffnet …", true); }, function (e) { toast(errText(e)); }); }
@@ -208,20 +251,25 @@
   }
   function guestTick() {
     if (!R || R.role !== "guest") return;
-    if (Date.now() - R.last > LOST) { toast("Verbindung zum Host verloren."); return leave(true); }
+    var away = Date.now() - R.last;
+    if (away > (R.started ? LOSTGAME : LOST)) { toast("Verbindung zum Host verloren."); return leave(true); }
+    if (away > LOST && !R.away) { R.away = true; addChat("", "Vom Host kommt gerade nichts an. Ich warte weiter und bin automatisch wieder dabei, sobald er erreichbar ist (bis zu 3 Minuten).", true); }
+    R.ch.prepareBye(byeMsg(R));
     send({ t: "ping" });
     if (R.started && R.game === "gba" && !R.invite) send({ t: "need-invite" });
     if (R.started && TUNGAME[R.game] && !R.tunInfo) send({ t: "need-tun" });
     if (R.race && R.myPrg && R.myPrg.run === R.race.run && R.race.phase !== "setup" && JSON.stringify(R.race.prg[R.seat]) !== JSON.stringify(R.myPrg.p)) send({ t: "prg", run: R.myPrg.run, p: R.myPrg.p });
     if (R.race && R.myFin && R.myFin.run === R.race.run && !R.race.res[R.seat] && R.race.phase !== "setup") send(R.myFin);
   }
+  function hostBack() { R.last = Date.now(); if (R.away) { R.away = false; addChat("", "Der Host ist wieder da.", true); } }
   function toHost(msg) { send(msg); }
   // Koop: Das Spiel verbindet sich selbst mit dem Anchor-Server, alle mit derselben Raum-ID
   function launchCoop() {
     if (!R || !COOPS[R.game]) return; var me = R, C = COOPS[R.game], g = coopG(R.game), seat = R.role === "host" ? 0 : R.seat;
-    return (C.own || emuReady(g) ? Promise.resolve() : install("soh")).then(function () { if (R === me) return api.launch(g.t, 0, "coop", { room: me.code, name: myName(), seat: seat }); }).catch(function (e) { toast(errText(e)); LG("Koop-Start: " + errText(e)); });
+    return (C.own || emuReady(g) ? Promise.resolve() : install("soh")).then(function () { if (R === me) return api.launch(g.t, 0, "coop", { room: me.code, name: roomName(), seat: seat }); }).catch(function (e) { toast(errText(e)); LG("Koop-Start: " + errText(e)); });
   }
   function onStartGuest() {
+    if (COOPS[R.game] && R.rejoined) { R.rejoined = false; addChat("", "Du bist wieder im Raum. Läuft dein Spiel noch, spielst du einfach weiter. Sonst unten auf „Spiel nochmal öffnen“ klicken.", true); return; }
     if (COOPS[R.game]) { launchCoop(); addChat("", COOPS[R.game].name + " startet und verbindet sich von selbst mit dem Koop-Raum.", true); return; }
     if (TUNGAME[R.game] && R.rejoined && R.tunInfo) { R.launched = true; tunOn(); addChat("", "Du bist wieder im Raum, die Verbindung zum Host wird neu aufgebaut. Läuft dein " + (R.game === "tfh" ? "Azahar" : "Dolphin") + " noch, spielst du einfach weiter. Sonst unten „nochmal öffnen“.", true); return; }
     if (TUNGAME[R.game]) { if (R.tunInfo) { launchTun(); addChat("", R.game === "tfh" ? "Azahar startet Tri Force Heroes. Sobald der Host seinen Raum erstellt hat: Multiplayer → Direktverbindung zum Raum → Verbinden (Adresse und Port sind schon eingetragen)." : "Dolphin öffnet sich. Sobald der Host hostet: Werkzeuge → NetPlay starten → Reiter „Verbinden“ → Verbinden (Adresse und Port sind schon eingetragen).", true); } else { send({ t: "need-tun" }); addChat("", "Das Spiel startet, die Verbindung zum Host wird vorbereitet …", true); } }
@@ -259,7 +307,7 @@
     if (!R || !TUNGAME[R.game]) return Promise.reject(new Error("Kein Tunnel-Spiel"));
     if (R.tunP) return R.tunP; var me = R;
     R.tun = R.tun || { up: false, peers: [], emu: null };
-    R.tunP = api.tunStart({ role: R.role, game: R.game, code: R.code, seat: R.role === "host" ? 0 : R.seat, name: myName(), turn: R.role === "host" ? null : R.turn });
+    R.tunP = api.tunStart({ role: R.role, game: R.game, code: R.code, seat: R.role === "host" ? 0 : R.seat, name: roomName(), turn: R.role === "host" ? null : R.turn });
     R.tunP.then(function (t) { if (R === me) { R.tun.port = t.port; LG("Tunnel läuft" + (t.port ? ", Emulator verbindet sich mit 127.0.0.1:" + t.port : "")); } }, function (e) { if (R === me) { R.tunP = null; toast(errText(e)); LG("Tunnel-Fehler: " + errText(e)); } });
     return R.tunP;
   }
@@ -269,7 +317,7 @@
     if (R.launched && !again) return; R.launched = true;
     return (emuReady(g) ? Promise.resolve() : install(g.emu)).then(function () { return tunOn(); }).then(function (t) {
       if (R !== me) return;
-      return api.launch(g.t, 0, "netplay", { name: myName(), tun: R.role, tunPort: t.port, room: R.code, name3ds: R.game === "tfh" ? name3ds(R.role === "host" ? 0 : R.seat) : "" });
+      return api.launch(g.t, 0, "netplay", { name: roomName(), tun: R.role, tunPort: t.port, room: R.code, name3ds: R.game === "tfh" ? name3ds(R.role === "host" ? 0 : R.seat) : "" });
     }).catch(function (e) { if (R === me) R.launched = false; toast(errText(e)); });
   }
   var TUNDRAW = "";
@@ -281,6 +329,7 @@
     else if (d.ev === "lost") { T.up = false; addChat("", "Verbindung zum Host unterbrochen, wird automatisch neu aufgebaut … Das Spiel wartet so lange, du fliegst nicht raus.", true); }
     else if (d.ev === "back") { T.up = true; addChat("", "Verbindung zum Host ist wieder da (" + clean(d.route, 30) + "). Das Spiel läuft weiter.", true); toHost({ t: "gst", text: "Tunnel wieder verbunden (" + clean(d.route, 30) + ")" }); }
     else if (d.ev === "emu" && host) { var was0 = T.emu; T.emu = !!d.on; send({ t: "emu", on: !!d.on }); if (d.on || was0) addChat("", d.on ? (R.game === "tfh" ? "Dein Azahar-Raum ist offen. Deine Mitspieler können jetzt verbinden." : "Dolphin hostet. Deine Mitspieler können jetzt verbinden.") : (R.game === "tfh" ? "Dein Azahar-Raum ist zu." : "Dolphin hostet nicht mehr."), true); }
+    else if (d.ev === "gone") { R.tunP = null; T.up = false; T.peers = []; LG("Tunnel-Fenster abgestürzt, wird neu gestartet"); if (R.started) tunOn(); }
     else if (d.ev === "error") toast("Tunnel: " + clean(d.text, 120));
     else if (d.ev === "stat") {
       if (host) T.peers = (d.peers || []).map(function (p) { return { seat: Number(p.seat) || 0, name: clean(p.name, 24), rtt: p.rtt == null ? null : Number(p.rtt), route: clean(p.route, 30) }; });
@@ -317,6 +366,7 @@
     if (R.game === "gba" && !mi.gba) return toast("Du brauchst als Host die Four-Swords-Datei (.gba). Leg sie in den Einsortier-Ordner.");
     if (R.game === "dolphin" && !mi.fsa) return toast("Du brauchst die Spieldatei von Four Swords Adventures. Leg sie in den Einsortier-Ordner.");
     if (R.game === "tfh" && !mi.tfh) return toast("Du brauchst die Spieldatei von Tri Force Heroes. Leg sie in den Einsortier-Ordner.");
+    var pl0 = R.players; R.lost = {}; R.inv = {};
     if (R.game === "gba") { var mx = 1; R.members.forEach(function (m) { mx = Math.max(mx, m.seat + 1); }); R.players = Math.max(2, Math.min(4, mx)); } // nur so viele Spieler wie wirklich da sind (sonst laufen leere Game Boys mit und alles ruckelt)
     if (lvMismatch()) addChat("", "Achtung: Nicht alle haben dieselbe Launcher-Version (neueste: " + showVer(newestLv()) + "). Wenn etwas nicht klappt, bitte zuerst alle updaten.", true);
     if (TUNGAME[R.game]) send({ t: "tun", turn: myTurn() });
@@ -324,7 +374,7 @@
     if (COOPS[R.game]) { launchCoop(); addChat("", COOPS[R.game].name + " startet bei allen und verbindet sich von selbst mit dem Koop-Raum.", true); }
     else if (R.game === "dolphin") { launchTun(); addChat("", "Dolphin öffnet sich. Dort: Werkzeuge → NetPlay starten → Reiter „Hosten“ → Four Swords Adventures → Hosten. Alles andere (Verbindungsart, Port) ist schon eingestellt.", true); }
     else if (R.game === "tfh") { launchTun(); addChat("", "Azahar startet Tri Force Heroes. Dort: Multiplayer → Raum erstellen → Raum erstellen (Name, Port und „Nicht gelistet“ sind schon eingetragen). Danach verbinden sich deine Mitspieler.", true); }
-    else { api.gbaOpen(gbaOpts({ players: R.players, assist: R.assist, host: true })).then(function () { addChat("", "Four Swords wird geladen. Die Online-Sitzung startet automatisch, die Einladungen gehen von selbst an deine Mitspieler.", true); }, function (e) { R.started = false; sync(); toast(errText(e)); }); }
+    else { api.gbaOpen(gbaOpts({ players: R.players, assist: R.assist, host: true })).then(function () { addChat("", "Four Swords wird geladen. Die Online-Sitzung startet automatisch, die Einladungen gehen von selbst an deine Mitspieler.", true); }, function (e) { R.started = false; R.players = pl0; sync(); toast(errText(e)); }); }
   }
   api.onGbaStatus(function (d) {
     if (!R || !d) return;
@@ -342,7 +392,7 @@
     else if (d.text && /unavailable|failed|expired|invalid|closed|disconnect/i.test(d.text)) addChat("", "Four Swords: " + d.text, true);
   });
   api.onGbaInvites(function (list) {
-    if (!R || R.role !== "host" || R.game !== "gba") return; var n = 0;
+    if (!R || R.role !== "host" || R.game !== "gba") return; var n = 0; R.inv = R.inv || {}; list.forEach(function (x) { if (x.url) R.inv[x.player] = x.url; }); // auch für Plätze, deren Spieler gerade weg ist
     R.members.forEach(function (m) { if (m.host) return; var inv = list.find(function (x) { return x.player === m.seat; }); if (inv && inv.url && m.url !== inv.url) { m.url = inv.url; send({ t: "invite", to: m.id, url: inv.url, turn: myTurn() }); n++; } });
     if (n) addChat("", n + " Einladung" + (n > 1 ? "en" : "") + " an deine Mitspieler geschickt.", true);
   });
@@ -553,7 +603,7 @@
   }
   function raceGo() {
     var r = R.race; if (!r || R.role !== "host") return;
-    r.run++; r.phase = "count"; r.res = {}; r.prg = {}; r.goAt = Date.now() + RCOUNT; r.goLocal = r.goAt; R.started = true;
+    r.run++; r.phase = "count"; r.res = {}; r.prg = {}; r.goAt = Date.now() + RCOUNT; r.goLocal = r.goAt; R.started = true; R.lost = {};
     addChat("", "Das Rennen startet in " + RCOUNT / 1000 + " Sekunden. Das Spiel öffnet sich bei allen von selbst.", true);
     sync(); raceAfterState();
   }
@@ -713,8 +763,8 @@
       var r3 = row();
       r3.appendChild(btn("play", "Spiel nochmal öffnen", "sm", function () { raceLaunch(); }));
       if (!auto) r3.appendChild(btn("trophy", "Ziel erreicht", "sm go", function () { raceFinish(true); }));
-      var ff = btn("x", "Aufgeben", "sm", function () { if (ff.dataset.sure) return raceForfeit(); ff.dataset.sure = "1"; ff.lastChild.textContent = "Wirklich aufgeben?"; setTimeout(function () { if (ff.isConnected) { delete ff.dataset.sure; ff.lastChild.textContent = "Aufgeben"; } }, 4000); });
-      r3.appendChild(ff); c.appendChild(r3);
+      var ff = btn("x", R.sure > Date.now() ? "Wirklich aufgeben?" : "Aufgeben", "sm", function () { if (R.sure > Date.now()) return raceForfeit(); R.sure = Date.now() + 4000; redraw(); setTimeout(redraw, 4050); });
+      ff.dataset.k = "ff"; r3.appendChild(ff); c.appendChild(r3);
       if (auto) { var det = el("details", "oldway"); det.appendChild(el("summary", null, "Ziel wird nicht erkannt?")); det.appendChild(el("p", "emsg", "Nur wenn du wirklich im Ziel bist und die Zeit nicht stoppt.")); var r4 = row(); r4.appendChild(btn("trophy", "Ziel von Hand melden", "sm", function () { raceFinish(true); })); det.appendChild(r4); c.appendChild(det); }
     }
     var rk = row(); rk.appendChild(btn("trophy", r.phase === "done" ? "Ergebnis anzeigen" : "Rangliste öffnen", "sm", function () { api.rankOpen(rankState(), true); })); c.appendChild(rk);
@@ -725,9 +775,29 @@
 
   /* ---------- Oberfläche ---------- */
   function row() { return el("div", "row"); }
-  function input(ph, val, max) { var i = el("input", "zin"); i.placeholder = ph; i.value = val || ""; if (max) i.maxLength = max; return i; }
+  function input(ph, val, max) { var i = el("input", "zin"); i.placeholder = ph; i.value = i.dataset.v0 = val || ""; if (max) i.maxLength = max; return i; }
+  // Beim Neuzeichnen bleibt, was der Spieler gerade tut: angefangene Eingaben, aufgeklappte Bereiche und der Fokus (Maus/Tastatur und Controller)
+  function uiKey(e) { return e.tagName + "|" + (e.dataset.k || e.placeholder || e.getAttribute("aria-label") || e.textContent || "").trim(); }
+  function uiFind(V, k) { return Array.from(V.querySelectorAll(k.sel)).filter(function (e) { return uiKey(e) === k.key; })[k.n] || null; }
+  function uiKeep(V) {
+    var a = document.activeElement, p = V.querySelector(".padfocus"), F = "button, input, select, textarea, summary, details";
+    function ref(e) { if (!e || !V.contains(e)) return null; var k = uiKey(e); return { el: e, sel: F, key: k, n: Array.from(V.querySelectorAll(F)).filter(function (x) { return uiKey(x) === k; }).indexOf(e) }; }
+    var fa = ref(a), fp = ref(p), pos = null; if (fa && a.tagName === "INPUT") try { pos = [a.selectionStart, a.selectionEnd]; } catch (e) {}
+    var vals = Array.from(V.querySelectorAll("input.zin")).filter(function (i) { return i.dataset.v0 !== undefined && i.value !== i.dataset.v0; }).map(function (i) { return { r: ref(i), v: i.value }; });
+    var open = Array.from(V.querySelectorAll("details.oldway[open] > summary")).map(ref);
+    return function () {
+      function now(r) { return r.el.isConnected ? r.el : r.n < 0 ? null : uiFind(V, r); }
+      vals.forEach(function (x) { var i = now(x.r); if (i && !i.classList.contains("chatin")) i.value = x.v; });
+      open.forEach(function (r) { var s = now(r); if (s) s.parentNode.open = true; });
+      var f = fa && now(fa); if (f && document.activeElement !== f) { f.focus({ preventScroll: true }); if (pos && pos[0] != null) try { f.setSelectionRange(pos[0], pos[1]); } catch (e) {} }
+      var q = fp && now(fp); if (q && q !== p && window.padKeep) window.padKeep(p, q);
+    };
+  }
   window.drawOnline = drawOnline = function () {
-    var V = $("onsec"), keep = V.querySelector(".chatin"), draft = keep ? keep.value : "", focused = keep && document.activeElement === keep;
+    var V = $("onsec"), keep = V.querySelector(".chatin"), draft = keep ? keep.value : "", restore = uiKeep(V);
+    drawOnline0(V, draft); restore();
+  };
+  function drawOnline0(V, draft) {
     var chatScroll = V.querySelector(".chatlog"), atBottom = !chatScroll || chatScroll.scrollTop + chatScroll.clientHeight >= chatScroll.scrollHeight - 8;
     V.innerHTML = "";
     var top = el("div", "ptop"), tl = el("div"); tl.appendChild(el("h2", null, "Online-Räume")); tl.appendChild(el("p", null, "Erstelle einen Raum, schick den 6-stelligen Raum-Code an deine Freunde und spielt Four Swords, Four Swords Adventures, Tri Force Heroes, Ocarina of Time oder Majora’s Mask zusammen über das Internet, oder fahrt ein Randomizer-Rennen gegeneinander.")); top.appendChild(tl); V.appendChild(top);
@@ -756,7 +826,7 @@
     if (R.game === "gba" && R.role === "host" && !myTurn()) cp.appendChild(el("p", "emsg warn", "Du hast keinen Relais-Server eingetragen. Bei euch klappt die direkte Verbindung nicht, dann bleibt das Bild beim Mitspieler schwarz. Raum verlassen und unter „Relais-Server“ einen eintragen."));
     if (lvMismatch()) { var me0 = R.role === "host" ? R.members[0] : R.members.find(function (x) { return x.seat === R.seat; }), mine = me0 && lvText(me0);
       cp.appendChild(el("p", "emsg warn", mine ? "Dein Launcher ist nicht auf dem neuesten Stand (du: " + showVer(api.version || "?") + ", neueste im Raum: " + showVer(newestLv()) + "). Bitte update, sonst kann das Online-Spiel Fehler machen." : "Nicht alle haben dieselbe Launcher-Version. Alle sollten auf der neuesten Version (" + showVer(newestLv()) + ") sein, sonst kann das Online-Spiel Fehler machen.")); }
-    if (R.role === "guest" && !(R.race && R.race.phase !== "setup")) { var me = R.members.find(function (x) { return x.seat === R.seat; }); var r2 = row(), rb = btn("check", me && me.ready ? "Nicht mehr bereit" : "Bereit", me && me.ready ? "sm" : "sm go", function () { toHost({ t: "ready", on: !(me && me.ready), info: myInfo() }); }); if (R.game === "race" && !(me && me.ready) && !raceRcOk(R.myRc)) { rb.disabled = true; rb.title = "Erst wenn dein Seed fertig ist"; } r2.appendChild(rb); cp.appendChild(r2); }
+    if (R.role === "guest" && !(R.race && R.race.phase !== "setup")) { var me = R.members.find(function (x) { return x.seat === R.seat; }); var r2 = row(), rb = btn("check", me && me.ready ? "Nicht mehr bereit" : "Bereit", me && me.ready ? "sm" : "sm go", function () { toHost({ t: "ready", on: !(me && me.ready), info: myInfo() }); }); rb.dataset.k = "ready"; if (R.game === "race" && !(me && me.ready) && !raceRcOk(R.myRc)) { rb.disabled = true; rb.title = "Erst wenn dein Seed fertig ist"; } r2.appendChild(rb); cp.appendChild(r2); }
     grid.appendChild(cp);
 
     // Spiel
@@ -766,12 +836,11 @@
     var cc = card("note", "Chat"), log = el("div", "chatlog");
     R.chat.forEach(function (x) { var p = el("div", "cmsg" + (x.sys ? " sys" : "")); if (!x.sys) p.appendChild(el("b", null, x.from + ": ")); p.appendChild(document.createTextNode(x.text)); log.appendChild(p); });
     cc.appendChild(log); var ci = input("Nachricht …", draft, 300); ci.className = "zin chatin";
-    var send = function () { var t = clean(ci.value, 300); if (!t || !R) return; ci.value = ""; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); };
-    ci.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); send(); } });
-    var r3 = row(); r3.className = "row chatrow"; r3.appendChild(ci); r3.appendChild(btn("right", "Senden", "sm", send)); cc.appendChild(r3); grid.appendChild(cc);
+    var say = function () { var t = clean(ci.value, 300); if (!t || !R) return; ci.value = ""; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); };
+    ci.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); say(); } });
+    var r3 = row(); r3.className = "row chatrow"; r3.appendChild(ci); r3.appendChild(btn("right", "Senden", "sm", say)); cc.appendChild(r3); grid.appendChild(cc);
     if (atBottom) log.scrollTop = log.scrollHeight; else log.scrollTop = chatScroll.scrollTop;
-    if (focused) { ci.focus(); }
-  };
+  }
   function coopCard(c) {
     var host = R.role === "host", mi = myInfo(), ready = R.members.every(function (m) { return m.ready; }), C = COOPS[R.game], G = coopG(R.game), cust = D.cfg.custom[G.t];
     if (!R.started) {
@@ -821,7 +890,7 @@
         c.appendChild(el("p", null, "Four Swords läuft in einem eigenen Fenster. Die Spieldatei und die Online-Sitzung startet der Launcher automatisch, die Einladungen gehen von selbst raus."));
         c.appendChild(el("p", "emsg", "Wenn ein Mitspieler kein Bild bekommt: „Fenster wieder öffnen“ startet die Sitzung neu und verschickt neue Einladungen."));
         var r4 = row();
-        r4.appendChild(btn("window", "Fenster wieder öffnen", "sm", function () { R.members.forEach(function (m) { m.url = null; }); api.gbaOpen(gbaOpts({ players: R.players, assist: R.assist, host: true })).catch(function (e) { toast(errText(e)); }); }));
+        r4.appendChild(btn("window", "Fenster wieder öffnen", "sm", function () { R.members.forEach(function (m) { m.url = null; }); R.inv = {}; api.gbaOpen(gbaOpts({ players: R.players, assist: R.assist, host: true })).catch(function (e) { toast(errText(e)); }); }));
         c.appendChild(r4);
       } else {
         c.appendChild(el("p", null, R.invite ? "Du bist verbunden. Das Four-Swords-Fenster ist offen." : "Warte auf die Einladung vom Host …"));
@@ -842,7 +911,7 @@
         det.appendChild(el("p", "emsg", "Nur falls der Tunnel bei euch gar nicht klappt. Dann braucht Dolphin selbst eine direkte Verbindung, das ging bei euch bisher nicht."));
         if (host) {
           var di = input("Host-Code von Hand eintragen", "", 40), r6 = row(); r6.className = "row chatrow"; r6.appendChild(di);
-          r6.appendChild(btn("right", "An alle senden", "sm", function () { var code = clean(di.value, 40); if (!code) return; R.dolphinCode = code; send({ t: "dolphin", code: code }); sync(); toast("Host-Code verschickt."); }));
+          r6.appendChild(btn("right", "An alle senden", "sm", function () { var code = clean(di.value, 40); if (!code) return; di.value = ""; R.dolphinCode = code; send({ t: "dolphin", code: code }); sync(); toast("Host-Code verschickt."); }));
           det.appendChild(r6); var r7 = row(); r7.appendChild(btn("play", "Dolphin mit Traversal-Server öffnen", "sm", function () { openDolphin(""); watchClip(); })); det.appendChild(r7);
         } else if (R.dolphinCode) { det.appendChild(el("p", null, "Host-Code: " + R.dolphinCode)); var r8 = row(); r8.appendChild(btn("play", "Dolphin mit Host-Code öffnen", "sm", function () { R.openedFor = null; guestDolphin(); })); det.appendChild(r8); }
         c.appendChild(det);
@@ -856,7 +925,7 @@
     ct.appendChild(el("p", "emsg", "Wenn eure Router keine direkte Verbindung erlauben (bei euch so), laufen die Online-Spiele über einen Relais-Server. Die öffentlichen Gratis-Server funktionieren nicht mehr, darum braucht der Host einen eigenen: kostenlos bei expressturn.com (Konto anlegen, im Dashboard stehen Adresse, Benutzername und Passwort). Nur der Host trägt ihn ein, der Launcher gibt ihn an die Mitspieler weiter."));
     var tu = input("Adresse, z. B. free.expressturn.com:3478", (tt.urls || []).join(" "), 300), tn = input("Benutzername", tt.username || "", 200), tp = input("Passwort", tt.credential || "", 200); tp.type = "password";
     [tu, tn, tp].forEach(function (x) { ct.appendChild(x); });
-    var rt = row(); rt.appendChild(btn("check", "Speichern", "sm go", function () { api.turnSet(tu.value.trim() ? { urls: tu.value, username: tn.value, credential: tp.value } : null).then(function (t) { if (D && D.cfg) D.cfg.turn = t; toast(t ? "Relais-Server gespeichert." : (tu.value.trim() ? "Diese Adresse versteht der Launcher nicht. Beispiel: free.expressturn.com:3478" : "Eigener Relais-Server entfernt.")); redraw(); }); }));
+    var rt = row(); rt.appendChild(btn("check", "Speichern", "sm go", function () { api.turnSet(tu.value.trim() ? { urls: tu.value, username: tn.value, credential: tp.value } : null).then(function (t) { if (D && D.cfg) D.cfg.turn = t; if (t || !tu.value.trim()) [tu, tn, tp].forEach(function (x) { x.dataset.v0 = x.value; }); toast(t ? "Relais-Server gespeichert." : (tu.value.trim() ? "Diese Adresse versteht der Launcher nicht. Beispiel: free.expressturn.com:3478" : "Eigener Relais-Server entfernt.")); redraw(); }); }));
     rt.appendChild(btn("refresh", "Testen", "sm", function () { var t = tu.value.trim() ? { urls: tu.value, username: tn.value, credential: tp.value } : null; if (!t) return toast("Erst Adresse, Benutzername und Passwort eintragen.");
       api.turnSet(t).then(function (sv) { if (D && D.cfg) D.cfg.turn = sv; if (!sv) { st.turnTest = "Diese Adresse versteht der Launcher nicht. Beispiel: free.expressturn.com:3478"; return redraw(); } st.turnTest = "Teste …"; redraw();
         testTurn(sv).then(function (r) { st.turnTest = r; LG("Relais-Test: " + r); redraw(); }); }); }));

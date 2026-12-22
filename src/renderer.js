@@ -409,6 +409,7 @@ function navEls() {
 }
 var padCur = null;
 window.padMark = padMark;
+window.padKeep = function (o, n) { if (padCur !== o) return; padCur = n; n.classList.add("padfocus"); }; // Element wurde beim Neuzeichnen ersetzt: Markierung behalten
 function padMark(e) {
   if (padCur && padCur !== e) padCur.classList.remove("padfocus");
   padCur = e; document.documentElement.classList.add("padnav");

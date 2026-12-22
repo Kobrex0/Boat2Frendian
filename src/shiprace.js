@@ -77,7 +77,7 @@ function restore(o) {
   if (!o || !o.file || !fs.existsSync(o.file)) return false;
   const j = readConf(o.file);
   const old = o.old || {};
-  for (const k of (Array.isArray(o.keys) ? o.keys : Object.keys(old))) if (KEYS.soh.includes(k) || KEYS["2s2h"].includes(k) || k === "CVars.gRemote.Anchor" || k === "CVars.gNetwork.Anchor") setP(j, k, clone(old[k]));
+  for (const k of (Array.isArray(o.keys) ? o.keys : Object.keys(old))) if (KEYS.soh.includes(k) || KEYS["2s2h"].includes(k) || k === "CVars.gRemote.Anchor" || k === "CVars.gNetwork.Anchor" || k === "CVars.gAllowBackgroundInputs") setP(j, k, clone(old[k]));
   writeConf(o.file, j); return true;
 }
 
