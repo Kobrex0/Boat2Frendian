@@ -15,7 +15,7 @@
 // Alles, was der Launcher für das Rennen umstellt, merkt er sich und stellt es nach dem Rennen wieder her.
 const fs = require("fs"), path = require("path"), net = require("net"), crypto = require("crypto");
 
-const CONF = { soh: "shipofharkinian.json", "2s2h": "2ship2harkinian.json" };
+const CONF = { soh: "shipofharkinian.json", "2s2h": "2ship2harkinian.json", "2s2hkoop": "2ship2harkinian.json" };
 // welche Teile der Einstellungsdatei der Launcher anfasst (und danach zurückstellt)
 const KEYS = { soh: ["CVars.gRandoSettings", "CVars.gRemote.Sail", "CVars.gGeneral.SpoilerLog"], "2s2h": ["CVars.gRando"] };
 const SCENE_GANON_BOSS = 0x4F, SCENE_CHAMBER_OF_THE_SAGES = 0x44;
@@ -77,7 +77,7 @@ function restore(o) {
   if (!o || !o.file || !fs.existsSync(o.file)) return false;
   const j = readConf(o.file);
   const old = o.old || {};
-  for (const k of (Array.isArray(o.keys) ? o.keys : Object.keys(old))) if (KEYS.soh.includes(k) || KEYS["2s2h"].includes(k)) setP(j, k, clone(old[k]));
+  for (const k of (Array.isArray(o.keys) ? o.keys : Object.keys(old))) if (KEYS.soh.includes(k) || KEYS["2s2h"].includes(k) || k === "CVars.gRemote.Anchor" || k === "CVars.gNetwork.Anchor") setP(j, k, clone(old[k]));
   writeConf(o.file, j); return true;
 }
 
@@ -167,4 +167,4 @@ function watchSpoiler(id, exe, seed, since, cb, ms) {
   return () => clearInterval(t);
 }
 
-module.exports = { CONF, KEYS, confFile, readConf, prepare, restore, sail, spoilerHash, watchSpoiler, toValues, seedNum };
+module.exports = { CONF, KEYS, confFile, readConf, writeConf, getP, setP, prepare, restore, sail, spoilerHash, watchSpoiler, toValues, seedNum };

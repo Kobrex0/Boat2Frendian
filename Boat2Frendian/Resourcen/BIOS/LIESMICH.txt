@@ -1,0 +1,1 @@
+BIOS-Dateien für Emulatoren (gba_bios.bin). Freiwillig: Ohne eigene Datei nimmt der Launcher ein freies Ersatz-BIOS.

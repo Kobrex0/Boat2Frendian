@@ -19,8 +19,9 @@ const HASHES = {
   "2s2h": [["NTSC-U 1.0", "d6133ace5afaa0882cf214cf88daba39e266c078"], ["NTSC-U GC", "9743aa026e9269b339eb0e3044cd5830a440c1fd"]]
 };
 const LIST_URL = { soh: "https://raw.githubusercontent.com/HarbourMasters/Shipwright/develop/docs/supportedHashes.json", "2s2h": "https://raw.githubusercontent.com/HarbourMasters/2ship2harkinian/develop/docs/supportedHashes.json" };
-const ARCHIVES = { soh: ["oot.o2r", "oot-mq.o2r"], "2s2h": ["mm.o2r"] };
-const NAME = { soh: "Ship of Harkinian", "2s2h": "2 Ship 2 Harkinian" };
+const ARCHIVES = { soh: ["oot.o2r", "oot-mq.o2r"], "2s2h": ["mm.o2r"], "2s2hkoop": ["mm.o2r"] };
+const NAME = { soh: "Ship of Harkinian", "2s2h": "2 Ship 2 Harkinian", "2s2hkoop": "2 Ship 2 Harkinian Koop" };
+const base = id => id === "2s2hkoop" ? "2s2h" : id; // gleiche ROM-Liste wie das normale 2 Ship
 const SIZES = new Set([32, 54, 64].map(n => n * 1024 * 1024));
 
 function hashes(id, cfg) { const c = cfg && cfg.shipHashes && cfg.shipHashes[id]; return Array.isArray(c && c.list) && c.list.length ? c.list : HASHES[id]; }
@@ -64,8 +65,8 @@ function brokenAway(id, dir) {
 async function prepare(id, exe, cands, cfg, save) {
   const dir = path.dirname(exe), out = { args: [], info: null, warn: null, extracting: false };
   if (!ARCHIVES[id]) return out; brokenAway(id, dir); if (haveArchive(id, dir)) return out;
-  await refreshList(id, cfg, save);
-  const list = hashes(id, cfg), seen = new Set(), res = [];
+  await refreshList(base(id), cfg, save);
+  const list = hashes(base(id), cfg), seen = new Set(), res = [];
   for (const p of cands) { if (!p || seen.has(p.toLowerCase())) continue; seen.add(p.toLowerCase()); res.push(await check(p, list)); }
   const good = res.filter(r => r.ok), pick = [];
   const v = good.find(r => !r.mq), mq = good.find(r => r.mq); if (v) pick.push(v); if (mq && id === "soh") pick.push(mq);

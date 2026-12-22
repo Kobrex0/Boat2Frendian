@@ -78,21 +78,25 @@ const DOOR_COMMIT = "512407184e92d8b1f3c43ef273684fff5da6f206";
 const ZORA_COMMIT = "87babd28e001cd01410d3a1cdbfe4a171944cfa2";
 const BUNDLED = () => app.isPackaged ? path.join(process.resourcesPath, "tools") : path.join(__dirname, "..", "tools");
 // .NET 8 Laufzeit für die mitgelieferten FSA- und TP-Randomizer: vorhandene Installation oder offizielles Zip von Microsoft
-async function ensureDotnet(key, sevenZip) {
-  const own = path.join(TOOLS(), "dotnet"), ownExe = path.join(own, "dotnet.exe");
-  const has8 = d => { try { return fs.readdirSync(path.join(d, "shared", "Microsoft.NETCore.App")).some(v => /^8\./.test(v)); } catch (e) { return false; } };
+// ver: 8 (eigene Randomizer) oder 10 (FSA AP Patcher für Archipelago), je ein eigener Ordner
+function ensureDotnet(key, sevenZip, ver = 8) { return withLock("dotnet", key, () => loadDotnet(key, sevenZip, ver)); }
+async function loadDotnet(key, sevenZip, ver) {
+  const own = path.join(TOOLS(), ver === 8 ? "dotnet" : "dotnet" + ver), ownExe = path.join(own, "dotnet.exe");
+  const has8 = d => { try { return fs.readdirSync(path.join(d, "shared", "Microsoft.NETCore.App")).some(v => v.startsWith(ver + ".")); } catch (e) { return false; } };
   if (fs.existsSync(ownExe) && has8(own)) return ownExe;
   const sys = path.join(process.env.ProgramFiles || "C:\\Program Files", "dotnet"); if (fs.existsSync(path.join(sys, "dotnet.exe")) && has8(sys)) return path.join(sys, "dotnet.exe");
-  send(key, "Lade .NET 8 Laufzeit von Microsoft …", 2);
-  const meta = await getJSON("https://builds.dotnet.microsoft.com/dotnet/release-metadata/8.0/releases.json");
+  send(key, "Lade .NET " + ver + " Laufzeit von Microsoft …", 2);
+  const meta = await getJSON("https://builds.dotnet.microsoft.com/dotnet/release-metadata/" + ver + ".0/releases.json");
   const rel = (meta.releases || []).find(r => r.runtime && r.runtime.version === meta["latest-runtime"]) || meta.releases[0];
-  const f = (rel.runtime.files || []).find(x => x.name === "dotnet-runtime-win-x64.zip"); if (!f) throw new Error(".NET 8 Laufzeit nicht gefunden.");
-  await fromZipUrl(key, f.url, own, sevenZip, ".NET 8 Laufzeit"); if (!fs.existsSync(ownExe)) throw new Error(".NET 8 Laufzeit konnte nicht entpackt werden.");
+  const f = (rel.runtime.files || []).find(x => x.name === "dotnet-runtime-win-x64.zip"); if (!f) throw new Error(".NET " + ver + " Laufzeit nicht gefunden.");
+  await fromZipUrl(key, f.url, own, sevenZip, ".NET " + ver + " Laufzeit"); if (!fs.existsSync(ownExe)) throw new Error(".NET " + ver + " Laufzeit konnte nicht entpackt werden.");
   return ownExe;
 }
+const FSA_VER = "Launcher-CLI 2";
 const ORACLES_URL = "https://jangle.dev/oracles-randomizer/oracles-randomizer-4.2.0-windows-x64.zip";
 
-async function ensurePython(key, sevenZip) {
+function ensurePython(key, sevenZip) { return withLock("python", key, () => loadPython(key, sevenZip)); }
+async function loadPython(key, sevenZip) {
   const py = path.join(TOOLS(), "python"), exe = path.join(py, "tools", "python.exe");
   if (fs.existsSync(exe)) return exe;
   send(key, "Lade Python (wird für diesen Randomizer gebraucht) …", 2);
@@ -157,7 +161,7 @@ async function install(title, sevenZip) {
     if (fs.existsSync(packed)) { await fsp.mkdir(dest, { recursive: true }); await unzip(packed, dest, sevenZip); } else await copyDir(src, dest);
     if (d.tool === "tp") await fsp.writeFile(path.join(dest, ".env.development"), "TPRGEN_VOLUME_ROOT=volume\nTPRGEN_GENERATOR_ROOT=.\n");
     const dll = path.join(dest, d.tool === "fsa" ? "FSARandomizerCLI.dll" : "TPRandomizer.dll");
-    cfg.randoTools[d.tool] = { dir: dest, dll, dotnet: dn, version: d.tool === "fsa" ? "Launcher-CLI" : "1.3.0" };
+    cfg.randoTools[d.tool] = { dir: dest, dll, dotnet: dn, version: d.tool === "fsa" ? FSA_VER : "1.3.0" };
   } else if (d.tool === "oracles") {
     await fromZipUrl(key, ORACLES_URL, dest, sevenZip, "Oracles Randomizer");
     const exe = await findFile(dest, n => /^oracles-randomizer.*\.exe$/i.test(n)); if (!exe) throw new Error("oracles-randomizer.exe nicht gefunden.");
@@ -236,6 +240,52 @@ function runLog(exe, args, opts, key, input, limit) {
   });
 }
 const LADXR_DEFS = require("./rando-ladxr.json");
+// Kurze, lesbare Ursache für die Meldung im Launcher. Die vollständige Ausgabe steht im Randomizer-Protokoll.
+function why(log) {
+  const L = String(log || "").trim().split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const e = L.filter(x => /^(Unhandled exception|[\w.]*(Error|Exception|Failure)\b)|Randomization failed! Error:/.test(x)).pop();
+  const t = e ? e.replace(/^Unhandled exception\.?\s*/, "").replace(/^.*Randomization failed! Error:\s*/, "") : L.filter(x => !/^at /.test(x)).slice(-3).join(" ");
+  return t.length > 220 ? t.slice(0, 219) + "…" : t;
+}
+// Manche Seeds sind mit den gewählten Einstellungen nicht lösbar, der Randomizer bricht dann ab. Dann der Reihe nach Ersatz-Seeds
+// probieren. Die Reihenfolge hängt nur vom Seed ab, im Rennen landen deshalb alle beim selben Ersatz-Seed.
+function nextSeed(sd, i) { return i ? String((Number(sd) + i * 7919) % 999999998 + 1) : String(sd); }
+function newSeed() { return String(require("crypto").randomInt(10000000, 99999999)); }
+async function trySeeds(key, name, sd, max, unsolvable, gen) {
+  for (let i = 0; i < max; i++) {
+    const used = nextSeed(sd, i);
+    try { return Object.assign({ seed: used }, await gen(used)); }
+    catch (e) {
+      if (!unsolvable.test(String(e && e.message || e) + "\n" + (e && e.log || ""))) throw e;
+      send(key, "Seed " + used + " ist nicht lösbar, nehme den nächsten …", 10);
+    }
+  }
+  throw new Error(name + ": Mit diesen Einstellungen wurde nach " + max + " Versuchen kein lösbarer Seed gefunden. Nimm weniger strenge Einstellungen oder einen anderen Seed.");
+}
+function toolErr(text, log) { const e = new Error(text + ": " + why(log)); e.log = log; return e; }
+// Mehrere Launcher-Fenster teilen sich Randomizer-Programme, Arbeitsdateien und Ausgabe-Ordner. Pro Randomizer arbeitet deshalb
+// immer nur ein Fenster, die anderen warten. Eine liegen gebliebene Sperre (Absturz) wird erkannt und entfernt.
+let lockNo = 0;
+async function withLock(name, key, fn) {
+  await fsp.mkdir(TOOLS(), { recursive: true });
+  const f = path.join(TOOLS(), "sperre-" + name + ".lock"), me = process.pid + ":" + (++lockNo); let bad = 0;
+  for (;;) {
+    try { await fsp.writeFile(f, me, { flag: "wx" }); break; }
+    catch (e) {
+      if (e.code !== "EEXIST" && ++bad > 20) throw e; // Windows meldet beim gleichzeitigen Löschen kurz EPERM/EBUSY
+      let stale = false;
+      try { const age = Date.now() - (await fsp.stat(f)).mtimeMs, pid = parseInt(await fsp.readFile(f, "utf8"), 10);
+        let alive = true; if (pid) { try { process.kill(pid, 0); } catch (x) { alive = x.code === "EPERM"; } } else alive = age < 5000;
+        stale = !alive || age > 120000; } catch (x) {}
+      if (stale) await fsp.rm(f, { force: true }).catch(() => {});
+      else { send(key, "Ein anderes Fenster benutzt den Randomizer gerade, warte …", null); await new Promise(res => setTimeout(res, 250)); }
+    }
+  }
+  const beat = setInterval(() => { const d = new Date(); fsp.utimes(f, d, d).catch(() => {}); }, 5000);
+  try { reload(); return await fn(); }
+  finally { clearInterval(beat); try { if (await fsp.readFile(f, "utf8") === me) await fsp.rm(f, { force: true }); } catch (e) {} }
+}
+function lockName(title) { const d = RANDO[title] || {}; return String(d.id || d.tool || d.maker || (d.gh && d.gh.split("/")[1]) || "sonst").replace(/[^\w-]/g, ""); }
 async function makeLadxr(key, settings) {
   const t = cfg.randoTools && cfg.randoTools.ladxr; if (!t || !fs.existsSync(t.py)) throw new Error("LADXR ist noch nicht installiert.");
   const base = await baseCopy(key), od = outDir(key); await fsp.mkdir(od, { recursive: true });
@@ -258,7 +308,7 @@ async function makeLadxr(key, settings) {
     if (!seedTxt || r.code === 0 || !/does not produce a valid result/i.test(r.log)) break;
     send(key, "Seed " + used + " ist nicht lösbar, nehme den nächsten …", 20);
   }
-  if (r.code !== 0 || !fs.existsSync(out)) throw new Error("LADXR ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
+  if (r.code !== 0 || !fs.existsSync(out)) throw new Error("LADXR ist fehlgeschlagen: " + why(r.log));
   return { file: out, seed: used || null };
 }
 
@@ -278,7 +328,7 @@ async function makeWW(key, S) {
   const since = Date.now(); send(key, "Wind Waker Randomizer erstellt deine ISO (dauert ein paar Minuten) …", null);
   const r = await runLog(t.exe, ["-noui"], { cwd: path.dirname(t.exe) }, key, null, 20 * 60000);
   const f = await newestOut(key, [".iso", ".gcm"], since);
-  if (r.late || r.code !== 0 || !f) throw new Error("Wind Waker Randomizer ist fehlgeschlagen" + (r.late ? " (keine Antwort nach 20 Minuten)" : "") + ". " + (r.log.trim().split(/\r?\n/).slice(-3).join(" ") || "Ist die Spieldatei eine vollständige US-ISO?"));
+  if (r.late || r.code !== 0 || !f) throw new Error("Wind Waker Randomizer ist fehlgeschlagen" + (r.late ? " (keine Antwort nach 20 Minuten)" : "") + ". " + (why(r.log) || "Ist die Spieldatei eine vollständige US-ISO?"));
   return { file: f, seed: o.seed };
 }
 // Skyward Sword: Die Kommandozeile (--noui) mischt nur. Entpacken und neue ISO bauen übernimmt ss_glue.py mit derselben Bibliothek.
@@ -306,16 +356,18 @@ async function makeSS(key, S) {
   const py = await ensureSSPython(key);
   // Entpackt wird direkt aus der Original-ISO (nur gelesen), das Entpackte ist schon die Arbeitskopie
   await ssGlue(py, { cmd: "extract", iso: pick.p, dir, dol: SS_DOL }, key);
-  const sd = seedStr(S, true) || String(1 + Math.floor(Math.random() * 999999998));
-  const args = ["--noui", "--output-folder", od, "--seed", sd];
+  const sd0 = seedStr(S, true) || newSeed();
+  const args = ["--noui", "--output-folder", od];
   DEFS.ss.forEach(d => { if (d.key === "seed") return; const v = valOf(DEFS.ss, S, d.key); if (v === undefined || v === null || v === "") return; args.push("--" + d.key, typeof v === "boolean" ? (v ? "true" : "false") : String(v)); });
   send(key, "Skyward Sword Randomizer mischt …", 10);
   // Ohne diese beiden Dateien stürzt die Kommandozeile ab (sonst legt sie nur das Fenster des Randomizers an). Leer = normales Aussehen.
   // Danach wieder löschen, damit das Fenster beim ersten Öffnen seine eigene vollständige Fassung anlegen kann.
   const meta = ["Player", "Loftwing"].map(m => path.join(dir, "models", "Default", m, "metadata.json")).filter(f => !fs.existsSync(f));
   for (const f of meta) { await fsp.mkdir(path.dirname(f), { recursive: true }); await fsp.writeFile(f, JSON.stringify({ Colors: {} })); }
-  let r; try { r = await runLog(t.exe, args, { cwd: dir }, key); } finally { for (const f of meta) await fsp.rm(f, { force: true }); }
-  if (r.code !== 0) throw new Error("Skyward Sword Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
+  let sd; try { sd = (await trySeeds(key, "Skyward Sword Randomizer", sd0, 15, /GenerationFailed|No locations left to place|No useful progress items|No valid locations left/, async used => {
+    const r = await runLog(t.exe, args.concat("--seed", used), { cwd: dir }, key);
+    if (r.code !== 0) throw toolErr("Skyward Sword Randomizer ist fehlgeschlagen", r.log);
+  })).seed; } finally { for (const f of meta) await fsp.rm(f, { force: true }); }
   // Immer dieselbe Datei überschreiben, jede ISO ist über 4 GB groß
   const out = path.join(od, "Skyward Sword Randomizer.iso"); await ssGlue(py, { cmd: "pack", dir, out }, key);
   try { await fsp.copyFile(path.join(dir, "logs", "SS Random " + sd + " - Spoiler Log.txt"), path.join(od, "Skyward Sword Randomizer Spoiler.txt")); } catch (e) { await fsp.rm(path.join(od, "Skyward Sword Randomizer Spoiler.txt"), { force: true }); }
@@ -325,36 +377,46 @@ async function makeSS(key, S) {
 async function makeMC(key, S) {
   const t = toolOf("The Minish Cap"); if (!t || !t.cli || !fs.existsSync(t.cli)) throw new Error("Die Kommandozeilen-Version des Minish Cap Randomizers fehlt. Nutze „Programm öffnen“.");
   const base = await baseCopy(key), od = outDir(key); await fsp.mkdir(od, { recursive: true });
-  // Die Befehlsdatei trennt an Leerzeichen, deshalb ein Arbeitsordner ohne Leerzeichen
-  const work = path.join(require("os").tmpdir(), "zl-minish"); await fsp.mkdir(work, { recursive: true });
-  if (/\s/.test(work)) throw new Error("Der Temp-Ordner enthält Leerzeichen. Das kann der Minish Cap Randomizer nicht verarbeiten.");
-  const inF = path.join(work, "base.gba"), outF = path.join(work, "out.gba"), spF = path.join(work, "spoiler.txt"), yF = path.join(work, "preset.yaml"), cF = path.join(work, "commands.txt");
-  await fsp.copyFile(base, inF); await fsp.rm(outF, { force: true });
-  const y = ["name: ZeldaLauncher", "description: Von Boat2Frendian erstellt", "settings:"];
-  DEFS.mc.forEach(d => { if (d.key === "seed") return; const v = valOf(DEFS.mc, S, d.key); if (v === undefined) return; y.push("  " + d.key + ": " + JSON.stringify(typeof v === "boolean" ? (v ? "true" : "false") : String(v))); });
-  await fsp.writeFile(yF, y.join("\n") + "\n");
-  const sd = seedStr(S, true);
-  await fsp.writeFile(cF, ["LoadRom " + inF, "LoadLogic", "LoadPatch", "LoadYAML " + yF + " 3", sd ? "ChangeSeed S " + sd : "ChangeSeed R", "Randomize 10", "SaveRom " + outF, "SaveSpoiler " + spF, "Exit", ""].join("\r\n"));
-  send(key, "Minish Cap Randomizer erstellt deinen Seed …", 10);
-  const r = await runLog(t.cli, [cF], { cwd: path.dirname(t.cli) }, key, "\n\n\n");
-  if (!fs.existsSync(outF)) throw new Error("Minish Cap Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
-  const dst = path.join(od, "Minish Cap Randomizer " + (sd || stamp()) + ".gba"); await fsp.copyFile(outF, dst);
-  try { await fsp.copyFile(spF, dst.replace(/\.gba$/, " Spoiler.txt")); } catch (e) {}
-  return { file: dst };
+  // Die Befehlsdatei trennt an Leerzeichen, deshalb ein Arbeitsordner ohne Leerzeichen. Bei jedem Lauf ein eigener,
+  // sonst kommen sich zwei Launcher-Fenster (oder ein hängen gebliebener Lauf) an derselben Datei in die Quere.
+  const work = await fsp.mkdtemp(path.join(require("os").tmpdir(), "zl-minish-"));
+  try {
+    if (/\s/.test(work)) throw new Error("Der Temp-Ordner enthält Leerzeichen. Das kann der Minish Cap Randomizer nicht verarbeiten.");
+    const inF = path.join(work, "base.gba"), outF = path.join(work, "out.gba"), spF = path.join(work, "spoiler.txt"), yF = path.join(work, "preset.yaml"), cF = path.join(work, "commands.txt");
+    await fsp.copyFile(base, inF);
+    const y = ["name: ZeldaLauncher", "description: Von Boat2Frendian erstellt", "settings:"];
+    DEFS.mc.forEach(d => { if (d.key === "seed") return; const v = valOf(DEFS.mc, S, d.key); if (v === undefined) return; y.push("  " + d.key + ": " + JSON.stringify(typeof v === "boolean" ? (v ? "true" : "false") : String(v))); });
+    await fsp.writeFile(yF, y.join("\n") + "\n");
+    const sd = seedStr(S, true) || newSeed();
+    send(key, "Minish Cap Randomizer erstellt deinen Seed …", 10);
+    // „Randomize 10“ versucht es trotz der Zahl nur einmal (Fehler im Kommandozeilen-Programm), deshalb hier selbst wiederholen
+    const r = await trySeeds(key, "Minish Cap Randomizer", sd, 30, /Multiple Failures Occurred/, async used => {
+      await fsp.rm(outF, { force: true }); await fsp.rm(spF, { force: true });
+      await fsp.writeFile(cF, ["LoadRom " + inF, "LoadLogic", "LoadPatch", "LoadYAML " + yF + " 3", "ChangeSeed S " + used, "Randomize 1", "SaveRom " + outF, "SaveSpoiler " + spF, "Exit", ""].join("\r\n"));
+      const l = await runLog(t.cli, [cF], { cwd: path.dirname(t.cli) }, key, "\n\n\n");
+      if (!fs.existsSync(outF)) throw toolErr("Minish Cap Randomizer ist fehlgeschlagen", l.log);
+    });
+    const dst = path.join(od, "Minish Cap Randomizer " + sd + ".gba"); await fsp.copyFile(outF, dst);
+    try { await fsp.copyFile(spF, dst.replace(/\.gba$/, " Spoiler.txt")); } catch (e) {}
+    return { file: dst, seed: r.seed };
+  } finally { await fsp.rm(work, { recursive: true, force: true }).catch(() => {}); }
 }
 // A Link to the Past: Door Randomizer über Python
 async function makeAlttp(key, S) {
   const t = cfg.randoTools && cfg.randoTools.alttp; if (!t || !fs.existsSync(t.py)) throw new Error("Der ALttP Randomizer ist noch nicht installiert.");
   const base = await baseCopy(key), od = outDir(key); await fsp.mkdir(od, { recursive: true });
   const args = ["DungeonRandomizer.py", "--rom", base, "--outputpath", od];
-  const sd = seedStr(S, true); if (sd) args.push("--seed", sd);
+  const sd = seedStr(S, true) || newSeed();
   DEFS.alttp.forEach(d => { if (d.key === "seed") return; const v = valOf(DEFS.alttp, S, d.key); if (typeof d.def === "boolean") { if (v) args.push("--" + d.key); } else if (v !== undefined && v !== "") args.push("--" + d.key, String(v)); });
-  const since = Date.now(); send(key, "ALttP Randomizer erstellt deinen Seed …", 10);
-  // PYTHONHASHSEED: gleicher Seed ergibt auf jedem PC genau dieselbe Datei (wichtig fürs Rennen)
-  const r = await runLog(t.py, args, { cwd: t.dir, env: Object.assign({}, process.env, { PYTHONHASHSEED: "0" }) }, key);
-  const f = await newestOut(key, [".sfc", ".smc"], since);
-  if (!f) throw new Error("ALttP Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
-  return { file: f };
+  send(key, "ALttP Randomizer erstellt deinen Seed …", 10);
+  return trySeeds(key, "ALttP Randomizer", sd, 15, /FillError|GenerationException|Could not create world|Cannot beat game|required items reachable|progression items reachable/, async used => {
+    const since = Date.now();
+    // PYTHONHASHSEED: gleicher Seed ergibt auf jedem PC genau dieselbe Datei (wichtig fürs Rennen)
+    const r = await runLog(t.py, args.concat("--seed", used), { cwd: t.dir, env: Object.assign({}, process.env, { PYTHONHASHSEED: "0" }) }, key);
+    const f = r.code === 0 ? await newestOut(key, [".sfc", ".smc"], since) : null;
+    if (!f) throw toolErr("ALttP Randomizer ist fehlgeschlagen", r.log);
+    return { file: f };
+  });
 }
 // Oracle of Seasons / Ages: klassischer Oracles Randomizer (Kommandozeile)
 async function makeOracles(key, S) {
@@ -367,7 +429,7 @@ async function makeOracles(key, S) {
   args.push(base, out);
   send(key, "Oracles Randomizer erstellt deinen Seed …", 10);
   const r = await runLog(t.exe, args, { cwd: path.dirname(t.exe) }, key, "\n");
-  if (!fs.existsSync(out)) throw new Error("Oracles Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
+  if (!fs.existsSync(out)) throw new Error("Oracles Randomizer ist fehlgeschlagen: " + why(r.log));
   return { file: out };
 }
 DEFS.oracles = [{ key: "seed", label: "Seed (Hex, z. B. 1a2b3c4d)", cat: "Allgemein", def: "" }, { key: "hard", label: "Schwere Logik", cat: "Allgemein", def: false }, { key: "dungeons", label: "Dungeon-Eingänge mischen", cat: "Allgemein", def: false }, { key: "portals", label: "Subrosia-Portale mischen (nur Seasons)", cat: "Allgemein", def: false }, { key: "treewarp", label: "Baum-Warp (Start+B auf der Karte)", cat: "Allgemein", def: false }, { key: "race", label: "Rennmodus", cat: "Allgemein", def: false }];
@@ -402,16 +464,20 @@ async function zora(req) {
 async function makeZora(key, S) {
   const base = await baseCopy(key), od = outDir(key); await fsp.mkdir(od, { recursive: true });
   const meta = await zora({ cmd: "meta" }); const flags = S.flags || meta.defaultFlags;
-  const sd = seedStr(S, true), out = path.join(od, "ZORA " + (sd || stamp()) + ".nes");
+  const sd = seedStr(S, true) || newSeed();
   send(key, "ZORA erstellt deinen Seed …", 20);
-  const r = await zora({ cmd: "gen", rom: base, out, flags, zora: S.zora || "", seed: sd || 0 });
-  if (!fs.existsSync(out)) throw new Error("ZORA hat keine Datei erstellt.");
-  const dst = path.join(od, "ZORA " + r.seed + ".nes"); if (dst !== out) { await fsp.rename(out, dst).catch(() => {}); }
-  return { file: fs.existsSync(dst) ? dst : out, seed: String(r.seed) };
+  return trySeeds(key, "ZORA", sd, 10, /GenerationFailure/, async used => {
+    const out = path.join(od, "ZORA " + used + ".nes"); await fsp.rm(out, { force: true });
+    const r = await zora({ cmd: "gen", rom: base, out, flags, zora: S.zora || "", seed: used });
+    if (!fs.existsSync(out)) throw new Error("ZORA hat keine Datei erstellt.");
+    return { file: out, seed: String(r.seed) };
+  });
 }
 // Four Swords Adventures: Kommandozeilen-Version aus dem Quellcode des FSA Randomizers (liegt dem Launcher bei)
 async function makeFsa(key, S) {
-  const t = cfg.randoTools && cfg.randoTools.fsa; if (!t || !fs.existsSync(t.dll) || !fs.existsSync(t.dotnet)) throw new Error("Der FSA Randomizer ist noch nicht eingerichtet.");
+  let t = cfg.randoTools && cfg.randoTools.fsa; if (!t || !fs.existsSync(t.dll) || !fs.existsSync(t.dotnet)) throw new Error("Der FSA Randomizer ist noch nicht eingerichtet.");
+  // Bis 1.11 nahm „Schaffbarkeit prüfen“ zufällige Ersatz-Seeds, im Rennen hatte dann jeder einen anderen: einmal neu auspacken
+  if (t.version !== FSA_VER) { await install("Four Swords Adventures", SEVEN); t = cfg.randoTools.fsa; }
   const base = await baseCopy(key), od = outDir(key); await fsp.mkdir(od, { recursive: true });
   const st = {}; DEFS.fsa.forEach(d => { if (d.key !== "seed") st[d.key] = !!valOf(DEFS.fsa, S, d.key); });
   const sd = seedStr(S, true) || String(1 + Math.floor(Math.random() * 999998)); st.Seed = +sd;
@@ -419,7 +485,7 @@ async function makeFsa(key, S) {
   const out = path.join(od, "FSA Randomizer " + sd + ".iso"), sp = out.replace(/\.iso$/, " Spoiler.json");
   send(key, "FSA Randomizer erstellt deine ISO …", 10);
   const r = await runLog(t.dotnet, [t.dll, "--iso", base, "--out", out, "--settings", sf, "--seed", sd, "--spoiler", sp], { cwd: t.dir, env: Object.assign({}, process.env, { DOTNET_ROOT: path.dirname(t.dotnet) }) }, key);
-  if (r.code !== 0 || !fs.existsSync(out)) throw new Error("FSA Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
+  if (r.code !== 0 || !fs.existsSync(out)) throw new Error("FSA Randomizer ist fehlgeschlagen: " + why(r.log));
   const m = r.log.match(/SEED (\d+)/); return { file: out, seed: m ? m[1] : sd };
 }
 // Twilight Princess: Generator der Webseite tprandomizer.com (liegt dem Launcher bei). Einstellungen werden wie auf der Webseite kodiert.
@@ -454,7 +520,7 @@ async function makeTp(key, S) {
   const env = Object.assign({}, process.env, { DOTNET_ROOT: path.dirname(t.dotnet) });
   send(key, "Twilight Princess Randomizer verteilt die Items …", 10);
   let r = await runLog(t.dotnet, [t.dll, "generate2", "id" + id, set, "false", sd], { cwd: t.dir, env }, key);
-  if (r.code !== 0) throw new Error("Twilight Princess Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).slice(-3).join(" "));
+  if (r.code !== 0) throw new Error("Twilight Princess Randomizer ist fehlgeschlagen: " + why(r.log));
   send(key, "Erstelle die Speicherdatei …", 70);
   const buf = await new Promise((res, rej) => { const ch = spawn(t.dotnet, [t.dll, "generate_final_output2", id, tpFcString(S)], { cwd: t.dir, env, windowsHide: true }); const parts = []; let err = ""; ch.stdout.on("data", d => parts.push(d)); ch.stderr.on("data", d => err += d); ch.on("error", rej); ch.on("close", c => { if (c === 0) return res(Buffer.concat(parts)); lastLog = err; const L = err.trim().split(/\r?\n/); rej(new Error("Speicherdatei fehlgeschlagen: " + (L.find(x => /^Unhandled exception/.test(x)) || L.slice(-2).join(" ")))); }); });
   const at = buf.indexOf("BYTES:"); if (at < 0) throw new Error("Der Randomizer hat keine Datei geliefert.");
@@ -520,18 +586,19 @@ async function makeAlbw(key, settings) {
   let r = null, err = null; try { r = await runLog(t.exe, ["--preset", "ZeldaLauncher"], { cwd: dir }, key, "\n\n"); } catch (e) { err = e; }
   if (err || !/Successfully Generated/i.test(r.log) || !fs.existsSync(modSrc)) {
     if (fs.existsSync(old)) { await fsp.rm(modSrc, { recursive: true, force: true }); await fsp.rename(old, modSrc); } // alter Seed bleibt spielbar
-    throw err || new Error("ALBW Randomizer ist fehlgeschlagen: " + r.log.trim().split(/\r?\n/).filter(Boolean).slice(-3).join(" "));
+    throw err || new Error("ALBW Randomizer ist fehlgeschlagen: " + why(r.log));
   }
   await fsp.rm(old, { recursive: true, force: true });
   const sm = r.log.match(/Seed:\s+(\d+)/); return { mod: modSrc, seed: sm ? sm[1] : null };
 }
 async function copyDir(a, b) { await fsp.mkdir(b, { recursive: true }); for (const f of await fsp.readdir(a, { withFileTypes: true })) { const s = path.join(a, f.name), d = path.join(b, f.name); if (f.isDirectory()) await copyDir(s, d); else await fsp.copyFile(s, d); } }
 // Vor dem Start: Randomizer-Mod für Azahar ein- oder ausbauen. Nur Mods, die der Launcher selbst gelegt hat, werden entfernt.
-async function albwMod(on) {
+// src: Mod-Ordner von Archipelago statt des eigenen Randomizer-Seeds
+async function albwMod(on, src) {
   const dst = azaharModDir(), mine = fs.existsSync(path.join(dst, ".zelda-launcher"));
   if (fs.existsSync(dst) && !mine) { if (on) throw new Error("In Azahar liegt schon ein anderer Mod für A Link Between Worlds (" + dst + "). Entferne ihn zuerst."); return; }
   if (fs.existsSync(dst)) await fsp.rm(dst, { recursive: true, force: true });
-  if (on) { const r = R()["A Link Between Worlds#0"]; if (!r || !r.mod || !fs.existsSync(r.mod)) throw new Error("Noch kein Randomizer-Seed erstellt."); await copyDir(r.mod, dst); await fsp.writeFile(path.join(dst, ".zelda-launcher"), "Von Boat2Frendian angelegt. Wird beim normalen Start wieder entfernt.\r\n"); }
+  if (on) { const r = src ? { mod: src } : R()["A Link Between Worlds#0"]; if (!r || !r.mod || !fs.existsSync(r.mod)) throw new Error("Noch kein Randomizer-Seed erstellt."); await copyDir(r.mod, dst); await fsp.writeFile(path.join(dst, ".zelda-launcher"), "Von Boat2Frendian angelegt. Wird beim normalen Start wieder entfernt.\r\n"); }
 }
 
 // ---------- OoT3D / MM3D: Randomizer-App (.3dsx) läuft in Azahar ----------
@@ -647,8 +714,9 @@ async function checkOut(key, title, exts) {
   return null;
 }
 
+let reload = () => {}; // Stand der anderen Fenster aus config.json übernehmen
 function init(o) {
-  cfg = o.cfg(); save = o.save; EMU = o.EMU; const sevenZip = o.sevenZip; const games = o.games; GAMES = games; SEVEN = sevenZip;
+  cfg = o.cfg(); save = o.save; if (o.reload) reload = o.reload; EMU = o.EMU; const sevenZip = o.sevenZip; const games = o.games; GAMES = games; SEVEN = sevenZip;
   const W = () => (win = o.win());
   const gameOf = t => games().find(g => g.t === t);
   ipcMain.handle("rando-info", async () => {
@@ -657,9 +725,9 @@ function init(o) {
     return { games: out, ladxr: LADXR_DEFS, albw: await albwDefs(), defs: DEFS, state: R(), dir: RDIR() };
   });
   ipcMain.handle("rando-zora", async (_, req) => { if (!req || !["meta", "state", "change", "zchange"].includes(req.cmd)) throw new Error("Unbekannt."); return zora(req); });
-  ipcMain.handle("rando-install", async (_, t) => { W(); await install(t, sevenZip); return true; });
+  ipcMain.handle("rando-install", async (_, t) => { W(); return withLock(lockName(t), t + "#0", () => install(t, sevenZip)); });
   ipcMain.handle("rando-settings", async (_, key, s) => { R()[key] = Object.assign(R()[key] || {}, { settings: s && typeof s === "object" ? s : {} }); await save(); return true; });
-  ipcMain.handle("rando-make", async (_, key) => { W(); return makeWith(key, (R()[key] || {}).settings || {}); });
+  ipcMain.handle("rando-make", async (_, key) => { W(); return withLock(lockName(key.split("#")[0]), key, () => makeWith(key, (R()[key] || {}).settings || {})); });
   ipcMain.handle("rando-check", async (_, key) => { const title = key.split("#")[0], g = gameOf(title); return g ? checkOut(key, title, g.ext) : null; });
   ipcMain.handle("rando-pick", async (_, key, file) => {
     const title = key.split("#")[0], g = gameOf(title), d = RANDO[title]; if (!g || !d) return null;
@@ -679,9 +747,10 @@ function init(o) {
   ipcMain.handle("race-make", async (_, key, s) => {
     W(); const title = String(key).split("#")[0], d = RANDO[title]; if (!d) throw new Error("Unbekanntes Spiel.");
     if (raceBusy[key]) throw new Error("Wird schon erstellt."); raceBusy[key] = true;
-    try { if (!toolOf(title) && d.type !== "builtin") await install(title, sevenZip);
+    try { return await withLock(lockName(title), key, async () => {
+      if (!toolOf(title) && d.type !== "builtin") await install(title, sevenZip);
       const r = await makeWith(key, s && typeof s === "object" ? s : {}); if (r && r.external) return r;
-      return Object.assign({ done: true, hash: await raceHash(key), version: String((toolOf(title) || {}).version || "") }, r || {}); }
+      return Object.assign({ done: true, hash: await raceHash(key), version: String((toolOf(title) || {}).version || "") }, r || {}); }); }
     finally { delete raceBusy[key]; }
   });
   ipcMain.handle("race-hash", async (_, key) => raceHash(key));
@@ -764,4 +833,4 @@ async function prepareLaunch(g, slot, mode, rom) {
   return r.file;
 }
 
-module.exports = { init, prepareLaunch, needsPrep, tpCard, RANDO };
+module.exports = { init, prepareLaunch, needsPrep, tpCard, albwMod, ensureDotnet, RANDO };
