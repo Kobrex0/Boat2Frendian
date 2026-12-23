@@ -32,6 +32,7 @@
     o.gba = gl.some(function (p) { return p && /\.gba$/i.test(p); });
     var tg = tfhG(), tk = tg && tg.t + "#0", tf = tk && D.cfg.files[tk]; o.az = !!(D && D.cfg.emuPaths && D.cfg.emuPaths.azahar);
     if (tf) { var tc = ((D.cfg.cands || {})[tk] || []).find(function (x) { return x.p === tf; }); o.tfh = (tc && tc.reg) || "?"; }
+    o.mm = MMC.ok === null ? 0 : MMC.ok ? 1 : 2;
     if (R) o.rn = R.rdone || 0;
     if (R && R.myRc) o.rc = R.myRc;
     if (R && R.myRom) o.rr = R.myRom;
@@ -39,7 +40,7 @@
     if (R && R.coopSeed && coopRando() && R.coopSeed.run === Number(coopRando().seed)) o.sh = R.coopSeed;
     return o;
   }
-  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, az: !!i.az, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, tfh: typeof i.tfh === "string" ? i.tfh.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "", rc: cleanRc(i.rc), rr: cleanRr(i.rr), sh: cleanSh(i.sh), rn: Number(i.rn) | 0 }; }
+  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, az: !!i.az, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, tfh: typeof i.tfh === "string" ? i.tfh.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "", rc: cleanRc(i.rc), rr: cleanRr(i.rr), sh: cleanSh(i.sh), rn: Number(i.rn) | 0, mm: i.mm === 1 || i.mm === 2 ? i.mm : 0 }; }
   // Seed, den Ship of Harkinian / 2 Ship 2 Harkinian im Spiel erstellt hat (Prüfsumme über alle Orte)
   function cleanSh(x) { if (!x || typeof x !== "object" || !/^[0-9a-f]{16}$/.test(x.h)) return null; return { h: x.h, i: /^[0-9-]{2,20}$/.test(x.i || "") ? x.i : "", run: Number(x.run) | 0 }; }
   function cleanRr(x) { if (!x || typeof x !== "object") return null; return { k: clean(x.k, 120), has: !!x.has, ok: !!x.ok, reg: clean(x.reg, 4), fp: /^[0-9a-f]{12}$/.test(x.fp) ? x.fp : "" }; }
@@ -57,6 +58,7 @@
   function infoText(m) { if (!R || !m.info) return ""; var a = lvText(m), b = resetOpen(m) ? "Spiel wird noch geschlossen …" : infoText0(m); return a && b ? a + " · " + b : a || b; }
   function infoText0(m) {
     if (R.game === "race") return raceInfoText(m);
+    if (R.coopOpt && R.coopOpt.masks && m.info.mm === 2) { var ct = coopSeedText(m); return "keine passende Spieldatei von Majora’s Mask, spielt ohne die Masken" + (ct ? " · " + ct : ""); }
     if (coopRando()) return coopSeedText(m);
     if (COOPS[R.game]) return ""; // das Koop-Programm steckt im Launcher, seine Version hängt also an der Launcher-Version
     if (R.game === "dolphin") { var x = []; if (!m.info.fsa) x.push("keine Spieldatei"); if (!m.info.dol && !m.host) x.push("Dolphin wird beim Start installiert");
@@ -179,6 +181,7 @@
     if (m.t === "ready") { mem.ready = !!m.on; if (m.info) mem.info = cleanInfo(m.info); if (R.game === "race" && mem.ready && !raceRcOk(mem.info.rc)) mem.ready = false; sync(); }
     else if (m.t === "rrom") { mem.info = mem.info || {}; mem.info.rr = cleanRr(m.rr); sync(); }
     else if (m.t === "rsh") { mem.info = mem.info || {}; mem.info.sh = cleanSh(m.sh); sync(); }
+    else if (m.t === "rmm") { mem.info = mem.info || {}; mem.info.mm = cleanInfo(m).mm; sync(); }
     else if (m.t === "rsd") { mem.info = mem.info || {}; mem.info.rn = Number(m.n) | 0; if (R.resets && m.err) addChat("", mem.name + ": Zurücksetzen hat noch nicht geklappt. " + clean(m.err, 200), true); sync(); }
     else if (m.t === "rst") { mem.info = mem.info || {}; mem.info.rc = cleanRc(m.rc); if (!raceRcOk(mem.info.rc)) mem.ready = false; sync(); }
     else if ((m.t === "fin" || m.t === "ff") && R.race) raceResult(mem, m);
@@ -344,8 +347,9 @@
     });
   }
   /* Koop-Einstellungen (nur Ocarina of Time): Der Host stellt sie vor dem Start im Raum ein, alle bekommen dieselben.
-     ff = Friendly Fire, deathLink = stirbt einer, sterben alle, rando = { seed, settings } oder null (normales Spiel) */
-  var OOTKEY = null;
+     ff = Friendly Fire, deathLink = stirbt einer, sterben alle, masks = Majora-Masken beim Maskenhändler,
+     rando = { seed, settings } oder null (normales Spiel) */
+  var OOTKEY = null, MMC = { key: "", ok: null, why: "" };
   function ootKey() { return OOTKEY || (OOTKEY = coopG("coop").t + "#0"); }
   function coopRando() { return R && R.game === "coop" && R.coopOpt && R.coopOpt.rando || null; }
   function cleanCoopRando(x) {
@@ -354,7 +358,7 @@
     Object.keys(S).slice(0, 300).forEach(function (k) { var v = S[k]; if (/^\w{1,60}$/.test(k) && k !== "seed" && (typeof v === "boolean" || typeof v === "number" || typeof v === "string")) o[k] = typeof v === "string" ? v.slice(0, 40) : v; });
     return { seed: String(x.seed), settings: o };
   }
-  function cleanCoop(o) { o = o && typeof o === "object" ? o : {}; return { ff: !!o.ff, deathLink: !!o.deathLink, rando: cleanCoopRando(o.rando) }; }
+  function cleanCoop(o) { o = o && typeof o === "object" ? o : {}; return { ff: !!o.ff, deathLink: !!o.deathLink, masks: !!o.masks, rando: cleanCoopRando(o.rando) }; }
   // Schon gespielte Randomizer, zum Weiterspielen in einem neuen Raum. Die Spielstände liegen bei jedem in einem Ordner pro Seed.
   function coopRuns() { return (Array.isArray(st.coopRuns) ? st.coopRuns : []).filter(function (x) { return !!cleanCoopRando(x); }); }
   function coopRemember() {
@@ -364,8 +368,18 @@
   }
   function coopNewRando() { return { seed: newSeed(), settings: coopLive() }; }
   function coopLive() { return cleanCoopRando({ seed: "1", settings: window.randoCurSettings ? window.randoCurSettings(ootKey()) : {} }).settings; }
-  function coopInit() { var o = st.coopOpt || {}, L = coopRuns(); R.coopOpt = { ff: !!o.ff, deathLink: !!o.deathLink, rando: null }; if (o.rando) R.coopOpt.rando = L.length ? cleanCoopRando(L[0]) : coopNewRando(); }
-  function coopSet(k, v) { if (!R || R.role !== "host" || R.started || !R.coopOpt) return; R.coopOpt[k] = v; st.coopOpt = { ff: R.coopOpt.ff, deathLink: R.coopOpt.deathLink, rando: !!R.coopOpt.rando }; save(); sync(); }
+  function coopInit() { var o = st.coopOpt || {}, L = coopRuns(); R.coopOpt = { ff: !!o.ff, deathLink: !!o.deathLink, masks: !!o.masks, rando: null }; if (o.rando) R.coopOpt.rando = L.length ? cleanCoopRando(L[0]) : coopNewRando(); }
+  function coopSet(k, v) { if (!R || R.role !== "host" || R.started || !R.coopOpt) return; R.coopOpt[k] = v; st.coopOpt = { ff: R.coopOpt.ff, deathLink: R.coopOpt.deathLink, masks: R.coopOpt.masks, rando: !!R.coopOpt.rando }; save(); sync(); }
+  // Majora-Masken: Hat dieser Spieler eine passende Majora’s-Mask-Datei? Geprüft wird nur, wenn der Schalter an ist, und neu, sobald sich die Dateien ändern.
+  function mmCheck() {
+    if (!R || !R.coopOpt || !R.coopOpt.masks || !api.mmMasks) return;
+    var k = coopG("coopmm").t + "#0", key = JSON.stringify([D.cfg.files[k], ((D.cfg.cands || {})[k] || []).map(function (c) { return c.p; })]); if (MMC.key === key) return;
+    MMC = { key: key, ok: null, why: "" };
+    api.mmMasks().then(function (x) {
+      if (MMC.key !== key) return; MMC.ok = !!(x && x.ok); MMC.why = x && x.why || ""; if (!R) return;
+      if (R.role === "host") { R.members[0].info = myInfo(); sync(); } else { send({ t: "rmm", mm: MMC.ok ? 1 : 2 }); redraw(); }
+    }).catch(function (e) { LG("Majora-Masken: " + errText(e)); });
+  }
   function coopIsOld() { var r = coopRando(); return !!r && coopRuns().some(function (x) { return x.seed === r.seed; }); }
   // Geänderte Einstellungen lesbar: „Kokiri-Wald: Offen“
   function coopChanged(S) {
@@ -383,6 +397,7 @@
     if (r && !RGI) loadRaceMeta();
     [["ff", "Friendly Fire", "Mitspieler verletzen sich. Herzen pro Treffer: Kokiri-Schwert 1, Master-Schwert, Stock und Hammer 2, Biggoron-Schwert 3, Bogen 1, Lichtpfeil 3, Schleuder, Krüge und Steine ½. Jump Slash doppelt."],
      ["deathLink", "Stirbt einer, sterben alle", "Wenn ein Spieler stirbt, sterben auch alle anderen."],
+     ["masks", "Majora-Masken", "Der Maskenhändler verkauft zusätzlich alle 24 Masken aus Majora’s Mask, viele mit ihrer Wirkung. Gekaufte Masken bekommt jeder. Dafür braucht jeder Majora’s Mask als eigene Spieldatei (Nintendo 64, amerikanische Fassung)."],
      ["rando", "Randomizer", "Alle spielen zusammen denselben Randomizer. Gefundene Gegenstände bekommt jeder. Eigene Spielstände, der normale Koop bleibt unverändert."]].forEach(function (x) {
       if (!host) { var p = el("div", "swrow"), pt = el("span", null, x[1]); pt.appendChild(el("small", "pwarn pinfo", x[2])); p.appendChild(el("i", "tagx" + (O[x[0]] ? " me" : ""), O[x[0]] ? "an" : "aus")); p.appendChild(pt); c.appendChild(p); return; }
       var lab = el("label", "chk swrow"), cb = el("input"), t = el("span", null, x[1]); cb.type = "checkbox"; cb.checked = !!O[x[0]]; cb.dataset.k = "coop-" + x[0]; t.appendChild(el("small", "pwarn pinfo", x[2]));
@@ -990,7 +1005,7 @@
       c0.appendChild(el("p", "emsg", R.servers ? "Mit " + R.servers + " Server" + (R.servers > 1 ? "n" : "") + " verbunden" + (R.role === "guest" ? ", suche den Raum …" : " …") : "Verbinde mit den Online-Servern …"));
       var r0 = row(); r0.appendChild(btn("x", "Abbrechen", "sm", function () { leave(); })); c0.appendChild(r0); V.appendChild(c0); return;
     }
-    roomHead(V); var startB = roomBar(V); roomWarn(V);
+    mmCheck(); roomHead(V); var startB = roomBar(V); roomWarn(V);
     var grid = el("div", "onroom"), L = el("div", "oncol"), S = el("div", "oncol onside"); grid.appendChild(L); grid.appendChild(S); V.appendChild(grid);
     var cz = el("div", "lcard onreset"); resetBox(cz); if (R.resetErr) L.appendChild(cz);
     if (R.game === "race") raceCards(L, startB); else gameCards(L);
@@ -1070,6 +1085,7 @@
     if (R.game === "tfh" && !mi.tfh) W.push("Keine Spieldatei von Tri Force Heroes gefunden. Leg sie in den Einsortier-Ordner.");
     if (R.game === "tfh" && host && !R.started && R.players === 3 && R.members.length === 2) W.push("Tri Force Heroes braucht für die Abenteuer genau 3 Spieler. Zu zweit geht nur das Kolosseum.");
     if (C && D.cfg.custom[coopG(R.game).t]) W.push("Für " + coopG(R.game).t + " ist ein eigenes Programm eingestellt. Koop geht nur mit " + C.name + ".");
+    if (R.coopOpt && R.coopOpt.masks && MMC.ok === false) W.push("Majora-Masken: " + MMC.why + " Leg die amerikanische Fassung für das Nintendo 64 in den Einsortier-Ordner. Ohne sie spielst du normal mit, aber ohne die Masken.");
     if (lvMismatch()) { var me0 = meMember(), mine = me0 && lvText(me0);
       W.push(mine ? "Dein Launcher ist nicht auf dem neuesten Stand (du: " + showVer(api.version || "?") + ", neueste im Raum: " + showVer(newestLv()) + "). Bitte update, sonst kann das Online-Spiel Fehler machen." : "Nicht alle haben dieselbe Launcher-Version. Alle sollten auf der neuesten Version (" + showVer(newestLv()) + ") sein, sonst kann das Online-Spiel Fehler machen."); }
     if (host && ABOUT[R.game].relay && !myTurn()) { relay = true; W.push("Kein Relais-Server eingetragen. Klappt die direkte Verbindung zwischen euch nicht (bisher so), kommt ohne ihn kein Spiel zustande."); }
@@ -1109,7 +1125,7 @@
     }
     var c = card("route", "So geht’s weiter"); L.appendChild(c);
     if (co) {
-      c.appendChild(list((coopRando() ? ["Warte im Spiel, bis der Seed fertig ist (Musik und Fanfare, meist wenige Sekunden).", "Beim ersten Mal: leere Datei wählen, dann „Start Randomizer“ und einen Namen eingeben. Die Einstellungen dort nicht ändern."] : ["Beim ersten Mal legt jeder im Spielmenü eine neue Datei an."]).concat(["Beim Weiterspielen lädt zuerst der Spieler mit dem meisten Fortschritt seine Datei, danach die anderen.", "Fehlt dir etwas? Im Spiel " + co.menu + " → Network → Anchor → „Request Team State“. Dort steht auch, ob die Verbindung steht."])));
+      c.appendChild(list((coopRando() ? ["Warte im Spiel, bis der Seed fertig ist (Musik und Fanfare, meist wenige Sekunden).", "Beim ersten Mal: leere Datei wählen, dann „Start Randomizer“ und einen Namen eingeben. Die Einstellungen dort nicht ändern."] : ["Beim ersten Mal legt jeder im Spielmenü eine neue Datei an."]).concat(["Beim Weiterspielen lädt zuerst der Spieler mit dem meisten Fortschritt seine Datei, danach die anderen.", "Fehlt dir etwas? Im Spiel " + co.menu + " → Network → Anchor → „Request Team State“. Dort steht auch, ob die Verbindung steht."]).concat(R.coopOpt && R.coopOpt.masks ? ["Majora-Masken kaufst du als Kind beim Maskenhändler auf dem Marktplatz. Er macht auf, sobald du der Wache in Kakariko Zeldas Brief gezeigt hast. Geh im Regal über die letzte Maske hinaus.", "Deine Masken findest du im Pausenmenü bei den Gegenständen mit L. Leg sie dort auf einen C-Knopf."] : [])));
       return setCard();
     }
     if (R.game === "gba") { c.appendChild(el("p", null, host ? "Bekommt ein Mitspieler kein Bild? „Fenster wieder öffnen“ startet die Sitzung neu und verschickt neue Einladungen." : "Du siehst dein Bild im Four-Swords-Fenster und steuerst dort deinen Link. Fenster zu? Oben öffnest du es wieder.")); return; }
@@ -1143,7 +1159,7 @@
   function n64File(k) { var key = coopG(k).t + "#0"; return !!D.cfg.files[key] && !gone(key); }
   function coopNotes(k) { var C = COOPS[k]; return ["Jeder spielt auf seinem PC in derselben Welt: Ihr seht euch gegenseitig, Gegenstände und Fortschritt werden geteilt. " + C.extra, "Alle brauchen dieselbe Launcher-Version und eine eigene N64-Spieldatei von " + C.rom + ".", "Der Koop ist ein eigenes Programm im Launcher mit eigenen Spielständen (Ordner „Koop“). Dein normales Spiel bleibt unverändert.", "Die Verbindung läuft über den Anchor-Server der Entwickler (anchor.hm64.org). Dein Raum-Name ist dort für die Mitspieler sichtbar."]; }
   var ABOUT = {
-    coop: { t: "Ocarina of Time", s: "Ganz Hyrule gemeinsam erkunden", d: "Ihr spielt in derselben Welt und teilt Gegenstände und Fortschritt. Friendly Fire, gemeinsamer Tod und Randomizer schaltest du danach im Raum ein.", need: "Jeder braucht eine eigene N64-Spieldatei", file: function () { return n64File("coop"); }, room: function () { return coopNotes("coop"); } },
+    coop: { t: "Ocarina of Time", s: "Ganz Hyrule gemeinsam erkunden", d: "Ihr spielt in derselben Welt und teilt Gegenstände und Fortschritt. Friendly Fire, gemeinsamer Tod, Majora-Masken und Randomizer schaltest du danach im Raum ein.", need: "Jeder braucht eine eigene N64-Spieldatei", file: function () { return n64File("coop"); }, room: function () { return coopNotes("coop"); } },
     coopmm: { t: "Majora’s Mask", s: "Termina gemeinsam retten", tag: "Beta", d: "Ihr spielt in derselben Welt und teilt Gegenstände und Fortschritt. Dieser Koop ist noch eine Beta.", need: "Jeder braucht eine eigene N64-Spieldatei (USA)", file: function () { return n64File("coopmm"); }, room: function () { return coopNotes("coopmm"); } },
     gba: { t: "Four Swords", sys: "GBA", s: "Der Klassiker mit bis zu 4 Links", d: "Läuft bei dir in einem eigenen Fenster, deine Freunde bekommen ihr Bild geschickt und steuern ihren Link.", relay: true, need: "Nur du als Host brauchst die Spieldatei (.gba)", file: function () { return myInfo().gba; },
       room: function (host) { return host ? ["Nur du brauchst die Four-Swords-Datei (.gba). Deine Freunde sehen ihr Bild und steuern ihren Link.", "Beim Start lädt der Launcher das Spiel selbst und schickt jedem Mitspieler seine Einladung.", "Du hast online einen eigenen Spielstand, getrennt von deinem normalen. Beim ersten Mal ist er eine Kopie davon."] : ["Du brauchst keine Spieldatei.", "Das Four-Swords-Fenster öffnet sich beim Start von selbst. Du bekommst Bild und Ton und steuerst deinen Link."]; } },

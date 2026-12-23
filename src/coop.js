@@ -17,6 +17,8 @@ const KEYS = { soh: "CVars.gRemote.Anchor", sohkoop: "CVars.gRemote.Anchor", "2s
 const BG = "CVars.gAllowBackgroundInputs";
 // „Stirbt einer, sterben alle“, liest das Koop-Programm (tools/koop-soh)
 const DEATH = "CVars.gRemote.AnchorKoopDeathLink";
+// „Majora-Masken“: Der Maskenhändler verkauft die Masken aus Majora’s Mask (tools/koop-soh/masks.patch)
+const MASKS = "CVars.gRemote.AnchorKoopMmMasks";
 // eine Farbe pro Platz im Raum, gleiche Reihenfolge wie die Platz-Schilder im Raum (.pseat): Spieler 1 rot, 2 blau, 3 grün …
 const COLORS = [[230, 50, 45], [60, 120, 255], [60, 200, 90], [240, 150, 40], [160, 80, 220], [30, 190, 200], [230, 70, 150], [140, 180, 50], [150, 110, 75], [90, 105, 210]];
 // sohkoop: Jeder Koop-Start beginnt mit der Spielerfarbe, als Anchor-Farbe und als Farbe aller Tuniken im Cosmetics Editor.
@@ -31,11 +33,11 @@ function roomId(code, seed) {
   const c = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (c.length !== 6) throw new Error("Kein gültiger Raum-Code für den Koop.");
   return MARK + crypto.createHash("sha256").update("boat2frendian-koop:" + c + (seed ? ":rando:" + seed : "")).digest("hex").slice(0, 24);
 }
-// Einstellungen aus dem Raum prüfen: { ff, deathLink, rando: { seed, settings } | null }
+// Einstellungen aus dem Raum prüfen: { ff, deathLink, masks, rando: { seed, settings } | null }
 function cleanOpt(o) {
   o = o && typeof o === "object" ? o : {}; const r = o.rando && typeof o.rando === "object" ? o.rando : null;
   if (r && !/^\d{1,9}$/.test(String(r.seed))) throw new Error("Kein gültiger Seed vom Raum.");
-  return { ff: !!o.ff, deathLink: !!o.deathLink, rando: r ? { seed: String(r.seed), settings: r.settings && typeof r.settings === "object" ? r.settings : {} } : null };
+  return { ff: !!o.ff, deathLink: !!o.deathLink, masks: !!o.masks, rando: r ? { seed: String(r.seed), settings: r.settings && typeof r.settings === "object" ? r.settings : {} } : null };
 }
 function playerName(n) { return String(n || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 24) || "Spieler"; }
 
@@ -55,6 +57,7 @@ function prepare(id, exe, o) {
     // Friendly Fire: 2 = auch im selben Team, 0 = aus. Der Raum im Spiel übernimmt die Einstellungen von dem, der ihn zuerst betritt, darum schreiben alle dieselben.
     a.RoomSettings = Object.assign({}, a.RoomSettings, { PvpMode: opt.ff ? 2 : 0 });
     SR.setP(j, DEATH, opt.deathLink ? 1 : 0);
+    SR.setP(j, MASKS, opt.masks ? 1 : 0);
   }
   if (opt.rando) {
     // Einstellungen wie im Rennen (shiprace.js). Den Seed erstellt das Spiel über die Fernsteuerung „Sail“ an o.sailPort.

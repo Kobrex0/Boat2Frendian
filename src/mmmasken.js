@@ -6,6 +6,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), zlib = require("zlib");
 const FILE = "mm-masken.bin", MAGIC = "B2FMASK1";
+const NONE = "Keine Spieldatei von Majora’s Mask gefunden.", GONE = "Die Spieldatei von Majora’s Mask gibt es nicht mehr.";
 // [Name, getragenes Modell, Modell in der Hand, Platz in den Bild-Archiven], Reihenfolge wie im Masken-Menü von Majora’s Mask.
 // Modelle: [entpackte Größe, CRC32]. K = liegt in der gemeinsamen Datei KEEP. Ohne Modell in der Hand nimmt das Koop-Programm das aus Ocarina of Time.
 const K = "keep";
@@ -73,10 +74,23 @@ function build(rom) {
   });
   return Buffer.concat(parts);
 }
+// Nur prüfen, ob eine der Dateien passt. Das Ergebnis bleibt gemerkt, solange sich die Datei nicht ändert.
+const seen = new Map();
+function check(roms) {
+  let why = NONE;
+  for (const rom of roms) {
+    try {
+      const st = fs.statSync(rom), key = rom + "|" + st.size + "|" + Math.round(st.mtimeMs);
+      if (!seen.has(key)) { let r = ""; try { build(romBytes(rom)); } catch (e) { r = e.message; } seen.set(key, r); }
+      if (!seen.get(key)) return { ok: true }; why = seen.get(key);
+    } catch (e) { why = e.code === "ENOENT" ? GONE : e.message; }
+  }
+  return { ok: false, why };
+}
 // Schreibt die Masken-Datei neben das Koop-Programm. roms: mögliche Majora’s-Mask-Dateien des Spielers, die erste passende zählt.
 // Neu gelesen wird nur, wenn sich die Spieldatei geändert hat. Rückgabe: { ok } oder { ok: false, why }
 function prepare(dir, roms) {
-  const file = path.join(dir, FILE), mark = file + ".txt"; let why = "Keine Majora’s-Mask-Spieldatei gefunden.";
+  const file = path.join(dir, FILE), mark = file + ".txt"; let why = NONE;
   for (const rom of roms) {
     try {
       const st = fs.statSync(rom), key = MAGIC + "|" + rom + "|" + st.size + "|" + Math.round(st.mtimeMs);
@@ -84,8 +98,8 @@ function prepare(dir, roms) {
       if (was === key) return { ok: true };
       const b = build(romBytes(rom)); fs.writeFileSync(file + ".neu", b); fs.renameSync(file + ".neu", file); fs.writeFileSync(mark, key);
       return { ok: true };
-    } catch (e) { why = e.code === "ENOENT" ? "Die Majora’s-Mask-Spieldatei gibt es nicht mehr." : e.message; }
+    } catch (e) { why = e.code === "ENOENT" ? GONE : e.message; }
   }
   return { ok: false, why };
 }
-module.exports = { FILE, MASKS, prepare, build, romBytes, yaz0 };
+module.exports = { FILE, MASKS, check, prepare, build, romBytes, yaz0 };
