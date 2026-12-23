@@ -104,7 +104,7 @@ async function holen(name, key) {
     try {
       if (Array.isArray(D.dateien)) { // einzelne Dateien statt des ganzen Projekts
         await fsp.rm(neu, { recursive: true, force: true });
-        for (let i = 0; i < D.dateien.length; i += 6) await Promise.all(D.dateien.slice(i, i + 6).map((f, j) => H.download(key, "https://raw.githubusercontent.com/" + D.quelle.gh + "/" + D.quelle.stand + "/" + f, path.join(neu, ...f.split("/")), "die Karten (" + (i + j + 1) + " von " + D.dateien.length + ")")));
+        for (let i = 0; i < D.dateien.length; i += 6) await Promise.all(D.dateien.slice(i, i + 6).map((f, j) => H.download(key, D.adresse ? D.adresse(f) : "https://raw.githubusercontent.com/" + D.quelle.gh + "/" + D.quelle.stand + "/" + f, path.join(neu, ...f.split("/")), "die Karten (" + (i + j + 1) + " von " + D.dateien.length + ")")));
         await fsp.writeFile(path.join(neu, "fertig.txt"), D.quelle.gh + " " + D.quelle.stand); await fsp.rm(ziel, { recursive: true, force: true }); await fsp.rename(neu, ziel); return;
       }
       await H.download(key, "https://codeload.github.com/" + D.quelle.gh + "/zip/" + D.quelle.stand, zip, "die Karten");
@@ -123,7 +123,7 @@ async function holen(name, key) {
 }
 // Karten für das Paket eines Spiels, oder null (keine Karte oder noch nicht geladen). dateien: [[Quelle auf der Platte, Ziel im Paket]]
 function fuer(name) {
-  const W = EIGEN.web[name]; if (W) { if (!da(W)) return null; const K = W.karte(f => fs.readFileSync(path.join(ordner(W), f), "utf8")); K.quelle = W.quelle; K.zeichnen.kacheln = K.zeichnen.kacheln.map(f => path.join(ordner(W), f)); return K; }
+  const W = EIGEN.web[name]; if (W) { if (!da(W)) return EIGEN.karte(name); const K = W.karte(f => fs.readFileSync(path.join(ordner(W), f), "utf8")); K.quelle = W.quelle; K.zeichnen.kacheln = K.zeichnen.kacheln.map(f => path.join(ordner(W), f)); return K; }
   if (EIGEN.all[name]) return EIGEN.karte(name);
   const D = daten(name); if (!D || !da(D)) return null; const o = ordner(D);
   const K = umbauen(D, f => fs.readFileSync(path.join(o, f), "utf8")); K.dateien = K.bilder.map(([a, b]) => [path.join(o, a), b]); K.quelle = D.quelle; return K;
