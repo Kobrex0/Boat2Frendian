@@ -15,10 +15,10 @@ diff --git a/soh/soh/Network/Anchor/HookHandlers.cpp b/soh/soh/Network/Anchor/Ho
 index 42b475bb8..5098d75ac 100644
 --- a/soh/soh/Network/Anchor/HookHandlers.cpp
 +++ b/soh/soh/Network/Anchor/HookHandlers.cpp
-@@ -119,6 +119,7 @@ void Anchor::RegisterHooks() {
- 
-         ProcessIncomingPacketQueue();
+@@ -121,6 +121,7 @@ void Anchor::RegisterHooks() {
          ProcessObjectSync();
+         ProcessWorldSync();
+         ProcessSharedDeath();
 +        ProcessTunicColor();
      });
  
