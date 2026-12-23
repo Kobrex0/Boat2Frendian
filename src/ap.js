@@ -28,7 +28,8 @@ async function get(url, opt) {
   const r = await fetch(url, Object.assign({ headers: UA }, opt)); if (!r.ok) throw new Error("HTTP " + r.status + " bei " + url); return r;
 }
 async function download(key, url, file, label) {
-  const r = await get(url), total = r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length") || 0; // gepackt übertragen: Die Länge gilt dann nicht für das, was ankommt let got = 0, last = -1;
+  // Bei gepackter Übertragung gilt die gemeldete Länge nicht für das, was ankommt
+  const r = await get(url), total = r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length") || 0; let got = 0, last = -1;
   await fsp.mkdir(path.dirname(file), { recursive: true });
   const fh = await fsp.open(file, "w"), h = crypto.createHash("sha256");
   try { for await (const c of r.body) { const b = Buffer.from(c); got += b.length; h.update(b); await fh.write(b); const p = total ? Math.round(got / total * 100) : null; if (p !== last) { last = p; send(key, "Lade " + label + " …", p); } } }
