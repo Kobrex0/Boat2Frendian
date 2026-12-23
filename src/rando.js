@@ -232,11 +232,10 @@ async function newestOut(key, exts, since) {
 }
 
 // ---------- LADXR ----------
-let lastLog = ""; // letzte Ausgabe eines Randomizers, fürs Protokoll bei Fehlern
 function runLog(exe, args, opts, key, input, limit) {
   return new Promise((res, rej) => {
     const ch = spawn(exe, args, Object.assign({ windowsHide: true }, opts)); let log = "", err = "", timer = null, late = false;
-    const on = b => { log += b.toString(); lastLog = log; if (!key) return; const l = log.trim().split(/\r?\n/).pop();
+    const on = b => { log += b.toString(); if (!key) return; const l = log.trim().split(/\r?\n/).pop();
       const p = l.match(/^@@P (\d+) (.*)$/); if (p) send(key, p[2], +p[1]); else if (!l.startsWith("@@")) send(key, l.slice(0, 140), null); };
     ch.stdout.on("data", on); ch.stderr.on("data", b => { err += b; on(b); });
     // Eingabe immer schließen: Fragt ein Randomizer bei einem Fehler nach („Press Enter to exit“), würde er sonst ewig warten
@@ -245,12 +244,12 @@ function runLog(exe, args, opts, key, input, limit) {
     ch.on("error", e => { clearTimeout(timer); rej(e); }); ch.on("close", code => { clearTimeout(timer);
       // Fehlermeldungen kommen oft vor der (gepufferten) normalen Ausgabe an und wären im Log weit oben. Den eigentlichen Fehler ans Ende stellen.
       if (code !== 0) { const L = err.trim().split(/\r?\n/), m = L.filter(x => /^(Unhandled exception|[\w.]*(Error|Exception)\b)/.test(x)).pop();
-        if (m && !log.trim().endsWith(m)) { log = log.trim() + "\n" + L.slice(-15).join("\n") + "\n" + m; lastLog = log; } }
+        if (m && !log.trim().endsWith(m)) { log = log.trim() + "\n" + L.slice(-15).join("\n") + "\n" + m; } }
       res({ code, log, late }); });
   });
 }
 const LADXR_DEFS = require("./rando-ladxr.json");
-// Kurze, lesbare Ursache für die Meldung im Launcher. Die vollständige Ausgabe steht im Randomizer-Protokoll.
+// Kurze, lesbare Ursache für die Meldung im Launcher.
 function why(log) {
   const L = String(log || "").trim().split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   const e = L.filter(x => /^(Unhandled exception|[\w.]*(Error|Exception|Failure)\b)|Randomization failed! Error:/.test(x)).pop();
@@ -535,7 +534,7 @@ async function makeTp(key, S) {
   let r = await runLog(t.dotnet, [t.dll, "generate2", "id" + id, set, "false", sd], { cwd: t.dir, env }, key);
   if (r.code !== 0) throw new Error("Twilight Princess Randomizer ist fehlgeschlagen: " + why(r.log));
   send(key, "Erstelle die Speicherdatei …", 70);
-  const buf = await new Promise((res, rej) => { const ch = spawn(t.dotnet, [t.dll, "generate_final_output2", id, tpFcString(S)], { cwd: t.dir, env, windowsHide: true }); const parts = []; let err = ""; ch.stdout.on("data", d => parts.push(d)); ch.stderr.on("data", d => err += d); ch.on("error", rej); ch.on("close", c => { if (c === 0) return res(Buffer.concat(parts)); lastLog = err; const L = err.trim().split(/\r?\n/); rej(new Error("Speicherdatei fehlgeschlagen: " + (L.find(x => /^Unhandled exception/.test(x)) || L.slice(-2).join(" ")))); }); });
+  const buf = await new Promise((res, rej) => { const ch = spawn(t.dotnet, [t.dll, "generate_final_output2", id, tpFcString(S)], { cwd: t.dir, env, windowsHide: true }); const parts = []; let err = ""; ch.stdout.on("data", d => parts.push(d)); ch.stderr.on("data", d => err += d); ch.on("error", rej); ch.on("close", c => { if (c === 0) return res(Buffer.concat(parts)); const L = err.trim().split(/\r?\n/); rej(new Error("Speicherdatei fehlgeschlagen: " + (L.find(x => /^Unhandled exception/.test(x)) || L.slice(-2).join(" ")))); }); });
   const at = buf.indexOf("BYTES:"); if (at < 0) throw new Error("Der Randomizer hat keine Datei geliefert.");
   const len = parseInt(buf.slice(at + 6, at + 14).toString(), 16); const defs = JSON.parse(buf.slice(at + 14, at + 14 + len).toString("utf8"));
   let pos = at + 14 + len, file = null;
@@ -794,20 +793,6 @@ function init(o) {
 
 // Randomizer-Version erstellen (Einstellungen s). Für das Rennen kommen die Einstellungen vom Host.
 async function makeWith(key, s) {
-  lastLog = "";
-  try { return await makeSeed(key, s); }
-  catch (e) { await logFail(key, e); throw e; }
-}
-// Schlägt ein Randomizer fehl, landet seine letzte Ausgabe in Protokolle\Randomizer-Protokoll.txt
-async function logFail(key, e) {
-  try {
-    const dir = require("./dirs.js").get("logs"), f = path.join(dir, "Randomizer-Protokoll.txt"); await fsp.mkdir(dir, { recursive: true });
-    const t = toolOf(key.split("#")[0]) || {}, st = await fsp.stat(f).catch(() => null);
-    if (st && st.size > 1e6) await fsp.rm(f, { force: true });
-    await fsp.appendFile(f, "==== " + new Date().toLocaleString("de-DE") + " · " + key.replace("#0", "") + " · Randomizer " + (t.version || "nicht installiert") + " · Launcher " + app.getVersion() + "\r\n" + String(e && e.message || e) + "\r\n" + lastLog.trim().split(/\r?\n/).slice(-40).join("\r\n") + "\r\n\r\n");
-  } catch (x) {}
-}
-async function makeSeed(key, s) {
   const title = key.split("#")[0], d = RANDO[title], g = GAMES().find(x => x.t === title); if (!d || !g) throw new Error("Unbekanntes Spiel.");
     if (d.tool === "ladxr") { const r = await makeLadxr(key, s); await setMade(key, { file: r.file, seed: r.seed }); send(key, "Fertig", 100); return { done: true, file: r.file }; }
     if (d.tool === "albw") { const r = await makeAlbw(key, s); await setMade(key, { mod: r.mod, file: r.mod, seed: r.seed }); send(key, "Fertig", 100); return { done: true, file: r.mod, seed: r.seed }; }

@@ -591,6 +591,17 @@ html.splash-on,html.splash-on body{overflow:hidden}
 .set-sec h3{margin:0 0 2px;font-size:16px;font-weight:600;color:var(--tx-sp)}
 .set-sec h3 .btn{font-weight:500}
 .set-sec .note{margin:0 0 12px}
+.src-h{margin:16px 0 6px;font-size:12px;font-weight:600;color:var(--tx3)}
+.src-grp{border:1px solid var(--div);border-radius:var(--r-s);overflow:hidden}
+.src-row{display:flex;align-items:center;gap:12px;width:100%;padding:8px 12px;border:none;background:none;color:var(--tx);text-align:left;transition:background var(--t-fast)}
+.src-row + .src-row{border-top:1px solid var(--div)}
+.src-row:hover{background:var(--hover)}
+.src-row:focus-visible{outline-offset:-2px}
+.src-row .ic{flex:none;color:var(--tx3)}
+.src-t{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;align-items:center}
+.src-t b{font-size:13px;font-weight:500}
+.src-t small{grid-column:1;font-size:11px;color:var(--tx2)}
+.src-u{grid-column:2;grid-row:1/3;font-size:12px;color:var(--acc-tx);overflow-wrap:anywhere}
 .schemes{display:flex;flex-direction:column;gap:14px}
 .sch-grp h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12px;font-weight:600;color:var(--tx3)}
 .sch-grp h4 .ic{color:var(--tx3)}
@@ -1277,6 +1288,7 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 .hero .htx h2{color:#fff!important;margin:0;font-size:26px;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,.5)}
 .hero .hm{font-size:13px;opacity:.85;margin-top:2px}
 .hero .hact{display:flex;gap:8px;flex:none}
+.slotbtns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.hero .hact:has(.slotbtns){flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end}
 .lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:var(--sp3)}
 .lcard{background:var(--surf);border:1px solid var(--div);border-radius:var(--r-l);padding:var(--sp3) var(--sp4) var(--sp4)}
 .lcard h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:14px;font-weight:600}
@@ -1291,7 +1303,7 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 .eprog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 .emsg{font-size:12px;color:var(--tx3)}
 #tabs .tab .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}
-.toastx{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--elev);color:var(--tx);border:1px solid var(--bd);box-shadow:var(--shadow);padding:10px 18px;border-radius:10px;z-index:9999;font-size:13px;transition:opacity .2s}
+.toastx{position:fixed;pointer-events:none;left:50%;bottom:28px;transform:translateX(-50%);background:var(--elev);color:var(--tx);border:1px solid var(--bd);box-shadow:var(--shadow);padding:10px 18px;border-radius:10px;z-index:9999;font-size:13px;transition:opacity .2s}
 .toastx.hide{opacity:0;pointer-events:none}
 .dirrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--div)}
 .dirrow .path{flex:1;margin:0}
@@ -1376,6 +1388,70 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 .srch{display:flex;align-items:center;gap:8px;border:1px solid var(--bd);border-radius:10px;padding:0 10px;background:var(--surf);min-width:260px}
 .srch input{border:0;background:none;color:var(--tx);font:inherit;font-size:13px;padding:8px 0;outline:none;flex:1}
 .btn.gback{margin-bottom:var(--sp3)}
+/* ===== Online-Räume ===== */
+#onsec{container-type:inline-size}
+#onsec .lcard ul,#onsec .lcard ol{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--tx2);line-height:1.5}
+#onsec .lcard li{margin:0 0 6px}
+.tagx{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-style:normal;font-size:11px;font-weight:600;line-height:1.5;vertical-align:1px;background:var(--hover);color:var(--tx2);white-space:nowrap}
+.tagx.me{background:var(--acc-bg);color:var(--acc-tx)}
+.onone{max-width:720px}
+.onquick{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp3)}
+.onquick .chatrow{margin-top:0}.onquick .btn{height:auto}
+.codein{text-transform:uppercase;letter-spacing:.06em}.codein::placeholder{text-transform:none;letter-spacing:0}
+.ontabs{margin:0}.ontabs .btn.on{background:var(--acc-bg);border-color:var(--acc);color:var(--acc-tx)}
+.onh{margin:var(--sp5) 0 0!important;font-size:16px;font-weight:600;color:var(--tx-sp)}
+.onmake{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:var(--sp4);align-items:start}
+.ongames .lib-h{margin:var(--sp4) 0 var(--sp2)}.ongames .lib-h small{display:block;margin-top:2px;font-weight:400;font-size:12.5px;letter-spacing:0;color:var(--tx3)}
+.ontiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:var(--sp3)}
+.ontile{display:flex;flex-direction:column;padding:0;overflow:hidden;border:1px solid var(--div);border-radius:var(--r-l);background:var(--surf);color:var(--tx);font:inherit;text-align:left;cursor:pointer}
+.ontile:hover{border-color:var(--bd-i)}
+.ontile.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.ontile:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.onthumb{position:relative;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden;background:var(--side);color:var(--tx3)}
+.onthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ontile .onthumb{width:100%;aspect-ratio:21/9}
+.ontx{display:flex;flex-direction:column;flex:1;gap:2px;padding:10px 12px;font-size:12.5px;color:var(--tx2)}
+.ontx>b{font-size:14px;font-weight:600;color:var(--tx)}
+.onft{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:auto;padding-top:6px;font-size:12px;color:var(--tx3)}
+.onft .ok{display:inline-flex;align-items:center;gap:4px;color:var(--acc-tx)}.onft .bad{color:var(--gold)}
+.onpick{position:sticky;top:68px;margin-top:var(--sp4)}
+.onlbl{margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--tx3)}
+.onnum{margin:0}.onnum .segb{flex:1;text-align:center}
+.need{display:flex;align-items:flex-start;gap:8px;margin:6px 0;font-size:13px;line-height:1.45;color:var(--tx2)}
+.need .ic{flex:none;margin-top:2px;color:var(--tx3)}.need.ok .ic{color:var(--acc-tx)}.need.bad .ic{color:var(--gold)}
+.btn.onbig{width:100%;height:40px;margin-top:14px;justify-content:center;font-size:14px}
+.onform{display:grid;gap:8px;margin-top:10px}
+.onwait{max-width:520px}
+#onsec .pl.empty{text-align:left}
+#onsec .oldway>summary{font-size:13px;cursor:pointer;color:var(--tx2)}#onsec .chatrow .btn{height:auto}
+.onhead{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;padding:12px 16px}
+.onhead .onthumb{width:112px;aspect-ratio:16/9;border-radius:var(--r-m)}
+.onht{flex:1 1 200px;min-width:0}.onht h2{margin:0;font-size:18px;font-weight:600;color:var(--tx-sp)}
+.onhead .onnet{color:var(--gold)}.onhead .onnet.ok{color:var(--tx3)}
+.oncode small{font-size:11.5px;color:var(--tx3)}.oncode .roomcode{margin:0;font-size:28px;line-height:1.1}
+.onhb{display:flex;flex-direction:column;gap:6px}
+.onbar{display:flex;align-items:center;gap:14px;margin-top:var(--sp3);padding:12px 16px;border:1px solid var(--bd);border-radius:var(--r-l);background:var(--elev)}
+.onbar.ok{border-color:var(--acc);background:var(--acc-bg)}
+.onbi{display:flex;color:var(--tx3)}.onbar.ok .onbi{color:var(--acc-tx)}
+.onbt{flex:1;min-width:0;font-size:14px;color:var(--tx)}.onbt b{font-weight:600}.onbt p{margin:2px 0 0;font-size:13px;color:var(--tx2)}
+.onbar .btn{height:40px;padding:0 18px;font-size:14px}
+.onwarn{margin-top:var(--sp3);padding:8px 16px;border:1px solid var(--gold-m);border-radius:var(--r-l);background:var(--gold-bg)}
+.onwarn .need{color:var(--tx)}
+.onroom{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:var(--sp3);align-items:start;margin-top:var(--sp3)}
+.oncol{display:flex;flex-direction:column;gap:var(--sp3);min-width:0}
+.oncnt{margin-left:auto;font-weight:400;font-size:13px;color:var(--tx3)}
+.onfacts{display:flex;flex-wrap:wrap;gap:6px 24px;margin:12px 0 4px;font-size:13px;color:var(--tx)}.onfacts small{display:block;font-size:11.5px;color:var(--tx3)}.onfacts b{font-weight:600}
+.onchat .chatlog{height:260px}
+.onreset .coopset{margin:0 0 4px;font-size:14px;font-weight:600}
+.lcard .swrow{display:flex;align-items:flex-start;gap:12px;margin:0;padding:10px 0;border-top:1px solid var(--div);font-size:13.5px;color:var(--tx)}
+.lcard h3+.swrow{border-top:0;padding-top:4px}
+.swrow .pwarn{margin-top:2px;font-size:12.5px;line-height:1.45}
+.swrow .tagx{flex:none;margin:1px 0 0;min-width:36px;text-align:center}
+.swrow input[type=checkbox]{position:relative;width:36px;height:20px;margin:0;border-radius:99px;background-image:none}
+.swrow input[type=checkbox]::after{content:"";position:absolute;left:2px;top:50%;width:13px;height:13px;border-radius:50%;background:var(--tx3);transform:translateY(-50%);transition:left var(--t-med) var(--ease)}
+.swrow input[type=checkbox]:checked{background-image:none}.swrow input[type=checkbox]:checked::after{left:18px;background:var(--on-acc)}
+@container (max-width:860px){.onmake,.onroom{grid-template-columns:minmax(0,1fr)}.onpick{position:static;margin-top:0}.onhb{flex-direction:row}.ontile{flex-direction:row}.ontile .onthumb{width:104px;aspect-ratio:auto}.ontiles{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}}
+@container (max-width:560px){.onquick{grid-template-columns:1fr}.onbar{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -1466,12 +1542,14 @@ html[data-d-game="alt"] .tned{margin-left:28px}
    <button class="set-tab" type="button" role="tab" data-cat="ordner"><svg class="ic s18" aria-hidden="true"><use href="#i-hdd"/></svg><span><b>Speicherorte</b><small>Spiele, Saves, Cover …</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="controller"><svg class="ic s18" aria-hidden="true"><use href="#i-keyboard"/></svg><span><b>Controller</b><small>Tasten, Test, Emulatoren</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="bilder"><svg class="ic s18" aria-hidden="true"><use href="#i-image"/></svg><span><b>Bilder</b><small>Cover und Artworks</small></span></button>
+   <button class="set-tab" type="button" role="tab" data-cat="quellen"><svg class="ic s18" aria-hidden="true"><use href="#i-book"/></svg><span><b>Quellen / Inspiration</b><small>Webseiten und Projekte</small></span></button>
   </div>
   <div class="dlg-body" id="setBody">
    <div class="set-sec" data-cat="farbe"><h3>Farbschema</h3><p class="note">Gilt sofort für den ganzen Launcher und den Startbildschirm.</p><div class="schemes" id="schemes" role="radiogroup"></div></div>
    <div class="set-sec" data-cat="ordner"><h3>Speicherorte</h3><p class="note">Hier legt der Launcher seine Sachen ab. Jeden Ordner kannst du ändern. Beim Ändern fragt der Launcher, ob die vorhandenen Dateien mit umziehen sollen.</p><div id="storeList"></div><h3 class="set-h" style="margin-top:18px"><span>Weitere Spiele-Ordner</span><button id="addDir" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-folderplus"/></svg><span>Ordner hinzufügen</span></button></h3><p class="note">Der Launcher durchsucht den Spiele-Ordner und diese Ordner samt Unterordnern und ordnet deine Spieldateien automatisch den Spielen zu.</p><div id="dirList"></div><p style="margin-top:12px"><button id="rescan" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-refresh"/></svg><span>Neu durchsuchen</span></button></p><p class="note" id="verNote" style="margin-top:14px"></p></div>
    <div class="set-sec" data-cat="controller"><h3>Controller</h3><p class="note">Xbox-, PlayStation-, Switch-Pro- und andere Controller werden automatisch erkannt. Drück eine Taste, falls dein Controller noch nicht auftaucht.</p><div id="padBox"></div></div>
    <div class="set-sec" data-cat="bilder"><h3 class="set-h"><span>Bilder</span><button id="covDirBtn" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-folder"/></svg><span>Cover-Ordner öffnen</span></button></h3><p class="note">Der Launcher nimmt die Cover aus dem Cover-Ordner (änderbar unter „Speicherorte“), ein Unterordner pro Spiel. Neue Bilder erscheinen, sobald du wieder ins Fenster klickst.</p><p class="path" id="covDir"></p></div>
+   <div class="set-sec" data-cat="quellen"><h3>Quellen / Inspiration</h3><p class="note">Auf diese Webseiten und Projekte bezieht sich der Launcher. Ein Klick öffnet die Seite im Browser. Danke an alle, die daran arbeiten!</p><div id="srcList"></div></div>
   </div>
   </div>
  </div>
@@ -1512,10 +1590,15 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 <script src="sch.js"></script>
 <script src="relay.js"></script>
 <script src="renderer.js"></script>
+<script src="quellen.js"></script>
 <script src="room.js"></script>
 <script src="pads.js"></script>
 <script src="rando-ui.js"></script>
 <script src="ap-ui.js"></script>
 <script src="mods-ui.js"></script>
+<script src="tracker-defs.js"></script>
+<script src="tracker-icons.js"></script>
+<script src="tracker-ui.js"></script>
+<script src="slots-ui.js"></script>
 </body>
 </html>

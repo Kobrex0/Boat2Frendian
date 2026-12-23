@@ -40,7 +40,7 @@
     m = m || mode(g);
     if (RUN[g.t]) return toast(g.t + " läuft bereits.");
     if (!emuReady(g)) { if (g.emu === "custom") { show("game", g); return toast("Wähle zuerst unter „Programm“ deinen Emulator."); } toast(SYS[g.emu] + " wird installiert …"); try { await install(g.emu); } catch (e) { return; } }
-    if (slot === undefined && g.slots.length > 1) { show("game", g); return toast("Wähle unten, welches Oracle-Spiel du starten willst."); }
+    if (slot === undefined && g.slots.length > 1) { show("game", g); return toast("Wähle oben, welches Oracle-Spiel du starten willst."); }
     if (!hasFile(g)) { show("game", g); return toast("Ordne zuerst deine Spieldatei zu."); }
     if (m !== "rando" && !opt) { try { D = await api.state(); } catch (e) {} var key = g.t + "#" + (slot || 0), C = (D.cfg.cands || {})[key] || [];
       if (C.length > 1 && !noRom(g) && !C.some(function (c) { return c.trans; })) { var pick = await chooseVersion(g, key, C); if (!pick) return; if (pick !== D.cfg.files[key]) { try { await api.setFile(key, pick); D = await api.state(); } catch (e) { return toast(msg(e)); } } } }
@@ -231,7 +231,7 @@
       var job = ZASK[key] = api.randoZora(req).then(function (st2) { state = st2; if (st2.ok !== false) { S.flags = st2.flags; S.zora = st2.zora && st2.zora.ok ? st2.zora.flags : (req.zora || ""); persist(); } busy = false; render(); })
         .catch(function (e) { busy = false; toast(msg(e)); render(); }).then(function () { if (ZASK[key] === job) delete ZASK[key]; });
     }
-    if (S.flags) ask({ cmd: "state", flags: S.flags, zora: S.zora || "" }); else { state = ZM.state; S.flags = ZM.state.flags; S.zora = ""; persist(); render(); }
+    if (S.flags) ask({ cmd: "state", flags: S.flags, zora: S.zora || "" }); else { state = ZM.state; S.flags = ZM.state.flags; S.zora = ""; render(); } // nur anzeigen: Standard speichern sähe im Rennen aus wie eine Änderung des Hosts
     return box;
   }
   var CLINOTE = {

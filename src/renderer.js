@@ -206,7 +206,7 @@ function drawGame(g) {
   var htx = el("div", "htx"), ht = el("div"); ht.appendChild(el("h2", null, g.t)); ht.appendChild(el("div", "hm", g.p + " · " + ZELDA[g.si].h)); htx.appendChild(ht);
   var act = el("div", "hact");
   var pb = btn("play", RUN[g.t] ? "Läuft …" : "Spielen", "go", function () { play(g); }); pb.id = "playBtn"; pb.disabled = !!RUN[g.t]; act.appendChild(pb);
-  if (g.online) act.appendChild(btn("sword", "Online", "", function () { show("on"); }));
+  if (g.online) act.appendChild(btn("sword", "Online", "", function () { st.roomGame = g.online; save(); show("on"); }));
   if ((g.emu === "soh" || g.emu === "2s2h") && !D.cfg.custom[g.t]) act.appendChild(btn("sword", "Koop", "", function () { st.roomGame = g.emu === "soh" ? "coop" : "coopmm"; save(); show("on"); }));
   htx.appendChild(act); hero.appendChild(htx); V.appendChild(hero);
   if (g.i) V.appendChild(el("p", "ginfo", g.i));
@@ -232,7 +232,6 @@ function drawGame(g) {
     var r = el("div", "row");
     r.appendChild(btn("folderplus", "Datei wählen", "sm", async function () { var x = await api.pickFile(key); if (x) { D = await api.state(); drawGame(g); refreshTabs(); } }));
     if (f) r.appendChild(btn("external", "Im Ordner zeigen", "sm", function () { api.openDir(f); }));
-    if (g.slots.length > 1) r.appendChild(btn("play", "Spielen", "sm go", function () { play(g, i); }));
     cf.appendChild(r);
   });
   grid.appendChild(cf);
@@ -306,7 +305,7 @@ api.onPatch(async function (d) {
 async function play(g, slot) {
   if (RUN[g.t]) return toast(g.t + " läuft bereits.");
   if (!emuReady(g)) { if (g.emu === "custom") { show("game", g); return toast("Wähle zuerst unter „Programm“ deinen Emulator."); } toast(SYS[g.emu] + " wird installiert …"); try { await install(g.emu); } catch (e) { return; } }
-  if (slot === undefined && g.slots.length > 1) { show("game", g); return toast("Wähle unten, welches Oracle-Spiel du starten willst."); }
+  if (slot === undefined && g.slots.length > 1) { show("game", g); return toast("Wähle oben, welches Oracle-Spiel du starten willst."); }
   if (!hasFile(g)) { show("game", g); return toast("Ordne zuerst deine Spieldatei zu."); }
   try { await api.launch(g.t, slot || 0); toast(g.t + " startet …"); } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); }
 }
@@ -504,7 +503,7 @@ function padAct(a) {
 })(0);
 
 /* ---------- Start ---------- */
-async function loadCovers() { try { var r = await api.covers(); COV = r.games || {}; window._covDir = r.dir; if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); } catch (e) {} }
+async function loadCovers() { try { var r = await api.covers(); COV = r.games || {}; window._covDir = r.dir; if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); else if (view === "on") drawOnline(); } catch (e) {} }
 (function () { var lt = 0; window.addEventListener("focus", function () { var n = Date.now(); if (n - lt > 2000) { lt = n; loadCovers(); } }); })();
 (async function () { applyTheme(); D = await api.state(); D.cfg.play = D.cfg.play || {}; buildTabs(); show("lib"); await loadCovers(); setHH(); autoScan(); })();
 // Spiele-Ordner beim Start und beim Zurückkehren ins Fenster (höchstens alle 2 Minuten) neu durchsuchen
