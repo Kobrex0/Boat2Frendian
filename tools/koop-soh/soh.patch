@@ -3299,10 +3299,10 @@ index 000000000..858ec2d05
 +#endif
 diff --git a/soh/soh/Network/Anchor/WorldSync.cpp b/soh/soh/Network/Anchor/WorldSync.cpp
 new file mode 100644
-index 000000000..9441e9bb2
+index 000000000..426ebf7b3
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/WorldSync.cpp
-@@ -0,0 +1,1380 @@
+@@ -0,0 +1,1398 @@
 +#include "Anchor.h"
 +#include "ActorMirror.h"
 +#include "WorldSync.h"
@@ -3423,6 +3423,7 @@ index 000000000..9441e9bb2
 +constexpr s16 SLOW_FRAMES = 20;
 +constexpr s16 FAST_FRAMES = 4;
 +constexpr f32 JUMP_DISTANCE = 200.0f;
++constexpr f32 SIGN_DISTANCE = 480.0f;
 +constexpr size_t MAX_PACKET_SIZE = 24000;
 +
 +std::unordered_map<const Actor*, Synced> actors;
@@ -3963,7 +3964,16 @@ index 000000000..9441e9bb2
 +}
 +
 +// Only the sign's own code can make the piece that falls off, so it is hit in the same way here
-+void CutSign(EnKanban* sign, const EnKanban* values, const Synced& synced) {
++void CutSign(EnKanban* sign, const EnKanban* values, const Vec3f& ownerPos) {
++    if ((values->partFlags & ~sign->partFlags) != 0) {
++        // Repaired by a song
++        for (Actor* piece = gPlayState->actorCtx.actorLists[ACTORCAT_PROP].head; piece != NULL; piece = piece->next) {
++            if (piece->id == ACTOR_EN_KANBAN && piece->params == ENKANBAN_PIECE && piece->parent == &sign->actor &&
++                (((EnKanban*)piece)->partFlags & ~values->partFlags) == 0) {
++                Actor_Kill(piece);
++            }
++        }
++    }
 +    if ((sign->partFlags & ~values->partFlags) == 0) {
 +        return;
 +    }
@@ -3979,8 +3989,8 @@ index 000000000..9441e9bb2
 +    s8 ownSwing = player->meleeWeaponAnimation;
 +    s16 ownYaw = sign->actor.yawTowardsPlayer;
 +    player->meleeWeaponAnimation = swings[MIN(values->cutType, ARRAY_COUNT(swings) - 1)];
-+    Vec3f ownerPos = GetAnchor().clients[synced.owner].posRot.pos;
-+    sign->actor.yawTowardsPlayer = Math_Vec3f_Yaw(&sign->actor.world.pos, &ownerPos);
++    Vec3f pos = ownerPos;
++    sign->actor.yawTowardsPlayer = Math_Vec3f_Yaw(&sign->actor.world.pos, &pos);
 +    sign->invincibilityTimer = 0;
 +    sign->collider.info.acHitInfo = &hit;
 +    sign->collider.base.acFlags |= AC_HIT;
@@ -4000,6 +4010,9 @@ index 000000000..9441e9bb2
 +        s16 ownTimer = ((ObjSyokudai*)actor)->litTimer;
 +        s16 timer = ((const ObjSyokudai*)values)->litTimer;
 +        return (ownTimer != 0) != (timer != 0) || (ownTimer < 0) != (timer < 0) || ABS(ownTimer - timer) > 20;
++    }
++    if (actor->id == ACTOR_EN_KANBAN && ((EnKanban*)actor)->partFlags != ((const EnKanban*)values)->partFlags) {
++        return true;
 +    }
 +    if (isStill && own != received) {
 +        return true;
@@ -4040,7 +4053,12 @@ index 000000000..9441e9bb2
 +        return;
 +    }
 +    if (actor->id == ACTOR_EN_KANBAN) {
-+        CutSign((EnKanban*)actor, (const EnKanban*)GetValues(synced.received), synced);
++        // A sign is whole again as soon as the player of that world is far away
++        const Vec3f& ownerPos = GetAnchor().clients[synced.owner].posRot.pos;
++        if (MAX(actor->xzDistToPlayer, GetDistance(ownerPos, actor->world.pos)) > SIGN_DISTANCE) {
++            return;
++        }
++        CutSign((EnKanban*)actor, (const EnKanban*)GetValues(synced.received), ownerPos);
 +    }
 +    if (IsFollowing(actor, synced)) {
 +        Vec3f oldPos = actor->world.pos;
@@ -4060,7 +4078,7 @@ index 000000000..9441e9bb2
 +        ApplyTorch((ObjSyokudai*)actor, (const ObjSyokudai*)GetValues(synced.received), synced);
 +        return;
 +    }
-+    s16 prevColFlags = actor->id == ACTOR_OBJ_SWITCH ? ((ObjSwitch*)actor)->prevColFlags : 0;
++    u8 prevColFlags = actor->id == ACTOR_OBJ_SWITCH ? ((ObjSwitch*)actor)->prevColFlags : (u8)0;
 +    ActorMirror::Apply(actor, ActorMirror::PART_ALL, synced.received);
 +    if (actor->id == ACTOR_OBJ_SWITCH) {
 +        // Tells whether the local player just stepped on it
