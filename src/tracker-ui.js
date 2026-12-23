@@ -79,7 +79,7 @@
   }
   function iconPng(img, look, S) {
     var c = canvas(S, S), x = c.getContext("2d"); box(x, S, S, look === "n" ? "#1a2220" : look === "j" ? "#3a3218" : "#24493c", look === "j" ? GOLD : null, look === "j" ? 2 : 0);
-    if (look === "n") { x.filter = "grayscale(1) brightness(.85)"; x.globalAlpha = .75; }
+    if (look === "n") { x.filter = "grayscale(.6) brightness(.8)"; x.globalAlpha = .7; }
     x.imageSmoothingQuality = "high"; x.drawImage(img, 4, 4, S - 8, S - 8); return png(c);
   }
   function bar(W, H, text, fill, col, right) { var c = canvas(W, H), x = c.getContext("2d"); box(x, W, H, fill, null, 0); x.font = "600 13px " + FONT; x.fillStyle = col; x.textBaseline = "middle"; x.fillText(lines(x, text, W - 20 - (right || 0), 1)[0], 10, H / 2 + 1); return png(c); }
