@@ -68,10 +68,10 @@ index 9c459dc2..98c8df68 100644
 +static RegisterShipInitFunc initFunc(RegisterBunnyHood, { "IS_RANDO", CVAR_BUNNY_HOOD_NAME, CVAR_MM_MASKS_NAME });
 diff --git a/soh/soh/Enhancements/MmMasks.cpp b/soh/soh/Enhancements/MmMasks.cpp
 new file mode 100644
-index 00000000..6f8e338c
+index 00000000..6f6a2554
 --- /dev/null
 +++ b/soh/soh/Enhancements/MmMasks.cpp
-@@ -0,0 +1,1401 @@
+@@ -0,0 +1,1410 @@
 +#include "MmMasks.h"
 +
 +#include "soh/Enhancements/custom-message/CustomMessageManager.h"
@@ -896,11 +896,11 @@ index 00000000..6f8e338c
 +
 +// What the owner of the mask shop says while Link looks at him
 +CustomMessage MakeShopMessage(bool isTruthMaskKnown) {
-+    CustomMessage msg("\x08%wChoose a mask to the left or right.&After the last one: %rTermina's masks%w!&\x1B%g"
++    CustomMessage msg("\x08%wChoose a mask to the left or right.&All the way left: %rHyrule's masks%w!&\x1B%g"
 +                      "[[choices]]%w\x09",
-+                      "\x08%wWähle links oder rechts eine Maske.&Nach der letzten: %rdie aus Termina%w!&\x1B%g"
++                      "\x08%wWähle links oder rechts eine Maske.&Ganz links: %rdie Masken aus Hyrule%w!&\x1B%g"
 +                      "[[choices]]%w\x09",
-+                      "\x08%wChoisissez à gauche ou à droite.&Après le dernier: %rceux de Termina%w!&\x1B%g"
++                      "\x08%wChoisissez à gauche ou à droite.&Tout à gauche: %rceux d'Hyrule%w!&\x1B%g"
 +                      "[[choices]]%w\x09");
 +    msg.Replace("[[choices]]", isTruthMaskKnown ? CustomMessage("Ask about Mask of Truth&Don't take a mask",
 +                                                                "Was ist die Maske der Wahrheit?&Keine Maske nehmen",
@@ -1215,6 +1215,15 @@ index 00000000..6f8e338c
 +    return MmMasks_IsActive() && Flags_GetRandomizerInf((RandomizerInf)(RAND_INF_MM_MASK_00 + mask));
 +}
 +
++bool MmMasks_AreAllOwned(void) {
++    for (s32 mask = 0; mask < MM_MASK_COUNT; mask++) {
++        if (!MmMasks_IsOwned(mask)) {
++            return false;
++        }
++    }
++    return true;
++}
++
 +bool MmMasks_IsWearing(Player* player, MmMask mask) {
 +    return player->currentMask == PLAYER_MASK_MM_FIRST + mask;
 +}
@@ -1475,10 +1484,10 @@ index 00000000..6f8e338c
 +}
 diff --git a/soh/soh/Enhancements/MmMasks.h b/soh/soh/Enhancements/MmMasks.h
 new file mode 100644
-index 00000000..c9b0d8d2
+index 00000000..ef8f4bc8
 --- /dev/null
 +++ b/soh/soh/Enhancements/MmMasks.h
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,100 @@
 +#pragma once
 +
 +#include <stdbool.h>
@@ -1549,6 +1558,7 @@ index 00000000..c9b0d8d2
 +// The setting is on and the masks could be loaded
 +bool MmMasks_IsActive(void);
 +bool MmMasks_IsOwned(s32 mask);
++bool MmMasks_AreAllOwned(void);
 +
 +// Wearing
 +bool MmMasks_IsWearing(Player* player, MmMask mask);
@@ -2215,7 +2225,7 @@ index 9854ecc1..b0f71a37 100644
                              //! @bug This appears to be a check to make sure that link is standing on the ground
                              // before getting caught. However this is an issue for two reasons:
 diff --git a/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.c b/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.c
-index e69e8258..3abf2f5f 100644
+index e69e8258..6b415530 100644
 --- a/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.c
 +++ b/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.c
 @@ -16,6 +16,7 @@
@@ -2226,10 +2236,14 @@ index e69e8258..3abf2f5f 100644
  #include <assert.h>
  #include "soh/OTRGlobals.h"
  #include <libultraship/bridge/consolevariablebridge.h>
-@@ -461,12 +462,50 @@ void EnOssan_SpawnItemsOnShelves(EnOssan* this, PlayState* play, ShopItem* shopI
+@@ -461,12 +462,60 @@ void EnOssan_SpawnItemsOnShelves(EnOssan* this, PlayState* play, ShopItem* shopI
      }
  }
  
++s32 EnOssan_HasMaskPages(EnOssan* this) {
++    return this->actor.params == OSSAN_TYPE_MASK && MmMasks_IsActive();
++}
++
 +// Puts other masks on the shelves of the mask shop
 +void EnOssan_SetMaskPage(EnOssan* this, PlayState* play, u8 maskPage) {
 +    ShopItem* shopItems = sShopkeeperStores[OSSAN_TYPE_MASK];
@@ -2268,6 +2282,12 @@ index e69e8258..3abf2f5f 100644
 +    }
 +}
 +
++// The masks from Majora's Mask are on the shelves first, so that they can be bought as soon as the shop is open. The
++// shop's own goods are one page to the left.
++u8 EnOssan_GetFirstMaskPage(EnOssan* this) {
++    return EnOssan_HasMaskPages(this) && !MmMasks_AreAllOwned();
++}
++
  void EnOssan_UpdateShopOfferings(EnOssan* this, PlayState* play) {
      s32 i;
      ShopItem* storeItems;
@@ -2278,24 +2298,20 @@ index e69e8258..3abf2f5f 100644
          storeItems = sShopkeeperStores[this->actor.params];
          for (i = 0; i < 8; i++) {
              shopItem = &storeItems[i];
-@@ -687,6 +726,9 @@ void EnOssan_EndInteraction(PlayState* play, EnOssan* this) {
+@@ -687,6 +736,9 @@ void EnOssan_EndInteraction(PlayState* play, EnOssan* this) {
      EnOssan_UpdateCameraDirection(this, play, 0.0f);
      this->actor.textId = EnOssan_SetupHelloDialog(this);
      this->stateFlag = OSSAN_STATE_IDLE;
-+    if (this->maskPage != 0) {
-+        EnOssan_SetMaskPage(this, play, 0);
++    if (this->maskPage != EnOssan_GetFirstMaskPage(this)) {
++        EnOssan_SetMaskPage(this, play, EnOssan_GetFirstMaskPage(this));
 +    }
  }
  
  s32 EnOssan_TestEndInteraction(EnOssan* this, PlayState* play, Input* input) {
-@@ -882,6 +924,28 @@ u8 EnOssan_CursorLeft(EnOssan* this, u8 cursorIndex, u8 shelfSlotMax) {
+@@ -881,6 +933,24 @@ u8 EnOssan_CursorLeft(EnOssan* this, u8 cursorIndex, u8 shelfSlotMax) {
+     return CURSOR_INVALID;
  }
  
- // pay salesman back
-+s32 EnOssan_HasMaskPages(EnOssan* this) {
-+    return this->actor.params == OSSAN_TYPE_MASK && MmMasks_IsActive();
-+}
-+
 +// Goes on with the next masks (or the previous ones with a direction of -1) when there is nothing more on a shelf.
 +// Returns the slot that the cursor moves to.
 +u8 EnOssan_TurnMaskPage(EnOssan* this, PlayState* play, s32 direction, u8 shelfOffset) {
@@ -2314,10 +2330,22 @@ index e69e8258..3abf2f5f 100644
 +    return slot;
 +}
 +
+ // pay salesman back
  void EnOssan_TryPaybackMask(EnOssan* this, PlayState* play) {
      s16 price = sMaskPaymentPrice[this->happyMaskShopState];
- 
-@@ -999,6 +1063,9 @@ void EnOssan_State_FacingShopkeeper(EnOssan* this, PlayState* play, Player* play
+@@ -936,6 +1006,11 @@ void EnOssan_State_StartConversation(EnOssan* this, PlayState* play, Player* pla
+                 this->stateFlag = OSSAN_STATE_LEND_MASK_OF_TRUTH;
+                 return;
+             case OSSAN_HAPPY_STATE_BORROWED_FIRST_MASK:
++                // The Keaton Mask has to be sold first, but the masks from Majora's Mask don't depend on that
++                if (this->actor.textId == 0x70A6 && EnOssan_HasMaskPages(this)) {
++                    this->happyMaskShopState = OSSAN_HAPPY_STATE_NONE;
++                    break;
++                }
+                 EnOssan_EndInteraction(play, this);
+                 return;
+             case OSSAN_HAPPY_STATE_REQUEST_PAYMENT_KEATON_MASK:
+@@ -999,6 +1074,9 @@ void EnOssan_State_FacingShopkeeper(EnOssan* this, PlayState* play, Player* play
          // Stick Left
          if ((this->stickAccumX < 0) || (dpad && CHECK_BTN_ALL(input->press.button, dLeft))) {
              nextIndex = EnOssan_SetCursorIndexFromNeutral(this, 4);
@@ -2327,7 +2355,7 @@ index e69e8258..3abf2f5f 100644
              if (nextIndex != CURSOR_INVALID) {
                  this->cursorIndex = nextIndex;
                  this->stateFlag = OSSAN_STATE_LOOK_SHELF_LEFT;
-@@ -1010,6 +1077,9 @@ void EnOssan_State_FacingShopkeeper(EnOssan* this, PlayState* play, Player* play
+@@ -1010,6 +1088,9 @@ void EnOssan_State_FacingShopkeeper(EnOssan* this, PlayState* play, Player* play
              }
          } else if ((this->stickAccumX > 0) || (dpad && CHECK_BTN_ALL(input->press.button, dRight))) {
              nextIndex = EnOssan_SetCursorIndexFromNeutral(this, 0);
@@ -2337,7 +2365,7 @@ index e69e8258..3abf2f5f 100644
              if (nextIndex != CURSOR_INVALID) {
                  this->cursorIndex = nextIndex;
                  this->stateFlag = OSSAN_STATE_LOOK_SHELF_RIGHT;
-@@ -1222,6 +1292,7 @@ void EnOssan_State_BrowseLeftShelf(EnOssan* this, PlayState* play, Player* playe
+@@ -1222,6 +1303,7 @@ void EnOssan_State_BrowseLeftShelf(EnOssan* this, PlayState* play, Player* playe
      s32 a;
      s32 b;
      u8 prevIndex = this->cursorIndex;
@@ -2345,7 +2373,7 @@ index e69e8258..3abf2f5f 100644
      s32 c;
      s32 d;
      bool dpad = CVarGetInteger(CVAR_SETTING("DpadInText"), 0);
-@@ -1237,6 +1308,7 @@ void EnOssan_State_BrowseLeftShelf(EnOssan* this, PlayState* play, Player* playe
+@@ -1237,6 +1319,7 @@ void EnOssan_State_BrowseLeftShelf(EnOssan* this, PlayState* play, Player* playe
      }
      this->drawCursor = 0xFF;
      this->stickRightPrompt.isEnabled = true;
@@ -2353,7 +2381,7 @@ index e69e8258..3abf2f5f 100644
      EnOssan_UpdateCursorPos(play, this);
      if ((Message_GetState(&play->msgCtx) == TEXT_STATE_EVENT) &&
          !EnOssan_HasPlayerSelectedItem(play, this, &play->state.input[0])) {
-@@ -1259,6 +1331,9 @@ void EnOssan_State_BrowseLeftShelf(EnOssan* this, PlayState* play, Player* playe
+@@ -1259,6 +1342,9 @@ void EnOssan_State_BrowseLeftShelf(EnOssan* this, PlayState* play, Player* playe
                  }
              } else if ((this->stickAccumX < 0) || (dpad && CHECK_BTN_ALL(input->press.button, dLeft))) {
                  b = EnOssan_CursorLeft(this, this->cursorIndex, 8);
@@ -2363,7 +2391,7 @@ index e69e8258..3abf2f5f 100644
                  if (b != CURSOR_INVALID) {
                      this->cursorIndex = b;
                  }
-@@ -1276,13 +1351,16 @@ void EnOssan_State_BrowseLeftShelf(EnOssan* this, PlayState* play, Player* playe
+@@ -1276,13 +1362,16 @@ void EnOssan_State_BrowseLeftShelf(EnOssan* this, PlayState* play, Player* playe
              } else if ((this->stickAccumX < 0 && this->stickAccumX < -500) ||
                         (dpad && CHECK_BTN_ALL(input->press.button, dLeft))) {
                  d = EnOssan_CursorLeft(this, this->cursorIndex, 8);
@@ -2381,7 +2409,7 @@ index e69e8258..3abf2f5f 100644
              GameInteractor_ExecuteOnShopSlotChangeHooks(this->cursorIndex,
                                                          this->shelfSlots[this->cursorIndex]->basePrice);
              Message_ContinueTextbox(play, this->shelfSlots[this->cursorIndex]->actor.textId);
-@@ -1295,6 +1373,7 @@ void EnOssan_State_BrowseRightShelf(EnOssan* this, PlayState* play, Player* play
+@@ -1295,6 +1384,7 @@ void EnOssan_State_BrowseRightShelf(EnOssan* this, PlayState* play, Player* play
      Input* input = &play->state.input[0];
      s32 pad[2];
      u8 prevIndex;
@@ -2389,7 +2417,7 @@ index e69e8258..3abf2f5f 100644
      u8 nextIndex;
      bool dpad = CVarGetInteger(CVAR_SETTING("DpadInText"), 0);
  
-@@ -1310,6 +1389,7 @@ void EnOssan_State_BrowseRightShelf(EnOssan* this, PlayState* play, Player* play
+@@ -1310,6 +1400,7 @@ void EnOssan_State_BrowseRightShelf(EnOssan* this, PlayState* play, Player* play
      }
      this->drawCursor = 0xFF;
      this->stickLeftPrompt.isEnabled = true;
@@ -2397,7 +2425,7 @@ index e69e8258..3abf2f5f 100644
      EnOssan_UpdateCursorPos(play, this);
      if ((Message_GetState(&play->msgCtx) == TEXT_STATE_EVENT) &&
          !EnOssan_HasPlayerSelectedItem(play, this, &play->state.input[0])) {
-@@ -1332,6 +1412,9 @@ void EnOssan_State_BrowseRightShelf(EnOssan* this, PlayState* play, Player* play
+@@ -1332,6 +1423,9 @@ void EnOssan_State_BrowseRightShelf(EnOssan* this, PlayState* play, Player* play
                  }
              } else if ((this->stickAccumX > 0) || (dpad && CHECK_BTN_ALL(input->press.button, dRight))) {
                  nextIndex = EnOssan_CursorLeft(this, this->cursorIndex, 4);
@@ -2407,7 +2435,7 @@ index e69e8258..3abf2f5f 100644
                  if (nextIndex != CURSOR_INVALID) {
                      this->cursorIndex = nextIndex;
                  }
-@@ -1349,13 +1432,16 @@ void EnOssan_State_BrowseRightShelf(EnOssan* this, PlayState* play, Player* play
+@@ -1349,13 +1443,16 @@ void EnOssan_State_BrowseRightShelf(EnOssan* this, PlayState* play, Player* play
              } else if ((this->stickAccumX > 0 && this->stickAccumX > 500) ||
                         (dpad && CHECK_BTN_ALL(input->press.button, dRight))) {
                  nextIndex = EnOssan_CursorLeft(this, this->cursorIndex, 4);
@@ -2425,7 +2453,7 @@ index e69e8258..3abf2f5f 100644
              GameInteractor_ExecuteOnShopSlotChangeHooks(this->cursorIndex,
                                                          this->shelfSlots[this->cursorIndex]->basePrice);
              Message_ContinueTextbox(play, this->shelfSlots[this->cursorIndex]->actor.textId);
-@@ -1391,11 +1477,21 @@ void EnOssan_State_DisplayOnlyBombDialog(EnOssan* this, PlayState* play, Player*
+@@ -1391,11 +1488,21 @@ void EnOssan_State_DisplayOnlyBombDialog(EnOssan* this, PlayState* play, Player*
      }
  }
  
@@ -2448,7 +2476,7 @@ index e69e8258..3abf2f5f 100644
      play->msgCtx.msgMode = MSGMODE_TEXT_CLOSING;
      play->msgCtx.stateTimer = 4;
      player->stateFlags2 &= ~PLAYER_STATE2_DISABLE_DRAW;
-@@ -1730,7 +1826,7 @@ void EnOssan_State_GiveItemWithFanfare(EnOssan* this, PlayState* play, Player* p
+@@ -1730,7 +1837,7 @@ void EnOssan_State_GiveItemWithFanfare(EnOssan* this, PlayState* play, Player* p
          this->stateFlag = OSSAN_STATE_ITEM_PURCHASED;
          return;
      }
@@ -2457,7 +2485,7 @@ index e69e8258..3abf2f5f 100644
  }
  
  void EnOssan_State_ItemPurchased(EnOssan* this, PlayState* play, Player* player) {
-@@ -1738,7 +1834,9 @@ void EnOssan_State_ItemPurchased(EnOssan* this, PlayState* play, Player* player)
+@@ -1738,7 +1845,9 @@ void EnOssan_State_ItemPurchased(EnOssan* this, PlayState* play, Player* player)
      EnGirlA* itemTemp;
  
      if ((Message_GetState(&play->msgCtx) == TEXT_STATE_DONE) && Message_ShouldAdvance(play)) {
@@ -2468,6 +2496,29 @@ index e69e8258..3abf2f5f 100644
              itemTemp = this->shelfSlots[this->cursorIndex];
              EnOssan_ResetItemPosition(this);
              item = this->shelfSlots[this->cursorIndex];
+@@ -1836,6 +1945,9 @@ void EnOssan_State_GiveLonLonMilk(EnOssan* this, PlayState* play, Player* player
+ void EnOssan_State_LendMaskOfTruth(EnOssan* this, PlayState* play, Player* player) {
+     if (Message_GetState(&play->msgCtx) == TEXT_STATE_EVENT && Message_ShouldAdvance(play)) {
+         Flags_SetItemGetInf(ITEMGETINF_2A);
++        if (this->maskPage != 0) {
++            EnOssan_SetMaskPage(this, play, 0);
++        }
+         this->cursorIndex = 2;
+         EnOssan_GiveItemWithFanfare(play, this);
+     }
+@@ -2269,7 +2381,11 @@ void EnOssan_InitActionFunc(EnOssan* this, PlayState* play) {
+         this->stickAnimTween = 0;
+         this->shopItemSelectedTween = 0;
+         Actor_SetScale(&this->actor, sShopkeeperScale[this->actor.params]);
+-        EnOssan_SpawnItemsOnShelves(this, play, items);
++        if (EnOssan_GetFirstMaskPage(this) != 0) {
++            EnOssan_SetMaskPage(this, play, EnOssan_GetFirstMaskPage(this));
++        } else {
++            EnOssan_SpawnItemsOnShelves(this, play, items);
++        }
+         this->headRot = this->headTargetRot = 0;
+         this->blinkTimer = 20;
+         this->eyeTextureIdx = 0;
 diff --git a/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.h b/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.h
 index 08efaf9a..b3d67000 100644
 --- a/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.h

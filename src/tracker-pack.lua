@@ -245,7 +245,9 @@ local function draw()
     if n < it.max then
       if can then name = hint(name .. ": " .. at(it.where, n), usedFor(it)) else name = hint(name, "Braucht noch: " .. missing(it)) end
     end
-    put(GRID[it.id], "a_" .. it.id, it.id .. "_" .. look, name, it.max > 1 and (n .. "/" .. it.max) or "")
+    -- Bild der Stufe: was als Nächstes zu holen ist, sonst das Beste, was man schon hat
+    local stufe = math.min(look == "x" and math.max(n - 1, 0) or n, #it.names - 1)
+    put(GRID[it.id], "a_" .. it.id, it.id .. "_" .. look .. (stufe > 0 and "_" .. stufe or ""), name, it.max > 1 and (n .. "/" .. it.max) or "")
   end
   for i = 1, SLOTS do
     local it = list[i]

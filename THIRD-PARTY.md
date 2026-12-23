@@ -66,6 +66,8 @@ Karten im Item-Tracker: Kartenbilder, Koordinaten und Ortsnamen lädt der Launch
 
 `src/karten/tp.json` und `src/karten/albw.json` sind aus GPL-3.0-Paketen abgeleitet und stehen deshalb selbst unter der [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.html). Aus den beiden Projekten ohne Lizenzangabe sind keine Bilder und kein Code enthalten.
 
+Symbole im Item-Tracker: Die Original-Symbole aus den Spielen (© Nintendo) lädt der Launcher beim Einschalten des Trackers vom [Zelda Wiki](https://zeldawiki.wiki) und einige aus den oben genannten Paketen. Sie liegen nur auf dem PC des Benutzers. In `src/tracker-bilder.js` stehen nur die Dateinamen.
+
 Woran man im Spielstand erkennt, dass ein Fundort erledigt ist, stammt aus den Listen von [Archipelago](https://github.com/ArchipelagoMW/Archipelago) (MIT, © 2017 LLCoolDave und weitere), [Archipelago-SoH](https://github.com/HarbourMasters/Archipelago-SoH) und [Twilight_Princess_apworld](https://github.com/WritingHusky/Twilight_Princess_apworld) (MIT, © 2024 tanjo3).
 
 Für Zelda II, Four Swords, Phantom Hourglass, Spirit Tracks, Tri Force Heroes und die beiden Tingle-Spiele zeichnet der Launcher einfache Karten selbst (`src/karten-eigen.js`).

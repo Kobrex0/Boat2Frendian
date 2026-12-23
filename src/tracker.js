@@ -3,14 +3,14 @@
 // und schickt über „UAT“ (kleine WebSocket-Verbindung auf diesem PC, PopTracker verbindet sich von selbst) mit, was trackerread.js im Spiel liest.
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), crypto = require("crypto"), fsp = fs.promises, { ipcMain } = require("electron");
-const T = require("./tracker-defs.js"), READ = require("./trackerread.js"), RACEW = require("./racewatch.js"), SAVES = require("./saves.js"), ROMID = require("./romid.js"), { POP, download } = require("./ap.js"), KARTEN = require("./karten.js");
+const T = require("./tracker-defs.js"), READ = require("./trackerread.js"), RACEW = require("./racewatch.js"), SAVES = require("./saves.js"), ROMID = require("./romid.js"), { POP, download } = require("./ap.js"), KARTEN = require("./karten.js"), BILDER = require("./tracker-bilder.js");
 
 let H; // Helfer aus main.js: cfg(), save(), win(), hint(title, msg), log(text), memwatch(), mesenFile(exe), keepRestore(o, fn), dataDir
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const isOn = t => !!(H.cfg().tracker || {})[t];
 
 // ---------- PopTracker-Paket bauen ----------
-const FORMAT = 2; // hochzählen, wenn sich Bilder oder Aufteilung ändern
+const FORMAT = 3; // hochzählen, wenn sich Bilder oder Aufteilung ändern
 const SLOTS = 20, COLS = 2, CARD = [330, 62], ICON = 40, PER_ROW = 7, KLEIN = 31;
 const lua = s => '"' + String(s).replace(/[\\"]/g, "\\$&").replace(/[\r\n]+/g, " ") + '"';
 const luaList = (a, f) => "{" + a.map(f).join(",") + "}";
@@ -52,19 +52,19 @@ function files(name, K) {
       variants: { normal: { display_name: "Normales Spiel", flags: ["uat"] }, mods: { display_name: "Mit Mods", flags: ["uat"] } } }, null, 1) };
 }
 const draws = new Map(); let drawId = 0;
-function askImages(name, bild) { // zeichnen kann nur die Oberfläche
+function askImages(name, bild, symbole) { // zeichnen kann nur die Oberfläche
   const w = H.win(); if (!w || w.isDestroyed()) throw new Error("Das Launcher-Fenster ist zu.");
   return new Promise((res, rej) => { const id = ++drawId, t = setTimeout(() => { draws.delete(id); rej(new Error("Die Bilder für den Tracker konnten nicht gezeichnet werden.")); }, 30000);
-    draws.set(id, r => { clearTimeout(t); draws.delete(id); r && r.files ? res(r.files) : rej(new Error(r && r.err || "Die Bilder für den Tracker konnten nicht gezeichnet werden.")); }); w.webContents.send("tracker-draw", { id, name, card: CARD, icon: ICON, bild }); });
+    draws.set(id, r => { clearTimeout(t); draws.delete(id); r && r.files ? res(r.files) : rej(new Error(r && r.err || "Die Bilder für den Tracker konnten nicht gezeichnet werden.")); }); w.webContents.send("tracker-draw", { id, name, card: CARD, icon: ICON, bild, symbole }); });
 }
 const STELLEN = {}; // je Spiel: woran der Launcher erledigte Fundorte erkennt, [[Nummer im Paket, Stellen], …]
 async function build(name) {
   const K = karte(name); STELLEN[name] = K ? Object.values(K.orte).map((o, i) => [i, o.s]).filter(x => x[1]) : [];
-  const F = files(name, K), dir = packDir(name), stamp = path.join(dir, "stand.txt");
-  const hash = crypto.createHash("sha256").update(FORMAT + JSON.stringify(F) + JSON.stringify(K && K.zeichnen || "") + fs.readFileSync(path.join(__dirname, "tracker-icons.js")) + fs.readFileSync(path.join(__dirname, "tracker-ui.js"))).digest("hex");
+  const SY = await BILDER.fuer(name), F = files(name, K), dir = packDir(name), stamp = path.join(dir, "stand.txt");
+  const hash = crypto.createHash("sha256").update(FORMAT + JSON.stringify(F) + JSON.stringify(K && K.zeichnen || "") + JSON.stringify([SY.liste, Object.entries(SY.bilder).map(([n, b]) => [n, b.length]).sort()]) + fs.readFileSync(path.join(__dirname, "tracker-icons.js")) + fs.readFileSync(path.join(__dirname, "tracker-ui.js"))).digest("hex");
   try { if (fs.readFileSync(stamp, "utf8") === hash) return dir; } catch (e) {}
   let bild = null; if (K && K.zeichnen) { bild = { ...K.zeichnen }; if (bild.kacheln) bild.kacheln = await Promise.all(bild.kacheln.map(f => fsp.readFile(f))); }
-  const img = await askImages(name, bild), tmp = dir + ".neu"; await fsp.rm(tmp, { recursive: true, force: true });
+  const img = await askImages(name, bild, SY), tmp = dir + ".neu"; await fsp.rm(tmp, { recursive: true, force: true });
   for (const d of ["scripts", "layouts", "images", "maps", "locations"]) await fsp.mkdir(path.join(tmp, d), { recursive: true });
   for (const [f, t] of Object.entries(F)) await fsp.writeFile(path.join(tmp, f), t);
   for (const [n, b] of Object.entries(img)) if (/^\w+$/.test(n)) await fsp.writeFile(path.join(tmp, "images", n + ".png"), Buffer.from(b));
@@ -137,16 +137,20 @@ function reading(title, name, emu) {
   return null;
 }
 // Vor dem Spielstart. Liefert { args, started(ch), failed() } oder null. Darf den Spielstart nie verhindern.
-// Karten laden, falls sie noch fehlen. Der Tracker geht auch ohne, deshalb hier nur ein Hinweis statt eines Fehlers. Liefert den Hinweis oder ""
+// Symbole und Karten laden, falls sie noch fehlen. Der Tracker geht auch ohne, deshalb hier nur ein Hinweis statt eines Fehlers. Liefert den Hinweis oder ""
+const fehlt = name => KARTEN.braucht(name) || BILDER.braucht(name);
 async function karten(name, key) {
-  if (!KARTEN.braucht(name)) return "";
-  try { await KARTEN.holen(name, key); H.log("Item-Tracker: Karten geladen (" + name + ")"); return ""; }
+  let hinweis = "";
+  if (BILDER.braucht(name)) try { await BILDER.holen(name, key); H.log("Item-Tracker: Symbole geladen (" + name + ")"); }
+  catch (e) { H.log("Item-Tracker: Symbole nicht geladen (" + name + "): " + e.message); hinweis = "Die Original-Symbole konnten nicht alle geladen werden (" + e.message + "). Beim nächsten Mal wird es wieder versucht."; }
+  if (!KARTEN.braucht(name)) return hinweis;
+  try { await KARTEN.holen(name, key); H.log("Item-Tracker: Karten geladen (" + name + ")"); return hinweis; }
   catch (e) { H.log("Item-Tracker: Karten nicht geladen (" + name + "): " + e.message); return "Die Karten konnten nicht geladen werden (" + e.message + "). Der Tracker startet ohne den Reiter „Karte“, beim nächsten Mal wird es wieder versucht."; }
 }
 async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mods), custom, saves }
   const title = o.g.t, name = T.name(title, o.slot); if (!isOn(title) || !T.all[name]) return null;
   stopReading();
-  if (KARTEN.braucht(name)) karten(name, "tracker#" + title); // im Hintergrund: der Spielstart wartet nicht darauf, beim nächsten Mal ist die Karte da
+  if (fehlt(name)) karten(name, "tracker#" + title); // im Hintergrund: der Spielstart wartet nicht darauf, beim nächsten Mal ist die Karte da
   let fresh; try { fresh = await open(name, o.variant); } catch (e) { H.hint(title, "Item-Tracker: " + e.message); return null; }
   const R = o.custom ? null : reading(title, name, o.g.emu), run = { args: [] }, end = []; let watch = null;
   const on = r => setVars({ live: "an", items: items(r), orte: r.orte || "" }), dir = path.dirname(o.exe), L = STELLEN[name];
@@ -183,11 +187,11 @@ function stopReading() { const r = READER; READER = null; if (r) { try { if (r.s
 const HOW = { soh: "save", "2s2h": "save", tmc: "save", mesen: "live", dolphin: "live" };
 const alle = title => [...new Set([0, 1, 2, 3].filter(i => T.get(title, i)).map(i => T.name(title, i)))]; // z. B. beide Oracle-Spiele
 function init(h) {
-  H = h; KARTEN.init({ dir: () => path.join(POP.dir(), "b2f-karten"), download });
+  H = h; KARTEN.init({ dir: () => path.join(POP.dir(), "b2f-karten"), download }); BILDER.init({ dir: () => path.join(POP.dir(), "b2f-symbole"), download, quelle: KARTEN.quelle });
   const on = (n, f) => ipcMain.handle(n, (_, ...a) => f(...a));
   on("tracker-info", (title, emu) => {
     const G = T.get(String(title), 0); if (!G) return null; const R = reading(title, T.name(title, 0), emu);
-    return { on: isOn(title), pop: POP.ok(), karte: KARTEN.hat(T.name(title, 0)), fehlt: G ? alle(title).some(n => KARTEN.braucht(n)) : false, quelle: KARTEN.quelle(T.name(title, 0)), version: POP.version(), how: (H.cfg().custom || {})[title] ? null : R && HOW[R.how] };
+    return { on: isOn(title), pop: POP.ok(), karte: KARTEN.hat(T.name(title, 0)), fehlt: G ? alle(title).some(fehlt) : false, quelle: KARTEN.quelle(T.name(title, 0)), version: POP.version(), how: (H.cfg().custom || {})[title] ? null : R && HOW[R.how] };
   });
   on("tracker-set", async (title, v) => { title = String(title); if (!T.get(title, 0)) return; const c = H.cfg(); c.tracker = c.tracker || {}; if (v) c.tracker[title] = true; else delete c.tracker[title]; await H.save(); });
   on("tracker-install", async title => { // PopTracker und die Karten; liefert einen Hinweis, wenn die Karten nicht zu laden waren

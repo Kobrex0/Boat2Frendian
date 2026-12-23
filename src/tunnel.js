@@ -44,10 +44,16 @@ function waitIce(pc, ms) {
   return new Promise(res => { if (pc.iceGatheringState === "complete") return res(); const t = setTimeout(res, ms);
     pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); res(); } }); });
 }
-async function route(pc) {
-  try { const st = await pc.getStats(); let pair = null; const loc = {};
-    st.forEach(r => { if (r.type === "candidate-pair" && r.state === "succeeded" && (r.nominated || r.selected)) pair = pair || r; if (r.type === "local-candidate") loc[r.id] = r; });
-    const c = pair && loc[pair.localCandidateId]; return c && c.candidateType === "relay" ? "relay" : "direct"; } catch (e) { return "direct"; }
+// Welchen Weg nimmt die Verbindung wirklich? r = direct/relay, srv = Adresse des Relais-Servers. Auch wenn nur die Gegenseite über
+// ihren Relais-Platz geht (far), läuft alles über einen Relais-Server; dessen Adresse kennt dann nur sie.
+async function wayOf(pc) {
+  try {
+    const st = await pc.getStats(), by = {}; let pair = null, sel = null;
+    st.forEach(r => { by[r.id] = r; if (r.type === "transport" && r.selectedCandidatePairId) sel = r.selectedCandidatePairId; if (r.type === "candidate-pair" && r.state === "succeeded" && (r.nominated || r.selected)) pair = pair || r; });
+    pair = by[sel] || pair; const l = pair && by[pair.localCandidateId], f = pair && by[pair.remoteCandidateId]; if (!l) return null;
+    if (l.candidateType === "relay") return { r: "relay", srv: String(l.url || "").replace(/^turns?:/i, "").replace(/\?.*$/, ""), far: false };
+    return f && f.candidateType === "relay" ? { r: "relay", srv: "", far: true } : { r: "direct" };
+  } catch (e) { return null; }
 }
 const ROUTE = r => r === "relay" ? "über Relais-Server" : "direkt";
 const newPc = path => new RTCPeerConnection(Object.assign({ iceServers: ICE }, C.policy || path === "relay" ? { iceTransportPolicy: "relay" } : {}));
@@ -95,6 +101,8 @@ function ctlMsg(o, L, w, who) {
 }
 const openWays = list => list.filter(w => w.open && !w.closed);
 const best = list => { const o = openWays(list).filter(w => w.rtt != null && Date.now() - w.lastRx < SILENT); o.sort((a, b) => a.rtt - b.rtt); return o[0] || openWays(list)[0] || null; };
+// Der benutzte Weg für die Anzeige; spare = daneben steht noch der Reserveweg über den Relais-Server bereit
+const viaOf = list => { const m = openWays(list).find(w => w.path === "main") || best(list); return m && m.via ? Object.assign({}, m.via, { spare: m.via.r === "direct" && openWays(list).some(w => w.path === "relay") }) : null; };
 const routeText = list => { const o = openWays(list); if (!o.length) return ""; const r = Array.from(new Set(o.map(w => ROUTE(w.route)))); return r.join(" + ") + (o.length > 1 ? ", 2 Wege" : ""); };
 
 let ch = null;
@@ -163,7 +171,7 @@ function hostOffer(m) {
     if (dc.label === "udp") { W.udp = dc; dc.onmessage = ev => linkRecv(S.link, W, ev.data, b => S.stream.input(b)); }
     else if (dc.label === "ctl") { W.ctl = dc; dc.onopen = onOpen; dc.onmessage = ev => { if (frozen(path)) return; W.lastRx = Date.now(); let o; try { o = JSON.parse(ev.data); } catch (x) { return; } ctlMsg(o, S.link, W, name); }; if (dc.readyState === "open") onOpen(); }
   };
-  async function onOpen() { if (W.open || W.closed || W.opening) return; W.opening = true; W.route = await route(pc); if (W.closed) return; W.open = true; W.lastRx = Date.now(); olds.forEach(o => { if (o !== W) o.close(); }); LOG(name + ": " + PATHNAME[path] + " steht (" + ROUTE(W.route) + ")"); seatCheck(S); }
+  async function onOpen() { if (W.open || W.closed || W.opening) return; W.opening = true; W.via = await wayOf(pc); W.route = W.via ? W.via.r : "direct"; if (W.closed) return; W.open = true; W.lastRx = Date.now(); olds.forEach(o => { if (o !== W) o.close(); }); LOG(name + ": " + PATHNAME[path] + " steht (" + ROUTE(W.route) + ")"); seatCheck(S); }
   pc.addEventListener("connectionstatechange", () => { if (pc.connectionState === "failed" || pc.connectionState === "closed") W.close(); });
   (async () => {
     try {
@@ -233,7 +241,7 @@ function guestState() {
     G.stream.kick();
     LOG((back ? "Tunnel wieder verbunden nach " + secs(Date.now() - G.since) + " s, " : "Tunnel zum Host steht, ") + r + (back && G.peers.size && !G.gaveUp ? " · Ausfall überbrückt, das Spiel läuft weiter" : ""));
     G.gaveUp = false;
-    STATUS({ ev: back ? "back" : "up", route: r, port: G.port }); report(); }
+    STATUS({ ev: back ? "back" : "up", route: r, via: viaOf(G.ways), port: G.port }); report(); }
   else if (!a && G.up) { G.up = false; G.since = Date.now(); LOG("Tunnel zum Host unterbrochen, baue neu auf …"); STATUS({ ev: "lost" }); report(); }
 }
 // Reserveweg nur, wenn es einen Relais-Server gibt, nicht sowieso alles über den Relais läuft und der Hauptweg nicht schon Relais ist
@@ -248,7 +256,7 @@ function guestWay(path) {
   udp.binaryType = "arraybuffer";
   udp.onmessage = ev => linkRecv(G.link, W, ev.data, b => G.stream.input(b));
   ctl.onopen = async () => {
-    if (W.closed || W.opening) return; W.opening = true; W.route = await route(pc); if (W.closed) return;
+    if (W.closed || W.opening) return; W.opening = true; W.via = await wayOf(pc); W.route = W.via ? W.via.r : "direct"; if (W.closed) return;
     W.udp = udp; W.ctl = ctl; W.open = true; W.lastRx = Date.now(); clearTimeout(W.giveUp);
     G.ways.filter(w => w.path === path && w !== W).forEach(w => w.close());
     LOG(PATHNAME[path] + " steht (" + ROUTE(W.route) + ")");
@@ -292,9 +300,11 @@ function guestMaintain() {
 // =====================================================================================================
 // Messwerte und Lebenszeichen
 // =====================================================================================================
+// Der Browser kann den Weg später noch wechseln (z. B. erst Relais, dann direkt), darum alle 5 s nachsehen
+if (!isHost) setInterval(async () => { const alt = JSON.stringify(viaOf(G.ways)); for (const w of openWays(G.ways)) { const v = await wayOf(w.pc); if (v) w.via = v; } if (JSON.stringify(viaOf(G.ways)) !== alt) report(); }, 5000);
 function report() {
   if (isHost) { const L = []; SEATS.forEach(S => { const b = best(S.ways); if (b) L.push({ seat: S.seat, name: S.name, rtt: b.rtt, route: routeText(S.ways), loss: Math.max(S.link.myLoss, S.link.peerLoss), dup: S.link.dup }); }); STATUS({ ev: "stat", peers: L }); }
-  else { const b = best(G.ways); STATUS({ ev: "stat", up: G.up, rtt: b ? b.rtt : null, route: routeText(G.ways), port: G.port, loss: Math.max(G.link.myLoss, G.link.peerLoss), dup: G.link.dup }); }
+  else { const b = best(G.ways); STATUS({ ev: "stat", up: G.up, rtt: b ? b.rtt : null, route: routeText(G.ways), via: viaOf(G.ways), port: G.port, loss: Math.max(G.link.myLoss, G.link.peerLoss), dup: G.link.dup }); }
 }
 let TICK = 0;
 setInterval(() => {

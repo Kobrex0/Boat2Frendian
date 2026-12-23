@@ -478,6 +478,7 @@ ipcMain.handle("room-reset", (_, o) => { if (raceCur) raceStop(); return ROOMS.r
 const mmRoms = () => { const k = "Majora’s Mask#0"; return [...new Set([cfg.files[k]].concat(((cfg.cands || {})[k] || []).map(c => c.p)).filter(Boolean))]; };
 ipcMain.handle("mm-masks", () => MMM.check(mmRoms()));
 // Schalter „Majora-Masken“ für das normale Ocarina of Time. Ohne Angabe nur nachsehen.
+ipcMain.handle("ship-pad", async (_, id, how) => { if ((id === "soh" || id === "2s2h") && (how === "alt" || how === "neu")) { cfg.shipPad = Object.assign({}, cfg.shipPad, { [id]: how }); await save(); } return cfg.shipPad || {}; });
 ipcMain.handle("oot-masks", async (_, on) => { if (typeof on === "boolean") { cfg.ootMasks = on; await save(); } const r = cfg.ootMasks ? MMM.check(mmRoms()) : { ok: true }; return { on: !!cfg.ootMasks, ok: r.ok, why: r.why || "" }; });
 ipcMain.handle("room-saves", () => ROOMS.list());
 ipcMain.handle("room-saves-del", (_, id) => { if (running > 0 || (gbaWin && !gbaWin.isDestroyed())) throw new Error("Bitte schließ zuerst das laufende Spiel."); return ROOMS.remove(String(id)); });
@@ -573,7 +574,7 @@ ipcMain.handle("gba-rom", async e => {
 // Kein Protokoll mehr auf der Festplatte (Kai, 2026-12-23). Die Meldungen gehen nur noch auf die Konsole, sichtbar beim Entwickeln.
 function olog(src, text) { if (text) console.log("[" + src + "] " + String(text).slice(0, 500)); }
 ipcMain.on("olog", (e, src, text) => olog(gbaWin && e.sender === gbaWin.webContents ? "Four-Swords-Fenster" : String(src || "Launcher").slice(0, 40), text));
-ipcMain.on("gba-status", (e, d) => { if (!gbaWin || e.sender !== gbaWin.webContents || !d || typeof d !== "object") return; if (win && !win.isDestroyed()) win.webContents.send("gba-status", { step: typeof d.step === "string" ? d.step.slice(0, 20) : null, text: typeof d.text === "string" ? d.text.slice(0, 200) : null }); });
+ipcMain.on("gba-status", (e, d) => { if (!gbaWin || e.sender !== gbaWin.webContents || !d || typeof d !== "object") return; if (win && !win.isDestroyed()) win.webContents.send("gba-status", { step: typeof d.step === "string" ? d.step.slice(0, 20) : null, text: typeof d.text === "string" ? d.text.slice(0, 200) : null, via: d.via && typeof d.via === "object" ? { r: d.via.r === "relay" ? "relay" : "direct", srv: String(d.via.srv || "").slice(0, 80), far: !!d.via.far } : null }); });
 ipcMain.handle("gba-close", () => { if (gbaWin && !gbaWin.isDestroyed()) gbaWin.close(); });
 // ----- UDP-Tunnel für Dolphin-Netplay (Four Swords Adventures) und Azahar-Räume (Tri Force Heroes) -----
 // Unsichtbares Fenster (tunnel.html/tunnel.js). Die Emulatoren verbinden sich nur noch mit 127.0.0.1, den Rest macht der Tunnel:
@@ -718,7 +719,7 @@ function undoOpenRaces() { if (raceCur || !Array.isArray(cfg.raceRestore) || !cf
 // Ship of Harkinian / 2 Ship 2 Harkinian: Seed und Raum-Einstellungen in die Einstellungsdatei des Programms schreiben.
 // SoH erstellt den Seed dann über seine Fernsteuerung („Sail“) selbst, 2S2H beim Anlegen einer neuen Datei.
 // Nach dem Rennen kommen genau diese Teile der Datei wieder auf den alten Stand.
-const SR = require("./shiprace.js"), COOP = require("./coop.js"), MMM = require("./mmmasken.js"), OOTM = require("./ootmasken.js");
+const SR = require("./shiprace.js"), COOP = require("./coop.js"), MMM = require("./mmmasken.js"), OOTM = require("./ootmasken.js"), STEU = require("./steuerung.js");
 const shipCh = {}; // zuletzt gestartetes SoH / 2S2H
 async function shipRacePrep(g, e, race) {
   const defs = (require("./rando-defs.json"))[g.emu] || [], seed = String(race.seed || "").replace(/\D/g, "").slice(0, 9);
@@ -945,6 +946,9 @@ async function launchGame(title, slot, mode, np) {
     } catch (x) { console.warn("SoH/2S2H-Vorbereitung:", x.message); }
   }
   if (!cfg.custom[g.t]) applyPads(g.emu);
+  // Alte oder neue Steuerung (rechter Stick = C-Tasten oder freie Kamera)
+  if (SR.CONF[g.emu] && !cfg.custom[g.t]) try { STEU.apply(g.emu, e.exe, (cfg.shipPad || {})[g0.emu] === "neu" ? "neu" : "alt"); }
+    catch (x) { console.error("Steuerung:", x); if (win) win.webContents.send("game-error", { title, info: true, msg: "Die Steuerung konnte nicht umgestellt werden: " + x.message }); }
   let coopEnd = null;
   if (COOP.KEYS[g.emu] && !cfg.custom[g.t] && mode !== "netplay") {
     if (coop) {

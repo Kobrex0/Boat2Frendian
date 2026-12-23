@@ -66,7 +66,8 @@
     ["spirit-tracks", "Spirit Tracks", GH + "DayKat/spirit-tracks"],
     ["albw-archipelago", "A Link Between Worlds", GH + "randomsalience/albw-archipelago"]
    ]],
-   ["PopTracker und Tracker-Pakete (auch für die Karten im Item-Tracker)", [
+   ["PopTracker und Tracker-Pakete (auch für Karten und Symbole im Item-Tracker)", [
+    ["Zelda Wiki", "Original-Symbole der Items im Item-Tracker", "https://zeldawiki.wiki"],
     ["PopTracker", "Webseite des Trackers", "https://poptracker.github.io"],
     ["PopTracker, Quellcode", "Tracker für alle Archipelago-Spiele", GH + "black-sliver/PopTracker"],
     ["tloz_brooty", "The Legend of Zelda", GH + "Br00ty/tloz_brooty"],

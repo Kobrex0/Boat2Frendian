@@ -34,7 +34,7 @@
   async function work(g, fn) {
     if (BUSY[g.t]) return; BUSY[g.t] = 1; drawGame(g);
     var hinweis = "";
-    try { if (!INFO[g.t].pop || INFO[g.t].fehlt) { say(g.t, INFO[g.t].pop ? "Karten werden geladen …" : "PopTracker wird geladen …", null); hinweis = await api.trackerInstall(g.t) || ""; } await fn(); say(g.t, hinweis, null); }
+    try { if (!INFO[g.t].pop || INFO[g.t].fehlt) { say(g.t, INFO[g.t].pop ? "Symbole und Karten werden geladen …" : "PopTracker wird geladen …", null); hinweis = await api.trackerInstall(g.t) || ""; } await fn(); say(g.t, hinweis, null); }
     catch (e) { say(g.t, "Fehler: " + msg(e), null); toast(msg(e)); }
     delete BUSY[g.t]; await load(g);
   }
@@ -70,7 +70,7 @@
   }
   function cardPng(G, it, n, img, W, H) {
     var c = canvas(W, H), x = c.getContext("2d"), big = it.count && it.max > 9, tx = 54, w = W - tx - 6;
-    box(x, W, H, "#20312c", big ? "#48645b" : "#8a7331", 1); x.drawImage(img, 8, (H - 40) / 2, 40, 40); x.textBaseline = "alphabetic";
+    box(x, W, H, "#20312c", big ? "#48645b" : "#8a7331", 1); x.imageSmoothingQuality = "high"; x.drawImage(img, 8, (H - 40) / 2, 40, 40); x.textBaseline = "alphabetic";
     x.font = "600 14px " + FONT; x.fillStyle = "#fff"; x.fillText(lines(x, TRACKER.nameFor(it, n), w, 1)[0], tx, 16);
     var use = TRACKER.usedFor(G, it, n), y = 30; x.font = "11px " + FONT; x.fillStyle = "#c9d6d0";
     lines(x, "Wo: " + TRACKER.whereFor(it, n), w, use.length ? 2 : 3).forEach(function (t) { x.fillText(t, tx, y); y += 13; });
@@ -79,8 +79,8 @@
   }
   function iconPng(img, look, S) {
     var c = canvas(S, S), x = c.getContext("2d"); box(x, S, S, look === "n" ? "#1a2220" : look === "j" ? "#3a3218" : "#24493c", look === "j" ? GOLD : null, look === "j" ? 2 : 0);
-    if (look === "n") { x.filter = "grayscale(1) brightness(.6)"; x.globalAlpha = .55; }
-    x.drawImage(img, 5, 5, S - 10, S - 10); return png(c);
+    if (look === "n") { x.filter = "grayscale(1) brightness(.85)"; x.globalAlpha = .75; }
+    x.imageSmoothingQuality = "high"; x.drawImage(img, 4, 4, S - 8, S - 8); return png(c);
   }
   function bar(W, H, text, fill, col, right) { var c = canvas(W, H), x = c.getContext("2d"); box(x, W, H, fill, null, 0); x.font = "600 13px " + FONT; x.fillStyle = col; x.textBaseline = "middle"; x.fillText(lines(x, text, W - 20 - (right || 0), 1)[0], 10, H / 2 + 1); return png(c); }
   // Hintergrund der Karte: entweder Kacheln zusammensetzen oder eine schematische Übersicht zeichnen. Die Pins setzt PopTracker darauf.
@@ -98,14 +98,26 @@
     K.orte.forEach(function (o) { lines(x, o[0], 150, 2).forEach(function (t, i) { x.fillText(t, Math.max(70, Math.min(W - 70, o[1])), o[2] + 34 + i * 16); }); });
     return png(c);
   }
-  async function drawAll(name, cardSize, S, bild) {
+  // Original-Symbol aus dem Spiel: leeren Rand weg, quadratisch einpassen; kleine Pixelbilder erst ohne Weichzeichnen vergrößern
+  async function loadPng(bytes, size) {
+    var im = await createImageBitmap(new Blob([bytes], { type: "image/png" })), c = canvas(im.width, im.height), x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0); im.close();
+    var d = x.getImageData(0, 0, c.width, c.height).data, l = c.width, r = -1, t = c.height, b = -1;
+    for (var i = 3, n = 0; i < d.length; i += 4, n++) if (d[i] > 16) { var px = n % c.width, py = (n - px) / c.width; if (px < l) l = px; if (px > r) r = px; if (py < t) t = py; if (py > b) b = py; }
+    if (r < 0) throw new Error("leeres Bild");
+    var w = r - l + 1, h = b - t + 1, g = Math.max(w, h), f = g <= 40 ? Math.ceil(size / g) : size / g, o = canvas(Math.max(size, Math.round(g * f)), Math.max(size, Math.round(g * f))), y = o.getContext("2d");
+    y.imageSmoothingEnabled = g > 40; y.imageSmoothingQuality = "high"; y.drawImage(c, l, t, w, h, (o.width - w * f) / 2, (o.height - h * f) / 2, w * f, h * f); return o;
+  }
+  async function drawAll(name, cardSize, S, bild, symbole) {
     var G = TRACKER.all[name], W = cardSize[0], H = cardSize[1], out = {}, sym = {};
     // alle zugleich, das Umwandeln in PNG wartet sonst jedes Mal einzeln
     var jobs = [], put = function (k, p) { jobs.push(p.then(function (b) { out[k] = b; })); };
     await Promise.all([...new Set(G.items.map(function (it) { return it.icon; }))].map(async function (n) { sym[n] = await loadSvg(n, 80); }));
+    var echt = {}, SY = symbole || { bilder: {}, liste: {} };
+    await Promise.all(Object.keys(SY.bilder).map(async function (f) { try { echt[f] = await loadPng(SY.bilder[f], 80); } catch (e) { console.error("Symbol " + f, e); } }));
+    var symbol = function (it, stufe) { var L = SY.liste[it.id]; return L && echt[L[Math.min(stufe, L.length - 1)]] || sym[it.icon]; };
     G.items.forEach(function (it) {
-      ["x", "j", "n"].forEach(function (l) { put(it.id + "_" + l, iconPng(sym[it.icon], l, S)); });
-      for (var n = 0; n < TRACKER.cards(G, it); n++) put("k_" + it.id + "_" + n, cardPng(G, it, n, sym[it.icon], W, H));
+      it.names.forEach(function (_, k) { ["x", "j", "n"].forEach(function (l) { put(it.id + "_" + l + (k ? "_" + k : ""), iconPng(symbol(it, k), l, S)); }); });
+      for (var n = 0; n < TRACKER.cards(G, it); n++) put("k_" + it.id + "_" + n, cardPng(G, it, n, symbol(it, Math.min(n, it.names.length - 1)), W, H));
     });
     await Promise.all(jobs); if (bild) out.karte = await kartePng(bild);
     out.leer = await png(canvas(W, H)); out.leer2 = await png(canvas(163, 34));
@@ -113,6 +125,6 @@
     out.undo = await bar(163, 34, "↶ Rückgängig", "#33403c", "#fff"); out.orte = await bar(163, 34, "Jetzt offen:", "#24493c", "#d9ffee", 44); out.mehr = await bar(163, 34, "weitere holbar", "#4a3f1c", "#ffe9ae", 40);
     return out;
   }
-  api.onTrackerDraw(async function (d) { try { api.trackerDrawn(d.id, { files: await drawAll(d.name, d.card, d.icon, d.bild) }); } catch (e) { console.error(e); api.trackerDrawn(d.id, { err: "Die Bilder für den Tracker konnten nicht gezeichnet werden: " + msg(e) }); } });
+  api.onTrackerDraw(async function (d) { try { api.trackerDrawn(d.id, { files: await drawAll(d.name, d.card, d.icon, d.bild, d.symbole) }); } catch (e) { console.error(e); api.trackerDrawn(d.id, { err: "Die Bilder für den Tracker konnten nicht gezeichnet werden: " + msg(e) }); } });
   if (view === "game" && curGame) drawGame(curGame);
 })();
