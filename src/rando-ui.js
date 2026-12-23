@@ -40,7 +40,7 @@
     m = m || mode(g);
     if (RUN[g.t]) return toast(g.t + " läuft bereits.");
     if (!emuReady(g)) { if (g.emu === "custom") { show("game", g); return toast("Wähle zuerst unter „Programm“ deinen Emulator."); } toast(SYS[g.emu] + " wird installiert …"); try { await install(g.emu); } catch (e) { return; } }
-    if (slot === undefined && g.slots.length > 1) { show("game", g); return toast("Wähle unten, welches Oracle-Spiel du starten willst."); }
+    if (slot === undefined && g.slots.length > 1) { show("game", g); return toast("Wähle oben, welches Oracle-Spiel du starten willst."); }
     if (!hasFile(g)) { show("game", g); return toast("Ordne zuerst deine Spieldatei zu."); }
     if (m !== "rando" && !opt) { try { D = await api.state(); } catch (e) {} var key = g.t + "#" + (slot || 0), C = (D.cfg.cands || {})[key] || [];
       if (C.length > 1 && !noRom(g) && !C.some(function (c) { return c.trans; })) { var pick = await chooseVersion(g, key, C); if (!pick) return; if (pick !== D.cfg.files[key]) { try { await api.setFile(key, pick); D = await api.state(); } catch (e) { return toast(msg(e)); } } } }

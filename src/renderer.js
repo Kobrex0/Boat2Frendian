@@ -232,7 +232,6 @@ function drawGame(g) {
     var r = el("div", "row");
     r.appendChild(btn("folderplus", "Datei wählen", "sm", async function () { var x = await api.pickFile(key); if (x) { D = await api.state(); drawGame(g); refreshTabs(); } }));
     if (f) r.appendChild(btn("external", "Im Ordner zeigen", "sm", function () { api.openDir(f); }));
-    if (g.slots.length > 1) r.appendChild(btn("play", "Spielen", "sm go", function () { play(g, i); }));
     cf.appendChild(r);
   });
   grid.appendChild(cf);
@@ -306,7 +305,7 @@ api.onPatch(async function (d) {
 async function play(g, slot) {
   if (RUN[g.t]) return toast(g.t + " läuft bereits.");
   if (!emuReady(g)) { if (g.emu === "custom") { show("game", g); return toast("Wähle zuerst unter „Programm“ deinen Emulator."); } toast(SYS[g.emu] + " wird installiert …"); try { await install(g.emu); } catch (e) { return; } }
-  if (slot === undefined && g.slots.length > 1) { show("game", g); return toast("Wähle unten, welches Oracle-Spiel du starten willst."); }
+  if (slot === undefined && g.slots.length > 1) { show("game", g); return toast("Wähle oben, welches Oracle-Spiel du starten willst."); }
   if (!hasFile(g)) { show("game", g); return toast("Ordne zuerst deine Spieldatei zu."); }
   try { await api.launch(g.t, slot || 0); toast(g.t + " startet …"); } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); }
 }
