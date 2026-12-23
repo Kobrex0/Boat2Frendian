@@ -1,0 +1,9 @@
+local set = { keysy_big = 1, keysy_small = 1, rosso = 1,  ravio_shop = 2, letter_check = 1, milk_check = 1, minigames = 0, triforce = 1, hint_glasses = 1, trial_lamp = 1, trial_hook = 1, trial_bomb = 1, trial_tile = 1, bigkey = 1, beebadge = 1, gulley = 1, foulfruit = 0, scoot = 0 }
+for _, d in ipairs { "hs", "ls", "ep", "hg", "th", "pd", "sp", "sw", "tt", "tr", "dp", "ir", "lc" } do set["keyring_" .. d] = 1 end
+G = {}
+function qu() return (G.s or 0) >= 2 and G.power == 1 and G.wisdom == 1 and G.courage == 1 and 1 or 0 end
+local function pd(c) return function(n) P_.put(c, n); G[c] = n; P_.put("quake", qu()) end end
+local function lv(c) return function(n) P_.put(c, n) end end
+return { pack = "guigui0246_albw-ap-poptracker", variant = "map_horizontal_compact", skip = function(id) return id:match("Ghost_") end, hosted = function(h) return not h:match("^wv_") and not h:match("^crack_") end, cap = 8, set = set, items = {
+  { "sword", function(n) P_.put("p_sword", n + 1); G.s = n; P_.put("quake", qu()) end, lv = { 1, 2, 3, 4 } }, { "shield", lv "p_shield", lv = { 1, 2 } }, { "glove", lv "p_glove", lv = { 1, 2 } }, { "flippers", "flippers" }, { "boots", "boots" }, { "bracelet", function(n) P_.put("bracelet", n * 2) end }, { "scroll", "scroll" }, { "spin", "great_spin" }, { "bell", "bell" }, { "lightbow", "bow_light" },
+  { "bow", "p_bow" }, { "boomerang", "p_boomerang" }, { "hookshot", "p_hookshot" }, { "bombs", "p_bombs" }, { "hammer", "p_hammer" }, { "firerod", "p_firerod" }, { "icerod", "p_icerod" }, { "tornado", "p_tornadorod" }, { "sandrod", "p_sandrod" }, { "lamp", "p_lamp" }, { "net", "p_net" }, { "pouch", "pouch" }, { "bottle", "p_bottle" }, { "pend1", pd("power") }, { "pend2", pd("wisdom") }, { "pend3", pd("courage") }, { "sages", function(n) for _, c in ipairs { "oren", "seres", "impa", "irene", "rosso" } do P_.put(c, n) end end }, { "osfala", "osfala" }, { "ore", lv "masterore", lv = { 2, 4 } } } }

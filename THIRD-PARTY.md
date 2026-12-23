@@ -22,7 +22,7 @@ Four Swords (GBA) online läuft über die Web-App [mgba-splitscreen](https://git
 
 Fan-Übersetzung von Tingle’s Balloon Trip of Love: Der Patch stammt von [Team Tingle](https://tingletranslation.blogspot.com/). Er ist nicht enthalten, der Launcher wendet nur die Patch-Datei des Benutzers auf dessen eigene Spieldatei an (`src/vcdiff.js` ist eigener Code nach RFC 3284).
 
-Mitgeliefert (tools/soh-koop.7z): Ship of Harkinian 9.3.3 mit eigenen Koop-Änderungen, gebaut aus [HarbourMasters/Shipwright](https://github.com/HarbourMasters/Shipwright/tree/9.3.3), Stand f78e25d. Unsere Änderungen liegen in tools/koop-soh (Abgleich beweglicher Objekte und der Haltung zwischen Mitspielern, Tunic-Farbe, Masken aus Majora’s Mask, die jeder aus der eigenen Spieldatei mitbringt, Loslassen von Tasten beim Fensterwechsel). Das Projekt legt dem Quellcode keine Lizenzdatei bei. Bauanleitung: .github/workflows/koop-soh.yml. Enthält keine Spieldaten von Nintendo.
+Mitgeliefert (tools/soh-koop.7z): Ship of Harkinian 9.3.3 mit eigenen Koop-Änderungen, gebaut aus [HarbourMasters/Shipwright](https://github.com/HarbourMasters/Shipwright/tree/9.3.3), Stand f78e25d. Der Launcher benutzt es für den Koop und für Ocarina of Time mit Majora-Masken. Unsere Änderungen liegen in tools/koop-soh (Abgleich beweglicher Objekte und der Haltung zwischen Mitspielern, Tunic-Farbe, Masken aus Majora’s Mask, die jeder aus der eigenen Spieldatei mitbringt, Loslassen von Tasten beim Fensterwechsel). Das Projekt legt dem Quellcode keine Lizenzdatei bei. Bauanleitung: .github/workflows/koop-soh.yml. Enthält keine Spieldaten von Nintendo.
 
 Mitgeliefert (tools/2ship-koop.7z): 2 Ship 2 Harkinian mit Koop „Anchor“, von uns unverändert gebaut aus [garrettjoecox/2ship2harkinian](https://github.com/garrettjoecox/2ship2harkinian/tree/anchor), Stand bc54b04 (CC0 1.0). Bauanleitung: .github/workflows/koop-2ship.yml. Enthält keine Spieldaten von Nintendo.
 
@@ -44,3 +44,28 @@ Der Launcher lädt diese Programme erst, wenn der Benutzer auf der Spielseite au
 ### Item-Tracker für die normalen Spiele
 
 Benutzt dasselbe [PopTracker](https://github.com/black-sliver/PopTracker) (GPL-3.0), geladen erst beim Einschalten. Das Tracker-Paket mit Listen, Symbolen und Lua-Ablauf ist eigener Code, ohne Bilder aus den Spielen. Welche Speicherstelle welches Item enthält, steht in den Projekten, die `src/trackerread.js` nennt; Code daraus ist nicht übernommen.
+
+Karten im Item-Tracker: Kartenbilder, Koordinaten und Ortsnamen lädt der Launcher beim Einschalten von der Projektseite, immer in einem festen Stand. Sie liegen nur auf dem PC des Benutzers. In `src/karten/` stehen je Fundort der Pfad im Paket, die nötigen Items und die Stelle im Spielstand. Diese Dateien erzeugt `tools/karten/` aus den Paketen (MIT, wenn nicht anders angegeben):
+
+| Spiel | Projekt | Lizenz |
+| --- | --- | --- |
+| Ocarina of Time | [ship-of-harkinian-ap-tracker](https://github.com/Brian0255/ship-of-harkinian-ap-tracker) | MIT, © 2026 OnlySpaghettiCode |
+| Majora’s Mask | [Majoras-Mask-AP-PopTracker-Pack](https://github.com/G4M3RL1F3/Majoras-Mask-AP-PopTracker-Pack) | MIT, © 2024 seto10987 |
+| The Legend of Zelda | [tloz_brooty](https://github.com/Br00ty/tloz_brooty) | MIT, © 2026 Brooty Johnson |
+| A Link to the Past | [alttp-ap-poptracker-pack](https://github.com/StripesOO7/alttp-ap-poptracker-pack) | MIT, © 2019 EmoSaru |
+| Link’s Awakening | [LADX_AP_Poptracker](https://github.com/Ishigh1/LADX_AP_Poptracker) | MIT, © 2024 Ishigh |
+| Oracle of Seasons | [Oracle-of-Seasons-AP-Poptracker-Pack](https://github.com/OmegaZeron/Oracle-of-Seasons-AP-Poptracker-Pack) | MIT, © 2024 seto10987 |
+| Oracle of Ages | [ooa_brooty](https://github.com/Dranzior/ooa_brooty) | MIT, © 2026 Brooty Johnson |
+| The Minish Cap | [tmcrando_maptracker_deoxis](https://github.com/deoxis9001/tmcrando_maptracker_deoxis) | MIT, © 2019 EmoSaru |
+| Four Swords Adventures | [zfsa-poptracker](https://github.com/Drogebot/zfsa-poptracker) | MIT, © 2026 Drogebot |
+| The Wind Waker | [ww-poptracker](https://github.com/Mysteryem/ww-poptracker) | MIT, © 2024 Ouro |
+| Twilight Princess | [TPRAP_poptracker](https://github.com/Kizugaya/TPRAP_poptracker) | GPL-3.0 |
+| A Link Between Worlds | [albw-ap-poptracker](https://github.com/guigui0246/albw-ap-poptracker) | GPL-3.0 |
+| Skyward Sword | [SkywardSword_Germ](https://github.com/taarna23/SkywardSword_Germ) | keine Lizenzangabe |
+| Breath of the Wild | [zeldadungeon/maps](https://github.com/zeldadungeon/maps) | keine Lizenzangabe |
+
+`src/karten/tp.json` und `src/karten/albw.json` sind aus GPL-3.0-Paketen abgeleitet und stehen deshalb selbst unter der [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.html). Aus den beiden Projekten ohne Lizenzangabe sind keine Bilder und kein Code enthalten.
+
+Woran man im Spielstand erkennt, dass ein Fundort erledigt ist, stammt aus den Listen von [Archipelago](https://github.com/ArchipelagoMW/Archipelago) (MIT, © 2017 LLCoolDave und weitere), [Archipelago-SoH](https://github.com/HarbourMasters/Archipelago-SoH) und [Twilight_Princess_apworld](https://github.com/WritingHusky/Twilight_Princess_apworld) (MIT, © 2024 tanjo3).
+
+Für Zelda II, Four Swords, Phantom Hourglass, Spirit Tracks, Tri Force Heroes und die beiden Tingle-Spiele zeichnet der Launcher einfache Karten selbst (`src/karten-eigen.js`).

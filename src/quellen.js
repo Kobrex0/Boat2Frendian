@@ -50,7 +50,7 @@
    ]],
    ["Archipelago", [
     ["Archipelago", "Webseite des Projekts", "https://archipelago.gg"],
-    ["Archipelago, Quellcode", "Auch für die Ziel-Erkennung im Rennen", GH + "ArchipelagoMW/Archipelago"],
+    ["Archipelago, Quellcode", "Auch für die Ziel-Erkennung im Rennen und die Fundorte im Item-Tracker", GH + "ArchipelagoMW/Archipelago"],
     ["Archipelago-SoH", "Ocarina of Time (Ship of Harkinian)", GH + "HarbourMasters/Archipelago-SoH"],
     ["MMRecompRando", "Majora’s Mask", GH + "RecompRando/MMRecompRando"],
     ["TMC-APWorld", "The Minish Cap", GH + "eternalcode0/TMC-APWorld"],
@@ -66,7 +66,7 @@
     ["spirit-tracks", "Spirit Tracks", GH + "DayKat/spirit-tracks"],
     ["albw-archipelago", "A Link Between Worlds", GH + "randomsalience/albw-archipelago"]
    ]],
-   ["PopTracker und Tracker-Pakete", [
+   ["PopTracker und Tracker-Pakete (auch für die Karten im Item-Tracker)", [
     ["PopTracker", "Webseite des Trackers", "https://poptracker.github.io"],
     ["PopTracker, Quellcode", "Tracker für alle Archipelago-Spiele", GH + "black-sliver/PopTracker"],
     ["tloz_brooty", "The Legend of Zelda", GH + "Br00ty/tloz_brooty"],
@@ -87,6 +87,7 @@
     ["albw-ap-poptracker", "A Link Between Worlds", GH + "guigui0246/albw-ap-poptracker"]
    ]],
    ["Item-Tracker für die normalen Spiele", [
+    ["zeldadungeon/maps", "Karte und Schreine für Breath of the Wild", GH + "zeldadungeon/maps"],
     ["UAT", "Verbindung zwischen Launcher und PopTracker", GH + "black-sliver/UAT"],
     ["zelda3", "Speicherstellen von A Link to the Past", GH + "snesrev/zelda3"],
     ["LADX-Disassembly", "Speicherstellen von Link’s Awakening", GH + "zladx/LADX-Disassembly"],
@@ -143,7 +144,8 @@
     ["The Wind Waker HD", "Cover-Vorlage", "https://gamesdb.launchbox-app.com/games/details/17265"],
     ["Twilight Princess HD", "Cover-Vorlage", "https://gamesdb.launchbox-app.com/games/details/33462"],
     ["Freshly-Picked Tingle’s Rosy Rupeeland", "Cover-Vorlage", "https://gamesdb.launchbox-app.com/games/details/17496-freshly-picked-tingles-rosy-rupeeland"],
-    ["Tingle’s Balloon Trip of Love", "Cover-Vorlage", "https://gamesdb.launchbox-app.com/games/details/367888-ripened-tingles-balloon-trip-of-love"]
+    ["Tingle’s Balloon Trip of Love", "Cover-Vorlage", "https://gamesdb.launchbox-app.com/games/details/367888-ripened-tingles-balloon-trip-of-love"],
+    ["Doshin the Giant", "Cover-Vorlage", "https://gamesdb.launchbox-app.com/games/details/23569-doshin-the-giant"]
    ]]
   ];
   var b = $("srcList"); if (!b) return;

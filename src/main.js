@@ -477,6 +477,8 @@ ipcMain.handle("room-reset", (_, o) => { if (raceCur) raceStop(); return ROOMS.r
 // Mögliche Majora’s-Mask-Dateien des Spielers, daraus kommen die Masken für den Koop in Ocarina of Time
 const mmRoms = () => { const k = "Majora’s Mask#0"; return [...new Set([cfg.files[k]].concat(((cfg.cands || {})[k] || []).map(c => c.p)).filter(Boolean))]; };
 ipcMain.handle("mm-masks", () => MMM.check(mmRoms()));
+// Schalter „Majora-Masken“ für das normale Ocarina of Time. Ohne Angabe nur nachsehen.
+ipcMain.handle("oot-masks", async (_, on) => { if (typeof on === "boolean") { cfg.ootMasks = on; await save(); } const r = cfg.ootMasks ? MMM.check(mmRoms()) : { ok: true }; return { on: !!cfg.ootMasks, ok: r.ok, why: r.why || "" }; });
 ipcMain.handle("room-saves", () => ROOMS.list());
 ipcMain.handle("room-saves-del", (_, id) => { if (running > 0 || (gbaWin && !gbaWin.isDestroyed())) throw new Error("Bitte schließ zuerst das laufende Spiel."); return ROOMS.remove(String(id)); });
 function gbaCloseWait() {
@@ -716,7 +718,7 @@ function undoOpenRaces() { if (raceCur || !Array.isArray(cfg.raceRestore) || !cf
 // Ship of Harkinian / 2 Ship 2 Harkinian: Seed und Raum-Einstellungen in die Einstellungsdatei des Programms schreiben.
 // SoH erstellt den Seed dann über seine Fernsteuerung („Sail“) selbst, 2S2H beim Anlegen einer neuen Datei.
 // Nach dem Rennen kommen genau diese Teile der Datei wieder auf den alten Stand.
-const SR = require("./shiprace.js"), COOP = require("./coop.js"), MMM = require("./mmmasken.js");
+const SR = require("./shiprace.js"), COOP = require("./coop.js"), MMM = require("./mmmasken.js"), OOTM = require("./ootmasken.js");
 const shipCh = {}; // zuletzt gestartetes SoH / 2S2H
 async function shipRacePrep(g, e, race) {
   const defs = (require("./rando-defs.json"))[g.emu] || [], seed = String(race.seed || "").replace(/\D/g, "").slice(0, 9);
@@ -801,6 +803,8 @@ ipcMain.handle("mods-add", async (_, key, folder) => {
     : { properties: ["openFile", "multiSelections"], title: "Mods wählen", defaultPath: dir, filters: [{ name: "Mods", extensions: [...new Set(x.concat(MODS.kindOf(g) === "rom" ? g.ext.map(e => e.slice(1)) : [], ["zip", "7z", "rar"]))] }] });
   if (r.canceled || !r.filePaths.length) return null; return MODS.add(String(key), r.filePaths);
 });
+// erst nach der Meldung „… startet“, die sie sonst gleich verdecken würde
+const hintLater = (title, msg) => setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.send("game-error", { title, info: true, msg }); }, 2500);
 async function launchGame(title, slot, mode, np) {
   const g0 = ZELDA.flatMap(s => s.g).find(x => x.t === title); if (!g0) throw new Error("Unbekanntes Spiel.");
   const rr = ROOMS.ref(np && np.rr); ROOMS.check(rr); let rrun = rr && { title }; // aus einem Online-Raum gestartet: welcher Spielstand gehört dazu?
@@ -811,12 +815,16 @@ async function launchGame(title, slot, mode, np) {
   const mods = mode === "mods"; if (mods && (!MODS.kindOf(g0) || cfg.custom[g0.t])) throw new Error(cfg.custom[g0.t] ? "Für dieses Spiel ist ein eigenes Programm eingestellt. Mods gehen nur mit dem Standard-Programm." : "Für dieses Spiel gibt es keine Mods.");
   // Four Swords gibt es auch als DSi-Fassung (.nds). Die kann mGBA nicht, sie läuft in melonDS.
   const dsi = !race && !coop && !mods && g0.emu === "mgba" && !cfg.custom[g0.t] && mode !== "ap" && /\.nds$/i.test(cfg.files[title + "#" + slot] || "");
-  const g = mods ? Object.assign({}, g0, { emu: MODS.emu(g0) }) : race && RACEW.RACE_EMU[g0.t] && !cfg.custom[g0.t] ? Object.assign({}, g0, { emu: RACEW.RACE_EMU[g0.t] }) : coop ? Object.assign({}, g0, { emu: COOPEMU[g0.emu] }) : dsi ? Object.assign({}, g0, { emu: "melonds" }) : g0;
+  // Normales Ocarina of Time mit Majora-Masken: Die kann nur unser eigenes Programm, Spielstand und Einstellungen sind dieselben wie sonst
+  let masks = !!cfg.ootMasks && !race && !coop && !mods && !rr && (!mode || mode === "normal") && g0.emu === "soh" && !cfg.custom[g0.t];
+  let g = masks ? Object.assign({}, g0, { emu: "sohmasks" }) : mods ? Object.assign({}, g0, { emu: MODS.emu(g0) }) : race && RACEW.RACE_EMU[g0.t] && !cfg.custom[g0.t] ? Object.assign({}, g0, { emu: RACEW.RACE_EMU[g0.t] }) : coop ? Object.assign({}, g0, { emu: COOPEMU[g0.emu] }) : dsi ? Object.assign({}, g0, { emu: "melonds" }) : g0;
   if (dsi) { if (!cfg.emuPaths.melonds) await install("melonds"); if (win) win.webContents.send("game-error", { title, info: true, msg: "Die DSi-Fassung startet in melonDS. Dafür braucht melonDS den DSi-Modus mit den Systemdateien deiner eigenen Konsole." }); }
   if (installing.has(g.emu) && !cfg.custom[g.t]) throw new Error(EMU[g.emu].name + " wird gerade installiert. Bitte warte kurz.");
   if ((race || mods) && g !== g0 && !cfg.emuPaths[g.emu]) await install(g.emu);
-  // Koop: eigenes Programm aus dem Launcher, wird bei Bedarf eingerichtet oder erneuert
-  if (coop && EMU[g.emu].bundle && !(cfg.emuPaths[g.emu] && cfg.emuPaths[g.emu].version === EMU[g.emu].ver && fs.existsSync(cfg.emuPaths[g.emu].exe))) {
+  // „soh“ und „sohmasks“ teilen sich den Spielstand, also nie beide gleichzeitig
+  if (g0.emu === "soh" && !cfg.custom[g0.t] && !coop) for (const id of masks ? ["soh", "sohmasks"] : ["sohmasks"]) if (shipCh[id] && alive(shipCh[id])) throw new Error(EMU[id].name + " läuft noch. Bitte zuerst schließen.");
+  // Koop und Majora-Masken: eigenes Programm aus dem Launcher, wird bei Bedarf eingerichtet oder erneuert
+  if ((coop || masks) && EMU[g.emu].bundle && !(cfg.emuPaths[g.emu] && cfg.emuPaths[g.emu].version === EMU[g.emu].ver && fs.existsSync(cfg.emuPaths[g.emu].exe))) {
     if (shipCh[g.emu] && alive(shipCh[g.emu])) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
     await install(g.emu);
     // Steuerung und Grafik beim ersten Mal vom normalen Programm übernehmen
@@ -824,6 +832,14 @@ async function launchGame(title, slot, mode, np) {
       if (n && EMU[g.emu].data && String(n.version).replace(/^v/i, "") === EMU[g.emu].data) for (const f of SHIP.ARCHIVES[g.emu]) { const p = path.join(path.dirname(n.exe), f), q = path.join(path.dirname(cfg.emuPaths[g.emu].exe), f); if (fs.existsSync(p) && !fs.existsSync(q)) await fsp.copyFile(p, q); }
     } catch (x) { console.warn(x.message); }
   }
+  if (masks) {
+    const dir = path.dirname(cfg.emuPaths.sohmasks.exe); let r; try { r = MMM.prepare(dir, mmRoms()); } catch (x) { r = { ok: false, why: x.message }; }
+    if (!r.ok && !fs.existsSync(path.join(dir, MMM.FILE))) { // ohne die eigene Majora’s-Mask-Datei ganz normal starten
+      masks = false; g = g0; hintLater(title, "Startet ohne Majora-Masken. " + r.why);
+    }
+  }
+  if (g0.emu === "soh" && !coop && !cfg.custom[g0.t] && cfg.emuPaths.soh && cfg.emuPaths.sohmasks && !(cfg.raceRestore || []).length)
+    try { OOTM.syncConf(cfg.emuPaths.soh.exe, cfg.emuPaths.sohmasks.exe, masks); } catch (x) { console.warn("Einstellungen abgleichen:", x.message); }
   // Koop als Randomizer: Seed und Einstellungen aus dem Raum, eigener Spielstand-Ordner pro Seed
   const coopOpt = coop ? COOP.cleanOpt(g.emu === "sohkoop" && np ? np.opt : null) : null, coopRando = coopOpt && coopOpt.rando;
   if (coop) SAVES.setCoopTag(coopRando ? "Randomizer " + coopRando.seed : "");
@@ -871,6 +887,9 @@ async function launchGame(title, slot, mode, np) {
   // Spielstände in den Saves-Ordner umlenken
   let sv = { args: [] };
   if (!cfg.custom[g.t] && mode !== "netplay") { const env = padEnv(); if (g.emu === "dolphin") { try { env.dolphinUser = path.dirname(PADS.dolphinConf(e.exe, env)); } catch (x) {} } sv = SAVES.prepare(g, mode, e.exe, rom, env, cfg); if (sv.note && win) win.webContents.send("game-error", { title, msg: sv.note, info: true }); }
+  // Majora-Masken im Spielstand: einsetzen, wenn das Programm sie kennt, sonst vorher beiseitelegen
+  if (g0.emu === "soh" && !cfg.custom[g.t] && !race && !coop) { const d = SAVES.gameDir(g, mode); if (masks) OOTM.open(d); else OOTM.close(d); }
+  if (coop && !coopRando && g.emu === "sohkoop") { const n = OOTM.randoFiles(SAVES.gameDir(g, "coop")); if (n.length) hintLater(title, "Datei " + n.join(" und ") + " im Spielmenü " + (n.length > 1 ? "sind Randomizer-Spielstände" : "ist ein Randomizer-Spielstand") + ". Nimm für diesen Raum eine andere oder eine neue Datei."); }
   if (rrun) {
     if (cfg.custom[g.t]) rrun.own = true;
     else if (coop) rrun = coopRando ? { title, dirs: [SAVES.gameDir(g, "coop")] } : { title, slots: SAVES.gameDir(g, "coop") };
@@ -964,6 +983,7 @@ async function launchGame(title, slot, mode, np) {
   if (trk) trk.started(ch);
   if (SHIP.ARCHIVES[g.emu]) { shipCh[g.emu] = ch; ch.__coop = coop; }
   if (mods) modCh[g.emu] = ch;
+  if (masks) { const d = SAVES.gameDir(g, mode); ch.on("exit", () => OOTM.close(d)); } // sofort, falls jemand das normale Programm danach ohne den Launcher startet
   if (coopEnd) { let done = false; const fin = () => { if (!done) { done = true; coopEnd(); } }; ch.on("exit", fin); ch.on("error", () => { fin(); if (sv.after) sv.after(); }); }
   ch.on("error", err => { end(); if (apUndo) apUndo(); if (shipOut) SHIP.cleanup(shipOut); if (rw && raceCur === rw) raceStop(); if (win) { win.webContents.send("game-error", { title, msg: err.message }); if (mode !== "netplay") win.webContents.send("game-run", { title, on: false, play: cfg.play[title] }); } });
   ch.on("exit", end); if (apUndo) ch.on("exit", () => setTimeout(apUndo, 1000));
