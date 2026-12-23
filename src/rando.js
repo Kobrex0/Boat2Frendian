@@ -534,7 +534,7 @@ async function makeTp(key, S) {
   let r = await runLog(t.dotnet, [t.dll, "generate2", "id" + id, set, "false", sd], { cwd: t.dir, env }, key);
   if (r.code !== 0) throw new Error("Twilight Princess Randomizer ist fehlgeschlagen: " + why(r.log));
   send(key, "Erstelle die Speicherdatei …", 70);
-  const buf = await new Promise((res, rej) => { const ch = spawn(t.dotnet, [t.dll, "generate_final_output2", id, tpFcString(S)], { cwd: t.dir, env, windowsHide: true }); const parts = []; let err = ""; ch.stdout.on("data", d => parts.push(d)); ch.stderr.on("data", d => err += d); ch.on("error", rej); ch.on("close", c => { if (c === 0) return res(Buffer.concat(parts)); lastLog = err; const L = err.trim().split(/\r?\n/); rej(new Error("Speicherdatei fehlgeschlagen: " + (L.find(x => /^Unhandled exception/.test(x)) || L.slice(-2).join(" ")))); }); });
+  const buf = await new Promise((res, rej) => { const ch = spawn(t.dotnet, [t.dll, "generate_final_output2", id, tpFcString(S)], { cwd: t.dir, env, windowsHide: true }); const parts = []; let err = ""; ch.stdout.on("data", d => parts.push(d)); ch.stderr.on("data", d => err += d); ch.on("error", rej); ch.on("close", c => { if (c === 0) return res(Buffer.concat(parts)); const L = err.trim().split(/\r?\n/); rej(new Error("Speicherdatei fehlgeschlagen: " + (L.find(x => /^Unhandled exception/.test(x)) || L.slice(-2).join(" ")))); }); });
   const at = buf.indexOf("BYTES:"); if (at < 0) throw new Error("Der Randomizer hat keine Datei geliefert.");
   const len = parseInt(buf.slice(at + 6, at + 14).toString(), 16); const defs = JSON.parse(buf.slice(at + 14, at + 14 + len).toString("utf8"));
   let pos = at + 14 + len, file = null;
