@@ -84,6 +84,41 @@
     });
   }
   function myTurn() { return (D && D.cfg && D.cfg.turn) || null; }
+
+  /* ----- Welchen Weg nimmt die Spielverbindung? Der Mitspieler sieht es an seiner Verbindung und meldet es dem Host.
+     r = direct/relay, who = wessen Relais-Server (host/guest, sonst unbekannt), srv = dessen Adresse, spare = Reserveweg steht bereit ----- */
+  function turnHosts(t) { return ((t && t.urls) || []).map(function (u) { return String(u).replace(/^turns?:/i, "").replace(/\?.*$/, "").toLowerCase(); }); }
+  function wayClean(w) { return w && typeof w === "object" && (w.r === "direct" || w.r === "relay") ? { r: w.r, who: w.r === "relay" && (w.who === "host" || w.who === "guest") ? w.who : "", srv: w.r === "relay" ? clean(w.srv, 60) : "", spare: w.r === "direct" && !!w.spare } : null; }
+  function setWay(v) { // nur beim Mitspieler
+    if (!R || R.role !== "guest") return; var w = null;
+    if (v) {
+      var hs = turnHosts(R.turn), own = turnHosts(myTurn()), srv = String(v.srv || "").toLowerCase(), who = "";
+      if (v.r === "relay") { who = v.far ? (hs.length ? "host" : "") : hs.indexOf(srv) >= 0 ? "host" : own.indexOf(srv) >= 0 ? "guest" : hs.length && !own.length ? "host" : own.length && !hs.length ? "guest" : ""; if (!srv) srv = (who === "host" ? hs : who === "guest" ? own : [])[0] || ""; }
+      w = wayClean({ r: v.r, who: who, srv: srv, spare: v.spare });
+    }
+    var neu = JSON.stringify(w) !== JSON.stringify(R.way || null); R.way = w;
+    if (neu || Date.now() - (R.waySent || 0) > 15000) { R.waySent = Date.now(); toHost({ t: "gst", way: w }); }
+    if (neu) redraw();
+  }
+  function wayText(w, name) { // name: beim Host der Mitspieler, um dessen Verbindung es geht
+    if (w.r === "direct") return "direkt" + (w.spare ? " (Relais-Server steht als Reserve bereit)" : ", ohne Server dazwischen");
+    var mine = w.who && w.who === R.role; // wer seinen eigenen eingetragenen Server benutzt
+    return "über " + (!w.who ? "einen Relais-Server" : mine ? "deinen eigenen Relais-Server" : w.who === "host" ? "den Relais-Server vom Host" : "den Relais-Server von " + name) + (w.srv ? " (" + w.srv + ")" : "");
+  }
+  // Zeilen für den Kopf des Raums: [Art, Text], Art = direct/relay/srv (mitgebracht)/wait
+  function wayLines() {
+    if (COOPS[R.game]) return [["srv", "Spiel: über den Koop-Server, den das Spiel mitbringt (anchor.hm64.org)"]];
+    if (R.game === "race") return [["srv", "Rennen: über die Server, die der Launcher mitbringt. Jeder spielt für sich, es gibt keine Spielverbindung."]];
+    if (R.role === "guest") return [R.way ? [R.way.r, "Spiel: " + wayText(R.way)] : ["wait", R.started ? "Spiel: Verbindung wird aufgebaut …" : "Spiel: noch nicht verbunden, das passiert beim Start"]];
+    var t = turnHosts(myTurn())[0], G = R.members.filter(function (m) { return !m.host; }), P = (R.tun && R.tun.peers) || [];
+    if (!R.started || !G.length) return [["wait", "Spiel: beim Start zuerst direkt, " + (t ? "sonst über deinen eigenen Relais-Server (" + t + ")" : "du hast keinen Relais-Server als Ersatz eingetragen")]];
+    var L = G.map(function (m) {
+      var p = P.find(function (x) { return x.seat === m.seat; });
+      if (m.way && (p || !TUNGAME[R.game])) return [m.way.r, wayText(m.way, m.name), m.name];
+      return p ? [/Relais/.test(p.route) && !/direkt/.test(p.route) ? "relay" : "direct", p.route, m.name] : ["wait", "Verbindung wird aufgebaut …", m.name]; // ältere Launcher-Version beim Mitspieler
+    });
+    return L.every(function (x) { return x[1] === L[0][1]; }) ? [[L[0][0], "Spiel: " + L[0][1]]] : L.map(function (x) { return [x[0], x[2] + ": " + x[1]]; });
+  }
   // Meldungen für die Entwickler-Konsole. Gespeichert wird nichts.
   var QUIET = { ping: 1, state: 1, glog: 1, chat: 1, prg: 1 }; // glog kommt noch von Launchern bis 1.15
   function LG(t) { try { api.olog("Raum", t); } catch (e) {} }
@@ -188,6 +223,7 @@
     else if (m.t === "prg" && R.race) { var pg = cleanPrg(m.p); if (pg && (Number(m.run) | 0) === R.race.run && R.race.phase !== "setup") { R.race.prg = R.race.prg || {}; if (JSON.stringify(R.race.prg[mem.seat]) !== JSON.stringify(pg)) { R.race.prg[mem.seat] = pg; sync(); } } }
     else if (m.t === "chat") { var tx = clean(m.text, 300); if (tx) { send({ t: "chat", from: mem.name, text: tx }); addChat(mem.name, tx); } }
     else if (m.t === "bye") { dropMember(mem); addChat("", mem.name + " hat den Raum verlassen." + (inGame() ? " Der Platz bleibt frei." : ""), true); raceCheckDone(); sync(); }
+    else if (m.t === "gst" && "way" in m) { mem.way = wayClean(m.way); redraw(); }
     else if (m.t === "gst" && typeof m.text === "string") { var gt = clean(m.text, 200); if (gt) addChat("", mem.name + ": " + gt, true); }
     else if (m.t === "need-invite" && R.inv && R.inv[mem.seat]) send({ t: "invite", to: mem.id, url: R.inv[mem.seat], turn: myTurn() });
     else if (m.t === "need-tun" && R.started && TUNGAME[R.game]) { send({ t: "tun", to: mem.id, turn: myTurn() }); if (R.tun && R.tun.emu != null) send({ t: "emu", to: mem.id, on: !!R.tun.emu }); }
@@ -277,7 +313,7 @@
   function resetOpen(m) { var n = (R.resets || "").length; return n > 0 && (m.host && R.role === "host" ? R.rdone || 0 : m.info && m.info.rn || 0) < n; }
   function resetFresh() {
     if (R.tunP) api.tunStop(); clearInterval(R.clipT); TUNDRAW = "";
-    R.tunP = null; R.tun = null; R.tunInfo = false; R.hostEmu = false; R.launched = false; R.openedFor = null; R.oldWay = false; R.dolphinCode = ""; R.rejoined = false;
+    R.way = null; R.members.forEach(function (m) { m.way = null; }); R.tunP = null; R.tun = null; R.tunInfo = false; R.hostEmu = false; R.launched = false; R.openedFor = null; R.oldWay = false; R.dolphinCode = ""; R.rejoined = false;
     R.invite = null; R.coopSeed = null; R.goal = null; R.myPrg = null; R.setPanel = null; R.ask = null;
   }
   function resetAll(del) {
@@ -496,15 +532,15 @@
     if (!R || !d || !TUNGAME[R.game]) return; var T = R.tun = R.tun || { up: false, peers: [], emu: null }, host = R.role === "host";
     if (d.ev === "peer-on") { addChat("", clean(d.name, 24) + " ist im Spiel-Tunnel (" + clean(d.route, 30) + ").", true); }
     else if (d.ev === "peer-off") addChat("", clean(d.name, 24) + ": Tunnel-Verbindung weg. Der Launcher verbindet sich automatisch neu, das Spiel wartet so lange (bis zu 3 Minuten).", true);
-    else if (d.ev === "up") { T.up = true; addChat("", "Verbindung zum Host steht (" + clean(d.route, 30) + ").", true); toHost({ t: "gst", text: "Tunnel zum Host steht (" + clean(d.route, 30) + ")" }); }
-    else if (d.ev === "lost") { T.up = false; addChat("", "Verbindung zum Host unterbrochen, wird automatisch neu aufgebaut … Das Spiel wartet so lange, du fliegst nicht raus.", true); }
-    else if (d.ev === "back") { T.up = true; addChat("", "Verbindung zum Host ist wieder da (" + clean(d.route, 30) + "). Das Spiel läuft weiter.", true); toHost({ t: "gst", text: "Tunnel wieder verbunden (" + clean(d.route, 30) + ")" }); }
+    else if (d.ev === "up") { T.up = true; setWay(d.via); addChat("", "Verbindung zum Host steht: " + (R.way ? wayText(R.way) : clean(d.route, 30)) + ".", true); toHost({ t: "gst", text: "Tunnel zum Host steht (" + clean(d.route, 30) + ")" }); }
+    else if (d.ev === "lost") { T.up = false; setWay(null); addChat("", "Verbindung zum Host unterbrochen, wird automatisch neu aufgebaut … Das Spiel wartet so lange, du fliegst nicht raus.", true); }
+    else if (d.ev === "back") { T.up = true; setWay(d.via); addChat("", "Verbindung zum Host ist wieder da (" + clean(d.route, 30) + "). Das Spiel läuft weiter.", true); toHost({ t: "gst", text: "Tunnel wieder verbunden (" + clean(d.route, 30) + ")" }); }
     else if (d.ev === "emu" && host) { var was0 = T.emu; T.emu = !!d.on; send({ t: "emu", on: !!d.on }); if (d.on || was0) addChat("", d.on ? (R.game === "tfh" ? "Dein Azahar-Raum ist offen. Deine Mitspieler können jetzt verbinden." : "Dolphin hostet. Deine Mitspieler können jetzt verbinden.") : (R.game === "tfh" ? "Dein Azahar-Raum ist zu." : "Dolphin hostet nicht mehr."), true); }
-    else if (d.ev === "gone") { R.tunP = null; T.up = false; T.peers = []; LG("Tunnel-Fenster abgestürzt, wird neu gestartet"); if (R.started) tunOn(); }
+    else if (d.ev === "gone") { R.tunP = null; T.up = false; T.peers = []; setWay(null); LG("Tunnel-Fenster abgestürzt, wird neu gestartet"); if (R.started) tunOn(); }
     else if (d.ev === "error") toast("Tunnel: " + clean(d.text, 120));
     else if (d.ev === "stat") {
       if (host) T.peers = (d.peers || []).map(function (p) { return { seat: Number(p.seat) || 0, name: clean(p.name, 24), rtt: p.rtt == null ? null : Number(p.rtt), route: clean(p.route, 30) }; });
-      else { T.up = !!d.up; T.rtt = d.rtt == null ? null : Number(d.rtt); T.route = clean(d.route, 30); }
+      else { T.up = !!d.up; T.rtt = d.rtt == null ? null : Number(d.rtt); T.route = clean(d.route, 30); setWay(T.up ? d.via : null); }
     }
     // nur neu zeichnen, wenn sich etwas Sichtbares geändert hat (Ping in Stufen von 10 ms)
     var key = JSON.stringify([T.up, T.emu, T.route, Math.round((T.rtt || 0) / 10), (T.peers || []).map(function (p) { return [p.seat, p.route, Math.round((p.rtt || 0) / 10)]; })]);
@@ -550,8 +586,10 @@
   }
   api.onGbaStatus(function (d) {
     if (!R || !d) return;
+    if (R.role === "guest") { if (d.step === "p2p-ok" || d.step === "p2p-way") setWay(d.via); else if (d.step === "guest-lost" || d.step === "p2p-fail") setWay(null); }
+    if (d.step === "p2p-way") return;
     var T = { rom: "Spieldatei geladen.", hosting: "Online-Sitzung läuft. Einladungen gehen raus …", "host-failed": "Die Online-Sitzung im Four-Swords-Fenster konnte nicht starten" + (d.text ? ": " + d.text : ".") + " Klick „Fenster wieder öffnen“.", timeout: "Das Four-Swords-Fenster hat zu lange gebraucht. Klick „Fenster wieder öffnen“." };
-    T["p2p-ok"] = R.role === "host" ? "Ein Mitspieler ist verbunden (" + (d.text || "direkt") + ")." : "Mit dem Host verbunden (" + (d.text || "direkt") + "). Bild und Ton kommen gleich.";
+    T["p2p-ok"] = R.role === "host" ? "Ein Mitspieler ist verbunden (" + (d.text || "direkt") + ")." : "Mit dem Host verbunden, " + (R.way ? wayText(R.way) : d.text || "direkt") + ". Bild und Ton kommen gleich.";
     T["p2p-fail"] = d.text || "Verbindung gescheitert.";
     T["p2p-norelay"] = "Hinweis: Kein Relais-Server erreichbar. Es wird nur eine direkte Verbindung versucht. Klappt die nicht, muss der Host unter „Relais-Server“ einen eintragen.";
     T["p2p-wait"] = "Der Host hat geantwortet, Verbindung wird aufgebaut …";
@@ -1035,7 +1073,9 @@
   function roomHead(V) {
     var h = el("div", "lcard onhead"), t = el("div", "onht"); h.appendChild(thumb(R.game, R.race && R.race.t));
     t.appendChild(el("h2", null, R.race ? "Rennen: " + raceTitle() : GAMES[R.game]));
-    var s = el("p", "onnet" + (R.servers ? " ok" : ""), R.servers ? "Verbunden · " + (R.role === "host" ? "du bist der Host" : "du bist Spieler " + (R.seat + 1)) : "Verbindung unterbrochen, wird neu aufgebaut …"); s.title = "Online-Server: " + R.servers + " von 3"; t.appendChild(s); h.appendChild(t);
+    var s = el("p", "onnet" + (R.servers ? " ok" : ""), R.servers ? "Verbunden · " + (R.role === "host" ? "du bist der Host" : "du bist Spieler " + (R.seat + 1)) : "Verbindung unterbrochen, wird neu aufgebaut …"); s.title = "Online-Server: " + R.servers + " von 3"; t.appendChild(s);
+    wayLines().forEach(function (x) { var w = el("p", "onway " + x[0]); w.innerHTML = ic(x[0] === "direct" ? "check" : x[0] === "wait" ? "timer" : "route", "s14"); w.appendChild(el("span", null, x[1])); t.appendChild(w); });
+    t.appendChild(el("p", "onway srv2", "Raum und Chat: über Server, die der Launcher mitbringt (" + R.servers + " von 3 verbunden)")); h.appendChild(t);
     var c = el("div", "oncode"); c.appendChild(el("small", null, "Raum-Code")); c.appendChild(el("div", "roomcode", fmtCode(R.code))); h.appendChild(c);
     var b = el("div", "onhb"); b.appendChild(btn("checks", "Code kopieren", "sm", function () { api.clip(fmtCode(R.code)); toast("Raum-Code kopiert."); }));
     b.appendChild(btn("x", R.role === "host" ? "Raum schließen" : "Raum verlassen", "sm", function () { leave(); })); h.appendChild(b); V.appendChild(h);

@@ -574,7 +574,7 @@ ipcMain.handle("gba-rom", async e => {
 // Kein Protokoll mehr auf der Festplatte (Kai, 2026-12-23). Die Meldungen gehen nur noch auf die Konsole, sichtbar beim Entwickeln.
 function olog(src, text) { if (text) console.log("[" + src + "] " + String(text).slice(0, 500)); }
 ipcMain.on("olog", (e, src, text) => olog(gbaWin && e.sender === gbaWin.webContents ? "Four-Swords-Fenster" : String(src || "Launcher").slice(0, 40), text));
-ipcMain.on("gba-status", (e, d) => { if (!gbaWin || e.sender !== gbaWin.webContents || !d || typeof d !== "object") return; if (win && !win.isDestroyed()) win.webContents.send("gba-status", { step: typeof d.step === "string" ? d.step.slice(0, 20) : null, text: typeof d.text === "string" ? d.text.slice(0, 200) : null }); });
+ipcMain.on("gba-status", (e, d) => { if (!gbaWin || e.sender !== gbaWin.webContents || !d || typeof d !== "object") return; if (win && !win.isDestroyed()) win.webContents.send("gba-status", { step: typeof d.step === "string" ? d.step.slice(0, 20) : null, text: typeof d.text === "string" ? d.text.slice(0, 200) : null, via: d.via && typeof d.via === "object" ? { r: d.via.r === "relay" ? "relay" : "direct", srv: String(d.via.srv || "").slice(0, 80), far: !!d.via.far } : null }); });
 ipcMain.handle("gba-close", () => { if (gbaWin && !gbaWin.isDestroyed()) gbaWin.close(); });
 // ----- UDP-Tunnel für Dolphin-Netplay (Four Swords Adventures) und Azahar-Räume (Tri Force Heroes) -----
 // Unsichtbares Fenster (tunnel.html/tunnel.js). Die Emulatoren verbinden sich nur noch mit 127.0.0.1, den Rest macht der Tunnel:

@@ -23,7 +23,7 @@ const { ipcRenderer } = require("electron");
   LOG((isHost ? "Host" : "Gast") + "-Fenster geöffnet (Launcher " + (CONF.version || "?") + "), Spieler: " + (isHost ? PLAYERS : MY_SEAT + 1) + ", Seite: " + location.host + location.pathname);
   window.addEventListener("error", e => LOG("Fehler auf der Seite: " + (e.message || e.error)));
   window.addEventListener("unhandledrejection", e => LOG("Fehler (Promise): " + (e.reason && e.reason.message || e.reason)));
-  const say = (step, text) => { try { ipcRenderer.send("gba-status", { step, text: text ? String(text).slice(0, 200) : null }); } catch (e) {} };
+  const say = (step, text, via) => { try { ipcRenderer.send("gba-status", { step, text: text ? String(text).slice(0, 200) : null, via: via || null }); } catch (e) {} };
 
   // Fehler der Seite abfangen: sie zeichnet manchmal ein schon geschlossenes Bild ("image source is detached")
   try {
@@ -37,11 +37,19 @@ const { ipcRenderer } = require("electron");
   let ICE = Array.isArray(CONF.ice) && CONF.ice.length ? CONF.ice : [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
   const POLICY = CONF.policy === "relay" ? "relay" : null;
   let pcN = 0, QUIET_PC = false;
-  async function route(pc) {
-    try { const st = await pc.getStats(); let pair = null; const loc = {};
-      st.forEach(r => { if (r.type === "candidate-pair" && r.state === "succeeded" && (r.nominated || r.selected)) pair = pair || r; if (r.type === "local-candidate") loc[r.id] = r; });
-      const c = pair && loc[pair.localCandidateId]; return c && c.candidateType === "relay" ? "über Relais-Server" : "direkt"; } catch (e) { return "direkt"; }
+  // Welchen Weg nimmt die Verbindung wirklich? r = direct/relay, srv = Adresse des Relais-Servers. Auch wenn nur die Gegenseite über
+  // ihren Relais-Platz geht (far), läuft alles über einen Relais-Server; dessen Adresse kennt dann nur sie.
+  async function wayOf(pc) {
+    try {
+      const st = await pc.getStats(), by = {}; let pair = null, sel = null;
+      st.forEach(r => { by[r.id] = r; if (r.type === "transport" && r.selectedCandidatePairId) sel = r.selectedCandidatePairId; if (r.type === "candidate-pair" && r.state === "succeeded" && (r.nominated || r.selected)) pair = pair || r; });
+      pair = by[sel] || pair; const l = pair && by[pair.localCandidateId], f = pair && by[pair.remoteCandidateId]; if (!l) return null;
+      if (l.candidateType === "relay") return { r: "relay", srv: String(l.url || "").replace(/^turns?:/i, "").replace(/\?.*$/, ""), far: false };
+      return f && f.candidateType === "relay" ? { r: "relay", srv: "", far: true } : { r: "direct" };
+    } catch (e) { return null; }
   }
+  const routeText = v => v && v.r === "relay" ? "über Relais-Server" : "direkt";
+  const route = pc => wayOf(pc).then(routeText);
   function watchPc(pc) {
     const tag = "Verbindung " + (++pcN);
     pc.addEventListener("iceconnectionstatechange", () => LOG(tag + ": ICE " + pc.iceConnectionState));
@@ -123,7 +131,9 @@ const { ipcRenderer } = require("electron");
     constructor(remote, pc, hostSide) { super(); try { pc.addEventListener("connectionstatechange", () => { if (pc.connectionState === "failed" && this.open) { LOG("Verbindung abgebrochen (ICE gescheitert)"); this.close(); } }); } catch (e) {} this.peer = remote; this.pc = pc; this.open = false; this.dataChannel = null; this.reliable = true; this.label = "zl"; this.serialization = "binary"; this.hostSide = !!hostSide; this.rtt = null; }
     _bind(dc) {
       this.dataChannel = dc; dc.binaryType = "arraybuffer";
-      dc.onopen = () => { if (this.open || this._closed) return; this.open = true; clearTimeout(this._to); this.emit("open"); route(this.pc).then(r => { this.route = r; say("p2p-ok", r); UI.update(); }); };
+      dc.onopen = () => { if (this.open || this._closed) return; this.open = true; clearTimeout(this._to); this.emit("open"); wayOf(this.pc).then(v => { this.route = routeText(v); say("p2p-ok", this.route, v); UI.update(); });
+        // Der Browser kann den Weg später noch wechseln, darum meldet der Mitspieler ihn regelmäßig
+        if (!this.hostSide) { const t = setInterval(() => { if (this._closed) return clearInterval(t); wayOf(this.pc).then(v => { if (!v || this._closed) return; this.route = routeText(v); say("p2p-way", null, v); }); }, 5000); } };
       dc.onmessage = ev => {
         if (TEST.freeze) return; // nur Tests: tote Leitung nachstellen
         this.lastRx = performance.now();
