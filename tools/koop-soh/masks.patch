@@ -68,10 +68,10 @@ index 9c459dc2..98c8df68 100644
 +static RegisterShipInitFunc initFunc(RegisterBunnyHood, { "IS_RANDO", CVAR_BUNNY_HOOD_NAME, CVAR_MM_MASKS_NAME });
 diff --git a/soh/soh/Enhancements/MmMasks.cpp b/soh/soh/Enhancements/MmMasks.cpp
 new file mode 100644
-index 00000000..d165f026
+index 00000000..6f8e338c
 --- /dev/null
 +++ b/soh/soh/Enhancements/MmMasks.cpp
-@@ -0,0 +1,1400 @@
+@@ -0,0 +1,1401 @@
 +#include "MmMasks.h"
 +
 +#include "soh/Enhancements/custom-message/CustomMessageManager.h"
@@ -423,34 +423,35 @@ index 00000000..d165f026
 +    }
 +
 +    // Returns nullptr if there is something in it that doesn't belong there
-+    Gfx* GetDL(u32 address) {
-+        auto known = mDLs.find(address);
++    Gfx* GetDL(u32 start) {
++        auto known = mDLs.find(start);
 +        if (known != mDLs.end()) {
 +            return known->second;
 +        }
 +
 +        std::vector<Gfx> dl;
 +        bool isEnd = false;
-+        for (u32 pos = address; !isEnd; pos += 8) {
++        for (u32 pos = start; !isEnd; pos += 8) {
 +            const u8* cmd = GetData(pos, 8);
 +            if (cmd == nullptr) {
 +                return nullptr;
 +            }
 +            Gfx gfx;
++            u32 address = ReadBE(cmd + 4);
 +            gfx.words.w0 = ReadBE(cmd);
-+            gfx.words.w1 = ReadBE(cmd + 4);
++            gfx.words.w1 = address;
 +
 +            switch (cmd[0]) {
 +                case OPCODE_VTX:
-+                    gfx.words.w1 = (uintptr_t)GetVertices(gfx.words.w1, (gfx.words.w0 >> 12) & 0xFF);
++                    gfx.words.w1 = (uintptr_t)GetVertices(address, (gfx.words.w0 >> 12) & 0xFF);
 +                    break;
 +                case OPCODE_DL:
-+                    gfx.words.w1 = GetPointer(gfx.words.w1, true);
++                    gfx.words.w1 = GetPointer(address, true);
 +                    isEnd = cmd[1] != 0; // Branches don't return
 +                    break;
 +                case OPCODE_MTX:
 +                case OPCODE_SETTIMG:
-+                    gfx.words.w1 = GetPointer(gfx.words.w1, false);
++                    gfx.words.w1 = GetPointer(address, false);
 +                    break;
 +                case OPCODE_ENDDL:
 +                    isEnd = true;
@@ -467,7 +468,7 @@ index 00000000..d165f026
 +        }
 +
 +        mGfx.push_back(std::move(dl));
-+        return mDLs[address] = mGfx.back().data();
++        return mDLs[start] = mGfx.back().data();
 +    }
 +
 +    // Offset in the file from the ROM
@@ -734,7 +735,7 @@ index 00000000..d165f026
 +
 +    Mtx* matrices = (Mtx*)Graph_Alloc(play->state.gfxCtx, (HEAD_MATRIX + 1) * sizeof(Mtx));
 +    gSPSegment(POLY_OPA_DISP++, SEGMENT_MATRICES, (uintptr_t)matrices);
-+    MATRIX_TOMTX(&matrices[HEAD_MATRIX]);
++    Matrix_ToMtx(&matrices[HEAD_MATRIX], (char*)__FILE__, __LINE__);
 +
 +    FrameInterpolation_RecordActorPosRotMatrix();
 +    Matrix_Push();
@@ -742,7 +743,7 @@ index 00000000..d165f026
 +        Vec3s rot = { (s16)(state.earRot.y + side * 0x3E2), (s16)(side * (state.earRot.z + 0xDBE)),
 +                      (s16)(state.earRot.x - 0x348A) };
 +        Matrix_SetTranslateRotateYXZ(97.0f, -1203.0f, side * -240.0f, &rot);
-+        MATRIX_TOMTX(matrices++);
++        Matrix_ToMtx(matrices++, (char*)__FILE__, __LINE__);
 +    }
 +    Matrix_Pop();
 +
@@ -754,7 +755,7 @@ index 00000000..d165f026
 +
 +    Mtx* matrices = (Mtx*)Graph_Alloc(play->state.gfxCtx, (HEAD_MATRIX + 1) * sizeof(Mtx));
 +    gSPSegment(POLY_OPA_DISP++, SEGMENT_MATRICES, (uintptr_t)matrices);
-+    MATRIX_TOMTX(&matrices[HEAD_MATRIX]);
++    Matrix_ToMtx(&matrices[HEAD_MATRIX], (char*)__FILE__, __LINE__);
 +
 +    for (s32 strand = 0; strand < HAIR_STRANDS; strand++) {
 +        const Vec3f& start = hairAnchors[strand].first;
@@ -768,7 +769,7 @@ index 00000000..d165f026
 +            Vec3s rot = { 0, (s16)(segment.yaw + (joint.yaw - prev.yaw)),
 +                          (s16)(segment.pitch + (joint.pitch - prev.pitch)) };
 +            Matrix_TranslateRotateZYX(&pos, &rot);
-+            MATRIX_TOMTX(matrices++);
++            Matrix_ToMtx(matrices++, (char*)__FILE__, __LINE__);
 +        }
 +        Matrix_Pop();
 +    }
