@@ -15,7 +15,7 @@ const plan = JSON.parse(fs.readFileSync(path.join(__dirname, "plan.json"), "utf8
     n++; const t0 = Date.now(); let r;
     try { r = await frist(p.evaluate(async ([t, s]) => { const h = await api.trackerInstall(t); await api.trackerOpen(t, s); return h; }, [titel, slot]), 150000, "öffnen"); } catch (e) { console.log("FEHLER", titel, e.message.slice(0, 400)); continue; }
     const t1 = Date.now(); await sl(3500);
-    if (werte) { const vor = Date.now(); try { console.log("gesetzt", await app.evaluate(({}, w) => { const r = process.mainModule.require("./tracker.js")._test; r.setVars({ live: "an", items: w[0], orte: Array.from({ length: w[1] }, (_, i) => i).join(" ") }); return Object.keys(r.VARS).join(); }, werte)); } catch (e) { console.log("FEHLER setzen", e.message.slice(0, 300)); } await sl(4000); void vor; }
+    if (werte) { const vor = Date.now(); try { console.log("gesetzt", await app.evaluate(({}, w) => { const r = process.mainModule.require(w[2])._test; r.setVars({ live: "an", items: w[0], orte: Array.from({ length: w[1] }, (_, i) => i).join(" ") }); return Object.keys(r.VARS).join(); }, [...werte, path.join(R, "src", "tracker.js")])); } catch (e) { console.log("FEHLER setzen", e.message.slice(0, 300)); } await sl(4000); void vor; }
     const base = String(n).padStart(2, "0"); console.log("==", base, titel, slot, "Hinweis:", r || "-", "bereit nach", t1 - t0, "ms");
     (klicks || [""]).forEach((k, i) => console.log("  ", ps("-aktion", "x", "-datei", path.join(OUT, base + "-" + i + ".png"), "-klicks", k || " ")));
     if (n === 1) { const doc = await app.evaluate(({ app }) => app.getPath("documents")); console.log("Dokumente", doc);
