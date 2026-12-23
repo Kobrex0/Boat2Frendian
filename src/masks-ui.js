@@ -16,7 +16,7 @@
     var l = el("label", "modown"), cb = el("input"); cb.type = "checkbox"; cb.dataset.k = "oot-masks"; cb.checked = INFO.on; cb.disabled = !!RUN[g.t]; cb.onchange = function () { INFO.on = cb.checked; load(g, cb.checked); };
     l.appendChild(cb); l.appendChild(el("span", null, "Mit Majora-Masken spielen")); c.appendChild(l);
     if (INFO.on && !INFO.ok) c.appendChild(el("p", "note", INFO.why + " Leg die amerikanische Fassung für das Nintendo 64 in den Einsortier-Ordner. Bis dahin startet das Spiel ohne die Masken."));
-    else if (INFO.on) c.appendChild(el("p", "note", "Du kaufst sie als Kind beim Maskenhändler auf dem Marktplatz. Er macht auf, sobald du der Wache in Kakariko Zeldas Brief gezeigt hast. Geh im Regal über die letzte Maske hinaus. Im Pausenmenü findest du sie bei den Gegenständen mit L."));
+    else if (INFO.on) c.appendChild(el("p", "note", "Du kaufst sie als Kind beim Maskenhändler auf dem Marktplatz. Er macht auf, sobald du der Wache in Kakariko Zeldas Brief gezeigt hast. Sie liegen gleich im Regal, die Masken aus Hyrule findest du ganz links. Im Pausenmenü findest du sie bei den Gegenständen mit L."));
     c.appendChild(el("p", "note", INFO.on ? "Schaltest du sie aus, bleiben gekaufte Masken gespeichert und sind beim Einschalten wieder da." : "Dafür brauchst du Majora’s Mask als eigene Spieldatei (Nintendo 64, amerikanische Fassung)."));
     grid.insertBefore(c, grid.firstChild);
   };
