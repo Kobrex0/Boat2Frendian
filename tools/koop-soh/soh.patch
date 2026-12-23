@@ -1,6 +1,6 @@
 diff --git a/soh/soh/Network/Anchor/ActorLayouts.inc b/soh/soh/Network/Anchor/ActorLayouts.inc
 new file mode 100644
-index 000000000..d6f3ab375
+index 000000000..03c194a1e
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/ActorLayouts.inc
 @@ -0,0 +1,427 @@
@@ -181,7 +181,7 @@ index 000000000..d6f3ab375
 +{ ACTOR_EN_ATTACK_NIW, { 0x358, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE0 } } } },
 +{ ACTOR_EN_A_OBJ, { 0x238, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C8, COLLIDER }, { 0x1F0, ELEMENT } } } },
 +{ ACTOR_EN_BA, { 0x450, { { 0x198, CODE }, { 0x370, COLLIDER }, { 0x3A0, POINTER }, { 0x3A8, ELEMENT, 0, 2, 0x50 } } } },
-+{ ACTOR_EN_BB, { 0x3D0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE8 }, { 0x310, LOCAL, 4 }, { 0x318, COLLIDER }, { 0x348, POINTER }, { 0x350, ELEMENT }, { 0x3A0, POINTER, 0, 2, 0x8 }, { 0x3B8, POINTER }, { 0x3C8, ACTOR } } } },
++{ ACTOR_EN_BB, { 0x3D0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE8 }, { 0x310, LOCAL, 4 }, { 0x318, COLLIDER }, { 0x348, POINTER }, { 0x350, ELEMENT }, { 0x3A0, LOCAL, 40 }, { 0x3C8, ACTOR } } } },
 +{ ACTOR_EN_BDFIRE, { 0x238, { { 0x190, CODE, 0, 2, 0x8 }, { 0x220, POINTER } } } },
 +{ ACTOR_EN_BIGOKUTA, { 0x460, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2F8, COLLIDER }, { 0x328, POINTER }, { 0x330, ELEMENT }, { 0x380, COLLIDER }, { 0x3A8, ELEMENT }, { 0x3F0, COLLIDER }, { 0x418, ELEMENT } } } },
 +{ ACTOR_EN_BILI, { 0x2B0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x240, COLLIDER }, { 0x268, ELEMENT } } } },
@@ -272,7 +272,7 @@ index 000000000..d6f3ab375
 +{ ACTOR_EN_HS2, { 0x340, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xF0 } } } },
 +{ ACTOR_EN_HY, { 0x3F0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x202, LOCAL, 1, 4, 0x1 }, { 0x208, COLLIDER }, { 0x230, ELEMENT }, { 0x2A0, POINTER }, { 0x3E8, CODE } } } },
 +{ ACTOR_EN_ICE_HONO, { 0x230, { { 0x190, CODE }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT }, { 0x218, POINTER } } } },
-+{ ACTOR_EN_IK, { 0x5E0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x198 }, { 0x378, POINTER, 0, 2, 0x8 }, { 0x390, POINTER }, { 0x3A0, COLLIDER }, { 0x3C8, ELEMENT }, { 0x410, COLLIDER }, { 0x438, ELEMENT }, { 0x4B0, COLLIDER }, { 0x4E0, POINTER }, { 0x4E8, ELEMENT, 0, 2, 0x70 }, { 0x5C8, LOCAL, 4 } } } },
++{ ACTOR_EN_IK, { 0x5E0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x198 }, { 0x378, LOCAL, 40 }, { 0x3A0, COLLIDER }, { 0x3C8, ELEMENT }, { 0x410, COLLIDER }, { 0x438, ELEMENT }, { 0x4B0, COLLIDER }, { 0x4E0, POINTER }, { 0x4E8, ELEMENT, 0, 2, 0x70 }, { 0x5C8, LOCAL, 4 } } } },
 +{ ACTOR_EN_IN, { 0x438, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x274, LOCAL, 1 }, { 0x280, LOCAL, 2, 2, 0x2 } } } },
 +{ ACTOR_EN_INSECT, { 0x3C8, { { 0x190, COLLIDER }, { 0x1C0, POINTER }, { 0x1C8, ELEMENT }, { 0x218, SKEL }, { 0x260, CODE, 0, 2, 0x140 }, { 0x3B8, ACTOR } } } },
 +{ ACTOR_EN_ISHI, { 0x208, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT } } } },
@@ -333,13 +333,13 @@ index 000000000..d6f3ab375
 +{ ACTOR_EN_RU1, { 0x458, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x2E0, ACTOR, 0, 2, 0x18 }, { 0x328, COLLIDER }, { 0x350, ELEMENT }, { 0x398, COLLIDER }, { 0x3C0, ELEMENT } } } },
 +{ ACTOR_EN_RU2, { 0x3A8, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x330, COLLIDER }, { 0x358, ELEMENT }, { 0x3A0, LOCAL, 2 } } } },
 +{ ACTOR_EN_SA, { 0x380, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
-+{ ACTOR_EN_SB, { 0x2A8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x270, POINTER, 0, 2, 0x8 }, { 0x288, POINTER } } } },
++{ ACTOR_EN_SB, { 0x2A8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x270, LOCAL, 40 } } } },
 +{ ACTOR_EN_SCENE_CHANGE, { 0x198, { { 0x190, CODE } } } },
 +{ ACTOR_EN_SDA, { 0x190, {  } } },
 +{ ACTOR_EN_SHOPNUTS, { 0x350, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2E0, COLLIDER }, { 0x308, ELEMENT } } } },
 +{ ACTOR_EN_SI, { 0x238, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT }, { 0x230, CODE } } } },
 +{ ACTOR_EN_SIOFUKI, { 0x1E8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
-+{ ACTOR_EN_SKB, { 0x400, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x118 }, { 0x300, POINTER, 0, 2, 0x8 }, { 0x318, POINTER }, { 0x328, COLLIDER }, { 0x358, POINTER }, { 0x360, ELEMENT, 0, 2, 0x50 } } } },
++{ ACTOR_EN_SKB, { 0x400, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x118 }, { 0x300, LOCAL, 40 }, { 0x328, COLLIDER }, { 0x358, POINTER }, { 0x360, ELEMENT, 0, 2, 0x50 } } } },
 +{ ACTOR_EN_SKJ, { 0x398, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x108 }, { 0x2E8, COLLIDER }, { 0x310, ELEMENT } } } },
 +{ ACTOR_EN_SKJNEEDLE, { 0x250, { { 0x1D8, COLLIDER }, { 0x200, ELEMENT } } } },
 +{ ACTOR_EN_SSH, { 0x740, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x188 }, { 0x368, COLLIDER }, { 0x390, ELEMENT }, { 0x3D8, COLLIDER }, { 0x400, ELEMENT }, { 0x448, COLLIDER }, { 0x470, ELEMENT }, { 0x4B8, COLLIDER }, { 0x4E0, ELEMENT }, { 0x528, COLLIDER }, { 0x550, ELEMENT }, { 0x598, COLLIDER }, { 0x5C0, ELEMENT }, { 0x608, COLLIDER }, { 0x638, POINTER }, { 0x640, ELEMENT }, { 0x6A4, LOCAL, 4 } } } },
@@ -353,9 +353,9 @@ index 000000000..d6f3ab375
 +{ ACTOR_EN_TA, { 0x398, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF0 }, { 0x2D0, CODE }, { 0x2D8, COLLIDER }, { 0x300, ELEMENT }, { 0x348, CODE }, { 0x358, ACTOR, 0, 3, 0x8 }, { 0x37C, LOCAL, 2, 2, 0x2 }, { 0x390, POINTER } } } },
 +{ ACTOR_EN_TAKARA_MAN, { 0x2A8, { { 0x190, CODE }, { 0x198, SKEL }, { 0x1E0, CODE } } } },
 +{ ACTOR_EN_TANA, { 0x190, {  } } },
-+{ ACTOR_EN_TEST, { 0xA38, { { 0x1D0, SKEL }, { 0x218, CODE }, { 0x518, SKEL }, { 0x560, CODE, 0, 2, 0x300 }, { 0x888, POINTER, 0, 2, 0x8 }, { 0x8A0, POINTER }, { 0x8B4, LOCAL, 4 }, { 0x8B8, COLLIDER }, { 0x8E0, ELEMENT }, { 0x928, COLLIDER }, { 0x950, ELEMENT }, { 0x9C8, COLLIDER }, { 0x9F0, ELEMENT } } } },
++{ ACTOR_EN_TEST, { 0xA38, { { 0x1D0, SKEL }, { 0x218, CODE }, { 0x518, SKEL }, { 0x560, CODE, 0, 2, 0x300 }, { 0x888, LOCAL, 40 }, { 0x8B4, LOCAL, 4 }, { 0x8B8, COLLIDER }, { 0x8E0, ELEMENT }, { 0x928, COLLIDER }, { 0x950, ELEMENT }, { 0x9C8, COLLIDER }, { 0x9F0, ELEMENT } } } },
 +{ ACTOR_EN_TG, { 0x2A0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
-+{ ACTOR_EN_TITE, { 0x420, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x150 }, { 0x330, POINTER, 0, 2, 0x8 }, { 0x348, POINTER }, { 0x368, COLLIDER }, { 0x398, POINTER }, { 0x3A0, ELEMENT } } } },
++{ ACTOR_EN_TITE, { 0x420, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x150 }, { 0x330, LOCAL, 40 }, { 0x368, COLLIDER }, { 0x398, POINTER }, { 0x3A0, ELEMENT } } } },
 +{ ACTOR_EN_TK, { 0x858, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x2A0, ACTOR } } } },
 +{ ACTOR_EN_TORCH, { 0x190, {  } } },
 +{ ACTOR_EN_TORCH2, { 0xC90, { { 0x1A8, POINTER, 0, 4, 0x8 }, { 0x1D8, POINTER, 0, 3, 0x10 }, { 0x200, POINTER, 0, 3, 0x8 }, { 0x228, POINTER, 0, 3, 0x8 }, { 0x240, SKEL }, { 0x288, CODE }, { 0x460, ACTOR, 0, 2, 0x20 }, { 0x4F0, ACTOR, 0, 4, 0x10 }, { 0x548, LOCAL, 2 }, { 0x578, COLLIDER }, { 0x5A0, ELEMENT }, { 0x5E8, COLLIDER }, { 0x610, ELEMENT }, { 0x688, COLLIDER }, { 0x6B0, ELEMENT }, { 0x728, COLLIDER }, { 0x750, ELEMENT }, { 0x7C8, ACTOR }, { 0x7D8, LOCAL, 4 }, { 0x7E0, CODE }, { 0x7E8, POINTER }, { 0x7F8, ACTOR, 0, 3, 0x8 }, { 0x818, ACTOR, 0, 2, 0x18 }, { 0x858, SKEL }, { 0x8A0, CODE, 0, 2, 0x140 }, { 0xC30, CODE, 0, 2, 0x50 } } } },
@@ -433,10 +433,10 @@ index 000000000..d6f3ab375
 +// clang-format on
 diff --git a/soh/soh/Network/Anchor/ActorMirror.cpp b/soh/soh/Network/Anchor/ActorMirror.cpp
 new file mode 100644
-index 000000000..791f9c874
+index 000000000..c130bc819
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/ActorMirror.cpp
-@@ -0,0 +1,977 @@
+@@ -0,0 +1,976 @@
 +#include "ActorMirror.h"
 +#include "Anchor.h"
 +#include "soh/ActorDB.h"
@@ -807,7 +807,6 @@ index 000000000..791f9c874
 +                Pointer(offset + offsetof(SkelAnime, animation));
 +                Keep(offset + offsetof(SkelAnime, jointTable), sizeof(void*));
 +                Keep(offset + offsetof(SkelAnime, morphTable), sizeof(void*));
-+                Pointer(offset + offsetof(SkelAnime, update), TO_CODE);
 +                Keep(offset + offsetof(SkelAnime, skeletonHeader), sizeof(void*));
 +                break;
 +            case COLLIDER:
@@ -3300,19 +3299,21 @@ index 000000000..858ec2d05
 +#endif
 diff --git a/soh/soh/Network/Anchor/WorldSync.cpp b/soh/soh/Network/Anchor/WorldSync.cpp
 new file mode 100644
-index 000000000..c99727e49
+index 000000000..9441e9bb2
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/WorldSync.cpp
-@@ -0,0 +1,1277 @@
+@@ -0,0 +1,1380 @@
 +#include "Anchor.h"
 +#include "ActorMirror.h"
 +#include "WorldSync.h"
 +#include "soh/Enhancements/game-interactor/GameInteractor.h"
 +#include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 +
++#include <atomic>
 +#include <cmath>
 +#include <set>
 +#include <unordered_map>
++#include <utility>
 +
 +extern "C" {
 +#include "macros.h"
@@ -3325,6 +3326,7 @@ index 000000000..c99727e49
 +#include "src/overlays/actors/ovl_En_Door/z_en_door.h"
 +#include "src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.h"
 +#include "src/overlays/actors/ovl_En_Ge2/z_en_ge2.h"
++#include "src/overlays/actors/ovl_En_Kanban/z_en_kanban.h"
 +#include "src/overlays/actors/ovl_En_Md/z_en_md.h"
 +#include "src/overlays/actors/ovl_Obj_Comb/z_obj_comb.h"
 +#include "src/overlays/actors/ovl_Obj_Lightswitch/z_obj_lightswitch.h"
@@ -3350,8 +3352,8 @@ index 000000000..c99727e49
 +/**
 + * WORLD_SYNC
 + *
-+ * Keeps everything that moves without being an enemy in step for everyone in the same scene: platforms, traps, switches,
-+ * doors, boulders, animals and characters. Objects the players carry or push are handled by OBJECT_SYNC.
++ * Keeps everything that moves without being an enemy in step for everyone in the same scene: platforms, traps,
++ * switches, doors, boulders, animals and characters. Objects the players carry or push are handled by OBJECT_SYNC.
 + *
 + * Every world runs the original code of all actors, so usually nothing has to be corrected. On top of that, one client
 + * owns each actor and sends its state now and then, and whenever it changes. The others compare it with their copy:
@@ -3404,7 +3406,8 @@ index 000000000..c99727e49
 +    s16 hold = 0;    // Frames for which the local player still counts as using it
 +    s16 sendTimer = 0;
 +    bool wasHit = false;
-+    bool wasLit = false; // Torches
++    bool wasLit = false;       // Torches
++    bool wasTriggered = false; // Switches: it just changed because of the local player
 +    bool urgent = false;
 +    Bytes sent;     // What the others know, if it is ours
 +    Bytes received; // What we know, if it isn't
@@ -3426,6 +3429,10 @@ index 000000000..c99727e49
 +std::unordered_map<uint64_t, s8> dead; // Actors that ended and the room they belong to
 +std::set<uint64_t> needed;
 +bool applyingRemote = false;
++std::atomic<bool> isRestarting = false; // The connection was lost or is new
++
++std::set<s32> remoteSwitchFlags; // Changed by other clients since the last frame
++void* switchAction = nullptr;    // Before the update of the current switch
 +
 +// Draw calls don't nest
 +Bytes drawOriginal;
@@ -3476,13 +3483,11 @@ index 000000000..c99727e49
 +        case ACTOR_BG_YDAN_HASI:
 +        case ACTOR_BG_YDAN_MARUTA:
 +        case ACTOR_EN_GOROIWA:
-+        case ACTOR_EN_KANBAN:
 +        case ACTOR_EN_PU_BOX:
 +        case ACTOR_EN_SIOFUKI:
 +        case ACTOR_OBJ_BEAN:
 +        case ACTOR_OBJ_COMB:
 +        case ACTOR_OBJ_ELEVATOR:
-+        case ACTOR_OBJ_HSBLOCK:
 +        case ACTOR_OBJ_ICE_POLY:
 +        case ACTOR_OBJ_LIFT:
 +        case ACTOR_OBJ_SYOKUDAI:
@@ -3492,6 +3497,12 @@ index 000000000..c99727e49
 +        case ACTOR_EN_GE2:
 +            // Before they are friendly, they patrol and can be knocked out
 +            return CHECK_QUEST_ITEM(QUEST_GERUDO_CARD) || (actor->params & 0xFF) > 1 ? MODE_LOOK : MODE_FULL;
++        case ACTOR_EN_KANBAN:
++            // The pieces lying around are made in every world, see CutSign
++            return actor->params != ENKANBAN_PIECE ? MODE_FULL : MODE_NONE;
++        case ACTOR_OBJ_HSBLOCK:
++            // The others stand still or are part of a platform that carries them along, see CarryChild
++            return (actor->params & 3) == 1 ? MODE_FULL : MODE_NONE;
 +        case ACTOR_BG_HIDAN_ROCK:
 +            // The other one is pushed
 +            return (actor->params & 0xFF) != 0 ? MODE_FULL : MODE_NONE;
@@ -3664,6 +3675,12 @@ index 000000000..c99727e49
 +    return ((const ObjSyokudai*)torch)->litTimer != 0;
 +}
 +
++// Standing on a platform or pushing it
++bool IsPlayerOn(const Actor* platform) {
++    const DynaPolyActor* dyna = (const DynaPolyActor*)platform;
++    return (dyna->interactFlags & (DYNA_INTERACT_PLAYER_ON_TOP | DYNA_INTERACT_PLAYER_ABOVE)) || dyna->unk_150 != 0.0f;
++}
++
 +bool IsUsedLocally(const Actor* actor, const Synced& synced) {
 +    Player* player = GET_PLAYER(gPlayState);
 +    if (synced.mode == MODE_ACTION) {
@@ -3686,9 +3703,16 @@ index 000000000..c99727e49
 +        return actor->xzDistToPlayer < 150.0f;
 +    }
 +    if (synced.mode == MODE_FULL && ActorMirror::IsPlatform(actor)) {
-+        const DynaPolyActor* dyna = (const DynaPolyActor*)actor;
-+        return (dyna->interactFlags & (DYNA_INTERACT_PLAYER_ON_TOP | DYNA_INTERACT_PLAYER_ABOVE)) ||
-+               dyna->unk_150 != 0.0f;
++        if (IsPlayerOn(actor)) {
++            return true;
++        }
++        // Some consist of two halves, or have a target for the hookshot on them
++        for (const Actor* part : { actor->parent, actor->child }) {
++            if (part != NULL && part->update != NULL && (part->id == actor->id || part->id == ACTOR_OBJ_HSBLOCK) &&
++                IsPlayerOn(part)) {
++                return true;
++            }
++        }
 +    }
 +    return false;
 +}
@@ -3697,6 +3721,7 @@ index 000000000..c99727e49
 +bool IsFollowing(const Actor* actor, const Synced& synced) {
 +    return synced.mode == MODE_FULL && synced.live && synced.owner != GetOwnId() && synced.ownerBusy &&
 +           synced.hold == 0 && !synced.received.empty() && actor->id != ACTOR_OBJ_SYOKUDAI &&
++           actor->id != ACTOR_BG_HAKA_TRAP && // Moves by its own rhythm, whoever stands there
 +           !IsUsedLocally(actor, synced);
 +}
 +
@@ -3937,6 +3962,35 @@ index 000000000..c99727e49
 +    synced.wasLit = isLit;
 +}
 +
++// Only the sign's own code can make the piece that falls off, so it is hit in the same way here
++void CutSign(EnKanban* sign, const EnKanban* values, const Synced& synced) {
++    if ((sign->partFlags & ~values->partFlags) == 0) {
++        return;
++    }
++    // By its cut types: post, down the middle, across, both diagonals. The mirrored ones follow from the direction.
++    static constexpr PlayerMeleeWeaponAnimation swings[] = {
++        PLAYER_MWA_STAB_1H,          PLAYER_MWA_FORWARD_SLASH_1H, PLAYER_MWA_RIGHT_SLASH_1H,
++        PLAYER_MWA_FORWARD_COMBO_1H, PLAYER_MWA_FORWARD_COMBO_1H, PLAYER_MWA_FORWARD_SLASH_1H,
++    };
++    static ColliderInfo hit = {};
++    hit.toucher.dmgFlags = DMG_SLASH_KOKIRI;
++
++    Player* player = GET_PLAYER(gPlayState);
++    s8 ownSwing = player->meleeWeaponAnimation;
++    s16 ownYaw = sign->actor.yawTowardsPlayer;
++    player->meleeWeaponAnimation = swings[MIN(values->cutType, ARRAY_COUNT(swings) - 1)];
++    Vec3f ownerPos = GetAnchor().clients[synced.owner].posRot.pos;
++    sign->actor.yawTowardsPlayer = Math_Vec3f_Yaw(&sign->actor.world.pos, &ownerPos);
++    sign->invincibilityTimer = 0;
++    sign->collider.info.acHitInfo = &hit;
++    sign->collider.base.acFlags |= AC_HIT;
++
++    sign->actor.update(&sign->actor, gPlayState);
++
++    sign->actor.yawTowardsPlayer = ownYaw;
++    player->meleeWeaponAnimation = ownSwing;
++}
++
 +// Whether a copy is far enough off to be corrected. Between two worlds there are always a few frames of difference, the
 +// time the packets are on their way.
 +bool IsOff(Actor* actor, Bytes& own, Bytes& received, bool isStill) {
@@ -3958,9 +4012,9 @@ index 000000000..c99727e49
 +    if (GetDistance(actor->world.pos, values->world.pos) > 5.0f + 2.5f * MIN(step, 60.0f)) {
 +        return true;
 +    }
-+    for (auto [a, b] : { std::pair{ actor->shape.rot.x, values->shape.rot.x },
-+                         std::pair{ actor->shape.rot.y, values->shape.rot.y },
-+                         std::pair{ actor->shape.rot.z, values->shape.rot.z } }) {
++    for (auto [a, b] :
++         { std::pair{ actor->shape.rot.x, values->shape.rot.x }, std::pair{ actor->shape.rot.y, values->shape.rot.y },
++           std::pair{ actor->shape.rot.z, values->shape.rot.z } }) {
 +        s16 difference = a - b;
 +        if (ABS(difference) > 0xC00) {
 +            return true;
@@ -3970,10 +4024,23 @@ index 000000000..c99727e49
 +           fabsf(actor->scale.y - values->scale.y) > 0.1f * fabsf(actor->scale.y);
 +}
 +
++// The hookshot targets on platforms are moved along by code that isn't running while following
++void CarryChild(Actor* actor, const Vec3f& oldPos) {
++    Actor* child = actor->child;
++    if (child != NULL && child->update != NULL && child->id == ACTOR_OBJ_HSBLOCK) {
++        child->world.pos.x += actor->world.pos.x - oldPos.x;
++        child->world.pos.y += actor->world.pos.y - oldPos.y;
++        child->world.pos.z += actor->world.pos.z - oldPos.z;
++    }
++}
++
 +void ApplyFull(Actor* actor, Synced& synced, bool isStill, bool isNew) {
 +    // Some platforms only react to players in the same room, like the elevator in the Forest Temple
 +    if (IsHeld(actor) || GetAnchor().clients[synced.owner].curRoomNum != gPlayState->roomCtx.curRoom.num) {
 +        return;
++    }
++    if (actor->id == ACTOR_EN_KANBAN) {
++        CutSign((EnKanban*)actor, (const EnKanban*)GetValues(synced.received), synced);
 +    }
 +    if (IsFollowing(actor, synced)) {
 +        Vec3f oldPos = actor->world.pos;
@@ -3982,6 +4049,7 @@ index 000000000..c99727e49
 +        if (GetDistance(oldPos, synced.target) < JUMP_DISTANCE) {
 +            actor->world.pos = oldPos;
 +        }
++        CarryChild(actor, oldPos);
 +        return;
 +    }
 +    Bytes own;
@@ -3992,7 +4060,12 @@ index 000000000..c99727e49
 +        ApplyTorch((ObjSyokudai*)actor, (const ObjSyokudai*)GetValues(synced.received), synced);
 +        return;
 +    }
++    s16 prevColFlags = actor->id == ACTOR_OBJ_SWITCH ? ((ObjSwitch*)actor)->prevColFlags : 0;
 +    ActorMirror::Apply(actor, ActorMirror::PART_ALL, synced.received);
++    if (actor->id == ACTOR_OBJ_SWITCH) {
++        // Tells whether the local player just stepped on it
++        ((ObjSwitch*)actor)->prevColFlags = prevColFlags;
++    }
 +}
 +
 +// MARK: - Owning
@@ -4039,7 +4112,7 @@ index 000000000..c99727e49
 +    bool isForeign = synced.live && synced.owner != GetOwnId();
 +
 +    if (synced.hold > 0) {
-+        return !(isForeign && synced.ownerBusy);
++        return !(isForeign && synced.ownerBusy) || synced.wasTriggered;
 +    }
 +    if (synced.mode == MODE_ACTION || synced.asleep > 1) {
 +        return false;
@@ -4178,10 +4251,23 @@ index 000000000..c99727e49
 +        return;
 +    }
 +    Synced& synced = it->second;
++    if (synced.asleep > SLOW_FRAMES / 2 && synced.mode == MODE_FULL && synced.live && synced.owner != GetOwnId()) {
++        needed.insert(synced.id); // It stood still while it was out of sight
++    }
 +    synced.asleep = 0;
 +    synced.wasHit |= ActorMirror::IsHit(actor);
 +    if (IsFollowing(actor, synced)) {
 +        *should = false;
++    }
++    if (actor->id == ACTOR_OBJ_SWITCH) {
++        switchAction = (void*)((ObjSwitch*)actor)->actionFunc;
++    }
++}
++
++void OnAfterSwitchUpdate(Actor* actor) {
++    auto it = actors.find(actor);
++    if (it != actors.end() && (void*)((ObjSwitch*)actor)->actionFunc != switchAction) {
++        it->second.wasTriggered = true;
 +    }
 +}
 +
@@ -4210,8 +4296,8 @@ index 000000000..c99727e49
 +    synced.wasLit = actor->id == ACTOR_OBJ_SYOKUDAI && IsLit(actor);
 +    if (isUsed) {
 +        synced.hold = synced.mode == MODE_ACTION ? 2 : HOLD_FRAMES;
-+    } else if (synced.hold > 0) {
-+        synced.hold--;
++    } else if (synced.hold > 0 && --synced.hold == 0) {
++        synced.urgent = true; // The copies go on by themselves from here
 +    }
 +
 +    if (synced.live && synced.owner != GetOwnId()) {
@@ -4223,6 +4309,7 @@ index 000000000..c99727e49
 +    if (!(synced.live && synced.owner == GetOwnId()) && ShouldClaim(actor, synced)) {
 +        Claim(actor, synced);
 +    }
++    synced.wasTriggered = false;
 +
 +    if (synced.live && synced.owner == GetOwnId()) {
 +        SendOwn(actor, synced, updates);
@@ -4232,7 +4319,9 @@ index 000000000..c99727e49
 +            MoveToLook(actor, synced);
 +        }
 +    } else if (IsFollowing(actor, synced)) {
++        Vec3f oldPos = actor->world.pos;
 +        MoveToTarget(synced, actor->world.pos);
++        CarryChild(actor, oldPos);
 +    }
 +
 +    if (synced.asleep < 100) {
@@ -4240,9 +4329,37 @@ index 000000000..c99727e49
 +    }
 +}
 +
++// Someone else released a switch, but the local player (or a block) is still holding it down
++void KeepSwitchPressed(s32 flag) {
++    for (auto& [key, synced] : actors) {
++        if (key->id != ACTOR_OBJ_SWITCH || synced.mode != MODE_ACTION || key->update == NULL) {
++            continue;
++        }
++        ObjSwitch* floorSwitch = (ObjSwitch*)key;
++        if (((key->params >> 8) & 0x3F) != flag || floorSwitch->actionFunc != ObjSwitch_FloorDown ||
++            !DynaPolyActor_IsSwitchPressed(&floorSwitch->dyna)) {
++            continue;
++        }
++        bool isSetWhileDown = ((key->params >> 4) & 7) == OBJSWITCH_SUBTYPE_FLOOR_2;
++        if (isSetWhileDown && !Flags_GetSwitch(gPlayState, flag)) {
++            Flags_SetSwitch(gPlayState, flag);
++        } else if (!isSetWhileDown && Flags_GetSwitch(gPlayState, flag)) {
++            Flags_UnsetSwitch(gPlayState, flag);
++        }
++    }
++}
++
 +void OnFrameEnd() {
-+    if (!GetAnchor().IsSaveLoaded() || gPlayState->transitionTrigger != TRANS_TRIGGER_OFF) {
++    if (!GetAnchor().IsSaveLoaded()) {
 +        return;
++    }
++
++    if (isRestarting.exchange(false)) {
++        dead.clear();
++    }
++
++    for (s32 flag : std::exchange(remoteSwitchFlags, {})) {
++        KeepSwitchPressed(flag);
 +    }
 +
 +    bool hasPartner = false;
@@ -4281,6 +4398,7 @@ index 000000000..c99727e49
 +    actors.clear();
 +    dead.clear();
 +    needed.clear();
++    remoteSwitchFlags.clear();
 +}
 +
 +// MARK: - Receiving
@@ -4323,8 +4441,8 @@ index 000000000..c99727e49
 +    Synced& synced = *found;
 +
 +    // The latest change of hands counts. If two took it at the same time, everyone agrees on the lower client id.
-+    if (counter < synced.counter || (counter == synced.counter && synced.owner != clientId && synced.owner != 0 &&
-+                                     synced.owner < clientId)) {
++    if (counter < synced.counter ||
++        (counter == synced.counter && synced.owner != clientId && synced.owner != 0 && synced.owner < clientId)) {
 +        return;
 +    }
 +    if (synced.owner != clientId || counter != synced.counter) {
@@ -4406,11 +4524,13 @@ index 000000000..c99727e49
 +            continue;
 +        }
 +        if (isOwn && synced.live) {
-+            // The one who asked gets the state the others already have, so the next difference fits for everyone
++            // The one who asked gets the state the others already have, so the difference that comes next fits for
++            // everyone
 +            if (!synced.sent.empty()) {
-+                updates.push_back({ id, synced.counter, synced.hold > 0 ? FLAG_BUSY : 0,
-+                                    ActorMirror::Encode(Bytes(), synced.sent) });
++                updates.push_back(
++                    { id, synced.counter, synced.hold > 0 ? FLAG_BUSY : 0, ActorMirror::Encode(Bytes(), synced.sent) });
 +            }
++            synced.urgent = true;
 +        } else if (synced.mode == MODE_FULL) {
 +            Bytes state;
 +            if (ActorMirror::Capture(actor, GetParts(synced), state)) {
@@ -4470,32 +4590,29 @@ index 000000000..c99727e49
 +}
 +
 +void Anchor::RegisterWorldSyncHooks() {
-+    if (!isConnected) {
-+        for (auto& [actor, synced] : actors) {
-+            SetVacant(synced);
-+        }
-+        dead.clear();
-+    }
++    // This runs in the network thread
++    isRestarting = true;
 +
 +    COND_HOOK(ShouldActorInit, isConnected, [](void* actor, bool* should) { OnBeforeInit((Actor*)actor); });
 +    COND_HOOK(OnActorInit, isConnected, [](void* actor) { OnAfterInit((Actor*)actor); });
 +    COND_HOOK(OnActorDestroy, true, [](void* actor) { actors.erase((Actor*)actor); });
 +    COND_HOOK(OnActorKill, isConnected, [](void* actor) { OnKill((Actor*)actor); });
 +    COND_HOOK(ShouldActorUpdate, isConnected, [](void* actor, bool* should) { OnBeforeUpdate((Actor*)actor, should); });
++    COND_ID_HOOK(OnActorUpdate, ACTOR_OBJ_SWITCH, isConnected, [](void* actor) { OnAfterSwitchUpdate((Actor*)actor); });
 +    COND_HOOK(OnPlayDestroy, true, []() { OnSceneLeave(); });
 +
-+    // Mido only decides once whether he lets someone pass: when he is spoken to. For everyone else he has to notice that
-+    // it already happened in another world.
++    // Mido only decides once whether he lets someone pass: when he is spoken to. For everyone else he has to notice
++    // that it already happened in another world.
 +    COND_VB_SHOULD(VB_MOVE_MIDO_IN_KOKIRI_FOREST, isConnected, {
 +        EnMd* mido = va_arg(args, EnMd*);
 +        Player* player = GET_PLAYER(gPlayState);
 +        bool hasMoved = false;
 +
 +        if (gPlayState->sceneNum == SCENE_KOKIRI_FOREST) {
-+            hasMoved = GameInteractor_Should(VB_MIDO_CONSIDER_DEKU_TREE_DEAD, CHECK_QUEST_ITEM(QUEST_KOKIRI_EMERALD),
-+                                             mido)
-+                           ? Flags_GetEventChkInf(EVENTCHKINF_SPOKE_TO_MIDO_AFTER_DEKU_TREES_DEATH)
-+                           : Flags_GetEventChkInf(EVENTCHKINF_SHOWED_MIDO_SWORD_SHIELD);
++            hasMoved =
++                GameInteractor_Should(VB_MIDO_CONSIDER_DEKU_TREE_DEAD, CHECK_QUEST_ITEM(QUEST_KOKIRI_EMERALD), mido)
++                    ? Flags_GetEventChkInf(EVENTCHKINF_SPOKE_TO_MIDO_AFTER_DEKU_TREES_DEATH)
++                    : Flags_GetEventChkInf(EVENTCHKINF_SHOWED_MIDO_SWORD_SHIELD);
 +        } else if (gPlayState->sceneNum == SCENE_LOST_WOODS) {
 +            hasMoved = Flags_GetEventChkInf(EVENTCHKINF_PLAYED_SARIAS_SONG_FOR_MIDO_AS_ADULT);
 +        }
@@ -4525,24 +4642,9 @@ index 000000000..c99727e49
 +    OnFrameEnd();
 +}
 +
-+// Someone else released a switch, but the local player (or a block) is still holding it down
++// Not right away: what changes while a packet is handled isn't sent to the others
 +void WorldSync::OnRemoteSwitchFlag(s32 flag) {
-+    for (auto& [key, synced] : actors) {
-+        if (key->id != ACTOR_OBJ_SWITCH || synced.mode != MODE_ACTION || key->update == NULL) {
-+            continue;
-+        }
-+        ObjSwitch* floorSwitch = (ObjSwitch*)key;
-+        if (((key->params >> 8) & 0x3F) != flag || floorSwitch->actionFunc != ObjSwitch_FloorDown ||
-+            !DynaPolyActor_IsSwitchPressed(&floorSwitch->dyna)) {
-+            continue;
-+        }
-+        bool isSetWhileDown = ((key->params >> 4) & 7) == OBJSWITCH_SUBTYPE_FLOOR_2;
-+        if (isSetWhileDown && !Flags_GetSwitch(gPlayState, flag)) {
-+            Flags_SetSwitch(gPlayState, flag);
-+        } else if (!isSetWhileDown && Flags_GetSwitch(gPlayState, flag)) {
-+            Flags_UnsetSwitch(gPlayState, flag);
-+        }
-+    }
++    remoteSwitchFlags.insert(flag);
 +}
 +
 +// MARK: - Called by z_actor.c
@@ -4550,7 +4652,7 @@ index 000000000..c99727e49
 +extern "C" bool WorldSync_BeginDraw(Actor* actor) {
 +    auto it = actors.find(actor);
 +    isDrawingLook = false;
-+    if (it == actors.end() || it->second.look.empty() || !HasLook(it->second) ||
++    if (it == actors.end() || !HasLook(it->second) || !GetAnchor().isConnected ||
 +        !ActorMirror::Save(actor, drawOriginal)) {
 +        return true;
 +    }
@@ -4609,8 +4711,22 @@ index 000000000..44f191365
 +#ifdef __cplusplus
 +}
 +#endif
+diff --git a/soh/soh/Network/Network.cpp b/soh/soh/Network/Network.cpp
+index 57c166445..855540d94 100644
+--- a/soh/soh/Network/Network.cpp
++++ b/soh/soh/Network/Network.cpp
+@@ -81,7 +81,8 @@ void Network::ReceiveFromServer() {
+         // Listen to socket messages
+         while (isConnected && networkSocket && isEnabled) {
+             // we check first if socket has data, to not block in the TCP_Recv
+-            int socketsReady = SDLNet_CheckSockets(socketSet, 0);
++            // Waiting a few milliseconds keeps this thread from using up a whole CPU core
++            int socketsReady = SDLNet_CheckSockets(socketSet, 5);
+ 
+             if (socketsReady == -1) {
+                 SPDLOG_ERROR("[Network] SDLNet_CheckSockets: {}", SDLNet_GetError());
 diff --git a/soh/src/code/z_actor.c b/soh/src/code/z_actor.c
-index 77c5abce3..587145ad4 100644
+index 77c5abce3..a796a3d9f 100644
 --- a/soh/src/code/z_actor.c
 +++ b/soh/src/code/z_actor.c
 @@ -14,6 +14,8 @@
@@ -4622,6 +4738,24 @@ index 77c5abce3..587145ad4 100644
  
  #include "soh/ActorDB.h"
  #include "soh/OTRGlobals.h"
+@@ -691,7 +693,7 @@ void Flags_SetSwitch(PlayState* play, s32 flag) {
+  * Unsets current scene switch flag.
+  */
+ void Flags_UnsetSwitch(PlayState* play, s32 flag) {
+-    u8 previouslyOn = Flags_GetSwitch(play, flag);
++    u8 previouslyOn = Flags_GetSwitch(play, flag) != 0; // The mask does not fit into u8
+     if (flag < 0x20) {
+         play->actorCtx.flags.swch &= ~(1 << flag);
+     } else {
+@@ -778,7 +780,7 @@ void Flags_SetClear(PlayState* play, s32 flag) {
+  * Unsets current scene clear flag.
+  */
+ void Flags_UnsetClear(PlayState* play, s32 flag) {
+-    u8 previouslyOn = Flags_GetClear(play, flag);
++    u8 previouslyOn = Flags_GetClear(play, flag) != 0;
+     play->actorCtx.flags.clear &= ~(1 << flag);
+     if (previouslyOn) {
+         LUSLOG_INFO("Clear Flag Unset - %#x", flag);
 @@ -1259,7 +1261,9 @@ void Actor_Init(Actor* actor, PlayState* play) {
          Actor_SetObjectDependency(play, actor);
  
