@@ -70,7 +70,7 @@ async function del(r) {
   catch (e) { throw new Error("Spielstand ließ sich nicht löschen (" + (e.code || (err && err.message) || e.message) + "): " + r); }
 }
 const slotFiles = (r, since) => { const d = safe(r + "/x").slice(0, -2); let L = []; try { L = fs.readdirSync(d); } catch (e) {} return L.filter(n => /^file\d/i.test(n) && fs.statSync(path.join(d, n)).mtimeMs >= since).map(n => r + "/" + n); };
-const seedOf = r => (String(r).match(/\/Koop\/Randomizer (\d+)$/) || [])[1];
+const seedOf = r => (String(r).match(/\/Koop\/(?:Fenster \d+\/)?Randomizer (\d+)$/) || [])[1];
 
 // -> { missed, closed, files, seeds, own, wanted, errors }. Was nicht geklappt hat, bleibt vermerkt, dann hilft ein neuer Versuch.
 async function resetNow(code, resets) {
@@ -79,6 +79,7 @@ async function resetNow(code, resets) {
   if (L.some(x => x.gba)) { try { if (await X.closeGba()) out.closed++; } catch (e) { out.errors.push(e.message); L.forEach(x => x.gba && bad.add(x)); } }
   for (const x of L) { try { if (await close(x)) out.closed++; procs.delete(x.id); } catch (e) { bad.add(x); out.errors.push(e.message); } }
   // Solange noch ein Spiel aus dem Raum offen ist, nichts löschen: Es würde den Spielstand gleich wieder schreiben
+  if (!bad.size && X.backup && L.some(x => resets[x.n] === "d")) await X.backup(); // vor dem Löschen alles sichern
   if (!bad.size) for (const x of L) {
     if (resets[x.n] !== "d") continue; out.wanted = true; if (x.own) out.own = true;
     try { for (const r of [...x.dirs, ...x.files, ...(x.slots ? slotFiles(x.slots, x.t0 - 2000) : [])]) { out.files += await del(r); if (seedOf(r)) out.seeds.push(seedOf(r)); } }
@@ -99,10 +100,13 @@ function list() {
   const root = DIRS.get("saves"), out = [], ls = p => { try { return fs.readdirSync(p, { withFileTypes: true }); } catch (e) { return []; } };
   const add = (title, name, rels) => { const f = rels.flatMap(r => filesIn(safe(r))); if (f.length) out.push({ id: rels.join("|"), title, name, seed: seedOf(rels[0]) || "", at: Math.max(...f.map(y => y.t)) }); };
   X.games().forEach(g => {
-    const base = path.join(root, g.dir), b = g.dir + "/", koop = ls(path.join(base, "Koop"));
-    const slots = {}; koop.forEach(e => { const m = e.isFile() && e.name.match(/^file(\d)/i); if (m) (slots[m[1]] = slots[m[1]] || []).push(b + "Koop/" + e.name); });
-    Object.keys(slots).sort().forEach(n => add(g.t, "Koop, Datei " + n, slots[n]));
-    koop.forEach(e => { const m = e.isDirectory() && e.name.match(/^Randomizer (\d+)$/); if (m) add(g.t, "Koop-Randomizer, Seed " + m[1], [b + "Koop/" + e.name]); });
+    const base = path.join(root, g.dir), b = g.dir + "/";
+    (function koop(sub, extra) { // auch Koop/Majora-Masken und Koop/Fenster 2 (zweites Launcher-Fenster)
+      const L = ls(path.join(root, b + sub)), slots = {}; L.forEach(e => { const m = e.isFile() && e.name.match(/^file(\d)/i); if (m) (slots[m[1]] = slots[m[1]] || []).push(b + sub + "/" + e.name); });
+      Object.keys(slots).sort().forEach(n => add(g.t, "Koop" + extra + ", Datei " + n, slots[n]));
+      L.filter(e => e.isDirectory()).forEach(e => { const m = e.name.match(/^Randomizer (\d+)$/); if (m) add(g.t, "Koop-Randomizer" + extra + ", Seed " + m[1], [b + sub + "/" + e.name]);
+        else if (/^Fenster \d+$/.test(e.name)) koop(sub + "/" + e.name, extra + ", " + e.name); else if (e.name === "Majora-Masken") koop(sub + "/" + e.name, extra + " mit Majora-Masken"); });
+    })("Koop", "");
     if (g.online === "gba") {
       const on = ls(path.join(base, "Online")), files = on.filter(e => e.isFile()).map(e => e.name);
       add(g.t, "Online, dein eigener Spielstand als Host", [b + "Online/Host"].filter(r => fs.existsSync(path.join(root, r))));
@@ -114,6 +118,6 @@ function list() {
 }
 async function remove(id) {
   const e = list().find(x => x.id === id); if (!e) throw new Error("Diesen Spielstand gibt es nicht mehr.");
-  let n = 0; for (const r of e.id.split("|")) n += await del(r); X.log("Online-Spielstand von Hand gelöscht: " + e.title + ", " + e.name); return { files: n, seed: e.seed };
+  if (X.backup) await X.backup(); let n = 0; for (const r of e.id.split("|")) n += await del(r); X.log("Online-Spielstand von Hand gelöscht: " + e.title + ", " + e.name); return { files: n, seed: e.seed };
 }
 module.exports = { init, ref, check, track, reset, list, remove };

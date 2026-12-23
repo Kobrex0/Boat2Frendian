@@ -138,6 +138,7 @@ function reading(title, name, emu) {
 }
 // Vor dem Spielstart. Liefert { args, started(ch), failed() } oder null. Darf den Spielstart nie verhindern.
 // Symbole und Karten laden, falls sie noch fehlen. Der Tracker geht auch ohne, deshalb hier nur ein Hinweis statt eines Fehlers. Liefert den Hinweis oder ""
+const LADEN_MAX = 20000; // ms
 const fehlt = name => KARTEN.braucht(name) || BILDER.braucht(name);
 async function karten(name, key) {
   let hinweis = "";
@@ -150,7 +151,10 @@ async function karten(name, key) {
 async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mods), custom, saves }
   const title = o.g.t, name = T.name(title, o.slot); if (!isOn(title) || !T.all[name]) return null;
   stopReading();
-  if (fehlt(name)) karten(name, "tracker#" + title); // im Hintergrund: der Spielstart wartet nicht darauf, beim nächsten Mal ist die Karte da
+  if (fehlt(name)) { // z. B. nach einem Update: kurz auf Symbole und Karte warten, sonst zeigt der erste Start noch die gezeichneten. Dauert es länger, lädt es im Hintergrund weiter
+    const key = "tracker#" + title, laden = karten(name, key).then(m => { const w = H.win(); if (w && !w.isDestroyed()) w.webContents.send("ap-progress", { key, msg: m, pct: null }); }); // zum Schluss die Fortschrittszeile leeren
+    await Promise.race([laden, wait(LADEN_MAX)]);
+  }
   let fresh; try { fresh = await open(name, o.variant); } catch (e) { H.hint(title, "Item-Tracker: " + e.message); return null; }
   const R = o.custom ? null : reading(title, name, o.g.emu), run = { args: [] }, end = []; let watch = null;
   const on = r => setVars({ live: "an", items: items(r), orte: r.orte || "" }), dir = path.dirname(o.exe), L = STELLEN[name];

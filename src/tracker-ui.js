@@ -17,7 +17,7 @@
     c.appendChild(el("p", null, "PopTracker zeigt dir, welche Items du jetzt holen kannst, wo sie sind und wofür du sie brauchst. Ein weiterer Reiter zeigt alle Items."));
     if (I.karte) c.appendChild(el("p", null, "Im Reiter „Karte“ siehst du, wo noch etwas liegt: grün ist jetzt erreichbar, rot noch nicht, grau ist erledigt. Ein Klick auf einen Pin hakt auch das passende Item ab."));
     if (I.karte && !I.quelle) c.appendChild(el("p", "note", "Für dieses Spiel gibt es keine offene Karte im Internet, deshalb ist sie eine selbst gezeichnete Übersicht."));
-    if (I.karte && I.quelle) { var q = el("p", "note", "Karten und Ortsnamen (englisch): " + I.quelle.gh + " auf GitHub"); c.appendChild(q); }
+    if (I.karte && I.quelle) { var q = el("p", "note", I.quelle.text || "Karten und Ortsnamen (englisch): " + I.quelle.gh + " auf GitHub"); c.appendChild(q); }
     var l = el("label", "modown"), cb = el("input"); cb.type = "checkbox"; cb.checked = I.on; cb.disabled = busy; cb.onchange = function () { toggle(g, cb.checked); };
     l.appendChild(cb); l.appendChild(el("span", null, "Startet zusammen mit dem Spiel")); c.appendChild(l);
     c.appendChild(el("p", "note", I.how === "save" ? "Was du hast, liest der Launcher aus deinem Spielstand. Der Tracker ist also auf dem Stand vom letzten Speichern im Spiel. Was er nicht erkennt, klickst du an."
@@ -79,7 +79,7 @@
   }
   function iconPng(img, look, S) {
     var c = canvas(S, S), x = c.getContext("2d"); box(x, S, S, look === "n" ? "#1a2220" : look === "j" ? "#3a3218" : "#24493c", look === "j" ? GOLD : null, look === "j" ? 2 : 0);
-    if (look === "n") { x.filter = "grayscale(1) brightness(.85)"; x.globalAlpha = .75; }
+    if (look === "n") { x.filter = "grayscale(.6) brightness(.8)"; x.globalAlpha = .7; }
     x.imageSmoothingQuality = "high"; x.drawImage(img, 4, 4, S - 8, S - 8); return png(c);
   }
   function bar(W, H, text, fill, col, right) { var c = canvas(W, H), x = c.getContext("2d"); box(x, W, H, fill, null, 0); x.font = "600 13px " + FONT; x.fillStyle = col; x.textBaseline = "middle"; x.fillText(lines(x, text, W - 20 - (right || 0), 1)[0], 10, H / 2 + 1); return png(c); }
@@ -87,6 +87,22 @@
   var LAND = { wasser: "#1f4a63", wiese: "#3f6b3a", wald: "#2b5138", berg: "#6b4a33", wueste: "#8a7340", schnee: "#7f96a3", wolke: "#5d6a8c", sumpf: "#4a5638", feld: "#33463f", dunkel: "#2a2436" };
   async function kartePng(b) {
     var W = b.w || b.schema.w, H = b.h || b.schema.h, c = canvas(W, H), x = c.getContext("2d");
+    // unter jedem Pin sein Name, mit dunklem Rand, damit man ihn auf jedem Untergrund lesen kann
+    var beschriften = function (L) {
+      x.font = "600 14px " + FONT; x.textAlign = "center"; x.textBaseline = "alphabetic"; x.lineJoin = "round"; x.lineWidth = 4; x.strokeStyle = "rgba(0,0,0,.85)"; x.fillStyle = "#fff";
+      L.forEach(function (o) { lines(x, o[0], 150, 2).forEach(function (t, i) { var hw = x.measureText(t).width / 2 + 6, tx = Math.max(hw, Math.min(W - hw, o[1])), ty = o[2] + 34 + i * 16; if (o[2] > H - 60) ty = o[2] - 22 - i * 16; x.strokeText(t, tx, ty); x.fillText(t, tx, ty); }); });
+    };
+    if (b.felder) { // Kartenbilder aus dem Spiel: je Feld ein Bild, ausfüllend zugeschnitten
+      x.fillStyle = LAND[b.grund]; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = "high";
+      for (var k = 0; k < b.felder.length; k++) {
+        var F = b.felder[k], m = await createImageBitmap(new Blob([b.kacheln[k]], { type: "image/png" })), a = F[5] || [0, 0, 1, 1], aw = a[2] * m.width, ah = a[3] * m.height, z = Math.max(F[2] / aw, F[3] / ah), sw = F[2] / z, sh = F[3] / z;
+        x.save(); x.beginPath(); if (F[4]) x.roundRect(F[0], F[1], F[2], F[3], 26); else x.rect(F[0], F[1], F[2], F[3]); x.clip(); x.imageSmoothingEnabled = z < 2.5;
+        x.drawImage(m, a[0] * m.width + (aw - sw) / 2, a[1] * m.height + (ah - sh) / 2, sw, sh, F[0], F[1], F[2], F[3]); m.close();
+        if (F[4]) { x.fillStyle = "rgba(0,0,0,.3)"; x.fillRect(F[0], F[1], F[2], F[3]); } x.restore();
+        if (F[4]) { x.font = "700 19px " + FONT; x.textAlign = "left"; x.textBaseline = "alphabetic"; x.lineJoin = "round"; x.lineWidth = 5; x.strokeStyle = "rgba(0,0,0,.8)"; x.strokeText(F[4], F[0] + 16, F[1] + 28); x.fillStyle = "#fff"; x.fillText(F[4], F[0] + 16, F[1] + 28); }
+      }
+      beschriften(b.namen); return png(c);
+    }
     if (b.kacheln) {
       var s = W / b.n; for (var i = 0; i < b.kacheln.length; i++) { var im = await createImageBitmap(new Blob([b.kacheln[i]], { type: "image/jpeg" })); x.drawImage(im, (i % b.n) * s, Math.floor(i / b.n) * s, s, s); im.close(); }
       return png(c);
@@ -99,12 +115,14 @@
     return png(c);
   }
   // Original-Symbol aus dem Spiel: leeren Rand weg, quadratisch einpassen; kleine Pixelbilder erst ohne Weichzeichnen vergrößern
-  async function loadPng(bytes, size) {
+  async function loadPng(bytes, size, foto) {
     var im = await createImageBitmap(new Blob([bytes], { type: "image/png" })), c = canvas(im.width, im.height), x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0); im.close();
-    var d = x.getImageData(0, 0, c.width, c.height).data, l = c.width, r = -1, t = c.height, b = -1;
-    for (var i = 3, n = 0; i < d.length; i += 4, n++) if (d[i] > 16) { var px = n % c.width, py = (n - px) / c.width; if (px < l) l = px; if (px > r) r = px; if (py < t) t = py; if (py > b) b = py; }
+    var d = x.getImageData(0, 0, c.width, c.height).data, l = c.width, r = -1, t = c.height, b = -1, hell = 0, voll = 0;
+    for (var i = 3, n = 0; i < d.length; i += 4, n++) if (d[i] > 16) { hell += d[i - 3] * .3 + d[i - 2] * .59 + d[i - 1] * .11; voll++; var px = n % c.width, py = (n - px) / c.width; if (px < l) l = px; if (px > r) r = px; if (py < t) t = py; if (py > b) b = py; }
     if (r < 0) throw new Error("leeres Bild");
-    var w = r - l + 1, h = b - t + 1, g = Math.max(w, h), f = g <= 40 ? Math.ceil(size / g) : size / g, o = canvas(Math.max(size, Math.round(g * f)), Math.max(size, Math.round(g * f))), y = o.getContext("2d");
+    var w = r - l + 1, h = b - t + 1; if (foto) { var q = Math.min(w, h); l += (w - q) >> 1; t += (h - q) >> 1; w = h = q; } // Fotos (Orte): die Mitte statt breiter Ränder
+    var g = Math.max(w, h), f = g <= 40 ? Math.ceil(size / g) : size / g, o = canvas(Math.max(size, Math.round(g * f)), Math.max(size, Math.round(g * f))), y = o.getContext("2d");
+    var auf = Math.min(1.7, 100 / Math.max(1, hell / voll)); if (auf > 1.05) y.filter = "brightness(" + auf.toFixed(2) + ")"; // sehr dunkle Bilder (Twilight Princess) aufhellen, sonst erkennt man sie auf dem dunklen Grund nicht
     y.imageSmoothingEnabled = g > 40; y.imageSmoothingQuality = "high"; y.drawImage(c, l, t, w, h, (o.width - w * f) / 2, (o.height - h * f) / 2, w * f, h * f); return o;
   }
   async function drawAll(name, cardSize, S, bild, symbole) {
@@ -113,7 +131,7 @@
     var jobs = [], put = function (k, p) { jobs.push(p.then(function (b) { out[k] = b; })); };
     await Promise.all([...new Set(G.items.map(function (it) { return it.icon; }))].map(async function (n) { sym[n] = await loadSvg(n, 80); }));
     var echt = {}, SY = symbole || { bilder: {}, liste: {} };
-    await Promise.all(Object.keys(SY.bilder).map(async function (f) { try { echt[f] = await loadPng(SY.bilder[f], 80); } catch (e) { console.error("Symbol " + f, e); } }));
+    await Promise.all(Object.keys(SY.bilder).map(async function (f) { try { echt[f] = await loadPng(SY.bilder[f], 80, f[0] === "@"); } catch (e) { console.error("Symbol " + f, e); } }));
     var symbol = function (it, stufe) { var L = SY.liste[it.id]; return L && echt[L[Math.min(stufe, L.length - 1)]] || sym[it.icon]; };
     G.items.forEach(function (it) {
       it.names.forEach(function (_, k) { ["x", "j", "n"].forEach(function (l) { put(it.id + "_" + l + (k ? "_" + k : ""), iconPng(symbol(it, k), l, S)); }); });

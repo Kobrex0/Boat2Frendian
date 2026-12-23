@@ -51,7 +51,8 @@
   function seatNames() { var a = ["", "", "", ""]; (R ? R.members : []).forEach(function (m) { if (m.seat >= 0 && m.seat < 4) a[m.seat] = m.name || ""; }); return a; }
   function themeVars() { try { var cs = getComputedStyle(document.documentElement), g = function (k) { return (cs.getPropertyValue(k) || "").trim(); }; return { bg: g("--bg"), surf: g("--surf"), elev: g("--elev"), acc: g("--acc"), onAcc: g("--on-acc"), tx: g("--tx"), tx2: g("--tx2"), bd: g("--bd") }; } catch (e) { return null; } }
   function saveNames() { var a = ["", "", "", ""]; (R ? R.members : []).forEach(function (m) { if (m.seat >= 0 && m.seat < 4) a[m.seat] = m.sname || m.name || ""; }); return a; } // Name der Spielstand-Datei, siehe hostMsg "hello"
-  function gbaOpts(o) { o.rr = rref(); o.names = seatNames(); o.saves = saveNames(); o.theme = themeVars(); return o; }
+  function seatIds() { var a = ["", "", "", ""]; (R ? R.members : []).forEach(function (m) { if (m.seat >= 0 && m.seat < 4) a[m.seat] = m.sid || ""; }); return a; } // Kennung des Spielers: danach richtet sich seine Spielstand-Datei, nicht nach dem Namen
+  function gbaOpts(o) { o.rr = rref(); o.names = seatNames(); o.saves = saveNames(); o.ids = seatIds(); o.theme = themeVars(); return o; }
   function newestLv() { var n = ""; (R ? R.members : []).forEach(function (m) { var v = m.info && m.info.lv; if (v && (!n || vcmp(v, n) > 0)) n = v; }); return n; }
   function lvText(m) { var n = newestLv(), v = m.info && m.info.lv; if (!n) return ""; if (!v) return "alte Launcher-Version (vor 0.9.6), bitte auf " + showVer(n) + " updaten"; return vcmp(v, n) < 0 ? "Launcher " + showVer(v) + ", bitte auf " + showVer(n) + " updaten" : ""; }
   function lvMismatch() { var n = newestLv(); return !!n && R.members.some(function (m) { return lvText(m); }); }
@@ -174,12 +175,14 @@
     if (gone.length) { raceCheckDone(); sync(); } else sendState(); // nichts geändert: nur Lebenszeichen, nicht neu zeichnen
   }
   // Mitspieler aus dem Raum nehmen. Im laufenden Spiel merkt sich der Host den Platz, egal ob die Verbindung weg war oder der Launcher zu ging.
-  function dropMember(m) { R.members.splice(R.members.indexOf(m), 1); if (inGame()) { R.lost = R.lost || {}; R.lost[m.seat] = { id: m.id, pid: m.pid, raw: m.raw, name: m.name, sname: m.sname }; } }
-  function lostSeat(id, pid, raw) {
+  function dropMember(m) { R.members.splice(R.members.indexOf(m), 1); if (inGame()) { R.lost = R.lost || {}; R.lost[m.seat] = { id: m.id, pid: m.pid, sid: m.sid, raw: m.raw, name: m.name, sname: m.sname }; } }
+  function lostSeat(id, pid, raw, sid) {
     if (!inGame() || !R.lost) return -1; var L = R.lost, k = Object.keys(L).filter(function (s) { return !R.members.some(function (x) { return x.seat === Number(s); }); });
     function hit(f) { var s = k.find(function (x) { return f(L[x]); }); return s === undefined ? -1 : Number(s); }
     var s = hit(function (l) { return l.id === id; }); if (s < 0 && pid) s = hit(function (l) { return l.pid === pid; });
-    return s < 0 ? hit(function (l) { return l.raw.toLowerCase() === raw.toLowerCase(); }) : s;
+    if (s < 0 && sid) s = hit(function (l) { return l.sid === sid; });
+    // Nur nach dem Namen geht es nur bei alten Launchern ohne Kennung: Sonst bekäme ein anderer Spieler mit demselben Namen Platz und Spielstand
+    return s < 0 ? hit(function (l) { return !(sid && l.sid) && l.raw.toLowerCase() === raw.toLowerCase(); }) : s;
   }
   function uniq(raw, used) { var n = raw, i = 2; used = used.map(function (x) { return String(x || "").toLowerCase(); }); while (used.indexOf(n.toLowerCase()) >= 0) { var t = " " + i++; n = raw.slice(0, 24 - t.length).trim() + t; } return n; }
   function freeSeat() { var last = -1; for (var s = 1; s < R.players; s++) if (!R.members.some(function (m) { return m.seat === s; })) { if (!(inGame() && R.lost && R.lost[s])) return s; if (last < 0) last = s; } return last; } // freigehaltene Plätze zuletzt vergeben
@@ -191,21 +194,21 @@
     var mem = R.members.find(function (x) { return x.id === m._f; });
     if (m.t === "hello") {
       if (mem) { mem.seen = Date.now(); return send({ t: "welcome", to: m._f, seat: mem.seat, state: pub() }); }
-      var raw = clean(m.name, 24) || "Spieler", pid = /^[0-9a-f]{16}$/.test(m.pid) ? m.pid : "", old = pid && R.members.find(function (x) { return !x.host && x.pid === pid; });
+      var raw = clean(m.name, 24) || "Spieler", pid = /^[0-9a-f]{16}$/.test(m.pid) ? m.pid : "", sid = /^[0-9a-f]{16}$/.test(m.sid) ? m.sid : "", old = pid && R.members.find(function (x) { return !x.host && x.pid === pid; });
       // Derselbe Spieler mit neu gestartetem Launcher, der alte Eintrag ist nur noch nicht abgelaufen: kurz warten (der Gast fragt von selbst wieder), dann ersetzen
       if (old && Date.now() - old.seen > 7000) { dropMember(old); old = null; }
       if (old && inGame()) return;
-      var back = lostSeat(m._f, pid, raw), seat = back >= 0 ? back : freeSeat(); back = back >= 0;
+      var back = lostSeat(m._f, pid, raw, sid), seat = back >= 0 ? back : freeSeat(); back = back >= 0;
       if (seat < 0 || (R.started && !back && !COOPS[R.game])) return send({ t: "full", to: m._f, why: R.started ? "Das Spiel läuft schon." : "Der Raum ist voll." });
       if (back) {
-        var l = R.lost[seat]; delete R.lost[seat]; mem = { id: m._f, pid: pid, raw: raw, name: l.name, sname: l.sname, seat: seat, ready: true, seen: Date.now(), info: cleanInfo(m.info) }; R.members.push(mem);
+        var l = R.lost[seat]; delete R.lost[seat]; mem = { id: m._f, pid: pid, sid: sid || l.sid || "", raw: raw, name: l.name, sname: l.sname, seat: seat, ready: true, seen: Date.now(), info: cleanInfo(m.info) }; R.members.push(mem);
         send({ t: "welcome", to: m._f, seat: seat, back: true, state: pub() }); if (TUNGAME[R.game]) { send({ t: "tun", to: m._f, turn: myTurn() }); if (R.tun && R.tun.emu != null) send({ t: "emu", to: m._f, on: !!R.tun.emu }); }
         addChat("", l.name + " ist zurück (Spieler " + (seat + 1) + ").", true); sync(); return;
       }
       // Jeder Name nur einmal im Raum, sonst weiß im Chat und in der Rangliste niemand, wer gemeint ist. Der Spielstand (Four Swords GBA)
-      // heißt nach dem eingegebenen Namen, nur bei zwei gleichnamigen Mitspielern bekommt der zweite eine eigene Datei.
+      // hängt an der Kennung sid. Nur bei alten Launchern ohne Kennung zählt der Name (sname), da bekommt der zweite Gleichnamige eine eigene Datei.
       if (R.lost) delete R.lost[seat];
-      mem = { id: m._f, pid: pid, raw: raw, name: uniq(raw, R.members.map(function (x) { return x.name; })), seat: seat, ready: false, seen: Date.now(), info: cleanInfo(m.info) };
+      mem = { id: m._f, pid: pid, sid: sid, raw: raw, name: uniq(raw, R.members.map(function (x) { return x.name; })), seat: seat, ready: false, seen: Date.now(), info: cleanInfo(m.info) };
       mem.sname = uniq(raw, R.members.filter(function (x) { return !x.host; }).map(function (x) { return x.sname; }));
       R.members.push(mem);
       send({ t: "welcome", to: m._f, seat: seat, state: pub() });
@@ -243,8 +246,14 @@
   }
   function hello() {
     if (!R || !R.ch || !(R.connecting || R.rejoin)) return; var me = R;
-    send({ t: "hello", name: myName(), v: 3, pid: myPid(), info: myInfo() });
+    send({ t: "hello", name: myName(), v: 3, pid: myPid(), sid: mySid(), info: myInfo() });
     clearTimeout(R.helloT); R.helloT = setTimeout(function () { if (R === me && (R.connecting || R.rejoin)) hello(); }, 2500);
+  }
+  // Kennung für den eigenen Spielstand beim Host (Four Swords GBA): bleibt in allen Räumen gleich, ein zweites Launcher-Fenster ist ein eigener Spieler
+  function mySid() {
+    var k = String(api.instance || 1), S = st.saveIds && typeof st.saveIds === "object" ? st.saveIds : {};
+    if (!/^[0-9a-f]{16}$/.test(S[k] || "")) { var a = new Uint8Array(8); crypto.getRandomValues(a); S[k] = Array.from(a, function (b) { return b.toString(16).padStart(2, "0"); }).join(""); st.saveIds = S; save(); }
+    return S[k];
   }
   // Zufällige Kennung pro Raum und Fenster: Daran erkennt der Host einen Spieler nach einem Neustart des Launchers wieder
   function myPid() {

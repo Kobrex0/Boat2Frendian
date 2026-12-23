@@ -27,7 +27,7 @@ Goal of this file: spend as few tokens as possible. Keep it short; fix a line wh
 | All HTML and CSS; launcher styles are near `===== Launcher` and `===== Online-Räume` | index.html |
 | Game list / emulator list | games.js / emulators.js |
 | ROM detection / sorting / BIOS / folders | romid.js / sorter.js / bios.js / dirs.js |
-| Saves per game | saves.js |
+| Saves per game and start mode (own folder each) / automatic backups | saves.js / sicherung.js |
 | Controller UI / mappings written to emulators | pads.js / padcfg.js |
 | Online rooms: host, guest, races, room UI | room.js |
 | Room connection (MQTT) / UDP tunnel for Dolphin and Azahar / ENet | relay.js / tunnel.js / enetproxy.js |

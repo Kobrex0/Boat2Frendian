@@ -1,5 +1,5 @@
 // Karten für Spiele, für die es kein offenes PopTracker-Paket mit Karte gibt.
-// Sieben Spiele bekommen eine selbst gezeichnete Übersicht (schematisch, nicht maßstabsgetreu), Breath of the Wild die offene Weltkarte von zeldadungeon/maps.
+// Sieben Spiele bekommen Kartenbilder aus dem Spiel vom Zelda Wiki (WIKI), ohne Internet eine selbst gezeichnete Übersicht (SCHEMA, nicht maßstabsgetreu). Breath of the Wild die offene Weltkarte von zeldadungeon/maps.
 // Ein Fundort ist hier immer ein Item (oder eine Stufe) aus tracker-defs.js, die Bedingung kommt also von dort.
 "use strict";
 const crypto = require("crypto"), T = require("./tracker-defs.js");
@@ -31,7 +31,7 @@ const SCHEMA = {
 
 // ---------- Umbau in dasselbe Format wie karten.js ----------
 // orte: [{ name, x, y, items, mehr }], x/y in Bildpunkten. mehr = Bedingung, die zusätzlich gilt
-function bauen(name, titel, bild, orte, groesse) {
+function bauen(name, titel, bild, orte, groesse) { // id hält den Namen des Orts fest, wenn der Pin woanders liegt
   const G = T.all[name], BY = new Map(G.items.map(i => [i.id, i])), map = "b2f_" + kurz(name), regeln = [], O = {}, locations = [];
   const text = alts => alts.map(a => a.map(x => x.id + (x.n > 1 ? ":" + x.n : "")).join(",")).join("/"), regel = (id, n, mehr) => {
     const it = BY.get(id), nd = it.need[Math.min(n - 1, it.need.length - 1)], alts = !mehr ? nd : (nd.length ? nd : [[]]).map(a => a.some(x => x.id === mehr) ? a : a.concat({ id: mehr, n: 1 })), r = text(alts); let i = regeln.indexOf(r); if (i < 0) { i = regeln.length; regeln.push(r); } return i; };
@@ -47,7 +47,34 @@ function bauen(name, titel, bild, orte, groesse) {
 }
 // Die Namen stehen mittig unter dem Pin: so weit einrücken, dass sie in ihrer Fläche bleiben (Schrift 14 px, umbrochen bei 150 px)
 const ruecken = (S, [n, x, y, ...rest]) => { const f = S.flaechen.find(([, a, b, w, h]) => x >= a && x <= a + w && y >= b && y <= b + h), halb = Math.min(75, n.length * 4) + 10; return [n, f ? Math.max(f[1] + halb, Math.min(f[1] + f[3] - halb, x)) : x, y, ...rest]; };
-const schema = name => { const S = Object.assign({}, SCHEMA[name], { orte: SCHEMA[name].orte.map(o => ruecken(SCHEMA[name], o)) }); return bauen(name, S.t, { schema: Object.assign({ w: 1000, h: 640 }, S, { orte: S.orte.map(([n, x, y]) => [n, x, y]) }) }, S.orte.map(([n, x, y, items]) => ({ name: n, x, y, items })), 26); };
+const mitPlatz = name => Object.assign({}, SCHEMA[name], { orte: SCHEMA[name].orte.map(o => ruecken(SCHEMA[name], o)) });
+const schema = name => { const S = mitPlatz(name); return bauen(name, S.t, { schema: Object.assign({ w: 1000, h: 640 }, S, { orte: S.orte.map(([n, x, y]) => [n, x, y]) }) }, S.orte.map(([n, x, y, items]) => ({ name: n, x, y, items })), 26); };
+
+// ---------- Kartenbilder aus den Spielen, vom Zelda Wiki geladen (Nintendo-Material, liegt nur auf dem PC des Benutzers) ----------
+// bild: eine Karte für alles, w/h = Größe im Tracker, aus = Ausschnitt [x, y, Breite, Höhe] des Bilds als Anteil, pins = Lage der Orte in der Reihenfolge von SCHEMA.
+// felder: keine Gesamtkarte vorhanden, dafür je Fläche von SCHEMA ein Bild der Gegend.
+const WIKI = {
+  "Zelda II: The Adventure of Link": { bild: "TAoL Hyrule Map.png", w: 1173, h: 798, pins: [[327, 201], [423, 69], [63, 93], [225, 66], [99, 411], [117, 261], [262, 292], [410, 327],
+    [111, 687], [393, 465], [681, 387], [1095, 213], [560, 225], [915, 387], [910, 525], [834, 597], [738, 637], [567, 465], [480, 735]] },
+  "Four Swords": { bild: "FS Overworld.png", w: 1024, h: 704, pins: [[720, 410], [720, 480], [720, 550], [230, 410], [230, 480], [230, 550], [380, 80], [380, 150], [380, 220], [720, 130], [830, 150], [930, 130]] },
+  "Phantom Hourglass": { bild: "PH Sea Chart.png", w: 1024, h: 768, pins: [[355, 475], [400, 535], [330, 650], [425, 700], [128, 605], [210, 520], [295, 250], [255, 45], [120, 250], [403, 190], [685, 650], [925, 490], [893, 115], [710, 185], [110, 100], [890, 620]] },
+  "Spirit Tracks": { bild: "ST New Hyrule Map.png", w: 1024, h: 768, pins: [[512, 330], [378, 430], [62, 700], [450, 150], [230, 695], [190, 420], [95, 505], [125, 90], [930, 580], [560, 550], [832, 120], [730, 200], [875, 430], [330, 580], [75, 210]] },
+  "Tri Force Heroes": { bild: "TFH Drablands Map.png", w: 1200, h: 620, aus: [0, .139, 1, .861], pins: [[500, 490], [840, 460], [350, 210], [810, 180], [980, 310], [190, 350], [210, 180], [500, 90], [250, 550], [590, 330], [610, 90]] },
+  "Freshly-Picked Tingle’s Rosy Rupeeland": { felder: ["FPTRR Lon Lon Meadow.png", "FPTRR Cape Treasure.png", "FPTRR Deku Forest.png", "FPTRR Gooey Swamp.png", "FPTRR Mount Desma.png", "FPTRR Rupee Tower.png"] },
+  "Tingle’s Balloon Trip of Love": { felder: ["RTBToL Page 1 Map.png", "RTBToL Page 4 Map.png", "RTBToL Train screenshot.png", "RTBToL Emerald City screenshot.png", "RTBToL Emerald City Map.png"] },
+};
+const wikiAdresse = f => { const n = f.replace(/ /g, "_"), h = crypto.createHash("md5").update(n).digest("hex"); return "https://cdn.wikimg.net/en/zeldawiki/images/" + h[0] + "/" + h.slice(0, 2) + "/" + encodeURIComponent(n); };
+function ausWiki(name) {
+  const W = WIKI[name], dateien = W.felder || [W.bild];
+  return {
+    quelle: { gh: "wiki/" + T.slug(name), stand: kurz(dateien.join("\n")), lizenz: "", text: "Kartenbilder: Zelda Wiki" }, dateien, adresse: wikiAdresse,
+    karte() {
+      const S = mitPlatz(name), w = W.w || 1000, h = W.h || 640, orte = S.orte.map(([n, x, y, items], i) => ({ id: n + x + "," + y, name: n, x: W.pins ? W.pins[i][0] : x, y: W.pins ? W.pins[i][1] : y, items }));
+      const felder = W.felder ? S.flaechen.map(([, x, y, b, t, titel]) => [x, y, b, t, titel]) : [[0, 0, w, h, "", W.aus]];
+      return bauen(name, S.t, { kacheln: dateien, felder, grund: S.grund, w, h, namen: orte.map(o => [o.name, o.x, o.y]) }, orte, 26);
+    },
+  };
+}
 
 // ---------- Breath of the Wild: Weltkarte und Markierungen von zeldadungeon/maps ----------
 const BOTW = "Breath of the Wild", KACHELN = 4, GROSS = 2400, WELT = 24000;
@@ -72,5 +99,6 @@ const web = {
     },
   },
 };
+Object.keys(WIKI).forEach(n => { web[n] = ausWiki(n); });
 const all = Object.fromEntries(Object.keys(SCHEMA).concat(BOTW).map(n => [n, 1]));
 module.exports = { all, web, karte: n => SCHEMA[n] ? schema(n) : null };

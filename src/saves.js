@@ -13,22 +13,39 @@ const ROMID = require("./romid.js");
 const DIRS = require("./dirs.js");
 
 function folderName(title) { return String(title).replace(/[<>:"/\\|?*\u0000-\u001F]/g, " -").replace(/\s+/g, " ").replace(/[ .]+$/, "").trim().slice(0, 80) || "Spiel"; }
-// Randomizer-Rennen: jedes Rennen bekommt einen frischen Ordner Saves\<Spiel>\Rennen\<Rennen> (nichts wird gelöscht)
-let RACE_TAG = "";
-function setRaceTag(t) { RACE_TAG = folderName(String(t || "")).slice(0, 60); }
-// Archipelago: ein Ordner pro Slot-Name, getrennt von den normalen Spielständen
-let AP_TAG = "";
-function setApTag(t) { AP_TAG = folderName(String(t || "")).slice(0, 60); }
-// Koop als Randomizer: ein Ordner pro Seed, damit sich Spielstände verschiedener Seeds nie mischen. Leer = normaler Koop
-let COOP_TAG = "";
-function setCoopTag(t) { COOP_TAG = t ? folderName(String(t)).slice(0, 60) : ""; }
-const isR = m => m === "mods" || m === "rando" || m === "race" || m === "ap";
-function gameDir(g, mode) { const d = path.join(DIRS.get("saves"), folderName(g.t)); return mode === "rando" ? path.join(d, "Randomizer") : mode === "race" ? path.join(d, "Rennen", RACE_TAG || "Rennen") : mode === "ap" ? path.join(d, "Archipelago", AP_TAG || "Spieler") : mode === "coop" ? path.join(d, "Koop", COOP_TAG) : mode === "mods" ? path.join(d, "Mods") : mode === "online" ? path.join(d, "Online") : d; }
+// Jede Startart hat ihren eigenen Ordner (Kai: Spielstände dürfen sich nie mischen, und nie entscheidet nur der Spielername):
+//   normal                    Saves\<Spiel>                  mit Majora-Masken   …\Majora-Masken          Mit Mods   …\Mods
+//   Randomizer                …\Randomizer[\Seed …]          Rennen              …\Rennen\<Rennen>        Archipelago …\Archipelago\<Slot und Raum>
+//   Koop                      …\Koop, mit Majora-Masken …\Koop\Majora-Masken, als Randomizer …\Koop\Randomizer <Seed>
+//   Online-Räume              …\Online
+// Ein zweites Launcher-Fenster am selben PC ist ein zweiter Spieler: Koop und Rennen bekommen dort noch „Fenster 2“ dazu.
+let RACE_TAG = "", AP_TAG = "", COOP_TAG = "", RANDO_TAG = "", WIN_TAG = "";
+const tagOf = t => t ? folderName(String(t)).slice(0, 60).trim() : "";
+function setRaceTag(t) { RACE_TAG = tagOf(t || ""); }
+function setApTag(t) { AP_TAG = tagOf(t || ""); }
+function setCoopTag(t) { COOP_TAG = tagOf(t); }
+function setRandoTag(t) { RANDO_TAG = tagOf(t); }
+function setWindow(n) { WIN_TAG = n > 1 ? "Fenster " + n : ""; }
+const MASKS = "Majora-Masken";
+const isR = m => !!m && m !== "normal" && m !== "netplay"; // eigener Ordner: nichts aus den Programmordnern übernehmen
+const SUBDIR = { rando: () => ["Randomizer", RANDO_TAG], race: () => ["Rennen", RACE_TAG || "Rennen", WIN_TAG], ap: () => ["Archipelago", AP_TAG || "Spieler"], coop: () => ["Koop", WIN_TAG, COOP_TAG], mods: () => ["Mods"], masks: () => [MASKS], online: () => ["Online"] };
+function gameDir(g, mode) { return path.join(DIRS.get("saves"), folderName(g.t), ...(SUBDIR[mode] ? SUBDIR[mode]().filter(Boolean) : [])); }
+// Ordner anderer Startarten und Ablagen: gehören nie zum Spielstand des Ordners, in dem sie liegen
+const FOREIGN = /^(Koop|Rennen|Archipelago|Mods|Online|Randomizer( \d+)?|Majora-Masken|Alte Spielstände|Sicherung vor .*|Fenster \d+|Seed .*)$/i;
+const own = d => { try { return fs.readdirSync(d).filter(n => !FOREIGN.test(n)); } catch (e) { return []; } };
+function hasSaves(d) { const any = p => { try { return fs.statSync(p).isDirectory() ? fs.readdirSync(p).some(n => any(path.join(p, n))) : true; } catch (e) { return false; } }; return own(d).some(n => any(path.join(d, n))); }
+// Eine Startart, die bisher einen anderen Spielstand mitbenutzt hat, bekommt beim allerersten Mal eine Kopie davon, danach nie wieder:
+// Sonst käme ein gelöschter Spielstand zurück. Das Original bleibt liegen. Hat sie schon einen eigenen, wird nichts kopiert.
+function firstCopy(cfg, key, from, to, pick) {
+  cfg.onlineOwn = cfg.onlineOwn || {}; if (cfg.onlineOwn[key]) return 0;
+  let n = 0; if (!hasSaves(to)) for (const f of own(from)) if (!pick || pick(path.join(from, f))) { fs.mkdirSync(to, { recursive: true }); fs.cpSync(path.join(from, f), path.join(to, f), { recursive: true, preserveTimestamps: true }); n++; }
+  cfg.onlineOwn[key] = true; return n; // erst merken, wenn das Kopieren geklappt hat
+}
 // Online-Räume (Four Swords, Four Swords Adventures, Tri Force Heroes) haben einen eigenen Spielstand in Saves\<Spiel>\Online. Beim allerersten Mal
 // wird der normale dorthin kopiert, danach nie wieder: Sonst käme er nach dem Löschen zurück. pick() liefert [von, nach]-Paare.
 function onlineCopy(cfg, key, pick) {
   cfg.onlineOwn = cfg.onlineOwn || {}; if (cfg.onlineOwn[key]) return; cfg.onlineOwn[key] = true;
-  pick().forEach(([a, b]) => { try { if (exists(a) && !exists(b)) fs.cpSync(a, b, { recursive: true }); } catch (e) { console.error(e); } });
+  pick().forEach(([a, b]) => { try { if (exists(a) && !exists(b)) { fs.mkdirSync(path.dirname(b), { recursive: true }); fs.cpSync(a, b, { recursive: true }); } } catch (e) { console.error(e); } });
 }
 const exists = p => { try { fs.accessSync(p); return true; } catch (e) { return false; } };
 const isEmpty = d => { try { return fs.readdirSync(d).length === 0; } catch (e) { return true; } };
@@ -51,10 +68,13 @@ function linkTarget(p) { try { return path.resolve(path.dirname(p), fs.readlinkS
 function stamp() { const d = new Date(), z = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + " " + z(d.getHours()) + "-" + z(d.getMinutes()); }
 // Ersetzt den Ordner `place` durch eine Verknüpfung auf `target`. Ein echter Ordner wird erst nach `target` kopiert
 // (wenn dort noch nichts liegt) und dann als Sicherung umbenannt, nie gelöscht.
-function linkDir(place, target) {
+// busy(): läuft das Programm noch? Dann nicht umstellen, sonst speichert das laufende Spiel in den falschen Ordner.
+const same = (a, b) => !!a && path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+function linkDir(place, target, busy) {
   fs.mkdirSync(target, { recursive: true });
+  if (isLink(place) && same(linkTarget(place), target)) return;
+  if (busy && exists(place) && busy()) throw new Error("Das Programm läuft noch mit einem anderen Spielstand. Bitte zuerst schließen.");
   if (isLink(place)) {
-    const t = linkTarget(place); if (t && path.resolve(t).toLowerCase() === path.resolve(target).toLowerCase()) return;
     fs.unlinkSync(place);
   } else if (exists(place)) {
     // vorhandene Spielstände in den Saves-Ordner verschieben, dann den leeren Ordner durch die Verknüpfung ersetzen
@@ -70,14 +90,19 @@ function mesenSettings(exe, env) {
   const port = path.join(path.dirname(exe), "settings.json"); if (exists(port)) return port;
   const home = path.join(env.documents || "", "Mesen2", "settings.json"); return exists(home) ? home : null;
 }
+function mesenOld(f, rom, dir) {
+  const base = path.basename(rom).replace(/\.[^.]+$/, ""), old = path.join(path.dirname(f), "Saves"), olds = path.join(path.dirname(f), "SaveStates");
+  if (!same(old, dir)) { try { fs.readdirSync(old).filter(n => n.startsWith(base + ".")).forEach(n => copyIfMissing(path.join(old, n), path.join(dir, n))); } catch (e) {} }
+  try { fs.readdirSync(olds).filter(n => n.startsWith(base + "_") || n.startsWith(base + ".")).forEach(n => copyIfMissing(path.join(olds, n), path.join(dir, "Savestates", n))); } catch (e) {}
+}
 function mesen(g, mode, exe, rom, env) {
   const dir = gameDir(g, mode), f = mesenSettings(exe, env); fs.mkdirSync(dir, { recursive: true });
-  if (!f) return { note: "Mesen startet zum ersten Mal. Ab dem nächsten Start landen die Spielstände im Saves-Ordner." };
-  // alte Spielstände aus Mesens eigenem Saves-Ordner übernehmen
-  if (rom && !isR(mode)) { const base = path.basename(rom).replace(/\.[^.]+$/, ""), old = path.join(path.dirname(f), "Saves");
-    if (path.resolve(old).toLowerCase() !== path.resolve(dir).toLowerCase()) { try { fs.readdirSync(old).filter(n => n.startsWith(base + ".")).forEach(n => copyIfMissing(path.join(old, n), path.join(dir, n))); } catch (e) {} }
-    const olds = path.join(path.dirname(f), "SaveStates"); try { fs.readdirSync(olds).filter(n => n.startsWith(base + "_") || n.startsWith(base + ".")).forEach(n => copyIfMissing(path.join(olds, n), path.join(dir, "Savestates", n))); } catch (e) {} }
+  // Allererster Start: Mesen legt seine Einstellungen erst jetzt an und speichert noch im eigenen Ordner. Danach wird der Spielstand herübergeholt.
+  if (!f) return { note: "Mesen startet zum ersten Mal. Schließ es nach der Einrichtung einmal und starte das Spiel neu, dann landen die Spielstände gleich im Saves-Ordner.", after: () => { const f2 = mesenSettings(exe, env); if (f2 && rom) mesenOld(f2, rom, dir); } };
+  if (rom && !isR(mode)) mesenOld(f, rom, dir); // alte Spielstände aus Mesens eigenem Saves-Ordner übernehmen
   const j = JSON.parse(fs.readFileSync(f, "utf8").replace(/^\uFEFF/, "")); j.Preferences = j.Preferences || {};
+  // Ein offenes Mesen nimmt das nächste Spiel selbst auf und speichert dann weiter in den alten Ordner
+  if (env.busy && !same(j.Preferences.SaveDataFolder || "-", dir) && env.busy()) throw new Error("Mesen läuft noch mit einem anderen Spielstand. Bitte zuerst schließen.");
   Object.assign(j.Preferences, { OverrideSaveDataFolder: true, SaveDataFolder: dir, OverrideSaveStateFolder: true, SaveStateFolder: path.join(dir, "Savestates") });
   fs.mkdirSync(path.join(dir, "Savestates"), { recursive: true });
   fs.writeFileSync(f, JSON.stringify(j, null, 2)); return { args: [] };
@@ -156,6 +181,15 @@ function dolphinOnline(g, rom, env, cfg, host) {
   return ["-C", "Dolphin.Core.SlotA=8", "-C", "Dolphin.Core.GCIFolderAPath=" + dir];
 }
 
+// Verknüpfung für einen Start setzen. after() stellt sie nach dem Spiel wieder auf den normalen Spielstand, aber nur, wenn seitdem kein anderer Start
+// sie benutzt hat und das Programm (auch im zweiten Fenster) nicht mehr läuft. Windows gibt die .exe manchmal erst kurz nach dem Ende frei.
+const USED = new Map();
+function use(place, target, env) { linkDir(place, target, env.busy); const n = (USED.get(place) || 0) + 1; USED.set(place, n); return n; }
+function useBack(place, target, normal, env) {
+  const n = use(place, target, env), go = again => { if (USED.get(place) !== n) return; try { linkDir(place, normal, env.busy); } catch (e) { if (again) setTimeout(go, 2000, false).unref(); else console.error(e.message); } };
+  return { args: [], after: () => go(true) };
+}
+
 // ---- Azahar (3DS) ----
 const CTR0 = "00000000000000000000000000000000";
 function azaharUser(exe, env) {
@@ -175,16 +209,18 @@ function azahar(g, mode, exe, rom, env, cfg) {
   const tid = (rom && ROMID.ctrTitleId(rom)) || cfg.saveIds[g.t];
   if (tid) {
     const place = ctrDataDir(user, tid), normal = path.join(gameDir(g), tid); cfg.saveIds[g.t] = tid;
-    if (mode !== "online") { linkDir(place, path.join(dir, tid)); return { args: [] }; }
-    // Online: erst den normalen Spielstand an seinen Platz bringen, dann auf den eigenen Online-Stand umstellen, nach dem Spiel zurück
-    linkDir(place, normal); onlineCopy(cfg, g.t + "#" + tid, () => [[normal, path.join(dir, tid)]]); linkDir(place, path.join(dir, tid));
-    return { args: [], after: () => { try { linkDir(place, normal); } catch (e) { console.error(e); } } };
+    if (!isR(mode)) { use(place, normal, env); return { args: [] }; }
+    // erst den normalen Spielstand an seinen Platz bringen, dann auf den eigenen umstellen, nach dem Spiel zurück
+    if (!isLink(place)) linkDir(place, normal, env.busy);
+    if (mode === "online") onlineCopy(cfg, g.t + "#" + tid, () => [[normal, path.join(dir, tid)]]);
+    if (mode === "mods") firstCopy(cfg, g.t + "#mods", gameDir(g), dir);
+    return useBack(place, path.join(dir, tid), normal, env);
   }
   // Title-ID unbekannt (z. B. verschlüsselte Datei): nach dem Spielen nachsehen, welcher Spielstand sich geändert hat
   const base = path.join(user, "sdmc", "Nintendo 3DS", CTR0, CTR0, "title", "00040000"), t0 = Date.now();
   return { args: [], after: () => {
     let hit = null; try { fs.readdirSync(base).forEach(n => { const d = path.join(base, n, "data"); try { if (fs.statSync(d).mtimeMs >= t0 - 5000 || newest(d) >= t0 - 5000) hit = "00040000" + n; } catch (e) {} }); } catch (e) {}
-    if (hit) { cfg.saveIds[g.t] = hit; try { linkDir(ctrDataDir(user, hit), path.join(mode === "online" ? gameDir(g) : dir, hit)); } catch (e) { console.error(e); } return true; }
+    if (hit) { cfg.saveIds[g.t] = hit; try { linkDir(ctrDataDir(user, hit), path.join(mode === "online" ? gameDir(g) : dir, hit)); if (isR(mode)) linkDir(ctrDataDir(user, hit), path.join(gameDir(g), hit)); } catch (e) { console.error(e); } return true; }
     return false;
   } };
 }
@@ -204,33 +240,51 @@ function cemu(g, mode, exe, rom, env, cfg) {
   const dir = gameDir(g, mode), { mlc } = cemuPaths(exe, env);
   cfg.saveIds = cfg.saveIds || {}; const idKey = g.t + (mode === "rando" ? "#rando" : mode === "race" ? "#race" : "");
   const tid = (rom && ROMID.wiiuTitleId(rom)) || cfg.saveIds[idKey];
-  if (tid && /^0005000010/i.test(tid)) { cfg.saveIds[idKey] = tid; linkDir(cemuSaveDir(mlc, tid), path.join(dir, tid.slice(8).toLowerCase())); return { args: [] }; }
+  if (tid && /^0005000010/i.test(tid)) { const place = cemuSaveDir(mlc, tid), low = tid.slice(8).toLowerCase(), normal = path.join(gameDir(g), low); cfg.saveIds[idKey] = tid;
+    if (!isR(mode)) { use(place, normal, env); return { args: [] }; }
+    if (!isLink(place)) linkDir(place, normal, env.busy);
+    if (mode === "mods") firstCopy(cfg, g.t + "#mods", gameDir(g), dir);
+    return useBack(place, path.join(dir, low), normal, env); }
   // Title-ID unbekannt (.wud/.wux): nach dem Spielen nachsehen, welcher Spielstand sich geändert hat
   const base = path.join(mlc, "usr", "save", "00050000"), t0 = Date.now();
   return { args: [], after: () => {
     let hit = null; try { fs.readdirSync(base).forEach(n => { const d = path.join(base, n); if (isLink(d)) return; try { if (newest(d) >= t0 - 5000) hit = "00050000" + n.toUpperCase(); } catch (e) {} }); } catch (e) {}
-    if (hit) { cfg.saveIds[idKey] = hit; try { linkDir(cemuSaveDir(mlc, hit), path.join(dir, hit.slice(8).toLowerCase())); } catch (e) { console.error(e); } return true; }
+    if (hit) { cfg.saveIds[idKey] = hit; try { linkDir(cemuSaveDir(mlc, hit), path.join(dir, hit.slice(8).toLowerCase())); if (isR(mode)) linkDir(cemuSaveDir(mlc, hit), path.join(gameDir(g), hit.slice(8).toLowerCase())); } catch (e) { console.error(e); } return true; }
     return false;
   } };
 }
 
 // ---- SoH / 2S2H ----
-// Randomizer-Dateien legt man bei SoH/2S2H im Spiel an, sie liegen bei den normalen Spielständen.
-// Rennen, Koop und „Mit Mods“ mit getrenntem Spielstand bekommen einen eigenen Ordner (neue Datei, kein Überschreiben). Danach zeigt die Verknüpfung wieder auf die normalen.
-function ship(folder) { return (g, mode, exe) => { const place = path.join(path.dirname(exe), folder);
-  if (mode !== "race" && mode !== "coop" && mode !== "mods") { linkDir(place, gameDir(g)); return { args: [] }; }
-  linkDir(place, gameDir(g, mode)); return { args: [], after: () => { try { linkDir(place, gameDir(g)); } catch (e) { console.error(e); } } }; }; }
+// Randomizer-Dateien im Spielstand-Ordner erkennen (SoH: fileType, 2S2H: saveType)
+const isRandoFile = f => { try { return /^file\d.*\.(sav|json)$/i.test(path.basename(f)) && /"(fileType|saveType)"\s*:\s*1\b/.test(fs.readFileSync(f, "utf8")); } catch (e) { return false; } };
+function ship(folder) { return (g, mode, exe, rom, env, cfg) => {
+  const place = path.join(path.dirname(exe), folder), normal = gameDir(g), dir = gameDir(g, mode);
+  if (!isR(mode)) { use(place, normal, env); return { args: [] }; }
+  if (exists(place) && !isLink(place)) linkDir(place, normal, env.busy);
+  if (mode === "mods") firstCopy(cfg, g.t + "#mods", normal, dir);
+  // Bis 1.18 lagen Randomizer-Dateien beim normalen Spielstand
+  if (mode === "rando") firstCopy(cfg, g.t + "#rando", normal, dir, isRandoFile);
+  return useBack(place, dir, normal, env); }; }
 
-// Die getrennten Koop-Programme kennen nur den Koop-Ordner, nie die normalen Spielstände
-function coopOnly(folder) { return (g, mode, exe) => { linkDir(path.join(path.dirname(exe), folder), gameDir(g, "coop")); return { args: [] }; }; }
+// Die getrennten Programme für Koop und Majora-Masken kennen nur ihren eigenen Ordner, nie die normalen Spielstände
+function coopOnly(folder) { return (g, mode, exe, rom, env, cfg) => {
+  const dir = gameDir(g, "coop"); if (dir !== path.join(gameDir(g), "Koop") && !/^Randomizer /.test(COOP_TAG)) firstCopy(cfg, g.t + "#" + path.relative(gameDir(g), dir).split(path.sep).join("/"), path.join(gameDir(g), "Koop"), dir, f => !isRandoFile(f));
+  linkDir(path.join(path.dirname(exe), folder), dir, env.busy); return { args: [] }; }; }
+function masksOnly(g, mode, exe, rom, env, cfg) {
+  // Bis 1.18 teilten sich beide Programme einen Spielstand. Die Verknüpfung zeigt dort noch auf den normalen Ordner.
+  const place = path.join(path.dirname(exe), "Save"); if (exists(place) && !isLink(place)) linkDir(place, gameDir(g), env.busy);
+  firstCopy(cfg, g.t + "#masks", gameDir(g), gameDir(g, "masks")); linkDir(place, gameDir(g, "masks"), env.busy); return { args: [] };
+}
 
-const BY_EMU = { mesen, mgba, melonds, dolphin, azahar, cemu, soh: ship("Save"), "2s2h": ship("saves"), sohmasks: ship("Save"), sohkoop: coopOnly("Save"), "2s2hkoop": coopOnly("saves") };
+const BY_EMU = { mesen, mgba, melonds, dolphin, azahar, cemu, soh: ship("Save"), "2s2h": ship("saves"), sohmasks: masksOnly, sohkoop: coopOnly("Save"), "2s2hkoop": coopOnly("saves") };
 
-// -> { args: [...], after?: fn, note?: string, gciDir? }
+// -> { args: [...], after?: fn, note?: string, gciDir? }. Klappt es nicht, startet das Spiel nicht: Lieber kein Start als ein falscher Spielstand.
 function prepare(g, mode, exe, rom, env, cfg) {
   const fn = BY_EMU[g.emu]; if (!fn || mode === "netplay") return { args: [] };
-  try { fs.mkdirSync(gameDir(g, mode === "race" || mode === "coop" || mode === "mods" ? mode : g.emu === "soh" || g.emu === "2s2h" ? "normal" : mode), { recursive: true }); return fn(g, mode, exe, rom, env, cfg) || { args: [] }; }
-  catch (e) { console.error(e); return { args: [], note: "Spielstand-Ordner konnte nicht eingerichtet werden: " + e.message }; }
+  try { fs.mkdirSync(gameDir(g, mode), { recursive: true });
+    if (mode === "mods" && /^(mesen|mgba|melonds|dolphin)$/.test(g.emu)) firstCopy(cfg, g.t + "#mods", gameDir(g), gameDir(g, "mods"));
+    return fn(g, mode, exe, rom, env, cfg) || { args: [] }; }
+  catch (e) { console.error(e); throw new Error("Das Spiel wurde nicht gestartet, damit kein falscher Spielstand geladen wird. " + e.message); }
 }
 // Beim Start und nach jeder Suche: Spielstände aller zugeordneten Spiele, die noch woanders liegen, an ihren Platz verschieben.
 // Mesen/melonDS-Einstellungen werden dabei nicht verändert (das passiert erst beim Spielstart).
@@ -272,4 +326,6 @@ function relinkAll(cfg, env, emuPaths, from, to) {
   } catch (e) { console.error(e); } });
   return n;
 }
-module.exports = { onlineCopy, dolphinOnline, relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, setCoopTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir, ctrInstalled };
+// Neueste Änderung an den eigenen Dateien eines Ordners, 0 = noch kein Spielstand
+function newestSave(d) { let m = 0; own(d).forEach(n => { const p = path.join(d, n); try { m = Math.max(m, fs.statSync(p).isDirectory() ? newest(p) : fs.statSync(p).mtimeMs); } catch (e) {} }); return m; }
+module.exports = { newestSave, onlineCopy, firstCopy, hasSaves, setRandoTag, setWindow, MASKS, dolphinOnline, relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, setCoopTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir, ctrInstalled };

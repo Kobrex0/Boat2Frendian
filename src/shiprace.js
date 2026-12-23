@@ -27,9 +27,16 @@ function readConf(file) {
   if (!fs.existsSync(file)) return {};
   const t = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");
   if (!t.trim()) return {};
-  return JSON.parse(t); // kaputte Datei: Fehler werfen, nichts überschreiben
+  // kaputte Datei: Fehler werfen, nichts überschreiben
+  return JSON.parse(t, function (k, v, c) { if (typeof v === "number" && Number.isInteger(v) && c && /\./.test(c.source)) { if (!KOMMA.has(this)) KOMMA.set(this, new Set()); KOMMA.get(this).add(k); } return v; });
 }
-function writeConf(file, j) { const tmp = file + ".boat2frendian-tmp"; fs.writeFileSync(tmp, JSON.stringify(j, null, 4)); fs.renameSync(tmp, file); }
+// Die Programme unterscheiden 2.0 (Kommazahl) und 2 (ganze Zahl) und nehmen beim falschen Typ ihren Standardwert (z. B. Lautstärke 0.0 → 1.0).
+// JavaScript kennt den Unterschied nicht, deshalb merkt sich readConf, welche Werte als Kommazahl in der Datei standen.
+const KOMMA = new WeakMap();
+function writeConf(file, j) {
+  const t = JSON.stringify(j, function (k, v) { return Number.isInteger(v) && KOMMA.has(this) && KOMMA.get(this).has(k) ? "\u0001" + v : v; }, 4).replace(/"\\u0001(-?\d+)"/g, "$1.0");
+  const tmp = file + ".boat2frendian-tmp"; fs.writeFileSync(tmp, t); fs.renameSync(tmp, file);
+}
 function getP(o, p) { return p.split(".").reduce((a, k) => (a && typeof a === "object" ? a[k] : undefined), o); }
 function setP(o, p, v) {
   const ks = p.split("."), last = ks.pop(); let a = o;

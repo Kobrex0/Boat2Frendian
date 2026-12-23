@@ -12,7 +12,7 @@
     if (forD !== D) { forD = D; load(g); }
     var grid = document.querySelector("#gvsec .lgrid"), m = st.rmode && st.rmode[g.t]; if (!INFO || !grid || m === "rando" || m === "ap" || m === "mods") return;
     var c = card("sparkle", "Majora-Masken"); c.classList.add("rcard", "maskcard");
-    c.appendChild(el("p", null, "Der Maskenhändler verkauft zusätzlich alle 24 Masken aus Majora’s Mask, viele mit ihrer Wirkung. Du spielst mit deinem normalen Spielstand weiter."));
+    c.appendChild(el("p", null, "Der Maskenhändler verkauft zusätzlich alle 24 Masken aus Majora’s Mask, viele mit ihrer Wirkung. Mit Masken hast du einen eigenen Spielstand. Beim ersten Mal ist er eine Kopie von deinem normalen, der bleibt unverändert."));
     var l = el("label", "modown"), cb = el("input"); cb.type = "checkbox"; cb.dataset.k = "oot-masks"; cb.checked = INFO.on; cb.disabled = !!RUN[g.t]; cb.onchange = function () { INFO.on = cb.checked; load(g, cb.checked); };
     l.appendChild(cb); l.appendChild(el("span", null, "Mit Majora-Masken spielen")); c.appendChild(l);
     if (INFO.on && !INFO.ok) c.appendChild(el("p", "note", INFO.why + " Leg die amerikanische Fassung für das Nintendo 64 in den Einsortier-Ordner. Bis dahin startet das Spiel ohne die Masken."));

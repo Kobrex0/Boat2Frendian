@@ -144,7 +144,7 @@
     nes: "Mesen speichert die Tasten in einem eigenen Format. Die Belegung hier ist deine Vorlage: Öffne Mesen → Einstellungen → Eingabe und stell sie einmal so ein.",
     snes: "Mesen speichert die Tasten in einem eigenen Format. Öffne Mesen → Einstellungen → Eingabe → SNES und stell sie einmal so ein.",
     gb: "Mesen speichert die Tasten in einem eigenen Format. Öffne Mesen → Einstellungen → Eingabe → Game Boy und stell sie einmal so ein.",
-    n64: "Ship of Harkinian und 2Ship erkennen deinen Controller selbst. Ändern kannst du die Tasten im Spiel: F1 (SoH) bzw. Esc (2Ship) → Settings → Controller.",
+    n64: "Ship of Harkinian und 2Ship erkennen deinen Controller selbst. Ändern kannst du die Tasten im Spiel: F1 (SoH) bzw. Esc (2Ship) → Settings → Controller. Mit „Neue Steuerung“ (auf der Spielseite) liegen die C-Tasten auf dem Steuerkreuz und der rechte Stick bewegt die Kamera.",
     ds: "melonDS: Config → Input and hotkeys. Dort einmal so belegen wie hier.",
     "3ds": "Azahar: Emulation → Konfigurieren → Steuerung. Dort einmal so belegen wie hier."
   };
