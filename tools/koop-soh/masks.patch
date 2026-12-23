@@ -1,0 +1,2725 @@
+diff --git a/soh/include/variables.h b/soh/include/variables.h
+index 87ef3e47..3f715fba 100644
+--- a/soh/include/variables.h
++++ b/soh/include/variables.h
+@@ -103,7 +103,7 @@ extern "C"
+ 	extern u16 gUpgradeCapacities[8][4];
+ 	extern u32 gGsFlagsMasks[4];
+ 	extern u32 gGsFlagsShifts[4];
+-	extern void* gItemIcons[158];
++	extern void* gItemIcons[184];
+ 	extern u8 gItemAgeReqs[];
+ 	extern u8 gSlotAgeReqs[];
+ 	extern u8 gItemSlots[56];
+diff --git a/soh/soh/Enhancements/BunnyHood.cpp b/soh/soh/Enhancements/BunnyHood.cpp
+index 9c459dc2..98c8df68 100644
+--- a/soh/soh/Enhancements/BunnyHood.cpp
++++ b/soh/soh/Enhancements/BunnyHood.cpp
+@@ -3,6 +3,7 @@
+ #include "soh/Enhancements/game-interactor/GameInteractor.h"
+ #include "soh/ShipInit.hpp"
+ #include "soh/Enhancements/BunnyHood.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include "soh/Enhancements/gameplaystats.h"
+ #include "soh/Enhancements/randomizer/SeedContext.h"
+ 
+@@ -22,6 +23,9 @@ BunnyHoodMode Ship_GetBunnyHoodMode() {
+ }
+ 
+ float Ship_GetBunnyHoodRunFactor(Player* player) {
++    if (MmMasks_IsWearing(player, MM_MASK_BUNNY)) {
++        return 1.5f;
++    }
+     if (Ship_GetBunnyHoodMode() != BUNNY_HOOD_VANILLA && player->currentMask == PLAYER_MASK_BUNNY) {
+         return 1.5f;
+     }
+@@ -29,6 +33,9 @@ float Ship_GetBunnyHoodRunFactor(Player* player) {
+ }
+ 
+ float Ship_GetBunnyHoodJumpFactor(Player* player) {
++    if (MmMasks_IsWearing(player, MM_MASK_BUNNY)) {
++        return 1.5f;
++    }
+     if (Ship_GetBunnyHoodMode() == BUNNY_HOOD_FAST_AND_JUMP && player->currentMask == PLAYER_MASK_BUNNY) {
+         return 1.5f;
+     }
+@@ -55,14 +62,14 @@ static void RegisterBunnyHood() {
+     });
+ 
+     // Same speed boost as running, for the "Move in first person" setting
+-    COND_VB_SHOULD(VB_PLAYER_MODIFY_FIRST_PERSON_SPEED, bunnyHoodActive, {
++    COND_VB_SHOULD(VB_PLAYER_MODIFY_FIRST_PERSON_SPEED, bunnyHoodActive || MmMasks_IsActive(), {
+         Player* player = va_arg(args, Player*);
+         f32* movementSpeed = va_arg(args, f32*);
+         *movementSpeed *= Ship_GetBunnyHoodRunFactor(player);
+     });
+ 
+     // Faster running can reach a grotto before scene fade-in ends, breaking entrance. Wait for fade to finish.
+-    COND_VB_SHOULD(VB_DOOR_ANA_GRAB_PLAYER, bunnyHoodActive, {
++    COND_VB_SHOULD(VB_DOOR_ANA_GRAB_PLAYER, bunnyHoodActive || MmMasks_IsActive(), {
+         if (gPlayState->transitionTrigger != TRANS_TRIGGER_OFF) {
+             *should = false;
+         }
+@@ -79,4 +86,4 @@ static void RegisterBunnyHood() {
+     });
+ }
+ 
+-static RegisterShipInitFunc initFunc(RegisterBunnyHood, { "IS_RANDO", CVAR_BUNNY_HOOD_NAME });
++static RegisterShipInitFunc initFunc(RegisterBunnyHood, { "IS_RANDO", CVAR_BUNNY_HOOD_NAME, CVAR_MM_MASKS_NAME });
+diff --git a/soh/soh/Enhancements/MmMasks.cpp b/soh/soh/Enhancements/MmMasks.cpp
+new file mode 100644
+index 00000000..d165f026
+--- /dev/null
++++ b/soh/soh/Enhancements/MmMasks.cpp
+@@ -0,0 +1,1400 @@
++#include "MmMasks.h"
++
++#include "soh/Enhancements/custom-message/CustomMessageManager.h"
++#include "soh/Enhancements/game-interactor/GameInteractor.h"
++#include "soh/Network/Anchor/Anchor.h"
++#include "soh/ResourceManagerHelpers.h"
++#include "soh/ShipInit.hpp"
++#include "soh/ShipUtils.h"
++#include "soh/cvar_prefixes.h"
++#include "soh/frame_interpolation.h"
++
++#include <fast/resource/type/Texture.h>
++#include <libultraship/bridge/consolevariablebridge.h>
++#include <ship/Context.h>
++#include <ship/resource/ResourceManager.h>
++#include <spdlog/spdlog.h>
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <cstring>
++#include <deque>
++#include <fstream>
++#include <iterator>
++#include <string>
++#include <unordered_map>
++#include <vector>
++
++extern "C" {
++#include "macros.h"
++#include "functions.h"
++#include "variables.h"
++#include "textures/parameter_static/parameter_static.h"
++#include "src/overlays/actors/ovl_En_Bom/z_en_bom.h"
++extern PlayState* gPlayState;
++Gfx* KaleidoScope_QuadTextureIA8(Gfx* gfx, void* texture, s16 width, s16 height, u16 point);
++}
++
++namespace {
++
++// MARK: - The masks
++
++struct Texts {
++    const char* en;
++    const char* de;
++    const char* fr;
++};
++
++struct MaskInfo {
++    Texts name;
++    Texts info;
++    s16 price;
++    u32 wornDL; // Where the display list of the model that Link wears starts
++    // The same for the model that he holds up. The first one is opaque, the second one translucent.
++    u32 itemDLs[2];
++    bool isItemOpaque;     // Both are opaque
++    s16 vanillaDrawId = 0; // The model of this game is used instead
++};
++
++const std::array<MaskInfo, MM_MASK_COUNT> masks = { {
++    { { "Postman's Hat", "Mütze des Postboten", "Casquette du Facteur" },
++      { "The hat of a very punctual man.", "Sie gehörte einem sehr pünktlichen Mann.",
++        "Le couvre-chef d'un homme très ponctuel." },
++      30,
++      0x290,
++      { 0x608, 0x570 },
++      false },
++    { { "All-Night Mask", "Maske der Nacht", "Masque de Nuit" },
++      { "Long ago it was used to keep people awake.", "Früher hielt man damit Menschen wach.",
++        "Autrefois, il servait à tenir les gens éveillés." },
++      50,
++      0x490,
++      { 0x968, 0x6F0 },
++      false },
++    { { "Blast Mask", "Ka-Bumm-Maske", "Masque d'Explosion" },
++      { "Press \xA0 and it explodes! Raise your shield, or it hurts.",
++        "Mit \xA0 explodiert sie! Ohne Schild tut das weh.", "\xA0 le fait exploser! Sans bouclier, ça fait mal." },
++      80,
++      0x5C0,
++      { 0xAA8, 0x830 },
++      false },
++    { { "Stone Mask", "Fels-Maske", "Masque de Pierre" },
++      { "Makes you as plain as a stone. Enemies and guards overlook you.",
++        "Unauffällig wie ein Stein: Gegner und Wachen übersehen dich.",
++        "Vous passez inaperçu: ennemis et gardes vous ignorent." },
++      60,
++      0x820,
++      { 0xE48, 0xA10 },
++      false },
++    { { "Great Fairy's Mask", "Feen-Maske", "Masque de la Grande Fée" },
++      { "Its hair flutters like that of a Great Fairy.", "Ihr Haar weht wie das einer großen Fee.",
++        "Ses cheveux flottent comme ceux d'une grande fée." },
++      40,
++      0x16F0,
++      { 0x1000, 0xED0 },
++      false },
++    { { "Deku Mask", "Deku-Schale", "Masque Mojo" },
++      { "The sad face of a Deku Scrub.", "Das traurige Gesicht eines Deku.", "Le triste visage d'un Mojo." },
++      50,
++      0x56C0,
++      { 0xF20, 0xB50 },
++      false },
++    { { "Keaton Mask", "Fuchsmaske", "Masque du Renard" },
++      { "The fox mask of Termina, yours forever.", "Die Fuchsmaske aus Termina, für immer deine.",
++        "Le masque de renard de Termina, à vous pour toujours." },
++      20,
++      0x4A0,
++      {},
++      false,
++      GID_MASK_KEATON },
++    { { "Bremen Mask", "Bremer Maske", "Masque de Brême" },
++      { "Animals once marched behind it.", "Hinter ihr marschierten einst die Tiere.",
++        "Les animaux défilaient jadis derrière lui." },
++      30,
++      0x3C0,
++      { 0x808, 0x800 },
++      true },
++    { { "Bunny Hood", "Hasenohren", "Masque du Lapin" },
++      { "The ears of Termina let you run faster and jump farther!",
++        "Mit den Ohren aus Termina rennst du schneller und springst weiter!",
++        "Les oreilles de Termina vous font courir plus vite et sauter plus loin!" },
++      70,
++      0x610,
++      {},
++      false,
++      GID_MASK_BUNNY },
++    { { "Don Gero's Mask", "Don Geros Maske", "Masque de Don Gero" },
++      { "The face of the frog choir's conductor.", "Das Gesicht des Dirigenten der Frösche.",
++        "Le visage du chef d'orchestre des grenouilles." },
++      30,
++      0xDC0,
++      { 0x1438, 0x1040 },
++      false },
++    { { "Mask of Scents", "Maske der Düfte", "Masque des Parfums" },
++      { "It has the nose of a pig.", "Sie hat die Nase eines Schweins.", "Il a le nez d'un cochon." },
++      40,
++      0x710,
++      { 0x918, 0x880 },
++      true },
++    { { "Goron Mask", "Goronen-Haut", "Masque Goron" },
++      { "With it even the greatest heat can't harm you.", "Mit ihr macht dir selbst große Hitze nichts aus.",
++        "Grâce à lui, même la pire chaleur ne vous gêne pas." },
++      80,
++      0x5A10,
++      { 0x10D0, 0xBA0 },
++      false },
++    { { "Romani's Mask", "Romani-Maske", "Masque de Romani" },
++      { "A cow's head for grown-ups.", "Ein Kuhkopf, nur für Erwachsene.", "Une tête de vache pour adultes." },
++      30,
++      0x7A0,
++      { 0xB60, 0xA30 },
++      false },
++    { { "Circus Leader's Mask", "Maske des Zirkusdirektors", "Masque du Chef de Troupe" },
++      { "It never stops crying.", "Sie hört nie auf zu weinen.", "Il ne cesse jamais de pleurer." },
++      30,
++      0x700,
++      { 0xC00, 0xB50 },
++      false },
++    { { "Kafei's Mask", "Kafeis Maske", "Masque de Kafei" },
++      { "Someone in Termina is looking for this boy.", "In Termina wird nach diesem Jungen gesucht.",
++        "Quelqu'un à Termina recherche ce garçon." },
++      30,
++      0xD40,
++      { 0x1048, 0x1040 },
++      true },
++    { { "Couple's Mask", "Maske der Liebenden", "Masque des Amoureux" },
++      { "Two halves that belong together.", "Zwei Hälften, die zusammengehören.",
++        "Deux moitiés faites l'une pour l'autre." },
++      50,
++      0x5A0,
++      { 0x6A0, 0x5A0 },
++      false },
++    { { "Mask of Truth", "Maske der Wahrheit", "Masque de Vérité" },
++      { "Gossip Stones tell you their secrets.", "Damit verraten dir die Steine ihre Geheimnisse.",
++        "Les pierres vous livrent leurs secrets." },
++      60,
++      0x1A0,
++      {},
++      false,
++      GID_MASK_TRUTH },
++    { { "Zora Mask", "Zora-Schuppen", "Masque Zora" },
++      { "With it you can breathe under water.", "Mit ihnen atmest du unter Wasser.",
++        "Grâce à lui, vous respirez sous l'eau." },
++      80,
++      0x5360,
++      { 0xC10, 0x7D0 },
++      true },
++    { { "Kamaro's Mask", "Kamaros Maske", "Masque de Kamaro" },
++      { "The face of a dancer without students.", "Das Gesicht eines Tänzers ohne Schüler.",
++        "Le visage d'un danseur sans élèves." },
++      40,
++      0xEF0,
++      { 0xFD8, 0xFD0 },
++      true },
++    { { "Gibdo Mask", "Gibdos Maske", "Masque de Gibdo" },
++      { "ReDeads and Gibdos take you for one of them.", "Zombies und Mumien halten dich für ihresgleichen.",
++        "Effrois et Gibdos vous prennent pour l'un des leurs." },
++      60,
++      0x250,
++      { 0xF58, 0xB30 },
++      false },
++    { { "Garo's Mask", "Garos Maske", "Masque de Garo" },
++      { "The hood of a spy from a foreign land.", "Die Kapuze eines Spions aus fremdem Land.",
++        "La capuche d'un espion venu d'ailleurs." },
++      40,
++      0x4C0,
++      { 0x8F0, 0x7A0 },
++      false },
++    { { "Captain's Hat", "Helm des Hauptmanns", "Casque du Capitaine" },
++      { "Stalchildren take you for their captain and don't attack.",
++        "Skelettkinder halten dich für ihren Hauptmann und greifen nicht an.",
++        "Les petits squelettes vous prennent pour leur capitaine." },
++      60,
++      0x9F0,
++      { 0xFA0, 0xCF0 },
++      true },
++    { { "Giant's Mask", "Maske des Giganten", "Masque du Géant" },
++      { "Its power stayed behind in Termina.", "Ihre Kraft ist in Termina geblieben.",
++        "Son pouvoir est resté à Termina." },
++      70,
++      0x380,
++      { 0xC00, 0x8C0 },
++      true },
++    { { "Fierce Deity's Mask", "Gesicht der grimmigen Gottheit", "Masque de la Fierce Deity" },
++      { "Could it be darker than Majora itself?", "Ist es etwa finsterer als Majora selbst?",
++        "Serait-il plus sombre que Majora?" },
++      99,
++      0xB260,
++      { 0xB90, 0x9B0 },
++      true },
++} };
++
++// MARK: - Loading
++
++constexpr char FILE_NAME[] = "mm-masken.bin";
++constexpr char FILE_MAGIC[] = "B2FMASK1";
++
++// Which data the entries of the file contain, plus the number of the mask
++constexpr u32 ENTRY_WORN_MODEL = 0x100;
++constexpr u32 ENTRY_ITEM_MODEL = 0x200;
++constexpr u32 ENTRY_ICON = 0x300;
++constexpr u32 ENTRY_NAME = 0x400; // English
++
++constexpr size_t ICON_SIZE = 32 * 32 * 4;
++constexpr s32 NAME_WIDTH = 128;
++constexpr s32 NAME_HEIGHT = 16;
++
++// Part of a file from the ROM. The addresses in it are segmented, base is the one of its first byte.
++struct RomData {
++    const u8* data;
++    u32 size;
++    u32 base;
++};
++
++std::vector<char> file;
++std::unordered_map<u32, RomData> entries;
++
++u32 ReadLE(const u8* data) {
++    return data[0] | (data[1] << 8) | (data[2] << 16) | ((u32)data[3] << 24);
++}
++
++u32 ReadBE(const u8* data) {
++    return ((u32)data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3];
++}
++
++const RomData* GetEntry(u32 id) {
++    auto it = entries.find(id);
++    return it == entries.end() ? nullptr : &it->second;
++}
++
++bool ReadFile() {
++    std::ifstream stream(Ship::Context::GetPathRelativeToAppDirectory(FILE_NAME), std::ios::binary);
++    file.assign(std::istreambuf_iterator<char>(stream), {});
++
++    const u8* data = (const u8*)file.data();
++    constexpr size_t magicSize = sizeof(FILE_MAGIC) - 1;
++    constexpr size_t headerSize = magicSize + sizeof(u32);
++    constexpr size_t entrySize = 4 * sizeof(u32);
++    if (file.size() < headerSize || memcmp(data, FILE_MAGIC, magicSize) != 0) {
++        return false;
++    }
++
++    size_t count = ReadLE(data + magicSize);
++    if (count > (file.size() - headerSize) / entrySize) {
++        return false;
++    }
++    for (size_t i = 0; i < count; i++) {
++        const u8* entry = data + headerSize + i * entrySize;
++        u32 offset = ReadLE(entry + 4);
++        u32 size = ReadLE(entry + 8);
++        if (offset > file.size() || size > file.size() - offset) {
++            return false;
++        }
++        entries[ReadLE(entry)] = { data + offset, size, ReadLE(entry + 12) };
++    }
++
++    for (u32 mask = 0; mask < MM_MASK_COUNT; mask++) {
++        const RomData* icon = GetEntry(ENTRY_ICON + mask);
++        const RomData* name = GetEntry(ENTRY_NAME + mask);
++        if (GetEntry(ENTRY_WORN_MODEL + mask) == nullptr || icon == nullptr || icon->size < ICON_SIZE ||
++            name == nullptr || name->size < NAME_WIDTH * NAME_HEIGHT / 2 ||
++            (masks[mask].vanillaDrawId == 0 && GetEntry(ENTRY_ITEM_MODEL + mask) == nullptr)) {
++            return false;
++        }
++    }
++    return true;
++}
++
++bool IsEnabled() {
++    return CVarGetInteger(CVAR_MM_MASKS_NAME, 0) != 0;
++}
++
++bool Load() {
++    static bool isTried = false;
++    static bool isLoaded = false;
++    if (!isTried) {
++        isTried = true;
++        isLoaded = ReadFile();
++        if (isLoaded) {
++            for (u32 mask = 0; mask < MM_MASK_COUNT; mask++) {
++                gItemIcons[ITEM_MM_MASK_FIRST + mask] = (void*)GetEntry(ENTRY_ICON + mask)->data;
++            }
++        } else {
++            entries.clear();
++            SPDLOG_WARN("[MmMasks] {} is missing or damaged", FILE_NAME);
++        }
++    }
++    return isLoaded;
++}
++
++// MARK: - Models
++
++// Segments that are set right before drawing
++constexpr u32 SEGMENT_BLAST_GLOW = 0x08;
++constexpr u32 SEGMENT_BLAST_STATE = 0x09;
++constexpr u32 SEGMENT_MATRICES = 0x0B;
++constexpr u32 SEGMENT_PLAYER_MATRICES = 0x0D;
++
++// The head comes behind the up to six matrices of a mask's own limbs. Majora's Mask takes it from Link's skeleton.
++constexpr u32 HEAD_MATRIX = 6;
++
++/**
++ * Display lists from the ROM can't be drawn as they are: Pointers have another size here, and the vertices another byte
++ * order. The renderer reads textures and palettes the way they are in the ROM, though.
++ */
++class Model {
++  public:
++    explicit Model(const RomData& rom) : mRom(rom) {
++    }
++
++    // Returns nullptr if there is something in it that doesn't belong there
++    Gfx* GetDL(u32 address) {
++        auto known = mDLs.find(address);
++        if (known != mDLs.end()) {
++            return known->second;
++        }
++
++        std::vector<Gfx> dl;
++        bool isEnd = false;
++        for (u32 pos = address; !isEnd; pos += 8) {
++            const u8* cmd = GetData(pos, 8);
++            if (cmd == nullptr) {
++                return nullptr;
++            }
++            Gfx gfx;
++            gfx.words.w0 = ReadBE(cmd);
++            gfx.words.w1 = ReadBE(cmd + 4);
++
++            switch (cmd[0]) {
++                case OPCODE_VTX:
++                    gfx.words.w1 = (uintptr_t)GetVertices(gfx.words.w1, (gfx.words.w0 >> 12) & 0xFF);
++                    break;
++                case OPCODE_DL:
++                    gfx.words.w1 = GetPointer(gfx.words.w1, true);
++                    isEnd = cmd[1] != 0; // Branches don't return
++                    break;
++                case OPCODE_MTX:
++                case OPCODE_SETTIMG:
++                    gfx.words.w1 = GetPointer(gfx.words.w1, false);
++                    break;
++                case OPCODE_ENDDL:
++                    isEnd = true;
++                    dl.push_back(gfx);
++                    continue;
++                default:
++                    dl.push_back(gfx);
++                    continue;
++            }
++            if (gfx.words.w1 == 0) {
++                return nullptr;
++            }
++            dl.push_back(gfx);
++        }
++
++        mGfx.push_back(std::move(dl));
++        return mDLs[address] = mGfx.back().data();
++    }
++
++    // Offset in the file from the ROM
++    Gfx* GetDLAt(u32 offset) {
++        return GetDL((SEGMENT_ANY << 24) | offset);
++    }
++
++  private:
++    static constexpr u8 OPCODE_VTX = 0x01;
++    static constexpr u8 OPCODE_MTX = 0xDA;
++    static constexpr u8 OPCODE_DL = 0xDE;
++    static constexpr u8 OPCODE_ENDDL = 0xDF;
++    static constexpr u8 OPCODE_SETTIMG = 0xFD;
++    static constexpr u32 SEGMENT_ANY = 0x0A; // Every segment that isn't set before drawing is the file itself
++
++    RomData mRom;
++    std::unordered_map<u32, Gfx*> mDLs;
++    // The renderer keeps pointers into these, a deque never moves what it contains
++    std::deque<std::vector<Gfx>> mGfx;
++    std::deque<std::vector<Vtx>> mVertices;
++
++    const u8* GetData(u32 address, u32 size) {
++        u32 offset = (address & 0xFFFFFF) - mRom.base;
++        return offset <= mRom.size && size <= mRom.size - offset ? mRom.data + offset : nullptr;
++    }
++
++    uintptr_t GetPointer(u32 address, bool isDL) {
++        u32 segment = address >> 24;
++        // The lowest bit tells the renderer that this is a segmented address
++        if (segment == SEGMENT_PLAYER_MATRICES) {
++            return ((SEGMENT_MATRICES << 24) | (HEAD_MATRIX * sizeof(Mtx))) | 1;
++        }
++        if (segment == SEGMENT_BLAST_GLOW || segment == SEGMENT_BLAST_STATE || segment == SEGMENT_MATRICES) {
++            return address | 1;
++        }
++        return isDL ? (uintptr_t)GetDL(address) : (uintptr_t)GetData(address, 8);
++    }
++
++    Vtx* GetVertices(u32 address, u32 count) {
++        const u8* data = GetData(address, count * 16);
++        if (data == nullptr) {
++            return nullptr;
++        }
++        std::vector<Vtx> vertices(count);
++        for (Vtx& vtx : vertices) {
++            auto readS16 = [&data]() {
++                s16 value = (s16)((data[0] << 8) | data[1]);
++                data += 2;
++                return value;
++            };
++            for (auto& coordinate : vtx.v.ob) {
++                coordinate = readS16();
++            }
++            vtx.v.flag = (u16)readS16();
++            vtx.v.tc[0] = readS16();
++            vtx.v.tc[1] = readS16();
++            memcpy(vtx.v.cn, data, 4);
++            data += 4;
++        }
++        mVertices.push_back(std::move(vertices));
++        return mVertices.back().data();
++    }
++};
++
++Gfx* GetModelDL(u32 entryId, u32 offset) {
++    static std::unordered_map<u32, Model> models;
++
++    auto it = models.find(entryId);
++    if (it == models.end()) {
++        const RomData* rom = GetEntry(entryId);
++        if (rom == nullptr) {
++            return nullptr;
++        }
++        it = models.try_emplace(entryId, *rom).first;
++    }
++    return it->second.GetDLAt(offset);
++}
++
++// MARK: - Wearing
++
++// One joint of the Great Fairy's Mask's hair
++struct HairJoint {
++    Vec3f pos;
++    Vec3f vel;
++    s16 yaw;
++    s16 pitch;
++};
++
++struct HairSegment {
++    f32 length;
++    s16 yaw;
++    s16 pitch;
++    s16 maxYaw;
++    s16 maxPitch;
++};
++
++constexpr s32 HAIR_JOINTS = 3;
++constexpr s32 HAIR_STRANDS = 3;
++
++const std::array<HairSegment, HAIR_JOINTS> hairSegments = { {
++    { 0.0f, 0, (s16)0x8000, 0, 0 },
++    { 16.8f, 0, 0, 0x1388, 0x1388 },
++    { 30.0f, 0, 0, 0x1F40, 0x2EE0 },
++} };
++
++// Where the strands start, and a point that they turn away from
++const std::array<std::pair<Vec3f, Vec3f>, HAIR_STRANDS> hairAnchors = { {
++    { { 174.0f, -1269.0f, -1.0f }, { 74.0f, -1269.0f, -1.0f } },
++    { { 401.0f, -729.0f, -701.0f }, { 301.0f, -729.0f, -701.0f } },
++    { { 401.0f, -729.0f, 699.0f }, { 301.0f, -729.0f, 699.0f } },
++} };
++
++// Everything about a worn mask that moves, for each player because several can wear the same one
++struct WornState {
++    s32 mask = -1;
++    u32 lastFrame = 0;
++    Vec3f lastPos;
++    Vec3s earRot;
++    Vec3s earVel;
++    std::array<std::array<HairJoint, HAIR_JOINTS>, HAIR_STRANDS> hair;
++    s16 blastTimer = 0;
++};
++
++constexpr s16 BLAST_COOLDOWN = 310;
++constexpr s8 BLAST_FRAMES = 12; // As long as the explosion can hurt someone
++
++std::unordered_map<const Player*, WornState> wornStates;
++s16 blastTimer = 0;
++MtxF headMatrix;
++
++bool IsLocalPlayer(const Player* player) {
++    return gPlayState != nullptr && player == GET_PLAYER(gPlayState);
++}
++
++// Same as Player_UpdateBunnyEars
++void UpdateEars(WornState& state, Player* player) {
++    f32 speed = Math_Vec3f_DistXZ(&state.lastPos, &player->actor.world.pos);
++    s16 angle = Math_Vec3f_Yaw(&state.lastPos, &player->actor.world.pos) - player->actor.shape.rot.y;
++    speed = speed > 100.0f ? 0.0f : std::min(speed, 20.0f);
++
++    auto step = [](s16& rot, s16& vel, f32 force) {
++        vel -= vel >> 3;
++        vel += -rot >> 2;
++        vel += (s16)(s32)force >> 2;
++        vel = std::clamp<s16>(vel, -6000, 6000);
++        rot += vel;
++    };
++    step(state.earRot.x, state.earVel.x, speed * -200.0f * Math_CosS(angle) * (Rand_CenteredFloat(2.0f) + 10.0f));
++    step(state.earRot.y, state.earVel.y, speed * 100.0f * Math_SinS(angle) * (Rand_CenteredFloat(2.0f) + 10.0f));
++    state.earRot.z = state.earRot.x < 0 ? state.earRot.x >> 1 : 0;
++}
++
++// Same as func_80127DA4 in Majora's Mask
++void UpdateHair(std::array<HairJoint, HAIR_JOINTS>& joints, const Vec3f& start, const Vec3f& away) {
++    Vec3f diff = { away.x - start.x, away.y - start.y, away.z - start.z };
++    joints[0].pos = start;
++    joints[0].yaw = Math_Atan2S(diff.z, diff.x);
++    joints[0].pitch = Math_Atan2S(sqrtf(SQ(diff.x) + SQ(diff.z)), diff.y);
++
++    for (s32 i = 1; i < HAIR_JOINTS; i++) {
++        const HairJoint& prev = joints[i - 1];
++        const HairSegment& segment = hairSegments[i];
++        HairJoint& joint = joints[i];
++
++        joint.pos.x += joint.vel.x;
++        joint.pos.y += joint.vel.y;
++        joint.pos.z += joint.vel.z;
++
++        diff = { joint.pos.x - prev.pos.x, joint.pos.y - prev.pos.y, joint.pos.z - prev.pos.z };
++        f32 distance = sqrtf(SQ(diff.x) + SQ(diff.y) + SQ(diff.z));
++        f32 stretch = distance - segment.length;
++        if (distance == 0.0f) {
++            diff = { 0.0f, segment.length, 0.0f };
++        }
++
++        f32 distanceXZ = sqrtf(SQ(diff.x) + SQ(diff.z));
++        if (distanceXZ > 4.0f) {
++            joint.yaw = Math_Atan2S(diff.z, diff.x);
++            s16 turn = joint.yaw - prev.yaw;
++            if (ABS(turn) > 0x4000) {
++                joint.yaw += (s16)0x8000;
++                distanceXZ = -distanceXZ;
++            }
++        }
++        joint.pitch = Math_Atan2S(distanceXZ, diff.y);
++
++        s16 yaw = std::clamp<s16>(joint.yaw - prev.yaw, -segment.maxYaw, segment.maxYaw);
++        s16 pitch = std::clamp<s16>(joint.pitch - prev.pitch, -segment.maxPitch, segment.maxPitch);
++        joint.yaw = prev.yaw + yaw;
++        joint.pitch = prev.pitch + pitch;
++
++        f32 lengthXZ = Math_CosS(joint.pitch) * segment.length;
++        joint.pos.x = prev.pos.x + Math_SinS(joint.yaw) * lengthXZ;
++        joint.pos.y = prev.pos.y + Math_SinS(joint.pitch) * segment.length;
++        joint.pos.z = prev.pos.z + Math_CosS(joint.yaw) * lengthXZ;
++
++        f32 along = Math_CosS(pitch) * stretch;
++        f32 across = Math_SinS(pitch) * stretch;
++        joint.vel.y += -1.0f + (along * Math_CosS(prev.pitch) + across * Math_SinS(prev.pitch)) * 0.2f;
++        joint.vel.y = std::clamp(joint.vel.y, -2.0f, 4.0f);
++
++        f32 sideways = across * Math_CosS(prev.pitch) - Math_SinS(prev.pitch) * along;
++        along = Math_CosS(yaw) * sideways;
++        across = Math_SinS(yaw) * sideways;
++        joint.vel.x = joint.vel.x * 0.9f + (across * Math_CosS(prev.yaw) - along * Math_SinS(prev.yaw)) * 0.1f;
++        joint.vel.x = std::clamp(joint.vel.x, -4.0f, 4.0f);
++        joint.vel.z = joint.vel.z * 0.9f + (along * Math_CosS(prev.yaw) + across * Math_SinS(prev.yaw)) * -0.1f;
++        joint.vel.z = std::clamp(joint.vel.z, -4.0f, 4.0f);
++    }
++}
++
++WornState& UpdateWornState(PlayState* play, Player* player, s32 mask) {
++    constexpr size_t maxStates = 64;
++    if (wornStates.size() > maxStates) {
++        wornStates.clear();
++    }
++
++    WornState& state = wornStates[player];
++    u32 frame = play->gameplayFrames;
++    if (state.mask == mask && state.lastFrame == frame) {
++        return state;
++    }
++
++    // The matrix is the one of the head
++    std::array<std::pair<Vec3f, Vec3f>, HAIR_STRANDS> anchors = hairAnchors;
++    for (auto& [start, away] : anchors) {
++        Vec3f local = start;
++        Matrix_MultVec3f(&local, &start);
++        local = away;
++        Matrix_MultVec3f(&local, &away);
++    }
++
++    // Also after another scene, or when the player wasn't drawn for a while
++    if (state.mask != mask || frame - state.lastFrame > 3 ||
++        Math_Vec3f_DistXYZ(&state.lastPos, &player->actor.world.pos) > 200.0f) {
++        s16 timer = state.blastTimer;
++        state = WornState{};
++        state.mask = mask;
++        state.blastTimer = timer;
++        state.lastPos = player->actor.world.pos;
++        state.earRot = state.earVel = { 0, 0, 0 };
++        for (s32 i = 0; i < HAIR_STRANDS; i++) {
++            state.hair[i].fill({ anchors[i].first, { 0.0f, 0.0f, 0.0f }, 0, 0 });
++        }
++    }
++
++    if (mask == MM_MASK_BUNNY) {
++        UpdateEars(state, player);
++    } else if (mask == MM_MASK_GREAT_FAIRY) {
++        for (s32 i = 0; i < HAIR_STRANDS; i++) {
++            UpdateHair(state.hair[i], anchors[i].first, anchors[i].second);
++        }
++    }
++    state.lastFrame = frame;
++    state.lastPos = player->actor.world.pos;
++    return state;
++}
++
++} // namespace
++
++// OPEN_DISPS doesn't work inside of a namespace
++static void DrawEars(PlayState* play, const WornState& state) {
++    OPEN_DISPS(play->state.gfxCtx);
++
++    Mtx* matrices = (Mtx*)Graph_Alloc(play->state.gfxCtx, (HEAD_MATRIX + 1) * sizeof(Mtx));
++    gSPSegment(POLY_OPA_DISP++, SEGMENT_MATRICES, (uintptr_t)matrices);
++    MATRIX_TOMTX(&matrices[HEAD_MATRIX]);
++
++    FrameInterpolation_RecordActorPosRotMatrix();
++    Matrix_Push();
++    for (s32 side : { 1, -1 }) {
++        Vec3s rot = { (s16)(state.earRot.y + side * 0x3E2), (s16)(side * (state.earRot.z + 0xDBE)),
++                      (s16)(state.earRot.x - 0x348A) };
++        Matrix_SetTranslateRotateYXZ(97.0f, -1203.0f, side * -240.0f, &rot);
++        MATRIX_TOMTX(matrices++);
++    }
++    Matrix_Pop();
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++static void DrawHair(PlayState* play, const WornState& state) {
++    OPEN_DISPS(play->state.gfxCtx);
++
++    Mtx* matrices = (Mtx*)Graph_Alloc(play->state.gfxCtx, (HEAD_MATRIX + 1) * sizeof(Mtx));
++    gSPSegment(POLY_OPA_DISP++, SEGMENT_MATRICES, (uintptr_t)matrices);
++    MATRIX_TOMTX(&matrices[HEAD_MATRIX]);
++
++    for (s32 strand = 0; strand < HAIR_STRANDS; strand++) {
++        const Vec3f& start = hairAnchors[strand].first;
++        Matrix_Push();
++        Matrix_Translate(start.x, start.y, start.z, MTXMODE_APPLY);
++        for (s32 i = 1; i < HAIR_JOINTS; i++) {
++            const HairJoint& prev = state.hair[strand][i - 1];
++            const HairJoint& joint = state.hair[strand][i];
++            const HairSegment& segment = hairSegments[i - 1];
++            Vec3f pos = { segment.length * 100.0f, 0.0f, 0.0f };
++            Vec3s rot = { 0, (s16)(segment.yaw + (joint.yaw - prev.yaw)),
++                          (s16)(segment.pitch + (joint.pitch - prev.pitch)) };
++            Matrix_TranslateRotateZYX(&pos, &rot);
++            MATRIX_TOMTX(matrices++);
++        }
++        Matrix_Pop();
++    }
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++// The Blast Mask glows after an explosion until it can be used again
++static void SetupBlast(PlayState* play, s16 timer) {
++    static Gfx normalDL[] = {
++        gsDPSetEnvColor(0, 0, 0, 255),
++        gsSPEndDisplayList(),
++    };
++    constexpr u32 glowMode = AA_EN | Z_CMP | Z_UPD | IM_RD | CLR_ON_CVG | CVG_DST_WRAP | ZMODE_XLU | FORCE_BL;
++    static Gfx glowingDL[] = {
++        gsDPSetRenderMode(glowMode | G_RM_FOG_SHADE_A,
++                          glowMode | GBL_c2(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1MA)),
++        gsSPEndDisplayList(),
++    };
++    constexpr u32 glowDL = 0x440;
++
++    OPEN_DISPS(play->state.gfxCtx);
++
++    if (timer > 0) {
++        u8 alpha = (u8)(timer <= 10 ? timer * 255 / 10 : 255);
++        s32 step = play->gameplayFrames;
++        gSPSegment(POLY_OPA_DISP++, SEGMENT_BLAST_GLOW,
++                   (uintptr_t)Gfx_TwoTexScrollEx(play->state.gfxCtx, 0, step, -step, 32, 32, 1, step * 3, step * 2, 32,
++                                                 32, 1, -1, 3, 2));
++        gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, alpha);
++        gSPDisplayList(POLY_OPA_DISP++, GetModelDL(ENTRY_WORN_MODEL + MM_MASK_BLAST, glowDL));
++        gSPSegment(POLY_OPA_DISP++, SEGMENT_BLAST_STATE, (uintptr_t)glowingDL);
++        gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, 255 - alpha);
++    } else {
++        gSPSegment(POLY_OPA_DISP++, SEGMENT_BLAST_STATE, (uintptr_t)normalDL);
++    }
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++namespace {
++
++bool IsOnButton(s32 item) {
++    s32 count = CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) ? 8 : 4;
++    for (s32 button = 1; button < count; button++) {
++        if (gSaveContext.equips.buttonItems[button] == item) {
++            return true;
++        }
++    }
++    return false;
++}
++
++// Whether the B button belongs to the Blast Mask
++bool CanExplode(Player* player) {
++    bool isMinigame = gSaveContext.minigameState == 1 || gPlayState->shootingGalleryStatus != 0 ||
++                      gPlayState->bombchuBowlingStatus != 0 || gPlayState->interfaceCtx.unk_260 != 0;
++    return MmMasks_IsWearing(player, MM_MASK_BLAST) && !isMinigame && gSaveContext.buttonStatus[0] != BTN_DISABLED;
++}
++
++void Explode(Player* player) {
++    if (blastTimer > 0) {
++        return;
++    }
++    const Vec3f& pos = player->actor.focus.pos;
++    Actor* bomb = Actor_Spawn(&gPlayState->actorCtx, gPlayState, ACTOR_EN_BOM, pos.x, pos.y, pos.z, 0, 0, 0, BOMB_BODY);
++    if (bomb == NULL) {
++        return;
++    }
++    Anchor::Instance->AnnounceBomb(bomb);
++    ((EnBom*)bomb)->timer = 0;
++    // The explosion gets its place when the bomb is drawn, but this one explodes before that
++    ((EnBom*)bomb)->explosionCollider.elements[0].dim.worldSphere.center = { (s16)pos.x, (s16)pos.y, (s16)pos.z };
++    blastTimer = BLAST_COOLDOWN;
++}
++
++// MARK: - Texts
++
++CustomMessage MakeMessage(const Texts& texts) {
++    return CustomMessage(texts.en, texts.de, texts.fr);
++}
++
++// The texts about one of the masks. Every one of them has to fit into a single text box, except for the last one.
++CustomMessage MakeMaskMessage(u16 first, s32 mask) {
++    CustomMessage msg;
++
++    switch (first) {
++        case TEXT_MM_MASK_DESC:
++            msg = CustomMessage("\x08%r[[name]]&[[price]] Rupees%w&[[info]]\x09\x0A",
++                                "\x08%r[[name]]&[[price]] Rubine%w&[[info]]\x09\x0A",
++                                "\x08%r[[name]]&[[price]] Rubis%w&[[info]]\x09\x0A");
++            break;
++        case TEXT_MM_MASK_PROMPT:
++            msg = CustomMessage("\x08%r[[name]]&[[price]] Rupees%w\x09&\x1B%gBuy&Don't buy%w",
++                                "\x08%r[[name]]&[[price]] Rubine%w\x09&\x1B%gKaufen!&Nicht kaufen!%w",
++                                "\x08%r[[name]]&[[price]] Rubis%w\x09&\x1B%gAcheter&Ne pas acheter%w");
++            break;
++        case TEXT_MM_MASK_SOLD:
++            msg = CustomMessage("\x08%r[[name]]%w&You already have this one.\x09\x0A",
++                                "\x08%r[[name]]%w&Die gehört dir schon.\x09\x0A",
++                                "\x08%r[[name]]%w&Vous l'avez déjà.\x09\x0A");
++            break;
++        default:
++            msg = CustomMessage("You got %r[[name]]%w!&[[info]]^You'll find it behind your items: Press [[button]] "
++                                "there in the menu.",
++                                "Du erhältst: %r[[name]]%w!&[[info]]^Du findest sie hinter deinen Gegenständen: Drück "
++                                "dort im Menü [[button]].",
++                                "Vous obtenez: %r[[name]]%w!&[[info]]^Il se trouve derrière vos objets: appuyez sur "
++                                "[[button]] dans ce menu.");
++            msg.Replace("[[button]]",
++                        CVarGetInteger(CVAR_ENHANCEMENT("NGCKaleidoSwitcher"), 0) ? "\xA4" : "\xA2"); // Z or L
++            break;
++    }
++    msg.Replace("[[name]]", MakeMessage(masks[mask].name));
++    msg.Replace("[[info]]", MakeMessage(masks[mask].info));
++    msg.Replace("[[price]]", std::to_string(masks[mask].price));
++
++    if (first == TEXT_MM_MASK_GET) {
++        msg.AutoFormat((ItemID)(ITEM_MM_MASK_FIRST + mask));
++    } else {
++        msg.AutoFormat();
++    }
++    return msg;
++}
++
++// What the owner of the mask shop says while Link looks at him
++CustomMessage MakeShopMessage(bool isTruthMaskKnown) {
++    CustomMessage msg("\x08%wChoose a mask to the left or right.&After the last one: %rTermina's masks%w!&\x1B%g"
++                      "[[choices]]%w\x09",
++                      "\x08%wWähle links oder rechts eine Maske.&Nach der letzten: %rdie aus Termina%w!&\x1B%g"
++                      "[[choices]]%w\x09",
++                      "\x08%wChoisissez à gauche ou à droite.&Après le dernier: %rceux de Termina%w!&\x1B%g"
++                      "[[choices]]%w\x09");
++    msg.Replace("[[choices]]", isTruthMaskKnown ? CustomMessage("Ask about Mask of Truth&Don't take a mask",
++                                                                "Was ist die Maske der Wahrheit?&Keine Maske nehmen",
++                                                                "Parler du Masque de Vérité&Ne rien prendre")
++                                                : CustomMessage("Talk to the shop owner&Don't take a mask",
++                                                                "Mit dem Händler sprechen&Keine Maske nehmen",
++                                                                "Parler au vendeur&Ne rien prendre"));
++    msg.Format();
++    return msg;
++}
++
++void OnOpenText(u16* textId, bool* loadFromMessageTable) {
++    constexpr u16 shopTextId = 0x70A2;
++    constexpr u16 shopTruthMaskTextId = 0x70AD;
++    CustomMessage msg;
++
++    if (*textId == shopTextId || *textId == shopTruthMaskTextId) {
++        msg = MakeShopMessage(*textId == shopTruthMaskTextId);
++    } else {
++        constexpr std::array<u16, 4> firstTextIds = { TEXT_MM_MASK_DESC, TEXT_MM_MASK_PROMPT, TEXT_MM_MASK_GET,
++                                                      TEXT_MM_MASK_SOLD };
++        auto first = std::find_if(firstTextIds.begin(), firstTextIds.end(),
++                                  [textId](u16 id) { return *textId >= id && *textId < id + MM_MASK_COUNT; });
++        if (first == firstTextIds.end()) {
++            return;
++        }
++        msg = MakeMaskMessage(*first, *textId - *first);
++    }
++    msg.LoadIntoFont();
++    *loadFromMessageTable = false;
++}
++
++// The names in the ROM are English pictures, the others are written with the font of the text boxes. Returns an IA8
++// texture, or nullptr if there is a texture pack with another font.
++u8* GetTranslatedName(s32 mask) {
++    static std::unordered_map<std::string, std::vector<u8>> textures;
++
++    const Texts& name = masks[mask].name;
++    CustomMessage encoded(gSaveContext.language == LANGUAGE_GER ? name.de : name.fr);
++    encoded.Format();
++    std::string text = encoded.GetEnglish(MF_RAW);
++    text.pop_back(); // End of the message
++
++    auto known = textures.find(text);
++    if (known != textures.end()) {
++        return known->second.data();
++    }
++
++    constexpr s32 glyphSize = 16;
++    f32 width = 0.0f;
++    for (char character : text) {
++        width += Ship_GetCharFontWidth((u8)character);
++    }
++    f32 scale = std::min(1.0f, (NAME_WIDTH - 4) / width);
++    f32 left = (NAME_WIDTH - width * scale) / 2.0f;
++
++    // How much of each pixel is covered, with the characters squeezed until the name fits
++    std::vector<f32> coverage(NAME_WIDTH * NAME_HEIGHT, 0.0f);
++    f32 start = 0.0f;
++    for (char character : text) {
++        auto glyph =
++            std::static_pointer_cast<Fast::Texture>(Ship::Context::GetRawInstance()->GetResourceManager()->LoadResource(
++                (const char*)Ship_GetCharFontTexture((u8)character)));
++        if (glyph == nullptr || glyph->Type != Fast::TextureType::Grayscale4bpp || glyph->Width != glyphSize ||
++            glyph->Height != glyphSize) {
++            return nullptr;
++        }
++        for (s32 y = 0; y < NAME_HEIGHT; y++) {
++            for (s32 x = 0; x < glyphSize; x++) {
++                u8 pair = glyph->ImageData[(y * glyphSize + x) / 2];
++                f32 value = (x % 2 == 0 ? pair >> 4 : pair & 0xF) / 15.0f;
++                f32 from = left + (start + x) * scale;
++                f32 to = from + scale;
++                for (s32 pixel = std::max(0, (s32)from); pixel < std::min<s32>(NAME_WIDTH, (s32)ceilf(to)); pixel++) {
++                    f32 overlap = std::min(to, pixel + 1.0f) - std::max(from, (f32)pixel);
++                    coverage[y * NAME_WIDTH + pixel] += value * std::max(0.0f, overlap);
++                }
++            }
++        }
++        start += Ship_GetCharFontWidth((u8)character);
++    }
++
++    std::vector<u8> texture(NAME_WIDTH * NAME_HEIGHT);
++    for (size_t i = 0; i < texture.size(); i++) {
++        u8 value = (u8)lroundf(std::min(coverage[i], 1.0f) * 15.0f);
++        texture[i] = (value << 4) | value;
++    }
++    return (textures[text] = std::move(texture)).data();
++}
++
++// MARK: - Pause menu
++
++constexpr s32 PAGE_COLUMNS = 6;
++
++struct {
++    bool isOpen = false;
++    bool isSwapped = false;
++    s16 cursor = 0;     // On the mask page while it is closed
++    s16 itemCursor = 0; // On the item page while the mask page is open
++    std::array<u8, ARRAY_COUNT(gSaveContext.inventory.items)> items;
++} page;
++
++bool HasAnyMask() {
++    for (s32 mask = 0; mask < MM_MASK_COUNT; mask++) {
++        if (MmMasks_IsOwned(mask)) {
++            return true;
++        }
++    }
++    return false;
++}
++
++void SetItemCursor(PauseContext* pauseCtx, s16 slot) {
++    pauseCtx->cursorPoint[PAUSE_ITEM] = pauseCtx->cursorSlot[PAUSE_ITEM] = slot;
++    pauseCtx->cursorX[PAUSE_ITEM] = slot % PAGE_COLUMNS;
++    pauseCtx->cursorY[PAUSE_ITEM] = slot / PAGE_COLUMNS;
++}
++
++void SwitchMaskPage(PlayState* play) {
++    PauseContext* pauseCtx = &play->pauseCtx;
++
++    if (page.isOpen) {
++        MmMasks_CloseMaskPage(play);
++    } else {
++        page.itemCursor = pauseCtx->cursorPoint[PAUSE_ITEM];
++        s32 slot = page.cursor;
++        while (!MmMasks_IsOwned(slot)) {
++            slot = (slot + 1) % MM_MASK_COUNT;
++        }
++        SetItemCursor(pauseCtx, slot);
++        page.isOpen = true;
++    }
++    pauseCtx->cursorSpecialPos = 0;
++    pauseCtx->nameDisplayTimer = 0;
++}
++
++// Same corners as all the others in the menu: top left, top right, bottom left, bottom right
++Vtx* MakeQuad(PlayState* play, s16 left, s16 top, s16 size, s16 textureSize) {
++    Vtx* vtx = (Vtx*)Graph_Alloc(play->state.gfxCtx, 4 * sizeof(Vtx));
++    for (s32 i = 0; i < 4; i++) {
++        s32 column = i % 2;
++        s32 row = i / 2;
++        vtx[i].v.ob[0] = left + column * size;
++        vtx[i].v.ob[1] = top - row * size;
++        vtx[i].v.ob[2] = 0;
++        vtx[i].v.flag = 0;
++        vtx[i].v.tc[0] = column * (textureSize << 5);
++        vtx[i].v.tc[1] = row * (textureSize << 5);
++        memset(vtx[i].v.cn, 255, sizeof(vtx[i].v.cn));
++    }
++    return vtx;
++}
++
++} // namespace
++
++// Tells the player about the other page: the button, and what is there
++static void DrawPageHint(PlayState* play) {
++    constexpr s16 x = 99;
++    constexpr s16 y = 57;
++    constexpr s16 size = 18;
++
++    OPEN_DISPS(play->state.gfxCtx);
++
++    s32 icon = ITEM_OCARINA_TIME;
++    if (!page.isOpen) {
++        icon = ITEM_MM_MASK_FIRST;
++        while (!MmMasks_IsOwned(icon - ITEM_MM_MASK_FIRST)) {
++            icon++;
++        }
++    }
++
++    bool isZ = CVarGetInteger(CVAR_ENHANCEMENT("NGCKaleidoSwitcher"), 0);
++    gDPPipeSync(POLY_OPA_DISP++);
++    gDPSetCombineMode(POLY_OPA_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
++    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, play->pauseCtx.alpha);
++    gSPVertex(POLY_OPA_DISP++, (uintptr_t)MakeQuad(play, x, y, size, 16), 4, 0);
++    gSPVertex(POLY_OPA_DISP++, (uintptr_t)MakeQuad(play, x, y - size, size, 32), 4, 4);
++    gDPLoadTextureBlock_4b(POLY_OPA_DISP++, Ship_GetCharFontTexture(isZ ? 0xA4 : 0xA2), G_IM_FMT_I, 16, 16, 0,
++                           G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
++                           G_TX_NOLOD);
++    gSP1Quadrangle(POLY_OPA_DISP++, 0, 2, 3, 1, 0);
++    gDPLoadTextureBlock(POLY_OPA_DISP++, gItemIcons[icon], G_IM_FMT_RGBA, G_IM_SIZ_32b, 32, 32, 0,
++                        G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
++                        G_TX_NOLOD);
++    gSP1Quadrangle(POLY_OPA_DISP++, 4, 6, 7, 5, 0);
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++namespace {
++
++// MARK: - Hooks
++
++void DrawGetItem(PlayState* play, GetItemEntry* entry) {
++    MmMasks_DrawItem(play, entry->itemId - ITEM_MM_MASK_FIRST);
++}
++
++void CleanEquips(ItemEquips& equips) {
++    for (size_t i = 1; i < ARRAY_COUNT(equips.buttonItems); i++) {
++        u8 item = equips.buttonItems[i];
++        if (IS_MM_MASK_ITEM(item) && !MmMasks_IsOwned(item - ITEM_MM_MASK_FIRST)) {
++            equips.buttonItems[i] = ITEM_NONE;
++            equips.cButtonSlots[i - 1] = SLOT_NONE;
++        }
++    }
++}
++
++// The save can come from a session with masks, or they were taken away in the meantime
++void OnLoadGame(s32 fileNum) {
++    CleanEquips(gSaveContext.equips);
++    CleanEquips(gSaveContext.childEquips);
++    CleanEquips(gSaveContext.adultEquips);
++
++    u8& worn = gSaveContext.ship.maskMemory;
++    if (IS_MM_MASK_WORN(worn) && !MmMasks_IsOwned(worn - PLAYER_MASK_MM_FIRST)) {
++        worn = PLAYER_MASK_NONE;
++    }
++    blastTimer = 0;
++}
++
++void RegisterMmMasks() {
++    COND_HOOK(OnLoadGame, true, OnLoadGame);
++
++    bool isActive = MmMasks_IsActive();
++
++    COND_HOOK(OnOpenText, isActive, OnOpenText);
++
++    COND_HOOK(OnPlayerUpdate, isActive, []() {
++        Player* player = GET_PLAYER(gPlayState);
++
++        // Link doesn't always use items while he holds up his shield, but that's when he needs the mask the most
++        if ((player->stateFlags1 & PLAYER_STATE1_SHIELDING) &&
++            CHECK_BTN_ALL(gPlayState->state.input[0].press.button, BTN_B) && CanExplode(player)) {
++            Explode(player);
++        }
++
++        // The explosion starts between Link and the shield. Without this, it would reach him before the shield.
++        if (blastTimer == BLAST_COOLDOWN && (player->stateFlags1 & PLAYER_STATE1_SHIELDING) &&
++            player->invincibilityTimer < BLAST_FRAMES) {
++            player->invincibilityTimer = -BLAST_FRAMES;
++        }
++        DECR(blastTimer);
++    });
++
++    // Like in Majora's Mask, they stay on when Link goes somewhere else
++    COND_ID_HOOK(OnActorInit, ACTOR_PLAYER, isActive, [](void* actor) {
++        u8 worn = gSaveContext.ship.maskMemory;
++        if (IS_MM_MASK_WORN(worn) && IsOnButton(worn - PLAYER_MASK_MM_FIRST + ITEM_MM_MASK_FIRST)) {
++            ((Player*)actor)->currentMask = worn;
++        }
++    });
++
++    COND_VB_SHOULD(VB_PLAYER_UNEQUIP_MASK_WITHOUT_BUTTON, isActive, {
++        Player* player = va_arg(args, Player*);
++        if (!IS_MM_MASK_WORN(player->currentMask)) {
++            return;
++        }
++        *should = false;
++        if (!IsOnButton(player->currentMask - PLAYER_MASK_MM_FIRST + ITEM_MM_MASK_FIRST) &&
++            !CVarGetInteger(CVAR_ENHANCEMENT("PersistentMasks"), 0)) {
++            player->currentMask = gSaveContext.ship.maskMemory = PLAYER_MASK_NONE;
++        }
++    });
++
++    COND_VB_SHOULD(VB_ITEM_ACTION_BE_NONE, isActive, {
++        s32 item = va_arg(args, s32);
++        if (IS_MM_MASK_ITEM(item)) {
++            *should = true;
++        }
++    });
++
++    COND_VB_SHOULD(VB_CHANGE_HELD_ITEM_AND_USE_ITEM, isActive, {
++        s32 item = va_arg(args, s32);
++        if (!IS_MM_MASK_ITEM(item)) {
++            return;
++        }
++        *should = false;
++
++        Player* player = GET_PLAYER(gPlayState);
++        if (player->stateFlags1 & PLAYER_STATE1_SHIELDING) {
++            return;
++        }
++        u8 worn = item - ITEM_MM_MASK_FIRST + PLAYER_MASK_MM_FIRST;
++        player->currentMask = player->currentMask == worn ? (u8)PLAYER_MASK_NONE : worn;
++        gSaveContext.ship.maskMemory = player->currentMask;
++        Player_PlaySfx(&player->actor, NA_SE_PL_CHANGE_ARMS);
++    });
++
++    // With the Blast Mask on, the B button lets it explode
++    COND_VB_SHOULD(VB_OVERRIDE_BUTTON_ITEM_USED, isActive, {
++        s32* button = va_arg(args, s32*);
++        Player* player = va_arg(args, Player*);
++        s32* item = va_arg(args, s32*);
++        if (*button != 0 || !CanExplode(player)) {
++            return;
++        }
++        *item = ITEM_NONE;
++        Explode(player);
++    });
++}
++
++RegisterShipInitFunc initFunc(RegisterMmMasks, { CVAR_MM_MASKS_NAME });
++
++} // namespace
++
++// MARK: - For the game
++
++bool MmMasks_IsActive() {
++    return IsEnabled() && Load();
++}
++
++bool MmMasks_IsOwned(s32 mask) {
++    return MmMasks_IsActive() && Flags_GetRandomizerInf((RandomizerInf)(RAND_INF_MM_MASK_00 + mask));
++}
++
++bool MmMasks_IsWearing(Player* player, MmMask mask) {
++    return player->currentMask == PLAYER_MASK_MM_FIRST + mask;
++}
++
++// Some masks protect Link like the tunics do
++bool MmMasks_HasTunic(Player* player, s32 tunic) {
++    return player->currentTunic == tunic || (tunic == PLAYER_TUNIC_GORON && MmMasks_IsWearing(player, MM_MASK_GORON)) ||
++           (tunic == PLAYER_TUNIC_ZORA && MmMasks_IsWearing(player, MM_MASK_ZORA));
++}
++
++// Called when the head is drawn, the mask comes after the rest of the body
++void MmMasks_SaveHeadMatrix() {
++    Matrix_Get(&headMatrix);
++}
++
++void MmMasks_DrawWorn(PlayState* play, Player* player) {
++    s32 mask = player->currentMask - PLAYER_MASK_MM_FIRST;
++    if (!MmMasks_IsActive() || !IS_MM_MASK_WORN(player->currentMask) || GameInteractor_InvisibleLinkActive()) {
++        return;
++    }
++    Gfx* dl = GetModelDL(ENTRY_WORN_MODEL + mask, masks[mask].wornDL);
++    if (dl == nullptr) {
++        return;
++    }
++
++    OPEN_DISPS(play->state.gfxCtx);
++
++    Matrix_Push();
++    Matrix_Put(&headMatrix);
++    if (LINK_IS_ADULT) {
++        // They were made for a child, otherwise the hair of the adult sticks out
++        constexpr f32 adultScale = 1.15f;
++        Matrix_Scale(adultScale, adultScale, adultScale, MTXMODE_APPLY);
++    }
++
++    const WornState& state = UpdateWornState(play, player, mask);
++    gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
++    switch (mask) {
++        case MM_MASK_BUNNY:
++            DrawEars(play, state);
++            break;
++        case MM_MASK_GREAT_FAIRY:
++            DrawHair(play, state);
++            break;
++        case MM_MASK_BLAST:
++            SetupBlast(play, IsLocalPlayer(player) ? blastTimer : state.blastTimer);
++            break;
++    }
++    gSPDisplayList(POLY_OPA_DISP++, dl);
++
++    Matrix_Pop();
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++// Actors that don't notice a mask's wearer believe that Link is farther away than he is
++f32 MmMasks_AdjustDistance(Actor* actor, Player* player, f32 distance) {
++    constexpr f32 unnoticed = 2000.0f;
++    constexpr f32 following = 100.0f; // Stalchildren vanish if Link is too far away
++
++    if (!IS_MM_MASK_WORN(player->currentMask)) {
++        return distance;
++    }
++
++    switch (player->currentMask - PLAYER_MASK_MM_FIRST) {
++        case MM_MASK_STONE:
++            if (actor->category == ACTORCAT_ENEMY || actor->id == ACTOR_EN_HEISHI1 || actor->id == ACTOR_EN_HEISHI3 ||
++                actor->id == ACTOR_EN_GE1 || actor->id == ACTOR_EN_GE2) {
++                return std::max(distance, unnoticed);
++            }
++            break;
++        case MM_MASK_GIBDO:
++            if (actor->id == ACTOR_EN_RD) {
++                return std::max(distance, unnoticed);
++            }
++            break;
++        case MM_MASK_CAPTAIN:
++            if (actor->id == ACTOR_EN_SKB) {
++                return std::max(distance, following);
++            }
++            break;
++    }
++    return distance;
++}
++
++s16 MmMasks_GetBlastTimer() {
++    return blastTimer;
++}
++
++void MmMasks_SetBlastTimerOfDummy(Player* player, s16 timer) {
++    if (MmMasks_IsWearing(player, MM_MASK_BLAST)) {
++        wornStates[player].blastTimer = timer;
++    }
++}
++
++void MmMasks_DrawItem(PlayState* play, s32 mask) {
++    if (mask < 0 || mask >= MM_MASK_COUNT || !MmMasks_IsActive()) {
++        return;
++    }
++    const MaskInfo& info = masks[mask];
++    if (info.vanillaDrawId != 0) {
++        GetItem_Draw(play, info.vanillaDrawId);
++        return;
++    }
++    Gfx* first = GetModelDL(ENTRY_ITEM_MODEL + mask, info.itemDLs[0]);
++    Gfx* second = GetModelDL(ENTRY_ITEM_MODEL + mask, info.itemDLs[1]);
++    if (first == nullptr || second == nullptr) {
++        return;
++    }
++
++    OPEN_DISPS(play->state.gfxCtx);
++
++    Gfx_SetupDL_25Opa(play->state.gfxCtx);
++    gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
++    gSPDisplayList(POLY_OPA_DISP++, first);
++    if (info.isItemOpaque) {
++        gSPDisplayList(POLY_OPA_DISP++, second);
++    } else {
++        Gfx_SetupDL_25Xlu(play->state.gfxCtx);
++        gSPMatrix(POLY_XLU_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
++        gSPDisplayList(POLY_XLU_DISP++, second);
++    }
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++GetItemEntry MmMasks_GetItemEntry(s32 mask) {
++    // The player only accepts ids from the table of the game. The rest of the entry doesn't come from there.
++    GetItemEntry entry =
++        GET_ITEM((u16)(ITEM_MM_MASK_FIRST + mask), OBJECT_GI_KI_TAN_MASK, GID_MASK_KEATON,
++                 (u16)(TEXT_MM_MASK_GET + mask), 0x80, CHEST_ANIM_SHORT, ITEM_CATEGORY_MAJOR, MOD_NONE, GI_MASK_KEATON);
++    entry.gi = -(MM_MASK_DRAW_ID_FIRST + mask);
++    entry.drawFunc = DrawGetItem;
++    return entry;
++}
++
++// Everything about owning a mask is in its flag, which Anchor also gives to the others
++void MmMasks_Give(u8 item) {
++    Flags_SetRandomizerInf((RandomizerInf)(RAND_INF_MM_MASK_00 + item - ITEM_MM_MASK_FIRST));
++}
++
++s16 MmMasks_GetPrice(s32 mask) {
++    return masks[mask].price;
++}
++
++bool MmMasks_OfferItem(Actor* actor, PlayState* play, s32 mask) {
++    GetItemEntry entry = MmMasks_GetItemEntry(mask);
++    if (!Actor_OfferGetItem(actor, play, entry.getItemId, 120.0f, 120.0f)) {
++        return false;
++    }
++    GET_PLAYER(play)->getItemEntry = entry;
++    return true;
++}
++
++// nullptr if the flag isn't about a mask
++const char* MmMasks_GetFlagName(s16 randomizerInf) {
++    s32 mask = randomizerInf - RAND_INF_MM_MASK_00;
++    if (mask < 0 || mask >= MM_MASK_COUNT || !MmMasks_IsActive()) {
++        return nullptr;
++    }
++    const Texts& name = masks[mask].name;
++    return gSaveContext.language == LANGUAGE_GER ? name.de : gSaveContext.language == LANGUAGE_FRA ? name.fr : name.en;
++}
++
++/**
++ * Link's items and the masks share one page of the pause menu, one button switches between them. While the masks are
++ * shown, they take the place of the items in the inventory as long as the page is updated and drawn, so everything on
++ * it (moving the cursor, equipping, icons) works the same way for them.
++ */
++void MmMasks_BeginItemPage(PlayState* play) {
++    PauseContext* pauseCtx = &play->pauseCtx;
++
++    if (!MmMasks_IsActive()) {
++        return;
++    }
++
++    bool isShown = pauseCtx->state == 6 && pauseCtx->unk_1E4 == 0 && pauseCtx->pageIndex == PAUSE_ITEM;
++    if (page.isOpen && pauseCtx->state == 6 && pauseCtx->unk_1E4 == 0 && pauseCtx->pageIndex != PAUSE_ITEM) {
++        MmMasks_CloseMaskPage(play);
++    }
++
++    bool isNgc = CVarGetInteger(CVAR_ENHANCEMENT("NGCKaleidoSwitcher"), 0);
++    if (isShown && pauseCtx->debugState == 0 &&
++        CHECK_BTN_ALL(play->state.input[0].press.button, isNgc ? BTN_Z : BTN_L)) {
++        bool canSwitch = page.isOpen || HasAnyMask();
++        if (canSwitch) {
++            SwitchMaskPage(play);
++        }
++        Audio_PlaySfxGeneral(canSwitch ? NA_SE_SY_DECIDE : NA_SE_SY_ERROR, &gSfxDefaultPos, 4,
++                             &gSfxDefaultFreqAndVolScale, &gSfxDefaultFreqAndVolScale, &gSfxDefaultReverb);
++    }
++
++    if (page.isOpen) {
++        std::copy(std::begin(gSaveContext.inventory.items), std::end(gSaveContext.inventory.items), page.items.begin());
++        for (s32 mask = 0; mask < MM_MASK_COUNT; mask++) {
++            gSaveContext.inventory.items[mask] = MmMasks_IsOwned(mask) ? ITEM_MM_MASK_FIRST + mask : ITEM_NONE;
++        }
++        page.isSwapped = true;
++    }
++}
++
++void MmMasks_EndItemPage(PlayState* play) {
++    if (page.isSwapped) {
++        std::copy(page.items.begin(), page.items.end(), std::begin(gSaveContext.inventory.items));
++        page.isSwapped = false;
++    }
++    if (MmMasks_IsActive() && HasAnyMask()) {
++        DrawPageHint(play);
++    }
++}
++
++// The frames around the masks that are on a button
++void MmMasks_DrawEquippedOutlines(PlayState* play) {
++    constexpr s16 border = 2;
++    constexpr s16 size = 32;
++
++    OPEN_DISPS(play->state.gfxCtx);
++
++    for (size_t i = 1; i < ARRAY_COUNT(gSaveContext.equips.buttonItems); i++) {
++        u8 item = gSaveContext.equips.buttonItems[i];
++        if (!IS_MM_MASK_ITEM(item)) {
++            continue;
++        }
++        const Vtx* icon = &play->pauseCtx.itemVtx[(item - ITEM_MM_MASK_FIRST) * 4];
++        Vtx* vtx = MakeQuad(play, icon->v.ob[0] - border, icon->v.ob[1] + border, size, size);
++        gSPVertex(POLY_OPA_DISP++, (uintptr_t)vtx, 4, 0);
++        POLY_OPA_DISP = KaleidoScope_QuadTextureIA8(POLY_OPA_DISP, (void*)gEquippedItemOutlineTex, size, size, 0);
++    }
++
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++bool MmMasks_IsMaskPageOpen() {
++    return page.isOpen;
++}
++
++void MmMasks_CloseMaskPage(PlayState* play) {
++    if (!page.isOpen) {
++        return;
++    }
++    page.isOpen = false;
++    page.cursor = play->pauseCtx.cursorPoint[PAUSE_ITEM];
++    SetItemCursor(&play->pauseCtx, page.itemCursor);
++}
++
++// 128x16 pixels
++void* MmMasks_GetNameTexture(s32 item, bool* isIA8) {
++    if (!IS_MM_MASK_ITEM(item) || !MmMasks_IsActive()) {
++        return nullptr;
++    }
++    s32 mask = item - ITEM_MM_MASK_FIRST;
++    u8* translated = nullptr;
++    if (gSaveContext.language == LANGUAGE_GER || gSaveContext.language == LANGUAGE_FRA) {
++        translated = GetTranslatedName(mask);
++    }
++    *isIA8 = translated != nullptr;
++    return translated != nullptr ? translated : (void*)GetEntry(ENTRY_NAME + mask)->data;
++}
+diff --git a/soh/soh/Enhancements/MmMasks.h b/soh/soh/Enhancements/MmMasks.h
+new file mode 100644
+index 00000000..c9b0d8d2
+--- /dev/null
++++ b/soh/soh/Enhancements/MmMasks.h
+@@ -0,0 +1,99 @@
++#pragma once
++
++#include <stdbool.h>
++
++#include "z64.h"
++#include "soh/Enhancements/item-tables/ItemTableTypes.h"
++
++/**
++ * The 24 masks of Majora's Mask as items in Ocarina of Time.
++ *
++ * Their models, icons and names are not part of this program. They are read from mm-masken.bin next to it, which the
++ * launcher creates from the player's own Majora's Mask ROM. Without that file, or while the setting is off, nothing
++ * here does anything.
++ */
++
++#define CVAR_MM_MASKS_NAME "gRemote.AnchorKoopMmMasks"
++
++// In the order of the mask page in Majora's Mask, this is also the order in mm-masken.bin and of RAND_INF_MM_MASK_00
++typedef enum MmMask {
++    MM_MASK_POSTMAN,
++    MM_MASK_ALL_NIGHT,
++    MM_MASK_BLAST,
++    MM_MASK_STONE,
++    MM_MASK_GREAT_FAIRY,
++    MM_MASK_DEKU,
++    MM_MASK_KEATON,
++    MM_MASK_BREMEN,
++    MM_MASK_BUNNY,
++    MM_MASK_DON_GERO,
++    MM_MASK_SCENTS,
++    MM_MASK_GORON,
++    MM_MASK_ROMANI,
++    MM_MASK_CIRCUS_LEADER,
++    MM_MASK_KAFEI,
++    MM_MASK_COUPLE,
++    MM_MASK_TRUTH,
++    MM_MASK_ZORA,
++    MM_MASK_KAMARO,
++    MM_MASK_GIBDO,
++    MM_MASK_GARO,
++    MM_MASK_CAPTAIN,
++    MM_MASK_GIANT,
++    MM_MASK_FIERCE_DEITY,
++    MM_MASK_COUNT,
++} MmMask;
++
++// Item ids behind those of the game, see gItemIcons
++#define ITEM_MM_MASK_FIRST 0xA0
++#define IS_MM_MASK_ITEM(item) ((item) >= ITEM_MM_MASK_FIRST && (item) < ITEM_MM_MASK_FIRST + MM_MASK_COUNT)
++
++// Values of Player.currentMask behind PLAYER_MASK_MAX
++#define PLAYER_MASK_MM_FIRST 0x20
++#define IS_MM_MASK_WORN(worn) ((worn) >= PLAYER_MASK_MM_FIRST && (worn) < PLAYER_MASK_MM_FIRST + MM_MASK_COUNT)
++
++// Values of Player.unk_862 (what Link holds up) behind GID_MAXIMUM
++#define MM_MASK_DRAW_ID_FIRST 0x300
++#define IS_MM_MASK_DRAW_ID(id) ((id) >= MM_MASK_DRAW_ID_FIRST && (id) < MM_MASK_DRAW_ID_FIRST + MM_MASK_COUNT)
++
++#define TEXT_MM_MASK_DESC 0x9300   // On the shelf of the Happy Mask Shop
++#define TEXT_MM_MASK_PROMPT 0x9320 // Buy or not
++#define TEXT_MM_MASK_GET 0x9340    // Held up by Link
++#define TEXT_MM_MASK_SOLD 0x9360   // Everyone can only have one
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++// The setting is on and the masks could be loaded
++bool MmMasks_IsActive(void);
++bool MmMasks_IsOwned(s32 mask);
++
++// Wearing
++bool MmMasks_IsWearing(Player* player, MmMask mask);
++bool MmMasks_HasTunic(Player* player, s32 tunic);
++void MmMasks_SaveHeadMatrix(void);
++void MmMasks_DrawWorn(PlayState* play, Player* player);
++f32 MmMasks_AdjustDistance(Actor* actor, Player* player, f32 distance);
++s16 MmMasks_GetBlastTimer(void);
++void MmMasks_SetBlastTimerOfDummy(Player* player, s16 timer);
++
++// Getting
++void MmMasks_DrawItem(PlayState* play, s32 mask);
++GetItemEntry MmMasks_GetItemEntry(s32 mask);
++void MmMasks_Give(u8 item);
++s16 MmMasks_GetPrice(s32 mask);
++bool MmMasks_OfferItem(Actor* actor, PlayState* play, s32 mask);
++const char* MmMasks_GetFlagName(s16 randomizerInf);
++
++// Pause menu
++void MmMasks_BeginItemPage(PlayState* play);
++void MmMasks_DrawEquippedOutlines(PlayState* play);
++void MmMasks_EndItemPage(PlayState* play);
++bool MmMasks_IsMaskPageOpen(void);
++void MmMasks_CloseMaskPage(PlayState* play);
++void* MmMasks_GetNameTexture(s32 item, bool* isIA8);
++
++#ifdef __cplusplus
++}
++#endif
+diff --git a/soh/soh/Enhancements/PersistentMasks.cpp b/soh/soh/Enhancements/PersistentMasks.cpp
+index 60224a6e..23b63426 100644
+--- a/soh/soh/Enhancements/PersistentMasks.cpp
++++ b/soh/soh/Enhancements/PersistentMasks.cpp
+@@ -1,6 +1,7 @@
+ #include <libultraship/bridge/consolevariablebridge.h>
+ 
+ #include "soh/Enhancements/AdultMasks.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor.h"
+ #include "soh/ShipInit.hpp"
+ 
+@@ -21,6 +22,10 @@ static void RegisterPersistentMasks() {
+     // Put the remembered mask back on whenever the player actor is built, so it
+     // survives loading zones, deaths and save loads
+     COND_ID_HOOK(OnActorInit, ACTOR_PLAYER, persistentMasks, [](void* actorPtr) {
++        // The masks from Majora's Mask are always there and fit adults
++        if (IS_MM_MASK_WORN(gSaveContext.ship.maskMemory)) {
++            return;
++        }
+         // Forget the mask if it's gone from the inventory, or if adult can't wear it
+         if (INV_CONTENT(ITEM_TRADE_CHILD) == ITEM_SOLD_OUT || (LINK_IS_ADULT && !Ship_MasksEquippableAsAdult())) {
+             gSaveContext.ship.maskMemory = PLAYER_MASK_NONE;
+diff --git a/soh/soh/Enhancements/SpeedModifiers.cpp b/soh/soh/Enhancements/SpeedModifiers.cpp
+index 4d6ab8fe..1a5fedd1 100644
+--- a/soh/soh/Enhancements/SpeedModifiers.cpp
++++ b/soh/soh/Enhancements/SpeedModifiers.cpp
+@@ -5,6 +5,7 @@
+ #include "soh/ShipInit.hpp"
+ #include "soh/OTRGlobals.h"
+ #include "soh/Enhancements/BunnyHood.h"
++#include "soh/Enhancements/MmMasks.h"
+ 
+ extern "C" {
+ #include "z64.h"
+@@ -52,7 +53,7 @@ static bool ShouldAmplifyJump(Player* player) {
+ 
+ static void RegisterSpeedModifiers() {
+     bool speedModifierActive = CVarGetFloat(CVAR_SPEED_MODIFIER_VALUE_NAME, 1.0f) != 1.0f;
+-    bool bunnyHoodActive = Ship_GetBunnyHoodMode() != BUNNY_HOOD_VANILLA;
++    bool bunnyHoodActive = Ship_GetBunnyHoodMode() != BUNNY_HOOD_VANILLA || MmMasks_IsActive();
+     bool jumpsClamped =
+         Ship_GetBunnyHoodMode() == BUNNY_HOOD_FAST || (CVarGetFloat(CVAR_SPEED_MODIFIER_VALUE_NAME, 1.0f) != 1.0f &&
+                                                        CVarGetInteger(CVAR_SPEED_MODIFIER_JUMP_TOGGLE, 0) == 1);
+@@ -109,4 +110,5 @@ static void RegisterSpeedModifiers() {
+ }
+ 
+ static RegisterShipInitFunc initFunc(RegisterSpeedModifiers, { "IS_RANDO", CVAR_SPEED_MODIFIER_VALUE_NAME,
+-                                                               CVAR_BUNNY_HOOD_NAME, CVAR_SPEED_MODIFIER_JUMP_TOGGLE });
++                                                               CVAR_BUNNY_HOOD_NAME, CVAR_SPEED_MODIFIER_JUMP_TOGGLE,
++                                                               CVAR_MM_MASKS_NAME });
+diff --git a/soh/soh/Enhancements/randomizer/randomizerEnums/RandomizerInf.h b/soh/soh/Enhancements/randomizer/randomizerEnums/RandomizerInf.h
+index 76dadee6..c04878f3 100644
+--- a/soh/soh/Enhancements/randomizer/randomizerEnums/RandomizerInf.h
++++ b/soh/soh/Enhancements/randomizer/randomizerEnums/RandomizerInf.h
+@@ -3098,6 +3098,33 @@ RANDO_ENUM_ITEM(RAND_INF_HAS_FOUND_HYLIAN_SHIELD)
+ RANDO_ENUM_ITEM(RAND_INF_HAS_FOUND_GORON_TUNIC)
+ RANDO_ENUM_ITEM(RAND_INF_HAS_FOUND_ZORA_TUNIC)
+ 
++// Owned masks from Majora's Mask, in the order of enum MmMask (MmMasks.h). Not only used in the randomizer.
++// Keep them last, so older saves stay valid.
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_00)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_01)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_02)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_03)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_04)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_05)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_06)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_07)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_08)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_09)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_10)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_11)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_12)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_13)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_14)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_15)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_16)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_17)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_18)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_19)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_20)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_21)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_22)
++RANDO_ENUM_ITEM(RAND_INF_MM_MASK_23)
++
+ RANDO_ENUM_ITEM(RAND_INF_MAX)
+ 
+ RANDO_ENUM_END(RandomizerInf)
+diff --git a/soh/soh/Network/Anchor/Anchor.h b/soh/soh/Network/Anchor/Anchor.h
+index 6d9f18a4..f3a2251e 100644
+--- a/soh/soh/Network/Anchor/Anchor.h
++++ b/soh/soh/Network/Anchor/Anchor.h
+@@ -44,6 +44,8 @@ typedef struct {
+     s8 currentBoots;
+     s8 currentShield;
+     s8 currentTunic;
++    u8 currentMask;
++    s16 blastTimer;
+     u32 stateFlags1;
+     u32 stateFlags2;
+     u8 buttonItem0;
+@@ -172,6 +174,7 @@ class Anchor : public Network {
+     void ProcessIncomingPacketQueue();
+     void SendJsonToRemote(nlohmann::json packet);
+     bool IsSaveLoaded();
++    void AnnounceBomb(Actor* bomb);
+     bool CanTeleportTo(uint32_t clientId);
+     uint32_t GetDummyPlayerClientId(const Actor* actor);
+     Color_RGB8 GetOwnTunicColor();
+diff --git a/soh/soh/Network/Anchor/DummyPlayer.cpp b/soh/soh/Network/Anchor/DummyPlayer.cpp
+index 865e9d64..5673ceea 100644
+--- a/soh/soh/Network/Anchor/DummyPlayer.cpp
++++ b/soh/soh/Network/Anchor/DummyPlayer.cpp
+@@ -1,4 +1,5 @@
+ #include "Anchor.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include "soh/Enhancements/nametag.h"
+ 
+ #include <unordered_map>
+@@ -237,6 +238,8 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
+     player->currentShield = client.currentShield;
+     player->heldItemId = client.buttonItem0;
+     player->currentTunic = client.currentTunic;
++    player->currentMask = client.currentMask;
++    MmMasks_SetBlastTimerOfDummy(player, client.blastTimer);
+     player->stateFlags1 = client.stateFlags1;
+     player->stateFlags2 = client.stateFlags2;
+     player->itemAction = client.itemAction;
+@@ -250,6 +253,11 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
+     }
+     player->unk_862 =
+         (client.unk_862 > (s16)GID_MAXIMUM) ? (s16)GID_STONE_OF_AGONY : client.unk_862; // prevent OOB, show SoA if OOB
++    player->getItemEntry.drawFunc = NULL;
++    if (IS_MM_MASK_DRAW_ID(client.unk_862) && MmMasks_IsActive()) {
++        player->getItemEntry = MmMasks_GetItemEntry(client.unk_862 - MM_MASK_DRAW_ID_FIRST);
++        player->unk_862 = client.unk_862;
++    }
+     player->unk_85C = client.unk_85C;
+     player->av1.actionVar1 = client.actionVar1;
+ 
+diff --git a/soh/soh/Network/Anchor/EnemySync.cpp b/soh/soh/Network/Anchor/EnemySync.cpp
+index 4bfcd403..28642c85 100644
+--- a/soh/soh/Network/Anchor/EnemySync.cpp
++++ b/soh/soh/Network/Anchor/EnemySync.cpp
+@@ -3,6 +3,7 @@
+ #include "JsonConversions.hpp"
+ #include "soh/Enhancements/game-interactor/GameInteractor.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include "soh/ResourceManagerHelpers.h"
+ 
+ #include <algorithm>
+@@ -582,7 +583,8 @@ void CompletePartner(Player* partner) {
+ }
+ 
+ void MeasureDistance(Actor* actor, Player* player) {
+-    actor->xzDistToPlayer = Actor_WorldDistXZToActor(actor, &player->actor);
++    actor->xzDistToPlayer =
++        MmMasks_AdjustDistance(actor, player, Actor_WorldDistXZToActor(actor, &player->actor));
+     actor->yDistToPlayer = Actor_HeightDiff(actor, &player->actor);
+     actor->xyzDistToPlayerSq = SQ(actor->xzDistToPlayer) + SQ(actor->yDistToPlayer);
+     actor->yawTowardsPlayer = Actor_WorldYawTowardActor(actor, &player->actor);
+diff --git a/soh/soh/Network/Anchor/ObjectSync.cpp b/soh/soh/Network/Anchor/ObjectSync.cpp
+index c7c496c8..907dac04 100644
+--- a/soh/soh/Network/Anchor/ObjectSync.cpp
++++ b/soh/soh/Network/Anchor/ObjectSync.cpp
+@@ -1295,6 +1295,16 @@ void Anchor::HandlePacket_ObjectSync(nlohmann::json payload) {
+     }
+ }
+ 
++// The others only learn about bombs that someone carries. This is for one that explodes right where it appears.
++void Anchor::AnnounceBomb(Actor* bomb) {
++    ObjectState* state = GetState(bomb);
++    if (!isConnected || state == nullptr || !IsBomb(*state)) {
++        return;
++    }
++    state->own = true;
++    SendPose("move", bomb, *state, false);
++}
++
+ void Anchor::RegisterObjectSyncHooks() {
+     if (!isConnected) {
+         for (auto& [key, state] : objects) {
+diff --git a/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp b/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
+index 87b2c7ac..6240fdbe 100644
+--- a/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
++++ b/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
+@@ -1,5 +1,6 @@
+ #include "soh/Network/Anchor/Anchor.h"
+ #include "soh/Network/Anchor/JsonConversions.hpp"
++#include "soh/Enhancements/MmMasks.h"
+ #include "soh/ResourceManagerHelpers.h"
+ #include <nlohmann/json.hpp>
+ #include <algorithm>
+@@ -242,6 +243,12 @@ void Anchor::SendPacket_PlayerUpdate() {
+     payload["currentBoots"] = player->currentBoots;
+     payload["currentShield"] = player->currentShield;
+     payload["currentTunic"] = player->currentTunic;
++    if (player->currentMask != PLAYER_MASK_NONE) {
++        payload["currentMask"] = player->currentMask;
++        if (MmMasks_IsWearing(player, MM_MASK_BLAST)) {
++            payload["blastTimer"] = MmMasks_GetBlastTimer();
++        }
++    }
+     payload["stateFlags1"] = player->stateFlags1;
+     payload["stateFlags2"] = player->stateFlags2 & ~PLAYER_STATE2_DISABLE_DRAW;
+     payload["buttonItem0"] = gSaveContext.equips.buttonItems[0];
+@@ -289,6 +296,8 @@ void Anchor::HandlePacket_PlayerUpdate(nlohmann::json payload) {
+         client.currentBoots = payload.value("currentBoots", (s8)0);
+         client.currentShield = payload.value("currentShield", (s8)0);
+         client.currentTunic = payload.value("currentTunic", (s8)0);
++        client.currentMask = payload.value("currentMask", (u8)PLAYER_MASK_NONE);
++        client.blastTimer = payload.value("blastTimer", (s16)0);
+         client.stateFlags1 = payload.value("stateFlags1", (u32)0);
+         client.stateFlags2 = payload.value("stateFlags2", (u32)0);
+         client.buttonItem0 = payload.value("buttonItem0", (u8)0);
+diff --git a/soh/soh/Network/Anchor/Packets/SetFlag.cpp b/soh/soh/Network/Anchor/Packets/SetFlag.cpp
+index b8519c8b..63841dfe 100644
+--- a/soh/soh/Network/Anchor/Packets/SetFlag.cpp
++++ b/soh/soh/Network/Anchor/Packets/SetFlag.cpp
+@@ -3,6 +3,8 @@
+ #include "soh/Network/Anchor/Anchor.h"
+ #include "soh/Network/Anchor/WorldSync.h"
+ #include "soh/Enhancements/game-interactor/GameInteractionEffect.h"
++#include "soh/Enhancements/MmMasks.h"
++#include "soh/Notification/Notification.h"
+ 
+ extern "C" {
+ #include "functions.h"
+@@ -48,6 +50,16 @@ void Anchor::HandlePacket_SetFlag(nlohmann::json payload) {
+     }
+ 
+     if (sceneNum == SCENE_ID_MAX) {
++        const char* maskName = flagType == FLAG_RANDOMIZER_INF ? MmMasks_GetFlagName(flag) : nullptr;
++        if (maskName != nullptr && !Flags_GetRandomizerInf((RandomizerInf)flag)) {
++            uint32_t clientId = payload.value("clientId", 0u);
++            Notification::Emit({
++                .prefix = clients.contains(clientId) ? clients[clientId].name : "",
++                .message = "found",
++                .suffix = maskName,
++            });
++        }
++
+         auto effect = new GameInteractionEffect::SetFlag();
+         effect->parameters[0] = flagType;
+         effect->parameters[1] = flag;
+diff --git a/soh/src/code/z_actor.c b/soh/src/code/z_actor.c
+index 4a1eec49..44b63877 100644
+--- a/soh/src/code/z_actor.c
++++ b/soh/src/code/z_actor.c
+@@ -13,6 +13,7 @@
+ #include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include "soh/Enhancements/nametag.h"
+ #include "soh/Network/Anchor/ActorMirror.h"
+ #include "soh/Network/Anchor/HorseSync.h"
+@@ -2677,7 +2678,8 @@ void Actor_UpdateAll(PlayState* play, ActorContext* actorCtx) {
+                 }
+             } else {
+                 Math_Vec3f_Copy(&actor->prevPos, &actor->world.pos);
+-                actor->xzDistToPlayer = Actor_WorldDistXZToActor(actor, &player->actor);
++                actor->xzDistToPlayer =
++                    MmMasks_AdjustDistance(actor, player, Actor_WorldDistXZToActor(actor, &player->actor));
+                 actor->yDistToPlayer = Actor_HeightDiff(actor, &player->actor);
+                 actor->xyzDistToPlayerSq = SQ(actor->xzDistToPlayer) + SQ(actor->yDistToPlayer);
+ 
+diff --git a/soh/src/code/z_inventory.c b/soh/src/code/z_inventory.c
+index f89f20af..5606b7bb 100644
+--- a/soh/src/code/z_inventory.c
++++ b/soh/src/code/z_inventory.c
+@@ -199,6 +199,33 @@ void* gItemIcons[] = {
+     "", // ITEM_CUSTOM
+     // Start custom items
+     gRocsFeatherTex,
++    "",
++    "",
++    // Masks from Majora's Mask, the real icons are set by MmMasks.cpp
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
++    gItemIconSoldOutTex,
+ };
+ 
+ // Used to map item IDs to inventory slots
+diff --git a/soh/src/code/z_message_PAL.c b/soh/src/code/z_message_PAL.c
+index 314c9d89..bdfb7a94 100644
+--- a/soh/src/code/z_message_PAL.c
++++ b/soh/src/code/z_message_PAL.c
+@@ -11,6 +11,7 @@
+ #include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include "soh/Network/Anchor/ActorMirror.h"
+ #include "soh/OTRGlobals.h"
+ #include "soh/SaveManager.h"
+@@ -861,7 +862,11 @@ u16 Message_DrawItemIcon(PlayState* play, u16 itemId, Gfx** p, u16 i) {
+     // Invalidate icon texture as it may have changed from the last time a text box had an icon
+     gSPInvalidateTexCache(gfx++, (uintptr_t)msgCtx->textboxSegment + MESSAGE_STATIC_TEX_SIZE);
+ 
+-    if (GameInteractor_Should(VB_DRAW_ITEM_ICON, itemId < ITEM_CUSTOM, &gfx)) {
++    if (IS_MM_MASK_ITEM(itemId)) {
++        gDPLoadTextureBlock(gfx++, gItemIcons[itemId], G_IM_FMT_RGBA, G_IM_SIZ_32b, 32, 32, 0,
++                            G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
++                            G_TX_NOLOD);
++    } else if (GameInteractor_Should(VB_DRAW_ITEM_ICON, itemId < ITEM_CUSTOM, &gfx)) {
+         if (itemId >= ITEM_MEDALLION_FOREST) {
+             gDPLoadTextureBlock(gfx++, (uintptr_t)msgCtx->textboxSegment + MESSAGE_STATIC_TEX_SIZE, G_IM_FMT_RGBA,
+                                 G_IM_SIZ_32b, 24, 24, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP,
+@@ -2630,8 +2635,12 @@ void Message_Decode(PlayState* play) {
+             msgCtx->msgBufDecoded[++decodedBufPos] = font->msgBuf[msgCtx->msgBufPos + 1];
+             osSyncPrintf("ITEM_NO=(%d) (%d)\n", msgCtx->msgBufDecoded[decodedBufPos],
+                          font->msgBuf[msgCtx->msgBufPos + 1]);
+-            if (GameInteractor_Should(VB_LOAD_ITEM_ICON, (uint8_t)font->msgBuf[msgCtx->msgBufPos + 1] < ITEM_CUSTOM,
+-                                      sDisplayNextMessageAsEnglish)) {
++            if (IS_MM_MASK_ITEM((uint8_t)font->msgBuf[msgCtx->msgBufPos + 1])) {
++                // It has the same size and place as the other items of the inventory
++                Message_LoadItemIcon(play, ITEM_MASK_KEATON, R_TEXTBOX_Y + 10);
++            } else if (GameInteractor_Should(VB_LOAD_ITEM_ICON,
++                                             (uint8_t)font->msgBuf[msgCtx->msgBufPos + 1] < ITEM_CUSTOM,
++                                             sDisplayNextMessageAsEnglish)) {
+                 Message_LoadItemIcon(play, font->msgBuf[msgCtx->msgBufPos + 1], R_TEXTBOX_Y + 10);
+             }
+         } else if (temp_s2 == MESSAGE_BACKGROUND) {
+diff --git a/soh/src/code/z_parameter.c b/soh/src/code/z_parameter.c
+index 31c71b2a..cfc7bf6f 100644
+--- a/soh/src/code/z_parameter.c
++++ b/soh/src/code/z_parameter.c
+@@ -16,6 +16,7 @@
+ 
+ #include "soh/Enhancements/game-interactor/GameInteractor.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include "soh/Enhancements/randomizer/randomizer_grotto.h"
+ #include "soh/OTRGlobals.h"
+ #include "soh/ResourceManagerHelpers.h"
+@@ -1276,6 +1277,7 @@ void func_80083108(PlayState* play) {
+                             !((gSaveContext.equips.buttonItems[i] >= ITEM_SHIELD_DEKU) && // Never disable equipment
+                               (gSaveContext.equips.buttonItems[i] <=
+                                ITEM_BOOTS_HOVER)) && // (tunics/boots) on C-buttons
++                            !IS_MM_MASK_ITEM(gSaveContext.equips.buttonItems[i]) &&
+                             !((gSaveContext.equips.buttonItems[i] >= ITEM_WEIRD_EGG) &&
+                               (gSaveContext.equips.buttonItems[i] <= ITEM_CLAIM_CHECK))) {
+                             if ((play->sceneNum != SCENE_TREASURE_BOX_SHOP) ||
+@@ -1866,6 +1868,11 @@ u8 Return_Item(u8 itemID, ModIndex modId, ItemID returnItem) {
+  * @return u8
+  */
+ u8 Item_Give(PlayState* play, u8 item) {
++    if (IS_MM_MASK_ITEM(item)) {
++        MmMasks_Give(item);
++        return ITEM_NONE;
++    }
++
+     // prevents getting sticks without the bag in case something got missed
+     if (IS_RANDO && (item == ITEM_STICK || item == ITEM_STICKS_5 || item == ITEM_STICKS_10) &&
+         Randomizer_GetSettingValue(RSK_SHUFFLE_DEKU_STICK_BAG) && CUR_UPG_VALUE(UPG_STICKS) == 0) {
+@@ -2479,6 +2486,10 @@ u8 Item_Give(PlayState* play, u8 item) {
+ }
+ 
+ u8 Item_CheckObtainability(u8 item) {
++    if (IS_MM_MASK_ITEM(item)) {
++        return ITEM_NONE;
++    }
++
+     s16 i;
+     s16 slot = Item_GetSlot(item);
+     s32 temp;
+@@ -6668,11 +6679,13 @@ void Interface_Update(PlayState* play) {
+ 
+     if (sEnvHazard == PLAYER_ENV_HAZARD_HOTROOM) {
+         if (CUR_EQUIP_VALUE(EQUIP_TYPE_TUNIC) == EQUIP_VALUE_TUNIC_GORON ||
++            MmMasks_HasTunic(player, PLAYER_TUNIC_GORON) ||
+             CVarGetInteger(CVAR_CHEAT("SuperTunic"), 0) != 0) {
+             sEnvHazard = PLAYER_ENV_HAZARD_NONE;
+         }
+     } else if ((Player_GetEnvironmentalHazard(play) >= 2) && (Player_GetEnvironmentalHazard(play) < 5)) {
+         if (CUR_EQUIP_VALUE(EQUIP_TYPE_TUNIC) == EQUIP_VALUE_TUNIC_ZORA ||
++            MmMasks_HasTunic(player, PLAYER_TUNIC_ZORA) ||
+             CVarGetInteger(CVAR_CHEAT("SuperTunic"), 0) != 0) {
+             sEnvHazard = PLAYER_ENV_HAZARD_NONE;
+         }
+diff --git a/soh/src/code/z_play.c b/soh/src/code/z_play.c
+index 24651735..9662613b 100644
+--- a/soh/src/code/z_play.c
++++ b/soh/src/code/z_play.c
+@@ -9,6 +9,7 @@
+ #include <overlays/misc/ovl_kaleido_scope/z_kaleido_scope.h>
+ #include "soh/Enhancements/enhancementTypes.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include "soh/OTRGlobals.h"
+ #include "soh/ResourceManagerHelpers.h"
+ #include "soh/SaveManager.h"
+@@ -562,6 +563,9 @@ void Play_Init(GameState* thisx) {
+ 
+     // Handle Rocs Feather requirement
+     gItemAgeReqs[ITEM_ROCS_FEATHER] = AGE_REQ_NONE;
++    for (s32 mask = 0; mask < MM_MASK_COUNT; mask++) {
++        gItemAgeReqs[ITEM_MM_MASK_FIRST + mask] = AGE_REQ_NONE;
++    }
+     gSlotAgeReqs[SLOT_NAYRUS_LOVE] = AGE_REQ_NONE;
+ 
+     Actor_InitContext(play, &play->actorCtx, play->linkActorEntry);
+diff --git a/soh/src/code/z_player_lib.c b/soh/src/code/z_player_lib.c
+index 65fdca73..634b63a1 100644
+--- a/soh/src/code/z_player_lib.c
++++ b/soh/src/code/z_player_lib.c
+@@ -8,6 +8,7 @@
+ #include <libultraship/bridge/resourcebridge.h>
+ #include "soh/Enhancements/game-interactor/GameInteractor.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include "soh/Enhancements/randomizer/draw.h"
+ #include "soh/ResourceManagerHelpers.h"
+ 
+@@ -795,6 +796,11 @@ s32 Player_GetStrength(void) {
+ u8 Player_GetMask(PlayState* play) {
+     Player* this = GET_PLAYER(play);
+ 
++    // The others are unknown to everyone in Hyrule
++    if (IS_MM_MASK_WORN(this->currentMask)) {
++        return MmMasks_IsWearing(this, MM_MASK_TRUTH) ? PLAYER_MASK_TRUTH : PLAYER_MASK_NONE;
++    }
++
+     return this->currentMask;
+ }
+ 
+@@ -948,12 +954,12 @@ s32 Player_GetEnvironmentalHazard(PlayState* play) {
+ 
+         if ((triggerEntry->flag != 0) && !(gSaveContext.textTriggerFlags & triggerEntry->flag) &&
+             (((envHazard == (PLAYER_ENV_HAZARD_HOTROOM - 1)) &&
+-              (this->currentTunic != PLAYER_TUNIC_GORON && CVarGetInteger(CVAR_CHEAT("SuperTunic"), 0) == 0 &&
++              (!MmMasks_HasTunic(this, PLAYER_TUNIC_GORON) && CVarGetInteger(CVAR_CHEAT("SuperTunic"), 0) == 0 &&
+                CVarGetInteger(CVAR_ENHANCEMENT("DisableTunicWarningText"), 0) == 0)) ||
+              (((envHazard == (PLAYER_ENV_HAZARD_UNDERWATER_FLOOR - 1)) ||
+                (envHazard == (PLAYER_ENV_HAZARD_UNDERWATER_FREE - 1))) &&
+               (this->currentBoots == PLAYER_BOOTS_IRON) &&
+-              (this->currentTunic != PLAYER_TUNIC_ZORA && CVarGetInteger(CVAR_CHEAT("SuperTunic"), 0) == 0 &&
++              (!MmMasks_HasTunic(this, PLAYER_TUNIC_ZORA) && CVarGetInteger(CVAR_CHEAT("SuperTunic"), 0) == 0 &&
+                CVarGetInteger(CVAR_ENHANCEMENT("DisableTunicWarningText"), 0) == 0)))) {
+             Message_StartTextbox(play, triggerEntry->textId, NULL);
+             gSaveContext.textTriggerFlags |= triggerEntry->flag;
+@@ -1795,6 +1801,10 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
+         Matrix_MultVec3f(&sZeroVec, D_80160000);
+     }
+ 
++    if ((limbIndex == PLAYER_LIMB_HEAD) && IS_MM_MASK_WORN(this->currentMask)) {
++        MmMasks_SaveHeadMatrix();
++    }
++
+     if (limbIndex == PLAYER_LIMB_L_HAND) {
+         MtxF sp14C;
+         Actor* hookedActor;
+diff --git a/soh/src/overlays/actors/ovl_En_GirlA/z_en_girla.c b/soh/src/overlays/actors/ovl_En_GirlA/z_en_girla.c
+index fbc35526..264db9a1 100644
+--- a/soh/src/overlays/actors/ovl_En_GirlA/z_en_girla.c
++++ b/soh/src/overlays/actors/ovl_En_GirlA/z_en_girla.c
+@@ -8,6 +8,7 @@
+ #include "vt.h"
+ 
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include "soh/OTRGlobals.h"
+ #include <assert.h>
+ #include <libultraship/bridge/consolevariablebridge.h>
+@@ -74,6 +75,9 @@ void EnGirlA_BuyEvent_ObtainBombchuPack(PlayState* play, EnGirlA* this);
+ void EnGirlA_BuyEvent_GoronTunic(PlayState* play, EnGirlA* this);
+ void EnGirlA_BuyEvent_ZoraTunic(PlayState* play, EnGirlA* this);
+ 
++s32 EnGirlA_CanBuy_MmMask(PlayState* play, EnGirlA* this);
++void EnGirlA_BuyEvent_MmMask(PlayState* play, EnGirlA* this);
++
+ s32 Object_Spawn(ObjectContext* objectCtx, s16 objectId);
+ 
+ const ActorInit En_GirlA_InitVars = {
+@@ -140,7 +144,8 @@ static char* sShopItemDescriptions[] = {
+     "爆弾×5       ",  // "Bomb x5"
+     "赤クスリ      ", // "Red medicine"
+     "赤クスリ      ", // "Red medicine"
+-    "Random Item  "   // "Random Item"
++    "Random Item  ",  // "Random Item"
++    "MM Mask      "   // "MM Mask"
+ };
+ 
+ static s16 sMaskShopItems[8] = {
+@@ -317,7 +322,10 @@ static ShopItemEntry shopItemEntries[] = {
+       EnGirlA_ItemGive_BottledItem, EnGirlA_BuyEvent_ShieldDiscount },
+     /* SI_RANDOMIZED_ITEM */
+     { OBJECT_INVALID, GID_MAXIMUM, NULL, 40, 1, 0x9100, 0x9100 + NUM_SHOP_ITEMS, GI_NONE, EnGirlA_CanBuy_Randomizer,
+-      EnGirlA_ItemGive_Randomizer, NULL }
++      EnGirlA_ItemGive_Randomizer, NULL },
++    /* SI_MM_MASK */
++    { OBJECT_GI_KI_TAN_MASK, GID_MASK_KEATON, func_80A3C498, 0, 1, TEXT_MM_MASK_DESC, TEXT_MM_MASK_PROMPT,
++      GI_MASK_KEATON, EnGirlA_CanBuy_MmMask, NULL, EnGirlA_BuyEvent_MmMask }
+ };
+ 
+ // Defines the Hylian Shield discount amount
+@@ -1146,6 +1154,21 @@ void EnGirlA_BuyEvent_ObtainBombchuPack(PlayState* play, EnGirlA* this) {
+     }
+ }
+ 
++s32 EnGirlA_CanBuy_MmMask(PlayState* play, EnGirlA* this) {
++    // Another player can be faster
++    if (MmMasks_IsOwned(this->mmMask)) {
++        return CANBUY_RESULT_CANT_GET_NOW;
++    }
++    if (gSaveContext.rupees < this->basePrice) {
++        return CANBUY_RESULT_NEED_RUPEES;
++    }
++    return CANBUY_RESULT_SUCCESS_FANFARE;
++}
++
++void EnGirlA_BuyEvent_MmMask(PlayState* play, EnGirlA* this) {
++    Rupees_ChangeBy(-this->basePrice);
++}
++
+ void EnGirlA_Noop(EnGirlA* this, PlayState* play) {
+ }
+ 
+@@ -1199,6 +1222,12 @@ void EnGirlA_SetItemDescription(PlayState* play, EnGirlA* this) {
+         this->actor.textId = 0x9100 + (shopItemIdentity.identity.randomizerInf - RAND_INF_SHOP_ITEMS_KF_SHOP_ITEM_1);
+     }
+ 
++    if (params == SI_MM_MASK) {
++        this->actor.textId = TEXT_MM_MASK_DESC + this->mmMask;
++        this->itemBuyPromptTextId = TEXT_MM_MASK_PROMPT + this->mmMask;
++        this->basePrice = MmMasks_GetPrice(this->mmMask);
++    }
++
+     this->isInvisible = false;
+     this->actor.draw = EnGirlA_Draw;
+ }
+@@ -1210,6 +1239,9 @@ void EnGirlA_SetItemOutOfStock(PlayState* play, EnGirlA* this) {
+         this->actor.params == SI_RANDOMIZED_ITEM) {
+         this->actor.textId = 0xBD;
+     }
++    if (this->actor.params == SI_MM_MASK) {
++        this->actor.textId = TEXT_MM_MASK_SOLD + this->mmMask;
++    }
+ }
+ 
+ void EnGirlA_UpdateStockedItem(PlayState* play, EnGirlA* this) {
+@@ -1258,6 +1290,14 @@ s32 EnGirlA_TrySetMaskItemDescription(EnGirlA* this, PlayState* play) {
+         }
+         return true;
+     }
++    if (this->actor.params == SI_MM_MASK) {
++        if (MmMasks_IsOwned(this->mmMask)) {
++            EnGirlA_SetItemOutOfStock(play, this);
++        } else {
++            EnGirlA_SetItemDescription(play, this);
++        }
++        return true;
++    }
+     return false;
+ }
+ 
+@@ -1463,5 +1503,10 @@ void EnGirlA_Draw(Actor* thisx, PlayState* play) {
+         return;
+     }
+ 
++    if (this->actor.params == SI_MM_MASK) {
++        MmMasks_DrawItem(play, this->mmMask);
++        return;
++    }
++
+     GetItem_Draw(play, this->giDrawId);
+ }
+diff --git a/soh/src/overlays/actors/ovl_En_GirlA/z_en_girla.h b/soh/src/overlays/actors/ovl_En_GirlA/z_en_girla.h
+index c5121e22..a9587f85 100644
+--- a/soh/src/overlays/actors/ovl_En_GirlA/z_en_girla.h
++++ b/soh/src/overlays/actors/ovl_En_GirlA/z_en_girla.h
+@@ -34,6 +34,7 @@ typedef struct EnGirlA {
+     /* 0x01CC */ s16 giDrawId;
+     /* 0x01D0 */ EnGirlA3Func hiliteFunc;
+     /* 0x01D4 */ u8 randoSlotIndex; // used by randomizer to determine which slot this item is for id purposes.
++    u8 mmMask;        // for SI_MM_MASK: which mask from Majora's Mask, set by the shopkeeper
+ } EnGirlA; // size = 0x01D4
+ 
+ typedef enum {
+@@ -88,7 +89,8 @@ typedef enum {
+     /* 0x30 */ SI_RED_POTION_R40,
+     /* 0x31 */ SI_RED_POTION_R50,
+     /* 0x32 */ SI_RANDOMIZED_ITEM,
+-    /* 0x33 */ SI_MAX
++    /* 0x33 */ SI_MM_MASK,
++    /* 0x34 */ SI_MAX
+ } EnGirlAShopItem;
+ 
+ typedef enum {
+diff --git a/soh/src/overlays/actors/ovl_En_Heishi1/z_en_heishi1.c b/soh/src/overlays/actors/ovl_En_Heishi1/z_en_heishi1.c
+index 9854ecc1..b0f71a37 100644
+--- a/soh/src/overlays/actors/ovl_En_Heishi1/z_en_heishi1.c
++++ b/soh/src/overlays/actors/ovl_En_Heishi1/z_en_heishi1.c
+@@ -8,6 +8,7 @@
+ #include "objects/object_sd/object_sd.h"
+ #include "vt.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include "soh/Enhancements/savestate_serialize.h"
+ 
+ #define FLAGS ACTOR_FLAG_UPDATE_CULLING_DISABLED
+@@ -467,6 +468,10 @@ void EnHeishi1_Update(Actor* thisx, PlayState* play) {
+                             }
+                         }
+ 
++                        if (MmMasks_IsWearing(player, MM_MASK_STONE)) {
++                            this->linkDetected = false;
++                        }
++
+                         if (this->linkDetected) {
+                             //! @bug This appears to be a check to make sure that link is standing on the ground
+                             // before getting caught. However this is an issue for two reasons:
+diff --git a/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.c b/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.c
+index e69e8258..3abf2f5f 100644
+--- a/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.c
++++ b/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.c
+@@ -16,6 +16,7 @@
+ #include "soh/Enhancements/randomizer/randomizer_entrance.h"
+ #include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include <assert.h>
+ #include "soh/OTRGlobals.h"
+ #include <libultraship/bridge/consolevariablebridge.h>
+@@ -461,12 +462,50 @@ void EnOssan_SpawnItemsOnShelves(EnOssan* this, PlayState* play, ShopItem* shopI
+     }
+ }
+ 
++// Puts other masks on the shelves of the mask shop
++void EnOssan_SetMaskPage(EnOssan* this, PlayState* play, u8 maskPage) {
++    ShopItem* shopItems = sShopkeeperStores[OSSAN_TYPE_MASK];
++    Actor* shelves = &this->shelves->actor;
++    EnGirlA* item;
++    s32 i;
++
++    for (i = 0; i < ARRAY_COUNT(this->shelfSlots); i++) {
++        if (this->shelfSlots[i] != NULL) {
++            Actor_Kill(&this->shelfSlots[i]->actor);
++        }
++    }
++
++    this->maskPage = maskPage;
++    if (maskPage == 0) {
++        EnOssan_SpawnItemsOnShelves(this, play, shopItems);
++    } else {
++        for (i = 0; i < ARRAY_COUNT(this->shelfSlots); i++) {
++            item = (EnGirlA*)Actor_Spawn(&play->actorCtx, play, ACTOR_EN_GIRLA,
++                                         shelves->world.pos.x + shopItems[i].xOffset,
++                                         shelves->world.pos.y + shopItems[i].yOffset,
++                                         shelves->world.pos.z + shopItems[i].zOffset, shelves->shape.rot.x,
++                                         shelves->shape.rot.y + sItemShelfRot[i], shelves->shape.rot.z, SI_MM_MASK);
++            if (item != NULL) {
++                item->mmMask = (maskPage - 1) * ARRAY_COUNT(this->shelfSlots) + i;
++            }
++            this->shelfSlots[i] = item;
++        }
++    }
++
++    // The new items are needed right away
++    for (i = 0; i < ARRAY_COUNT(this->shelfSlots); i++) {
++        if (this->shelfSlots[i] != NULL && this->shelfSlots[i]->actor.update != NULL) {
++            this->shelfSlots[i]->actor.update(&this->shelfSlots[i]->actor, play);
++        }
++    }
++}
++
+ void EnOssan_UpdateShopOfferings(EnOssan* this, PlayState* play) {
+     s32 i;
+     ShopItem* storeItems;
+     ShopItem* shopItem;
+ 
+-    if (this->actor.params == OSSAN_TYPE_MASK) {
++    if (this->actor.params == OSSAN_TYPE_MASK && this->maskPage == 0) {
+         storeItems = sShopkeeperStores[this->actor.params];
+         for (i = 0; i < 8; i++) {
+             shopItem = &storeItems[i];
+@@ -687,6 +726,9 @@ void EnOssan_EndInteraction(PlayState* play, EnOssan* this) {
+     EnOssan_UpdateCameraDirection(this, play, 0.0f);
+     this->actor.textId = EnOssan_SetupHelloDialog(this);
+     this->stateFlag = OSSAN_STATE_IDLE;
++    if (this->maskPage != 0) {
++        EnOssan_SetMaskPage(this, play, 0);
++    }
+ }
+ 
+ s32 EnOssan_TestEndInteraction(EnOssan* this, PlayState* play, Input* input) {
+@@ -882,6 +924,28 @@ u8 EnOssan_CursorLeft(EnOssan* this, u8 cursorIndex, u8 shelfSlotMax) {
+ }
+ 
+ // pay salesman back
++s32 EnOssan_HasMaskPages(EnOssan* this) {
++    return this->actor.params == OSSAN_TYPE_MASK && MmMasks_IsActive();
++}
++
++// Goes on with the next masks (or the previous ones with a direction of -1) when there is nothing more on a shelf.
++// Returns the slot that the cursor moves to.
++u8 EnOssan_TurnMaskPage(EnOssan* this, PlayState* play, s32 direction, u8 shelfOffset) {
++    const s32 pageCount = 1 + MM_MASK_COUNT / ARRAY_COUNT(this->shelfSlots);
++    u8 slot = CURSOR_INVALID;
++    s32 i;
++
++    if (!EnOssan_HasMaskPages(this)) {
++        return CURSOR_INVALID;
++    }
++    // The shop's own shelf can be empty
++    for (i = 0; i < pageCount && slot == CURSOR_INVALID; i++) {
++        EnOssan_SetMaskPage(this, play, (this->maskPage + direction + pageCount) % pageCount);
++        slot = EnOssan_SetCursorIndexFromNeutral(this, shelfOffset);
++    }
++    return slot;
++}
++
+ void EnOssan_TryPaybackMask(EnOssan* this, PlayState* play) {
+     s16 price = sMaskPaymentPrice[this->happyMaskShopState];
+ 
+@@ -999,6 +1063,9 @@ void EnOssan_State_FacingShopkeeper(EnOssan* this, PlayState* play, Player* play
+         // Stick Left
+         if ((this->stickAccumX < 0) || (dpad && CHECK_BTN_ALL(input->press.button, dLeft))) {
+             nextIndex = EnOssan_SetCursorIndexFromNeutral(this, 4);
++            if (nextIndex == CURSOR_INVALID) {
++                nextIndex = EnOssan_TurnMaskPage(this, play, -1, 4);
++            }
+             if (nextIndex != CURSOR_INVALID) {
+                 this->cursorIndex = nextIndex;
+                 this->stateFlag = OSSAN_STATE_LOOK_SHELF_LEFT;
+@@ -1010,6 +1077,9 @@ void EnOssan_State_FacingShopkeeper(EnOssan* this, PlayState* play, Player* play
+             }
+         } else if ((this->stickAccumX > 0) || (dpad && CHECK_BTN_ALL(input->press.button, dRight))) {
+             nextIndex = EnOssan_SetCursorIndexFromNeutral(this, 0);
++            if (nextIndex == CURSOR_INVALID) {
++                nextIndex = EnOssan_TurnMaskPage(this, play, 1, 0);
++            }
+             if (nextIndex != CURSOR_INVALID) {
+                 this->cursorIndex = nextIndex;
+                 this->stateFlag = OSSAN_STATE_LOOK_SHELF_RIGHT;
+@@ -1222,6 +1292,7 @@ void EnOssan_State_BrowseLeftShelf(EnOssan* this, PlayState* play, Player* playe
+     s32 a;
+     s32 b;
+     u8 prevIndex = this->cursorIndex;
++    u8 prevMaskPage = this->maskPage;
+     s32 c;
+     s32 d;
+     bool dpad = CVarGetInteger(CVAR_SETTING("DpadInText"), 0);
+@@ -1237,6 +1308,7 @@ void EnOssan_State_BrowseLeftShelf(EnOssan* this, PlayState* play, Player* playe
+     }
+     this->drawCursor = 0xFF;
+     this->stickRightPrompt.isEnabled = true;
++    this->stickLeftPrompt.isEnabled = EnOssan_HasMaskPages(this);
+     EnOssan_UpdateCursorPos(play, this);
+     if ((Message_GetState(&play->msgCtx) == TEXT_STATE_EVENT) &&
+         !EnOssan_HasPlayerSelectedItem(play, this, &play->state.input[0])) {
+@@ -1259,6 +1331,9 @@ void EnOssan_State_BrowseLeftShelf(EnOssan* this, PlayState* play, Player* playe
+                 }
+             } else if ((this->stickAccumX < 0) || (dpad && CHECK_BTN_ALL(input->press.button, dLeft))) {
+                 b = EnOssan_CursorLeft(this, this->cursorIndex, 8);
++                if (b == CURSOR_INVALID) {
++                    b = EnOssan_TurnMaskPage(this, play, -1, 4);
++                }
+                 if (b != CURSOR_INVALID) {
+                     this->cursorIndex = b;
+                 }
+@@ -1276,13 +1351,16 @@ void EnOssan_State_BrowseLeftShelf(EnOssan* this, PlayState* play, Player* playe
+             } else if ((this->stickAccumX < 0 && this->stickAccumX < -500) ||
+                        (dpad && CHECK_BTN_ALL(input->press.button, dLeft))) {
+                 d = EnOssan_CursorLeft(this, this->cursorIndex, 8);
++                if (d == CURSOR_INVALID) {
++                    d = EnOssan_TurnMaskPage(this, play, -1, 4);
++                }
+                 if (d != CURSOR_INVALID) {
+                     this->cursorIndex = d;
+                 }
+             }
+         }
+         EnOssan_CursorUpDown(this, play);
+-        if (this->cursorIndex != prevIndex) {
++        if (this->cursorIndex != prevIndex || this->maskPage != prevMaskPage) {
+             GameInteractor_ExecuteOnShopSlotChangeHooks(this->cursorIndex,
+                                                         this->shelfSlots[this->cursorIndex]->basePrice);
+             Message_ContinueTextbox(play, this->shelfSlots[this->cursorIndex]->actor.textId);
+@@ -1295,6 +1373,7 @@ void EnOssan_State_BrowseRightShelf(EnOssan* this, PlayState* play, Player* play
+     Input* input = &play->state.input[0];
+     s32 pad[2];
+     u8 prevIndex;
++    u8 prevMaskPage = this->maskPage;
+     u8 nextIndex;
+     bool dpad = CVarGetInteger(CVAR_SETTING("DpadInText"), 0);
+ 
+@@ -1310,6 +1389,7 @@ void EnOssan_State_BrowseRightShelf(EnOssan* this, PlayState* play, Player* play
+     }
+     this->drawCursor = 0xFF;
+     this->stickLeftPrompt.isEnabled = true;
++    this->stickRightPrompt.isEnabled = EnOssan_HasMaskPages(this);
+     EnOssan_UpdateCursorPos(play, this);
+     if ((Message_GetState(&play->msgCtx) == TEXT_STATE_EVENT) &&
+         !EnOssan_HasPlayerSelectedItem(play, this, &play->state.input[0])) {
+@@ -1332,6 +1412,9 @@ void EnOssan_State_BrowseRightShelf(EnOssan* this, PlayState* play, Player* play
+                 }
+             } else if ((this->stickAccumX > 0) || (dpad && CHECK_BTN_ALL(input->press.button, dRight))) {
+                 nextIndex = EnOssan_CursorLeft(this, this->cursorIndex, 4);
++                if (nextIndex == CURSOR_INVALID) {
++                    nextIndex = EnOssan_TurnMaskPage(this, play, 1, 0);
++                }
+                 if (nextIndex != CURSOR_INVALID) {
+                     this->cursorIndex = nextIndex;
+                 }
+@@ -1349,13 +1432,16 @@ void EnOssan_State_BrowseRightShelf(EnOssan* this, PlayState* play, Player* play
+             } else if ((this->stickAccumX > 0 && this->stickAccumX > 500) ||
+                        (dpad && CHECK_BTN_ALL(input->press.button, dRight))) {
+                 nextIndex = EnOssan_CursorLeft(this, this->cursorIndex, 4);
++                if (nextIndex == CURSOR_INVALID) {
++                    nextIndex = EnOssan_TurnMaskPage(this, play, 1, 0);
++                }
+                 if (nextIndex != CURSOR_INVALID) {
+                     this->cursorIndex = nextIndex;
+                 }
+             }
+         }
+         EnOssan_CursorUpDown(this, play);
+-        if (this->cursorIndex != prevIndex) {
++        if (this->cursorIndex != prevIndex || this->maskPage != prevMaskPage) {
+             GameInteractor_ExecuteOnShopSlotChangeHooks(this->cursorIndex,
+                                                         this->shelfSlots[this->cursorIndex]->basePrice);
+             Message_ContinueTextbox(play, this->shelfSlots[this->cursorIndex]->actor.textId);
+@@ -1391,11 +1477,21 @@ void EnOssan_State_DisplayOnlyBombDialog(EnOssan* this, PlayState* play, Player*
+     }
+ }
+ 
++void EnOssan_OfferSelectedItem(EnOssan* this, PlayState* play) {
++    EnGirlA* item = this->shelfSlots[this->cursorIndex];
++
++    if (item->actor.params == SI_MM_MASK) {
++        MmMasks_OfferItem(&this->actor, play, item->mmMask);
++    } else {
++        Actor_OfferGetItem(&this->actor, play, item->getItemId, 120.0f, 120.0f);
++    }
++}
++
+ void EnOssan_GiveItemWithFanfare(PlayState* play, EnOssan* this) {
+     Player* player = GET_PLAYER(play);
+ 
+     osSyncPrintf("\n" VT_FGCOL(YELLOW) "初めて手にいれた！！" VT_RST "\n\n");
+-    Actor_OfferGetItem(&this->actor, play, this->shelfSlots[this->cursorIndex]->getItemId, 120.0f, 120.0f);
++    EnOssan_OfferSelectedItem(this, play);
+     play->msgCtx.msgMode = MSGMODE_TEXT_CLOSING;
+     play->msgCtx.stateTimer = 4;
+     player->stateFlags2 &= ~PLAYER_STATE2_DISABLE_DRAW;
+@@ -1730,7 +1826,7 @@ void EnOssan_State_GiveItemWithFanfare(EnOssan* this, PlayState* play, Player* p
+         this->stateFlag = OSSAN_STATE_ITEM_PURCHASED;
+         return;
+     }
+-    Actor_OfferGetItem(&this->actor, play, this->shelfSlots[this->cursorIndex]->getItemId, 120.0f, 120.0f);
++    EnOssan_OfferSelectedItem(this, play);
+ }
+ 
+ void EnOssan_State_ItemPurchased(EnOssan* this, PlayState* play, Player* player) {
+@@ -1738,7 +1834,9 @@ void EnOssan_State_ItemPurchased(EnOssan* this, PlayState* play, Player* player)
+     EnGirlA* itemTemp;
+ 
+     if ((Message_GetState(&play->msgCtx) == TEXT_STATE_DONE) && Message_ShouldAdvance(play)) {
+-        if (this->actor.params == OSSAN_TYPE_MASK) {
++        // The masks from Majora's Mask are sold like in any other shop
++        if (this->actor.params == OSSAN_TYPE_MASK &&
++            this->shelfSlots[this->cursorIndex]->actor.params != SI_MM_MASK) {
+             itemTemp = this->shelfSlots[this->cursorIndex];
+             EnOssan_ResetItemPosition(this);
+             item = this->shelfSlots[this->cursorIndex];
+diff --git a/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.h b/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.h
+index 08efaf9a..b3d67000 100644
+--- a/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.h
++++ b/soh/src/overlays/actors/ovl_En_Ossan/z_en_ossan.h
+@@ -64,6 +64,7 @@ typedef struct EnOssan {
+     /* 0x02CD */ u8 stickAnimState;
+     /* 0x02D0 */ f32 shopItemSelectedTween;
+     /* 0x02D4 */ f32 cameraFaceAngle; // stored in degrees
++    /*        */ u8 maskPage;         // Mask shop: 0 for its own goods, then the masks from Majora's Mask
+ } EnOssan; // size = 0x02D8
+ 
+ typedef enum {
+diff --git a/soh/src/overlays/actors/ovl_player_actor/z_player.c b/soh/src/overlays/actors/ovl_player_actor/z_player.c
+index 0f49a52e..d93c5a13 100644
+--- a/soh/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/soh/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -28,6 +28,7 @@
+ #include "soh/Enhancements/enhancementTypes.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include "soh/Enhancements/randomizer/randomizer_entrance.h"
+ #include "soh/Enhancements/randomizer/randomizer_grotto.h"
+ #include "soh/frame_interpolation.h"
+@@ -3468,7 +3469,7 @@ void Player_UseItem(PlayState* play, Player* this, s32 item) {
+                 }
+             } else if (itemAction >= PLAYER_IA_MASK_KEATON) {
+                 // Handle wearable masks
+-                if (this->currentMask != PLAYER_MASK_NONE) {
++                if (this->currentMask != PLAYER_MASK_NONE && !IS_MM_MASK_WORN(this->currentMask)) {
+                     this->currentMask = PLAYER_MASK_NONE;
+                 } else {
+                     this->currentMask = itemAction - PLAYER_IA_MASK_KEATON + 1;
+@@ -4880,7 +4881,7 @@ s32 func_808382DC(Player* this, PlayState* play) {
+                      SurfaceType_IsWallDamage(&play->colCtx, this->actor.floorPoly, this->actor.floorBgId) &&
+                      (this->floorTypeTimer >= D_808544F4[sp48])) ||
+                     ((sp48 >= 0) &&
+-                     ((this->currentTunic != PLAYER_TUNIC_GORON && CVarGetInteger(CVAR_CHEAT("SuperTunic"), 0) == 0) ||
++                     ((!MmMasks_HasTunic(this, PLAYER_TUNIC_GORON) && CVarGetInteger(CVAR_CHEAT("SuperTunic"), 0) == 0) ||
+                       (this->floorTypeTimer >= D_808544F4[sp48])))) {
+                     this->floorTypeTimer = 0;
+                     this->actor.colChkInfo.damage = 4;
+@@ -9515,7 +9516,7 @@ static AnimSfxEntry D_808545F0[] = {
+ };
+ 
+ void Player_Action_80843CEC(Player* this, PlayState* play) {
+-    if (this->currentTunic != PLAYER_TUNIC_GORON && CVarGetInteger(CVAR_CHEAT("SuperTunic"), 0) == 0) {
++    if (!MmMasks_HasTunic(this, PLAYER_TUNIC_GORON) && CVarGetInteger(CVAR_CHEAT("SuperTunic"), 0) == 0) {
+         if ((play->roomCtx.curRoom.behaviorType2 == ROOM_BEHAVIOR_TYPE2_3) || (sFloorType == 9) ||
+             ((func_80838144(sFloorType) >= 0) &&
+              !SurfaceType_IsWallDamage(&play->colCtx, this->actor.floorPoly, this->actor.floorBgId))) {
+@@ -11615,7 +11616,7 @@ void Player_UpdateBodyBurn(PlayState* play, Player* this) {
+     s32 sp58;
+     s32 sp54;
+ 
+-    if (this->currentTunic == PLAYER_TUNIC_GORON || CVarGetInteger(CVAR_CHEAT("SuperTunic"), 0) != 0) {
++    if (MmMasks_HasTunic(this, PLAYER_TUNIC_GORON) || CVarGetInteger(CVAR_CHEAT("SuperTunic"), 0) != 0) {
+         sp54 = 20;
+     } else {
+         sp54 = (s32)(this->linearVelocity * 0.4f) + 1;
+@@ -12349,7 +12350,10 @@ void Player_DrawGameplay(PlayState* play, Player* this, s32 lod, Gfx* cullDList,
+                     this->currentTunic, this->currentBoots, this->actor.shape.face, overrideLimbDraw,
+                     Player_PostLimbDrawGameplay, this);
+ 
+-    if ((overrideLimbDraw == Player_OverrideLimbDrawGameplayDefault) && (this->currentMask != PLAYER_MASK_NONE)) {
++    if ((overrideLimbDraw == Player_OverrideLimbDrawGameplayDefault) && IS_MM_MASK_WORN(this->currentMask)) {
++        MmMasks_DrawWorn(play, this);
++    } else if ((overrideLimbDraw == Player_OverrideLimbDrawGameplayDefault) &&
++               (this->currentMask != PLAYER_MASK_NONE)) {
+         // Fixes a bug in vanilla where ice traps are rendered extremely large while wearing a bunny hood
+         if (CVarGetInteger(CVAR_GENERAL("FixIceTrapWithBunnyHood"), 1))
+             Matrix_Push();
+diff --git a/soh/src/overlays/misc/ovl_kaleido_scope/z_kaleido_item.c b/soh/src/overlays/misc/ovl_kaleido_scope/z_kaleido_item.c
+index 4a5a79b8..4aa03f26 100644
+--- a/soh/src/overlays/misc/ovl_kaleido_scope/z_kaleido_item.c
++++ b/soh/src/overlays/misc/ovl_kaleido_scope/z_kaleido_item.c
+@@ -8,6 +8,7 @@
+ #include "soh/OTRGlobals.h"
+ 
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include <libultraship/bridge/consolevariablebridge.h>
+ 
+ u8 gAmmoItems[] = {
+@@ -410,6 +411,8 @@ void KaleidoScope_DrawItemSelect(PlayState* play) {
+     s16 oldCursorPoint;
+     s16 moveCursorResult;
+ 
++    MmMasks_BeginItemPage(play);
++
+     OPEN_DISPS(play->state.gfxCtx);
+ 
+     Gfx_SetupDL_42Opa(play->state.gfxCtx);
+@@ -670,7 +673,9 @@ void KaleidoScope_DrawItemSelect(PlayState* play) {
+                 KaleidoScope_SetCursorVtx(pauseCtx, index, pauseCtx->itemVtx);
+ 
+                 if ((pauseCtx->debugState == 0) && (pauseCtx->state == 6) && (pauseCtx->unk_1E4 == 0)) {
+-                    KaleidoScope_HandleItemCycles(play);
++                    if (!MmMasks_IsMaskPageOpen()) {
++                        KaleidoScope_HandleItemCycles(play);
++                    }
+                     u16 buttonsToCheck = BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT;
+                     if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) &&
+                         (!CVarGetInteger(CVAR_SETTING("DPadOnPause"), 0) ||
+@@ -717,6 +722,9 @@ void KaleidoScope_DrawItemSelect(PlayState* play) {
+     gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, 0);
+ 
+     for (i = 0, j = 24 * 4; i < ARRAY_COUNT(gSaveContext.equips.cButtonSlots); i++, j += 4) {
++        if (IS_MM_MASK_ITEM(gSaveContext.equips.buttonItems[i + 1]) || MmMasks_IsMaskPageOpen()) {
++            continue; // The masks have their own page
++        }
+         if ((gSaveContext.equips.buttonItems[i + 1] != ITEM_NONE) &&
+             !((gSaveContext.equips.buttonItems[i + 1] >= ITEM_SHIELD_DEKU) &&
+               (gSaveContext.equips.buttonItems[i + 1] <= ITEM_BOOTS_HOVER))) {
+@@ -725,6 +733,10 @@ void KaleidoScope_DrawItemSelect(PlayState* play) {
+         }
+     }
+ 
++    if (MmMasks_IsMaskPageOpen()) {
++        MmMasks_DrawEquippedOutlines(play);
++    }
++
+     gDPPipeSync(POLY_OPA_DISP++);
+     gDPSetCombineMode(POLY_OPA_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
+ 
+@@ -788,16 +800,20 @@ void KaleidoScope_DrawItemSelect(PlayState* play) {
+ 
+     u8 gBetterAmmoRendering = CVarGetInteger(CVAR_ENHANCEMENT("BetterAmmoRendering"), 0);
+ 
+-    for (i = 0; i < (gBetterAmmoRendering ? 24 : 15); i++) {
++    for (i = 0; !MmMasks_IsMaskPageOpen() && i < (gBetterAmmoRendering ? 24 : 15); i++) {
+         if ((gBetterAmmoRendering ? ItemInSlotUsesAmmo(i) : gAmmoItems[i] != ITEM_NONE) &&
+             (gSaveContext.inventory.items[i] != ITEM_NONE)) {
+             KaleidoScope_DrawAmmoCount(pauseCtx, play->state.gfxCtx, gSaveContext.inventory.items[i], i);
+         }
+     }
+ 
+-    KaleidoScope_DrawItemCycles(play);
++    if (!MmMasks_IsMaskPageOpen()) {
++        KaleidoScope_DrawItemCycles(play);
++    }
+ 
+     CLOSE_DISPS(play->state.gfxCtx);
++
++    MmMasks_EndItemPage(play);
+ }
+ 
+ void KaleidoScope_SetupItemEquip(PlayState* play, u16 item, u16 slot, s16 animX, s16 animY) {
+@@ -824,7 +840,7 @@ void KaleidoScope_SetupItemEquip(PlayState* play, u16 item, u16 slot, s16 animX,
+     }
+ 
+     pauseCtx->equipTargetItem = item;
+-    pauseCtx->equipTargetSlot = slot;
++    pauseCtx->equipTargetSlot = IS_MM_MASK_ITEM(item) ? SLOT_NONE : slot;
+     pauseCtx->unk_1E4 = 3;
+     pauseCtx->equipAnimX = animX;
+     pauseCtx->equipAnimY = animY;
+@@ -1191,7 +1207,12 @@ void KaleidoScope_UpdateItemEquip(PlayState* play) {
+                     continue;
+                 }
+ 
+-                if (pauseCtx->equipTargetSlot == gSaveContext.equips.cButtonSlots[otherSlotIndex]) {
++                // The masks from Majora's Mask don't have a slot
++                bool isOnOtherButton =
++                    IS_MM_MASK_ITEM(pauseCtx->equipTargetItem)
++                        ? pauseCtx->equipTargetItem == gSaveContext.equips.buttonItems[otherButtonIndex]
++                        : pauseCtx->equipTargetSlot == gSaveContext.equips.cButtonSlots[otherSlotIndex];
++                if (isOnOtherButton) {
+                     // Assign the other button to the target's current item
+                     if (gSaveContext.equips.buttonItems[targetButtonIndex] != ITEM_NONE) {
+                         gSaveContext.equips.buttonItems[otherButtonIndex] =
+diff --git a/soh/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.h b/soh/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.h
+index 95493ab0..a7cf3a0c 100644
+--- a/soh/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.h
++++ b/soh/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.h
+@@ -28,10 +28,11 @@ extern u8 gAreaGsFlags[];
+                           gEquipAgeReqs[i][j])
+ 
+ #define CHECK_AGE_REQ_SLOT(slotIndex)                                       \
+-    GameInteractor_Should(VB_SLOT_MEETS_AGE_REQ,                            \
+-                          (gSlotAgeReqs[slotIndex] == AGE_REQ_NONE) ||      \
+-                              (gSlotAgeReqs[slotIndex] == ((void)0, gSaveContext.linkAge)), \
+-                          slotIndex)
++    (MmMasks_IsMaskPageOpen() ||                                            \
++     GameInteractor_Should(VB_SLOT_MEETS_AGE_REQ,                           \
++                           (gSlotAgeReqs[slotIndex] == AGE_REQ_NONE) ||     \
++                               (gSlotAgeReqs[slotIndex] == ((void)0, gSaveContext.linkAge)), \
++                           slotIndex))
+ 
+ #define CHECK_AGE_REQ_ITEM(itemIndex)                                       \
+     GameInteractor_Should(VB_ITEM_MEETS_AGE_REQ,                            \
+diff --git a/soh/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope_PAL.c b/soh/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope_PAL.c
+index 5ccfb91a..d88d98b4 100644
+--- a/soh/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope_PAL.c
++++ b/soh/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope_PAL.c
+@@ -18,6 +18,7 @@
+ #include "soh/frame_interpolation.h"
+ #include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Enhancements/MmMasks.h"
+ #include "soh/OTRGlobals.h"
+ #include "soh/ResourceManagerHelpers.h"
+ #include "soh/SaveManager.h"
+@@ -1222,6 +1223,7 @@ void KaleidoScope_SetDefaultCursor(PlayState* play) {
+     s16 s;
+     s16 i;
+     KaleidoScope_ResetItemCycling();
++    MmMasks_CloseMaskPage(play);
+ 
+     switch (pauseCtx->pageIndex) {
+         case PAUSE_ITEM:
+@@ -2184,7 +2186,14 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
+                 gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);
+             }
+ 
+-            POLY_OPA_DISP = KaleidoScope_QuadTextureIA4(POLY_OPA_DISP, pauseCtx->nameSegment, 128, 16, 0);
++            bool isMaskNameIA8;
++            void* maskName = MmMasks_GetNameTexture(pauseCtx->namedItem, &isMaskNameIA8);
++            if (maskName != NULL && isMaskNameIA8) {
++                POLY_OPA_DISP = KaleidoScope_QuadTextureIA8(POLY_OPA_DISP, maskName, 128, 16, 0);
++            } else {
++                POLY_OPA_DISP = KaleidoScope_QuadTextureIA4(
++                    POLY_OPA_DISP, maskName != NULL ? maskName : pauseCtx->nameSegment, 128, 16, 0);
++            }
+         }
+ 
+         if (pauseCtx->pageIndex == PAUSE_MAP && CVarGetInteger(CVAR_DEVELOPER_TOOLS("SkulltulaDebugEnabled"), 0) != 0) {
+@@ -2291,8 +2300,7 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
+                 (CVarGetInteger(CVAR_ENHANCEMENT("PauseAnyCursor"), 0) == PAUSE_ANY_CURSOR_RANDO_ONLY && IS_RANDO) ||
+                 (CVarGetInteger(CVAR_ENHANCEMENT("PauseAnyCursor"), 0) == PAUSE_ANY_CURSOR_ALWAYS_ON);
+             if (!pauseCtx->pageIndex &&
+-                (!pauseAnyCursor || (gSaveContext.inventory.items[pauseCtx->cursorPoint[PAUSE_ITEM]] !=
+-                                     ITEM_NONE))) { // pageIndex == PAUSE_ITEM
++                (!pauseAnyCursor || (pauseCtx->cursorItem[PAUSE_ITEM] != ITEM_NONE))) { // pageIndex == PAUSE_ITEM
+                 pauseCtx->infoPanelVtx[16].v.ob[0] = pauseCtx->infoPanelVtx[18].v.ob[0] = WREG(49 + languageOffset);
+ 
+                 pauseCtx->infoPanelVtx[17].v.ob[0] = pauseCtx->infoPanelVtx[19].v.ob[0] =
+@@ -2454,7 +2462,7 @@ void KaleidoScope_UpdateNamePanel(PlayState* play) {
+             ((pauseCtx->pageIndex == PAUSE_EQUIP && pauseCtx->cursorX[PAUSE_EQUIP] != 0 &&
+               !CHECK_OWNED_EQUIP(pauseCtx->cursorY[PAUSE_EQUIP], pauseCtx->cursorX[PAUSE_EQUIP] - 1)) ||
+              (pauseCtx->pageIndex == PAUSE_ITEM &&
+-              gSaveContext.inventory.items[pauseCtx->cursorPoint[PAUSE_ITEM]] == ITEM_NONE))) {
++              pauseCtx->cursorItem[PAUSE_ITEM] == ITEM_NONE))) {
+             pauseCtx->namedItem = PAUSE_ITEM_NONE;
+         }
+ 
+@@ -2497,7 +2505,8 @@ void KaleidoScope_UpdateNamePanel(PlayState* play) {
+ 
+                 const char* textureName = iconNameTextures[sp2A];
+ 
+-                if (!GameInteractor_Should(VB_DRAW_CUSTOM_ITEM_NAME, false, pauseCtx->namedItem)) {
++                if (!IS_MM_MASK_ITEM(pauseCtx->namedItem) &&
++                    !GameInteractor_Should(VB_DRAW_CUSTOM_ITEM_NAME, false, pauseCtx->namedItem)) {
+                     memcpy(pauseCtx->nameSegment, textureName, strlen(textureName) + 1);
+                 }
+             }

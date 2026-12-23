@@ -1,4 +1,4 @@
-# Baut Ship of Harkinian 9.3.3 mit den Koop-Änderungen aus tools/koop-soh (Abgleich beweglicher Objekte, hängende Taste).
+# Baut Ship of Harkinian 9.3.3 mit den Koop-Änderungen aus tools/koop-soh (Abgleich beweglicher Objekte, hängende Taste, Masken aus Majora’s Mask).
 # Läuft nur, wenn sich diese Datei oder die Änderungen ändern. Ergebnis: Artefakt "soh-koop" am Lauf (kein Release).
 # Ablauf wie .github/workflows/generate-builds.yml im Quellprojekt. Es sind keine Spieldaten von Nintendo enthalten.
 name: Ship of Harkinian mit Koop bauen
@@ -74,6 +74,7 @@ jobs:
           git apply --index --verbose boat2frendian/tools/koop-soh/enemy.patch
           git apply --index --verbose boat2frendian/tools/koop-soh/tunic.patch
           git apply --index --verbose boat2frendian/tools/koop-soh/pvp.patch
+          git apply --index --verbose boat2frendian/tools/koop-soh/masks.patch
           git -c user.name=koop -c user.email=koop@localhost commit -q -m "Koop: Objekte abgleichen"
           git rev-parse HEAD
       - uses: ilammy/msvc-dev-cmd@v1
@@ -92,14 +93,14 @@ jobs:
           VCPKG_ROOT: ${{ github.workspace }}/vcpkg
         run: |
           # zuerst die eigenen Dateien, damit ein Fehler darin sofort auffällt
-          ninja -k 0 -C build-windows soh/CMakeFiles/soh.dir/soh/Network/Anchor/ObjectSync.cpp.obj soh/CMakeFiles/soh.dir/soh/Network/Anchor/ActorMirror.cpp.obj soh/CMakeFiles/soh.dir/soh/Network/Anchor/WorldSync.cpp.obj soh/CMakeFiles/soh.dir/soh/Network/Anchor/EnemySync.cpp.obj soh/CMakeFiles/soh.dir/soh/Network/Anchor/HorseSync.cpp.obj soh/CMakeFiles/soh.dir/soh/Network/Anchor/Packets/SharedDeath.cpp.obj soh/CMakeFiles/soh.dir/src/code/z_actor.c.obj
+          ninja -k 0 -C build-windows soh/CMakeFiles/soh.dir/soh/Network/Anchor/ObjectSync.cpp.obj soh/CMakeFiles/soh.dir/soh/Network/Anchor/ActorMirror.cpp.obj soh/CMakeFiles/soh.dir/soh/Network/Anchor/WorldSync.cpp.obj soh/CMakeFiles/soh.dir/soh/Network/Anchor/EnemySync.cpp.obj soh/CMakeFiles/soh.dir/soh/Network/Anchor/HorseSync.cpp.obj soh/CMakeFiles/soh.dir/soh/Network/Anchor/Packets/SharedDeath.cpp.obj soh/CMakeFiles/soh.dir/src/code/z_actor.c.obj soh/CMakeFiles/soh.dir/soh/Enhancements/MmMasks.cpp.obj soh/CMakeFiles/soh.dir/src/overlays/actors/ovl_En_Ossan/z_en_ossan.c.obj soh/CMakeFiles/soh.dir/src/overlays/actors/ovl_player_actor/z_player.c.obj soh/CMakeFiles/soh.dir/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope_PAL.c.obj
           if ($LASTEXITCODE) { exit 1 }
           cmake --build build-windows --config Release --parallel 6
           if ($LASTEXITCODE) { exit 1 }
           cd build-windows; cpack; cd ..
           Expand-Archive -Path (Get-ChildItem _packages/*.zip | Select-Object -First 1).FullName -DestinationPath out
           Copy-Item boat2frendian/tools/koop-soh/*.patch out/
-          Set-Content out/HERKUNFT.txt "Ship of Harkinian 9.3.3 mit Koop-Abgleich, gebaut aus https://github.com/$env:SRC_REPO Stand $env:SRC_REF mit soh.patch, enemy.patch, tunic.patch, pvp.patch und libultraship.patch (liegen bei)"
+          Set-Content out/HERKUNFT.txt "Ship of Harkinian 9.3.3 mit Koop-Abgleich, gebaut aus https://github.com/$env:SRC_REPO Stand $env:SRC_REF mit soh.patch, enemy.patch, tunic.patch, pvp.patch, masks.patch und libultraship.patch (liegen bei)"
           Get-ChildItem out -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
       - uses: actions/upload-artifact@v4
         with:
