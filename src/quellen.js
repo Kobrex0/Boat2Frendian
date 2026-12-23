@@ -86,6 +86,23 @@
     ["spirit-tracks-poptracker-ap", "Spirit Tracks", GH + "carrotinator/spirit-tracks-poptracker-ap"],
     ["albw-ap-poptracker", "A Link Between Worlds", GH + "guigui0246/albw-ap-poptracker"]
    ]],
+   ["Item-Tracker für die normalen Spiele", [
+    ["UAT", "Verbindung zwischen Launcher und PopTracker", GH + "black-sliver/UAT"],
+    ["zelda3", "Speicherstellen von A Link to the Past", GH + "snesrev/zelda3"],
+    ["LADX-Disassembly", "Speicherstellen von Link’s Awakening", GH + "zladx/LADX-Disassembly"],
+    ["oracles-disasm", "Speicherstellen der Oracle-Spiele", GH + "Stewmath/oracles-disasm"],
+    ["ArchipelagoOoA", "Voraussetzungen in Oracle of Ages", GH + "SenPierre/ArchipelagoOoA"],
+    ["zeldaret/tmc", "Spielstand von The Minish Cap", GH + "zeldaret/tmc"],
+    ["zeldaret/tww", "Speicherstellen von The Wind Waker", GH + "zeldaret/tww"],
+    ["zeldaret/tp", "Speicherstellen von Twilight Princess", GH + "zeldaret/tp"],
+    ["zeldaret/ss", "Speicherstellen von Skyward Sword", GH + "zeldaret/ss"],
+    ["Data Crystal", "Speicherstellen von Zelda II", "https://datacrystal.tcrf.net/"],
+    ["Zelda Dungeon", "Items und Fundorte", "https://www.zeldadungeon.net/"],
+    ["Zelda Central", "Items und Fundorte", "https://www.zeldacentral.com/"],
+    ["StrategyWiki", "Items und Fundorte", "https://strategywiki.org/"],
+    ["Wikibooks", "Items in Oracle of Seasons", "https://en.wikibooks.org/"],
+    ["Prima Games", "Materialien in Tri Force Heroes", "https://primagames.com/"]
+   ]],
    ["Mods, ROM-Hacks und Übersetzung", [
     ["GameBanana: Ocarina of Time", "Mods für Ship of Harkinian", "https://gamebanana.com/games/16121"],
     ["GameBanana: Majora’s Mask", "Mods für 2 Ship 2 Harkinian", "https://gamebanana.com/games/20371"],

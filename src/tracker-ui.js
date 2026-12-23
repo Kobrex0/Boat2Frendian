@@ -81,11 +81,14 @@
   function bar(W, H, text, fill, col, right) { var c = canvas(W, H), x = c.getContext("2d"); box(x, W, H, fill, null, 0); x.font = "600 13px " + FONT; x.fillStyle = col; x.textBaseline = "middle"; x.fillText(lines(x, text, W - 20 - (right || 0), 1)[0], 10, H / 2 + 1); return png(c); }
   async function drawAll(name, cardSize, S) {
     var G = TRACKER.all[name], W = cardSize[0], H = cardSize[1], out = {}, sym = {};
-    for (var i = 0; i < G.items.length; i++) {
-      var it = G.items[i], img = sym[it.icon] = sym[it.icon] || await loadSvg(it.icon, 80);
-      for (var l of ["x", "j", "n"]) out[it.id + "_" + l] = await iconPng(img, l, S);
-      for (var n = 0; n < TRACKER.cards(G, it); n++) out["k_" + it.id + "_" + n] = await cardPng(G, it, n, img, W, H);
-    }
+    // alle zugleich, das Umwandeln in PNG wartet sonst jedes Mal einzeln
+    var jobs = [], put = function (k, p) { jobs.push(p.then(function (b) { out[k] = b; })); };
+    await Promise.all([...new Set(G.items.map(function (it) { return it.icon; }))].map(async function (n) { sym[n] = await loadSvg(n, 80); }));
+    G.items.forEach(function (it) {
+      ["x", "j", "n"].forEach(function (l) { put(it.id + "_" + l, iconPng(sym[it.icon], l, S)); });
+      for (var n = 0; n < TRACKER.cards(G, it); n++) put("k_" + it.id + "_" + n, cardPng(G, it, n, sym[it.icon], W, H));
+    });
+    await Promise.all(jobs);
     out.leer = await png(canvas(W, H)); out.leer2 = await png(canvas(163, 34));
     out.st_an = await bar(330, 34, "Liest dein Spiel mit", "#1d5a45", "#d9ffee", 70); out.st_warten = await bar(330, 34, "Wartet auf deinen Spielstand …", "#5a4a1d", "#fff0c4", 70); out.st_aus = await bar(330, 34, "Zum Abhaken anklicken", "#2f3f4d", "#dcebf7", 70);
     out.undo = await bar(163, 34, "↶ Rückgängig", "#33403c", "#fff"); out.mehr = await bar(163, 34, "weitere holbar", "#4a3f1c", "#ffe9ae", 40);

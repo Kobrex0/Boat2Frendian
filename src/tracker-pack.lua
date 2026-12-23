@@ -138,7 +138,7 @@ local function cut(t, n)
   if not len or len <= n then return t end
   return string.sub(t, 1, utf8.offset(t, n) - 1) .. "…"
 end
-local function hint(a, b) return cut(a, 72) .. (b ~= "" and "\n" .. cut(b, 72) or "") end
+local function hint(a, b) return cut(a, 64) .. (b ~= "" and "\n" .. cut(b, 64) or "") end
 
 local function draw()
   local list, total, got = {}, 0, 0
