@@ -22,7 +22,7 @@ index 224ab1a0..23296d14 100644
  
  class AnchorRoomWindow : public Ship::GuiWindow {
 diff --git a/soh/soh/Network/Anchor/DummyPlayer.cpp b/soh/soh/Network/Anchor/DummyPlayer.cpp
-index 82923b3d..8fbe3463 100644
+index 82923b3d..865e9d64 100644
 --- a/soh/soh/Network/Anchor/DummyPlayer.cpp
 +++ b/soh/soh/Network/Anchor/DummyPlayer.cpp
 @@ -1,31 +1,40 @@
@@ -217,7 +217,7 @@ index 82923b3d..8fbe3463 100644
 +    DECR(stunCooldown);
 +    s16& hitCooldown = hitCooldowns[clientId];
 +    if (hitCooldown > 0 && --hitCooldown > 0 && player->invincibilityTimer == 0) {
-+        player->invincibilityTimer = hitCooldown;
++        player->invincibilityTimer = static_cast<s8>(hitCooldown);
 +    }
      player->unk_862 =
          (client.unk_862 > (s16)GID_MAXIMUM) ? (s16)GID_STONE_OF_AGONY : client.unk_862; // prevent OOB, show SoA if OOB
