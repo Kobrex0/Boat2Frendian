@@ -206,7 +206,7 @@ function drawGame(g) {
   var htx = el("div", "htx"), ht = el("div"); ht.appendChild(el("h2", null, g.t)); ht.appendChild(el("div", "hm", g.p + " · " + ZELDA[g.si].h)); htx.appendChild(ht);
   var act = el("div", "hact");
   var pb = btn("play", RUN[g.t] ? "Läuft …" : "Spielen", "go", function () { play(g); }); pb.id = "playBtn"; pb.disabled = !!RUN[g.t]; act.appendChild(pb);
-  if (g.online) act.appendChild(btn("sword", "Online", "", function () { show("on"); }));
+  if (g.online) act.appendChild(btn("sword", "Online", "", function () { st.roomGame = g.online; save(); show("on"); }));
   if ((g.emu === "soh" || g.emu === "2s2h") && !D.cfg.custom[g.t]) act.appendChild(btn("sword", "Koop", "", function () { st.roomGame = g.emu === "soh" ? "coop" : "coopmm"; save(); show("on"); }));
   htx.appendChild(act); hero.appendChild(htx); V.appendChild(hero);
   if (g.i) V.appendChild(el("p", "ginfo", g.i));
@@ -504,7 +504,7 @@ function padAct(a) {
 })(0);
 
 /* ---------- Start ---------- */
-async function loadCovers() { try { var r = await api.covers(); COV = r.games || {}; window._covDir = r.dir; if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); } catch (e) {} }
+async function loadCovers() { try { var r = await api.covers(); COV = r.games || {}; window._covDir = r.dir; if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); else if (view === "on") drawOnline(); } catch (e) {} }
 (function () { var lt = 0; window.addEventListener("focus", function () { var n = Date.now(); if (n - lt > 2000) { lt = n; loadCovers(); } }); })();
 (async function () { applyTheme(); D = await api.state(); D.cfg.play = D.cfg.play || {}; buildTabs(); show("lib"); await loadCovers(); setHH(); autoScan(); })();
 // Spiele-Ordner beim Start und beim Zurückkehren ins Fenster (höchstens alle 2 Minuten) neu durchsuchen

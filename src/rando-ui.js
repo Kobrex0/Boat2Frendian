@@ -231,7 +231,7 @@
       var job = ZASK[key] = api.randoZora(req).then(function (st2) { state = st2; if (st2.ok !== false) { S.flags = st2.flags; S.zora = st2.zora && st2.zora.ok ? st2.zora.flags : (req.zora || ""); persist(); } busy = false; render(); })
         .catch(function (e) { busy = false; toast(msg(e)); render(); }).then(function () { if (ZASK[key] === job) delete ZASK[key]; });
     }
-    if (S.flags) ask({ cmd: "state", flags: S.flags, zora: S.zora || "" }); else { state = ZM.state; S.flags = ZM.state.flags; S.zora = ""; persist(); render(); }
+    if (S.flags) ask({ cmd: "state", flags: S.flags, zora: S.zora || "" }); else { state = ZM.state; S.flags = ZM.state.flags; S.zora = ""; render(); } // nur anzeigen: Standard speichern sähe im Rennen aus wie eine Änderung des Hosts
     return box;
   }
   var CLINOTE = {
