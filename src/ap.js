@@ -486,4 +486,4 @@ function init(h) {
   on("ap-tool", async n => { if (!Object.prototype.hasOwnProperty.call(AP_TOOLS, n)) return; if (!apDir()) throw new Error("Archipelago ist noch nicht installiert."); await client(AP_TOOLS[n]); return true; });
   on("ap-folder", async (what, key) => { const d = what === "players" ? apDir() && path.join(apDir(), "Players") : what === "output" ? apDir() && path.join(apDir(), "output") : key ? gameDir(def(key) && key) : ROOT(); if (!d) throw new Error("Archipelago ist noch nicht installiert."); await fsp.mkdir(d, { recursive: true }); return shell.openPath(d); });
 }
-module.exports = { init, POP, _test: { yamlGroup, parseServer, netloc, trackerArgs, loose, manifest, romCheck, romState, parts, setPatch, workPatch, patchInfo, ghAsset, start, info, A } };
+module.exports = { init, POP, download, _test: { yamlGroup, parseServer, netloc, trackerArgs, loose, manifest, romCheck, romState, parts, setPatch, workPatch, patchInfo, ghAsset, start, info, A } };

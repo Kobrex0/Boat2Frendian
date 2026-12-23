@@ -1,12 +1,13 @@
 -- Boat2Frendian: Item-Tracker für die normalen Spiele. Diese Datei und daten.lua schreibt der Launcher (src/tracker.js).
 -- Reiter „Jetzt holbar“: feste Kartenplätze s1..sN, die immer die nächsten holbaren Items zeigen.
 -- Reiter „Alle Items“: ein Symbol je Item (Code a_<kürzel>), dort liegt auch der gespeicherte Stand.
-ScriptHost:LoadScript("scripts/daten.lua") -- setzt GAME, ITEMS, SLOTS
+-- Reiter „Karte“ (nicht bei jedem Spiel): Fundorte als Pins. Ein Pin kann mit einem Item verbunden sein, dann gilt ein Klick für beide.
+ScriptHost:LoadScript("scripts/daten.lua") -- setzt GAME, ITEMS, SLOTS, KARTE, REGELN, ORTE
 
 local S, BY, GRID, SLOT = {}, {}, {}, {}
 local undo, dirty, live = {}, true, "aus"
 local shown = {}
-local statusItem, undoItem, moreItem
+local statusItem, undoItem, moreItem, mapItem
 
 local function img(p) return ImageReference:FromPackRelativePath("images/" .. p .. ".png") end
 local function at(list, n) return list[math.min(n + 1, #list)] end
@@ -23,6 +24,61 @@ local function met(need)
   return false
 end
 local function canGet(it) return S[it.id] < it.max and met(at(it.need, S[it.id])) end
+
+-- ---------- Fundorte auf der Karte ----------
+-- ORTE["L…/Ort/Teil"] = { r = Regel, id = Item, n = Stufe }, n = 0: eine von mehreren gleichen, Reihenfolge egal. z = abgehakt
+-- m = true: ein Pin mit mehreren Stück eines Zähl-Items, k davon sind geholt
+local PINS, stand, erlaubt, pruefen = {}, {}, {}, true
+for p, o in pairs(ORTE) do
+  if o.id and BY[o.id] then PINS[o.id] = PINS[o.id] or {}; table.insert(PINS[o.id], p) else o.id = nil end
+end
+for _, it in ipairs(ITEMS) do stand[it.id] = 0 end
+local function regel(n)
+  if erlaubt[n] == nil then erlaubt[n] = met(REGELN[n + 1]) end
+  return erlaubt[n]
+end
+-- Zugangsregel der Pins: "$b2f|<Nummer der Regel>"
+function b2f(n) return regel(math.floor(tonumber(n))) and 1 or 0 end
+
+local function sammelt(o) return o.n == 0 or BY[o.id].count end
+local function gefunden(id) -- wie viele Pins dieses Items sind abgehakt?
+  local c = 0
+  for _, p in ipairs(PINS[id]) do if ORTE[p].z then c = c + 1 end end
+  return c
+end
+local function haken(p, z)
+  local o = ORTE[p]
+  if (o.z or false) == z then return end
+  local s = Tracker:FindObjectForCode("@" .. p)
+  if not s then return end
+  o.z = z -- vor dem Ändern, damit ortGeklickt unsere eigenen Änderungen erkennt
+  s.AvailableChestCount = z and 0 or s.ChestCount
+end
+local function stelle(p, n)
+  local o, s = ORTE[p], Tracker:FindObjectForCode("@" .. p)
+  if not s then return end
+  n = math.min(n, s.ChestCount)
+  if (o.k or 0) == n then return end
+  o.k, o.z = n, n == s.ChestCount
+  s.AvailableChestCount = s.ChestCount - n
+end
+-- Items haben sich geändert: passende Pins nachziehen
+local function abgleich()
+  for _, it in ipairs(ITEMS) do
+    local id, neu, alt = it.id, S[it.id], stand[it.id]
+    if neu ~= alt then
+      stand[id] = neu
+      for _, p in ipairs(PINS[id] or {}) do
+        local o = ORTE[p]
+        if o.m then stelle(p, neu)
+        elseif sammelt(o) then
+          if neu == it.max then haken(p, true) end
+        elseif o.n <= neu and o.n > alt then haken(p, true)
+        elseif o.n > neu and o.n <= alt then haken(p, false) end
+      end
+    end
+  end
+end
 
 -- Was fehlt noch? (kürzeste Möglichkeit, für den Hinweis beim Darüberfahren)
 local function missing(it)
@@ -64,15 +120,46 @@ local function set(id, n)
   n = math.max(0, math.min(it.max, math.floor(n)))
   if S[id] == n then return false end
   S[id] = n
+  erlaubt = {}
   dirty = true
   return true
 end
+local function merken(u)
+  undo[#undo + 1] = u
+  if #undo > 200 then table.remove(undo, 1) end
+end
 local function byHand(id, d)
   local old = S[id]
-  if set(id, old + d) then
-    undo[#undo + 1] = { id, old }
-    if #undo > 200 then table.remove(undo, 1) end
+  if set(id, old + d) then merken({ id, old }) end
+end
+
+local seen = {} -- was zuletzt vom Launcher kam
+-- Ein Pin wurde angeklickt (oder PopTracker lädt einen gespeicherten Stand)
+local function ortGeklickt(s)
+  local p = s.FullID
+  local o = ORTE[p]
+  if not o then return end
+  local z = s.AvailableChestCount == 0
+  if o.m then
+    local k, alt = s.ChestCount - s.AvailableChestCount, S[o.id]
+    if k == (o.k or 0) then return end
+    o.k, o.z = k, z
+    if set(o.id, k) then merken({ o.id, alt }) end
+    return
   end
+  if z == (o.z or false) then return end
+  local id, old = o.id, o.id and S[o.id]
+  o.z = z
+  dirty = true
+  if id then
+    if sammelt(o) then
+      local c = gefunden(id)
+      if z and c > old then set(id, c)
+      elseif not z and old == c + 1 and not seen[id] then set(id, c) end
+    elseif z and old < o.n then set(id, o.n)
+    elseif not z and old >= o.n then set(id, o.n - 1) end
+  end
+  merken({ id, old, p, not z })
 end
 
 local function lua(code, name)
@@ -100,7 +187,7 @@ for _, it in ipairs(ITEMS) do
   g.OnMiddleClickFunc = function() if it.count then byHand(it.id, 10) end end
   -- Das Kürzel mitspeichern: PopTracker ordnet Gespeichertes nach der Reihenfolge zu, und die kann sich mit einer neuen Liste ändern
   g.SaveFunc = function() return { id = it.id, n = S[it.id] } end
-  g.LoadFunc = function(_, d) if type(d) == "table" and BY[d.id] and tonumber(d.n) then set(d.id, tonumber(d.n)) end return true end
+  g.LoadFunc = function(_, d) if type(d) == "table" and BY[d.id] and tonumber(d.n) then set(d.id, tonumber(d.n)) end pruefen = true return true end
   g:SetOverlayBackground("#c0000000")
   g:SetOverlayFontSize(11)
   GRID[it.id] = g
@@ -119,9 +206,12 @@ undoItem = lua("undo", "Letzten Klick rückgängig machen")
 undoItem.Icon = img("undo")
 undoItem.OnLeftClickFunc = function()
   local u = table.remove(undo)
-  if u then set(u[1], u[2]) end
+  if not u then return end
+  if u[1] then set(u[1], u[2]) end
+  if u[3] then haken(u[3], u[4]); dirty = true end
 end
 moreItem = lua("more", "")
+mapItem = lua("orte", "")
 
 local last = {} -- zuletzt gesetzte Bilder und Texte, damit nur Änderungen neu gezeichnet werden
 local function put(item, key, icon, name, overlay)
@@ -169,6 +259,16 @@ local function draw()
       put(SLOT[i], "s" .. i, "leer", "", "")
     end
   end
+  if KARTE then
+    local frei, offen = 0, 0
+    for _, o in pairs(ORTE) do
+      if not o.z then
+        offen = offen + 1
+        if regel(o.r) then frei = frei + 1 end
+      end
+    end
+    put(mapItem, "orte", "orte", frei .. " Fundorte sind jetzt erreichbar,\n" .. offen .. " insgesamt noch offen.", tostring(frei))
+  end
   local rest = #list - SLOTS
   put(moreItem, "more", rest > 0 and "mehr" or "leer2", rest > 0 and "Weitere holbare Items:\nReiter „Alle Items“, goldener Rahmen" or "", rest > 0 and ("+" .. rest) or "")
   local text = live == "an" and "Was der Launcher nicht erkennt, klickst du an."
@@ -179,7 +279,6 @@ local function draw()
 end
 
 -- Stand vom Launcher: "kürzel=3" gilt genau, "kürzel+1" gilt mindestens (Tauschgegenstände, die wieder verschwinden)
-local seen = {}
 local function fromLauncher(text)
   for id, op, n in string.gmatch(text or "", "([%w_]+)([=+])(%d+)") do
     n = tonumber(n)
@@ -189,18 +288,55 @@ local function fromLauncher(text)
     end
   end
 end
+local orteAlt
+-- Fundorte, die der Launcher im Spielstand als erledigt erkennt: nur abhaken, nie zurücknehmen
+local function orteVomLauncher(text)
+  if not KARTE or not text or text == orteAlt then return end
+  orteAlt = text
+  for nr in string.gmatch(text, "%d+") do
+    local p = NUMMER[tonumber(nr)]
+    if p and not ORTE[p].z then haken(p, true); dirty = true end
+  end
+end
 if AutoTracker and ScriptHost.AddVariableWatch then
-  ScriptHost:AddVariableWatch("b2f", { "items", "live", "game" }, function(store)
+  ScriptHost:AddVariableWatch("b2f", { "items", "live", "game", "orte" }, function(store)
     if store:ReadVariable("game") ~= GAME then return end -- ein zweites Launcher-Fenster mit einem anderen Spiel
     local l = store:ReadVariable("live")
     if l and l ~= live then live = l; dirty = true end
     fromLauncher(store:ReadVariable("items"))
+    orteVomLauncher(store:ReadVariable("orte"))
   end)
 end
 
+local function neu()
+  if KARTE and pruefen then -- nach dem Start und nach dem Laden: welche Pins sind schon abgehakt?
+    pruefen, undo = false, {}
+    for p, o in pairs(ORTE) do
+      local s = Tracker:FindObjectForCode("@" .. p)
+      o.z = s and s.AvailableChestCount == 0 or false
+      o.k = s and s.ChestCount - s.AvailableChestCount or 0
+    end
+    for _, it in ipairs(ITEMS) do stand[it.id] = 0 end -- alles, was man hat, noch einmal abhaken
+  end
+  if dirty then
+    dirty = false
+    abgleich()
+    draw()
+  end
+end
 ScriptHost:AddOnFrameHandler("b2f", function()
-  if dirty then dirty = false; draw() end
+  if not dirty and not pruefen then return end
+  -- PopTracker soll die Regeln erst neu rechnen, wenn alles geändert ist. BulkUpdate muss danach in jedem Fall wieder aus.
+  Tracker.BulkUpdate = true
+  local ok, err = pcall(neu)
+  Tracker.BulkUpdate = false
+  if not ok then print("Boat2Frendian: " .. tostring(err)) end
 end)
 
+if KARTE then
+  Tracker:AddMaps("maps/maps.json")
+  Tracker:AddLocations("locations/locations.json")
+  ScriptHost:AddOnLocationSectionChangedHandler("b2f", ortGeklickt)
+end
 Tracker:AddLayouts("layouts/tracker.json")
 draw()

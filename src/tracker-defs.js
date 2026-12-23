@@ -1036,7 +1036,7 @@ win|Aus dem Buch entkommen|flag|kakashi,buriki,lion,ladies:5|Letzte Buchseite
   // Für Dateinamen und Paket-Kennung
   const slug = n => "b2f_" + n.normalize("NFD").replace(/[^\w ]/g, "").trim().toLowerCase().replace(/ +/g, "_");
 
-  const TRACKER = { get, name, all: alle, needFor, whereFor, nameFor, usedFor, cards, slug };
+  const TRACKER = { get, name, all: alle, needFor, whereFor, nameFor, usedFor, cards, slug, expr };
   root.TRACKER = TRACKER;
   if (typeof module !== "undefined") module.exports = TRACKER;
 })(typeof window !== "undefined" ? window : globalThis);

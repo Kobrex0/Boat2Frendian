@@ -1,0 +1,16 @@
+# Karten für den Item-Tracker
+
+`bauen.js` erzeugt `src/karten/<spiel>.json`: je Fundort eines offenen PopTracker-Pakets die Items, die man dafür im normalen Spiel braucht, und welches unserer Items (`src/tracker-defs.js`) dort liegt. Bilder, Koordinaten und Ortsnamen selbst stehen dort nicht, die lädt der Launcher beim Einschalten von der Projektseite des Pakets (`src/karten.js`).
+
+- `spiele.js`: Paket, fester Stand, Lizenz, Reihenfolge und deutsche Namen der Karten
+- `lua/`: Nachbau der Lua-Schnittstelle von PopTracker. `gen.lua` probiert aus, welche Item-Kombinationen einen Fundort in der Logik des Pakets öffnen, `lua/cfg/` übersetzt die Items und stellt das Paket auf das normale Spiel
+- `hand.js`: Regeln von Hand, wo das Paket nichts Brauchbares ergibt
+- `inhalt.js`: was im normalen Spiel an einem Fundort liegt
+
+Neu bauen (Lua 5.4, die Pakete als Klone `<Besitzer>_<Projekt>` auf dem Stand aus `spiele.js`):
+
+    export PACKS=/pfad/zu/den/klonen OUT=/pfad/ergebnisse
+    lua lua/maps.lua <spiel> > $OUT/<spiel>.maps
+    lua lua/gen.lua <spiel> && lua lua/gen.lua <spiel> pins
+    sed -i 's/vulkan_/bombs/g' $OUT/oos.txt; sed -i -E 's/tri:8/t1,t2,t3,t4,t5,t6,t7,t8/g' $OUT/tloz.txt
+    node bauen.js $PACKS $OUT [spiel …]        # MEHR=1 zeigt, was offen blieb
