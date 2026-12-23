@@ -24,6 +24,9 @@ const COLORS = [[230, 50, 45], [60, 120, 255], [60, 200, 90], [240, 150, 40], [1
 // sohkoop: Jeder Koop-Start beginnt mit der Spielerfarbe, als Anchor-Farbe und als Farbe aller Tuniken im Cosmetics Editor.
 // Im Spiel sind beide verknüpft (tools/koop-soh/tunic.patch), dort lässt sich die Farbe jederzeit ändern. Eine gesperrte („Locked“) Tunika behält ihre Farbe.
 const TUNICS = ["KokiriTunic", "GoronTunic", "ZoraTunic"].map(t => "CVars.gCosmetics.Link." + t);
+// Rest vom Koop als Randomizer: nur „Randomizer“ wählbar. Bleibt stehen, wenn das Spiel nach dem Zurückstellen noch einmal speichert (Launcher
+// vorher geschlossen, zwei Launcher-Fenster mit demselben Programm). Ohne Seed-Fernsteuerung käme man dann nur in einen Randomizer ohne Seed.
+const randoOnly = j => SR.QUESTS.every(k => SR.getP(j, k) === (/Randomizer/.test(k) ? 0 : 1));
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const ours = a => !!(a && typeof a === "object" && String(a.RoomId || "").startsWith(MARK));
 
@@ -45,6 +48,7 @@ function prepare(id, exe, o) {
   const KEY = KEYS[id], file = SR.confFile(id, exe), j = SR.readConf(file); let old = clone(SR.getP(j, KEY)); const bg = SR.getP(j, BG);
   if (ours(old)) old = undefined; // Rest von einem früheren Koop-Start, der nicht aufgeräumt werden konnte
   const opt = cleanOpt(id === "sohkoop" ? o.opt : null);
+  if (id === "sohkoop" && randoOnly(j)) for (const k of SR.QUESTS) SR.setP(j, k, undefined);
   const seat = Math.max(0, Number(o.seat) | 0), c = COLORS[seat % COLORS.length], a = clone(old) || {};
   Object.assign(a, { Enabled: 1, Host: "anchor.hm64.org", Port: 43383, RoomId: roomId(o.room, opt.rando && opt.rando.seed), TeamId: "default", Name: playerName(o.name) });
   if (id === "sohkoop") {
@@ -59,9 +63,15 @@ function prepare(id, exe, o) {
     SR.setP(j, DEATH, opt.deathLink ? 1 : 0);
     SR.setP(j, MASKS, opt.masks ? 1 : 0);
   }
+  if (id === "sohkoop") for (const k of SR.QUESTS) { keys.push(k); const v = SR.getP(j, k); if (v !== undefined) was[k] = clone(v); }
+  if (id === "sohkoop" && !opt.rando) {
+    // Ohne Häkchen bei „Randomizer“ gibt es im Spiel auch keinen: Eine neue Datei ist immer das normale Spiel, auch mit Majora-Masken
+    SR.setP(j, "CVars.gRemote.Sail", undefined);
+    for (const k of SR.QUESTS) if (/Normal|Randomizer/.test(k)) SR.setP(j, k, /Randomizer/.test(k) ? 1 : 0);
+  }
   if (opt.rando) {
     // Einstellungen wie im Rennen (shiprace.js). Den Seed erstellt das Spiel über die Fernsteuerung „Sail“ an o.sailPort.
-    for (const k of SR.KEYS.soh.concat(SR.QUESTS)) { keys.push(k); const v = SR.getP(j, k); if (v !== undefined) was[k] = clone(v); }
+    for (const k of SR.KEYS.soh) { keys.push(k); const v = SR.getP(j, k); if (v !== undefined) was[k] = clone(v); }
     SR.setP(j, "CVars.gRandoSettings", Object.assign(SR.toValues(o.defs, opt.rando.settings), { DontGenerateSpoiler: 0, ManualSeedEntry: 0 }));
     SR.setP(j, "CVars.gRemote.Sail", { Enabled: 1, Host: "127.0.0.1", Port: o.sailPort });
     SR.setP(j, "CVars.gGeneral.SpoilerLog", "");
