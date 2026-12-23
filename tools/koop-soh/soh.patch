@@ -1520,10 +1520,78 @@ index 000000000..663459765
 +}
 +#endif
 diff --git a/soh/soh/Network/Anchor/Anchor.cpp b/soh/soh/Network/Anchor/Anchor.cpp
-index 76a6e98f0..7f80f8ab7 100644
+index 76a6e98f0..9e983fceb 100644
 --- a/soh/soh/Network/Anchor/Anchor.cpp
 +++ b/soh/soh/Network/Anchor/Anchor.cpp
-@@ -139,6 +139,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+@@ -29,15 +29,25 @@ void Anchor::Disable() {
+ 
+ void Anchor::OnConnected() {
+     SendPacket_Handshake();
+-    RegisterHooks();
+-
+-    if (IsSaveLoaded()) {
+-        SendPacket_RequestTeamState();
+-    }
++    connectionChanged = true;
+ }
+ 
+ void Anchor::OnDisconnected() {
++    connectionChanged = true;
++}
++
++// Both functions above run in the network thread. Registering hooks there, while the game is going through the same
++// lists, can damage them and leave the game in an endless loop.
++void Anchor::ProcessConnectionChange() {
++    if (!connectionChanged.exchange(false)) {
++        return;
++    }
++
+     RegisterHooks();
++
++    if (isConnected && IsSaveLoaded()) {
++        SendPacket_RequestTeamState();
++    }
+ }
+ 
+ void Anchor::ProcessOutgoingPackets() {
+@@ -91,18 +101,6 @@ void Anchor::OnIncomingJson(nlohmann::json payload) {
+         SPDLOG_DEBUG("[Anchor] Received payload:\n{}", payload.dump());
+     }
+ 
+-    std::string packetType = payload["type"].get<std::string>();
+-
+-    // Ignore packets from mismatched clients, except for ALL_CLIENT_STATE, UPDATE_CLIENT_STATE, and PLAYER_UPDATE
+-    if (packetType != ALL_CLIENT_STATE && packetType != UPDATE_CLIENT_STATE && packetType != PLAYER_UPDATE) {
+-        if (payload.contains("clientId")) {
+-            uint32_t clientId = payload["clientId"].get<uint32_t>();
+-            if (clients.contains(clientId) && clients[clientId].clientVersion != clientVersion) {
+-                return;
+-            }
+-        }
+-    }
+-
+     // Queue all packets to be processed on the game thread
+     std::lock_guard<std::mutex> lock(incomingPacketQueueMutex);
+     incomingPacketQueue.push(payload);
+@@ -126,6 +124,17 @@ void Anchor::ProcessIncomingPacketQueue() {
+         isProcessingIncomingPacket = true;
+ 
+         try {
++            // Ignore packets from mismatched clients, except for ALL_CLIENT_STATE, UPDATE_CLIENT_STATE, and
++            // PLAYER_UPDATE. Not in OnIncomingJson, because the list of clients belongs to the game thread.
++            if (packetType != ALL_CLIENT_STATE && packetType != UPDATE_CLIENT_STATE && packetType != PLAYER_UPDATE &&
++                payload.contains("clientId")) {
++                auto client = clients.find(payload["clientId"].get<uint32_t>());
++                if (client != clients.end() && client->second.clientVersion != clientVersion) {
++                    isProcessingIncomingPacket = false;
++                    continue;
++                }
++            }
++
+             // packetType here is a string so we can't use a switch statement
+             if (packetType == ALL_CLIENT_STATE)
+                 HandlePacket_AllClientState(payload);
+@@ -139,6 +148,8 @@ void Anchor::ProcessIncomingPacketQueue() {
                  HandlePacket_GameComplete(payload);
              else if (packetType == GIVE_ITEM)
                  HandlePacket_GiveItem(payload);
@@ -1532,7 +1600,7 @@ index 76a6e98f0..7f80f8ab7 100644
              else if (packetType == OCARINA_SFX)
                  HandlePacket_OcarinaSfx(payload);
              else if (packetType == PLAYER_UPDATE)
-@@ -157,6 +159,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+@@ -157,6 +168,8 @@ void Anchor::ProcessIncomingPacketQueue() {
                  HandlePacket_SetCheckStatus(payload);
              else if (packetType == SET_FLAG)
                  HandlePacket_SetFlag(payload);
@@ -1541,7 +1609,7 @@ index 76a6e98f0..7f80f8ab7 100644
              else if (packetType == TELEPORT_TO)
                  HandlePacket_TeleportTo(payload);
              else if (packetType == UNSET_FLAG)
-@@ -169,6 +173,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+@@ -169,6 +182,8 @@ void Anchor::ProcessIncomingPacketQueue() {
                  HandlePacket_UpdateRoomState(payload);
              else if (packetType == UPDATE_DUNGEON_ITEMS)
                  HandlePacket_UpdateDungeonItems(payload);
@@ -1551,10 +1619,18 @@ index 76a6e98f0..7f80f8ab7 100644
              SPDLOG_ERROR("[Anchor] Exception while processing incoming packet {}", e.what());
              SPDLOG_ERROR("[Anchor] Packet: {}", payload.dump());
 diff --git a/soh/soh/Network/Anchor/Anchor.h b/soh/soh/Network/Anchor/Anchor.h
-index 9cd7608be..ca8a5d25e 100644
+index 9cd7608be..f044631ce 100644
 --- a/soh/soh/Network/Anchor/Anchor.h
 +++ b/soh/soh/Network/Anchor/Anchor.h
-@@ -39,7 +39,6 @@ typedef struct {
+@@ -6,6 +6,7 @@
+ #include <libultraship/bridge/consolevariablebridge.h>
+ #include <ship/window/gui/GuiWindow.h>
+ #include <spdlog/spdlog.h>
++#include <atomic>
+ #include <queue>
+ #include <mutex>
+ 
+@@ -39,7 +40,6 @@ typedef struct {
      PosRot posRot;
      Vec3s jointTable[24];
      u8 movementFlags;
@@ -1562,16 +1638,17 @@ index 9cd7608be..ca8a5d25e 100644
      Vec3s upperLimbRot;
      s8 currentBoots;
      s8 currentShield;
-@@ -74,6 +73,8 @@ class Anchor : public Network {
+@@ -74,6 +74,9 @@ class Anchor : public Network {
    private:
      uint32_t spawningDummyPlayerForClientId = 0;
      bool shouldRefreshActors = false;
++    std::atomic<bool> connectionChanged = false;
 +    bool sceneAnnouncementPending = false;
 +    bool playerUpdatePending = false;
      bool justLoadedSave = false;
      bool isHandlingUpdateTeamState = false;
      bool isProcessingIncomingPacket = false;
-@@ -85,6 +86,11 @@ class Anchor : public Network {
+@@ -85,6 +88,11 @@ class Anchor : public Network {
      nlohmann::json PrepClientState();
      nlohmann::json PrepRoomState();
      void RegisterHooks();
@@ -1583,7 +1660,7 @@ index 9cd7608be..ca8a5d25e 100644
      void RefreshClientActors();
      void SetDummyPlayerClientId(const Actor* actor, uint32_t clientId);
  
-@@ -95,11 +101,13 @@ class Anchor : public Network {
+@@ -95,11 +103,13 @@ class Anchor : public Network {
      void HandlePacket_EntranceDiscovered(nlohmann::json payload);
      void HandlePacket_GameComplete(nlohmann::json payload);
      void HandlePacket_GiveItem(nlohmann::json payload);
@@ -1597,7 +1674,7 @@ index 9cd7608be..ca8a5d25e 100644
      void HandlePacket_ServerMessage(nlohmann::json payload);
      void HandlePacket_SetCheckStatus(nlohmann::json payload);
      void HandlePacket_SetFlag(nlohmann::json payload);
-@@ -110,6 +118,7 @@ class Anchor : public Network {
+@@ -110,6 +120,7 @@ class Anchor : public Network {
      void HandlePacket_UpdateDungeonItems(nlohmann::json payload);
      void HandlePacket_UpdateRoomState(nlohmann::json payload);
      void HandlePacket_UpdateTeamState(nlohmann::json payload);
@@ -1605,7 +1682,7 @@ index 9cd7608be..ca8a5d25e 100644
  
    public:
      uint32_t ownClientId;
-@@ -123,6 +132,7 @@ class Anchor : public Network {
+@@ -123,6 +134,7 @@ class Anchor : public Network {
      inline static const std::string GAME_COMPLETE = "GAME_COMPLETE";
      inline static const std::string GIVE_ITEM = "GIVE_ITEM";
      inline static const std::string HANDSHAKE = "HANDSHAKE";
@@ -1613,7 +1690,7 @@ index 9cd7608be..ca8a5d25e 100644
      inline static const std::string OCARINA_SFX = "OCARINA_SFX";
      inline static const std::string PLAYER_SFX = "PLAYER_SFX";
      inline static const std::string PLAYER_UPDATE = "PLAYER_UPDATE";
-@@ -131,6 +141,7 @@ class Anchor : public Network {
+@@ -131,6 +143,7 @@ class Anchor : public Network {
      inline static const std::string SERVER_MESSAGE = "SERVER_MESSAGE";
      inline static const std::string SET_CHECK_STATUS = "SET_CHECK_STATUS";
      inline static const std::string SET_FLAG = "SET_FLAG";
@@ -1621,7 +1698,7 @@ index 9cd7608be..ca8a5d25e 100644
      inline static const std::string TELEPORT_TO = "TELEPORT_TO";
      inline static const std::string UNSET_FLAG = "UNSET_FLAG";
      inline static const std::string UPDATE_BEANS_COUNT = "UPDATE_BEANS_COUNT";
-@@ -138,6 +149,7 @@ class Anchor : public Network {
+@@ -138,6 +151,7 @@ class Anchor : public Network {
      inline static const std::string UPDATE_DUNGEON_ITEMS = "UPDATE_DUNGEON_ITEMS";
      inline static const std::string UPDATE_ROOM_STATE = "UPDATE_ROOM_STATE";
      inline static const std::string UPDATE_TEAM_STATE = "UPDATE_TEAM_STATE";
@@ -1629,7 +1706,15 @@ index 9cd7608be..ca8a5d25e 100644
  
      static Anchor* Instance;
      std::map<uint32_t, AnchorClient> clients;
-@@ -169,6 +181,7 @@ class Anchor : public Network {
+@@ -148,6 +162,7 @@ class Anchor : public Network {
+     void OnIncomingJson(nlohmann::json payload);
+     void OnConnected();
+     void OnDisconnected();
++    void ProcessConnectionChange();
+     void ProcessOutgoingPackets();
+     void DrawMenu();
+     void ProcessIncomingPacketQueue();
+@@ -169,6 +184,7 @@ class Anchor : public Network {
      void SendPacket_RequestTeleport(u32 clientId);
      void SendPacket_SetCheckStatus(RandomizerCheck rc);
      void SendPacket_SetFlag(s16 sceneNum, s16 flagType, s16 flag);
@@ -3615,10 +3700,10 @@ index 000000000..858ec2d05
 +#endif
 diff --git a/soh/soh/Network/Anchor/WorldSync.cpp b/soh/soh/Network/Anchor/WorldSync.cpp
 new file mode 100644
-index 000000000..3be7add4e
+index 000000000..30bf5ef59
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/WorldSync.cpp
-@@ -0,0 +1,1506 @@
+@@ -0,0 +1,1504 @@
 +#include "Anchor.h"
 +#include "ActorMirror.h"
 +#include "HorseSync.h"
@@ -3626,7 +3711,6 @@ index 000000000..3be7add4e
 +#include "soh/Enhancements/game-interactor/GameInteractor.h"
 +#include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 +
-+#include <atomic>
 +#include <cmath>
 +#include <set>
 +#include <unordered_map>
@@ -3756,7 +3840,7 @@ index 000000000..3be7add4e
 +std::unordered_map<uint64_t, s8> dead; // Actors that ended and the room they belong to
 +std::set<uint64_t> needed;
 +bool applyingRemote = false;
-+std::atomic<bool> isRestarting = false; // The connection was lost or is new
++bool isRestarting = false; // The connection was lost or is new
 +
 +std::set<s32> remoteSwitchFlags; // Changed by other clients since the last frame
 +void* switchAction = nullptr;    // Before the update of the current switch
@@ -4788,7 +4872,7 @@ index 000000000..3be7add4e
 +        return;
 +    }
 +
-+    if (isRestarting.exchange(false)) {
++    if (std::exchange(isRestarting, false)) {
 +        dead.clear();
 +    }
 +
@@ -5028,7 +5112,6 @@ index 000000000..3be7add4e
 +}
 +
 +void Anchor::RegisterWorldSyncHooks() {
-+    // This runs in the network thread
 +    isRestarting = true;
 +
 +    COND_HOOK(ShouldActorInit, isConnected, [](void* actor, bool* should) { OnBeforeInit((Actor*)actor); });
@@ -5167,6 +5250,19 @@ index 57c166445..855540d94 100644
  
              if (socketsReady == -1) {
                  SPDLOG_ERROR("[Network] SDLNet_CheckSockets: {}", SDLNet_GetError());
+diff --git a/soh/soh/OTRGlobals.cpp b/soh/soh/OTRGlobals.cpp
+index c9a453ad4..a259d8d9b 100644
+--- a/soh/soh/OTRGlobals.cpp
++++ b/soh/soh/OTRGlobals.cpp
+@@ -1690,6 +1690,8 @@ extern "C" uint64_t GetUnixTimestamp() {
+ }
+ 
+ extern "C" void Graph_StartFrame() {
++    Anchor::Instance->ProcessConnectionChange();
++
+     auto gui = std::dynamic_pointer_cast<Fast::Fast3dGui>(Ship::Context::GetRawInstance()->GetWindow()->GetGui());
+ #ifndef __WIIU__
+     using Ship::KbScancode;
 diff --git a/soh/src/code/z_actor.c b/soh/src/code/z_actor.c
 index 77c5abce3..4a1eec494 100644
 --- a/soh/src/code/z_actor.c
