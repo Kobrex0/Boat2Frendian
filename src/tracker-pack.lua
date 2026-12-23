@@ -295,7 +295,7 @@ local function orteVomLauncher(text)
   orteAlt = text
   for nr in string.gmatch(text, "%d+") do
     local p = NUMMER[tonumber(nr)]
-    if p and not ORTE[p].z then haken(p, true); dirty = true end
+    if p and not ORTE[p].z and not ORTE[p].m then haken(p, true); dirty = true end -- m: folgt schon der Zahl des Items
   end
 end
 if AutoTracker and ScriptHost.AddVariableWatch then

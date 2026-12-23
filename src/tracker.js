@@ -57,8 +57,10 @@ function askImages(name, bild) { // zeichnen kann nur die Oberfläche
   return new Promise((res, rej) => { const id = ++drawId, t = setTimeout(() => { draws.delete(id); rej(new Error("Die Bilder für den Tracker konnten nicht gezeichnet werden.")); }, 30000);
     draws.set(id, r => { clearTimeout(t); draws.delete(id); r && r.files ? res(r.files) : rej(new Error(r && r.err || "Die Bilder für den Tracker konnten nicht gezeichnet werden.")); }); w.webContents.send("tracker-draw", { id, name, card: CARD, icon: ICON, bild }); });
 }
+const STELLEN = {}; // je Spiel: woran der Launcher erledigte Fundorte erkennt, [[Nummer im Paket, Stellen], …]
 async function build(name) {
-  const K = karte(name), F = files(name, K), dir = packDir(name), stamp = path.join(dir, "stand.txt");
+  const K = karte(name); STELLEN[name] = K ? Object.values(K.orte).map((o, i) => [i, o.s]).filter(x => x[1]) : [];
+  const F = files(name, K), dir = packDir(name), stamp = path.join(dir, "stand.txt");
   const hash = crypto.createHash("sha256").update(FORMAT + JSON.stringify(F) + JSON.stringify(K && K.zeichnen || "") + fs.readFileSync(path.join(__dirname, "tracker-icons.js")) + fs.readFileSync(path.join(__dirname, "tracker-ui.js"))).digest("hex");
   try { if (fs.readFileSync(stamp, "utf8") === hash) return dir; } catch (e) {}
   let bild = null; if (K && K.zeichnen) { bild = { ...K.zeichnen }; if (bild.kacheln) bild.kacheln = await Promise.all(bild.kacheln.map(f => fsp.readFile(f))); }
@@ -72,7 +74,7 @@ async function build(name) {
 }
 
 // ---------- UAT-Server: PopTracker holt sich hier den Stand ab ----------
-const VARS = { game: "", items: "", live: "aus" }; let srv = null; const socks = new Set();
+const VARS = { game: "", items: "", live: "aus", orte: "" }; let srv = null; const socks = new Set();
 const PORTS = process.env.ZL_UAT_PORT ? [Number(process.env.ZL_UAT_PORT)] : [65399, 44444]; // von PopTracker vorgegeben
 function frame(text) {
   const b = Buffer.from(text), n = b.length, h = n < 126 ? Buffer.from([0x81, n]) : n < 65536 ? Buffer.from([0x81, 126, n >> 8, n & 255]) : null;
@@ -118,7 +120,7 @@ async function open(name, variant) {
   if (!POP.ok()) throw new Error("PopTracker ist noch nicht installiert. Schalte den Item-Tracker auf der Spielseite einmal aus und wieder an.");
   if (uid() === T.slug(name) + ":" + variant) return false;
   stopReading(); // ein noch laufendes anderes Spiel darf nicht in diesen Tracker schreiben
-  const t0 = Date.now(); await build(name); const t1 = Date.now(); await serve(); setVars({ game: name, items: "", live: "aus" });
+  const t0 = Date.now(); await build(name); const t1 = Date.now(); await serve(); setVars({ game: name, items: "", live: "aus", orte: "" });
   socks.forEach(s => s.destroy()); socks.clear(); // vom Tracker davor
   const ch = await POP.start(["--load-pack", T.slug(name), "--pack-variant", variant]); CUR = { pack: T.slug(name), variant, ch };
   H.log("Item-Tracker: PopTracker gestartet (" + name + ", " + variant + "), Paket " + (t1 - t0) + " ms, Start " + (Date.now() - t1) + " ms"); return true;
@@ -147,23 +149,23 @@ async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mo
   if (KARTEN.braucht(name)) karten(name, "tracker#" + title); // im Hintergrund: der Spielstart wartet nicht darauf, beim nächsten Mal ist die Karte da
   let fresh; try { fresh = await open(name, o.variant); } catch (e) { H.hint(title, "Item-Tracker: " + e.message); return null; }
   const R = o.custom ? null : reading(title, name, o.g.emu), run = { args: [] }, end = []; let watch = null;
-  const on = r => setVars({ live: "an", items: items(r) }), dir = path.dirname(o.exe);
+  const on = r => setVars({ live: "an", items: items(r), orte: r.orte || "" }), dir = path.dirname(o.exe), L = STELLEN[name];
   try {
     if (R && R.how === "mesen") {
       const d = path.join(H.dataDir, "tracker"), sf = H.mesenFile(o.exe); fs.mkdirSync(d, { recursive: true });
       try { for (const n of fs.readdirSync(d)) if (/^(stand|Boat2Frendian-Item-Tracker)-\d+\.(txt|lua)$/.test(n) && Date.now() - fs.statSync(path.join(d, n)).mtimeMs > 864e5) fs.rmSync(path.join(d, n), { force: true }); } catch (e) {}
       const id = Date.now(), out = path.join(d, "stand-" + id + ".txt"), script = path.join(d, "Boat2Frendian-Item-Tracker-" + id + ".lua"), m = RACEW.mesenPrep(sf, "");
       if (!m.ok) H.hint(title, "Mesen wurde noch nie geöffnet. Items hakst du diesmal selbst ab, ab dem nächsten Start liest der Tracker mit.");
-      else { fs.writeFileSync(script, READ.luaFor(name, out)); const undo = H.keepRestore({ how: "mesen", file: sf, old: m.old }, null); end.push(() => setTimeout(undo, 1000)); run.args.push(script); watch = () => READ.watchDump(out, name, on); }
-    } else if (R && (R.how === "soh" || R.how === "2s2h")) watch = () => READ.watchShip(path.join(dir, R.how === "soh" ? "Save" : "saves"), R.how, on);
-    else if (R && R.how === "tmc") { const f = path.join(o.saves, path.basename(o.run).replace(/\.[^.]+$/, "") + ".sav"); watch = () => READ.watchTmc(f, on); }
+      else { fs.writeFileSync(script, READ.luaFor(name, out)); const undo = H.keepRestore({ how: "mesen", file: sf, old: m.old }, null); end.push(() => setTimeout(undo, 1000)); run.args.push(script); watch = () => READ.watchDump(out, name, on, L); }
+    } else if (R && (R.how === "soh" || R.how === "2s2h")) watch = () => READ.watchShip(path.join(dir, R.how === "soh" ? "Save" : "saves"), R.how, on, L);
+    else if (R && R.how === "tmc") { const f = path.join(o.saves, path.basename(o.run).replace(/\.[^.]+$/, "") + ".sav"); watch = () => READ.watchTmc(f, on, L); }
     else if (R && R.how === "dolphin") {
       const id = ROMID.discId(o.rom), mw = H.memwatch();
-      if (id && READ.DOL[title](id) && mw) watch = ch => { let stop = null; const t = setTimeout(() => { stop = READ.watchDolphin(mw, ch.pid, title, id, on, H.log); }, 3000); return () => { clearTimeout(t); if (stop) stop(); }; };
+      if (id && READ.DOL[title](id) && mw) watch = ch => { let stop = null; const t = setTimeout(() => { stop = READ.watchDolphin(mw, ch.pid, title, id, on, H.log, L); }, 3000); return () => { clearTimeout(t); if (stop) stop(); }; };
       else H.log("Item-Tracker: diese Fassung kann nicht mitgelesen werden (" + (id || "keine Kennung") + ")");
     }
   } catch (e) { H.log("Item-Tracker: Mitlesen nicht möglich: " + e.message); watch = null; }
-  setVars({ live: watch ? "warten" : "aus", items: "" });
+  setVars({ live: watch ? "warten" : "aus", items: "", orte: "" });
   if (fresh) { // erst PopTracker, dann das Spiel: So liegt am Ende das Spiel vorn und bekommt den Controller
     const t0 = Date.now(); while (!socks.size && Date.now() - t0 < 5000 && POP.alive(CUR && CUR.ch)) await wait(100);
     H.log("Item-Tracker: " + (socks.size ? "PopTracker verbunden nach " : "PopTracker nicht verbunden, gewartet ") + (Date.now() - t0) + " ms");

@@ -49,14 +49,14 @@ function orteLesen(dateien, liesDatei) {
 const kurz = s => crypto.createHash("sha256").update(s).digest("hex").slice(0, 10);
 const sauber = s => s.replace(/\//g, "⁄").replace(/\s+/g, " ").trim();
 
-// Ergebnis für beide Arten von Karten: { bilder: [Pfad im Paket], maps, locations, reiter: [{ t, m } | { t, kinder }], regeln: [Text], orte: { "L…/Name/Teil": { r, id, n } } }
+// Ergebnis für beide Arten von Karten: { bilder: [Pfad im Paket], maps, locations, reiter: [{ t, m } | { t, kinder }], regeln: [Text], orte: { "L…/Name/Teil": { r, id, n, s } } }
 function umbauen(D, liesDatei) {
   const alle = orteLesen(D.dateien.orte, liesDatei), karten = new Map(), nutzt = new Map(), reiter = [];
   D.dateien.karten.forEach(f => arr(json(liesDatei(f))).forEach(m => { if (m && m.name) karten.set(String(m.name), m); }));
   const nimm = k => { const m = karten.get(k.m); if (!m || !m.img) return null; nutzt.set(k.m, m); return { t: k.t, m: "b2f_" + kurz(k.m) }; };
   for (const k of D.karten) { if (k.kinder) { const L = k.kinder.map(nimm).filter(Boolean); if (L.length) reiter.push({ t: k.t, kinder: L }); } else { const x = nimm(k); if (x) reiter.push(x); } }
   const erst = new Map(); alle.forEach(o => o.teile.forEach(s => { if (!s.ref && s.pfad in D.orte && !erst.has(s.pfad)) erst.set(s.pfad, o); }));
-  const id = new Map(), orte = {}, locations = [];
+  const id = new Map(), orte = {}, locations = [], merk = {}; if (D.merker) Object.keys(D.orte).forEach((p, i) => { merk[p] = D.merker[i]; });
   const teilName = s => sauber(s.name), ortName = o => sauber(o.name) || "?";
   // eindeutige Namen der Teile innerhalb eines Orts; der Pfad „L…/Ort/Teil“ bleibt gleich, solange der Ort im Paket gleich heißt
   const fertig = [];
@@ -71,7 +71,7 @@ function umbauen(D, liesDatei) {
   const hat = new Set();
   fertig.forEach(({ o, L, S }) => {
     const zu = zuPin(o, S); locations.push({ name: L, children: [zu] }); hat.add(o);
-    S.forEach(x => { const [r, inhalt, stufe] = [].concat(D.orte[x.s.pfad]); orte[x.full] = { r, id: inhalt || "", n: stufe === undefined ? 1 : stufe }; }); // n = 0: eine von mehreren, Reihenfolge egal
+    S.forEach(x => { const [r, inhalt, stufe] = [].concat(D.orte[x.s.pfad]); orte[x.full] = { r, id: inhalt || "", n: stufe === undefined ? 1 : stufe, s: merk[x.s.pfad] && merk[x.s.pfad].split(" ").length >= x.s.n ? merk[x.s.pfad] : "" }; }); // n = 0: eine von mehreren, Reihenfolge egal; s: Stellen im Spielstand (trackerread.js)
   });
   function zuPin(o, S) {
     return { name: ortName(o), map_locations: pin(o), sections: S.map(x => ({ name: x.n, item_count: x.s.n, access_rules: ["$b2f|" + [].concat(D.orte[x.s.pfad])[0]] })).concat(verweise(o, new Set(S.map(x => x.s.pfad)))) };

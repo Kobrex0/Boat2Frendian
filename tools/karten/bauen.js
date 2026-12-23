@@ -3,7 +3,7 @@
 // node bauen.js <Ordner mit geklonten Paketen> <Ordner mit den Ergebnissen von gen.lua> [spiel …]
 const fs = require('fs'), path = require('path');
 const [packs, out, ...nur] = process.argv.slice(2);
-const SP = require('./spiele.js'), HAND = require('./hand.js'), INHALT = require('./inhalt.js'), K = require('../../src/karten.js'), T = require('../../src/tracker-defs.js');
+const SP = require('./spiele.js'), HAND = require('./hand.js'), INHALT = require('./inhalt.js'), K = require('../../src/karten.js'), T = require('../../src/tracker-defs.js'), MERKER = require('./merker.js');
 const ziel = path.join(__dirname, '../../src/karten'); fs.mkdirSync(ziel, { recursive: true });
 const lies = f => { try { return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => l.split('\t')); } catch (e) { return []; } };
 
@@ -59,8 +59,9 @@ for (const key of Object.keys(SP)) {
   else paare.forEach((p, i) => { if (!zeigt.has(kenn[i])) { ohne.push(p); delete orte[p]; } });
   const treffer = I.filter(([m]) => !Object.keys(orte).some(p => m.test(p))).map(x => String(x[0]));
   for (const p of Object.keys(pins)) if (!alle.some(o => o.pfad === p && (o.teile.some(s => s.pfad in orte || (s.ref && s.ref in orte)) || verweise[p]))) delete pins[p];
+  const M = MERKER(key, packs, orte); if (Object.keys(M).length) D.merker = Object.keys(orte).map(p => M[p] || ''); // gleiche Reihenfolge wie orte
   fs.writeFileSync(path.join(ziel, key + '.json'), '{\n' + Object.entries(D).map(([k, v]) => JSON.stringify(k) + ': ' + (k === 'orte' ? '{\n' + Object.entries(v).map(([p, e]) => JSON.stringify(p) + ':' + JSON.stringify(e)).join(',\n') + '\n}' : k === 'regeln' ? '[\n' + v.map(x => JSON.stringify(x)).join(',\n') + '\n]' : JSON.stringify(v))).join(',\n') + '\n}\n');
   const karteLeer = [...gewaehlt].filter(m => !voll.locations.some(l => l.children.some(c => c.map_locations.length)) ); void karteLeer;
-  console.log(key, 'Fundorte', Object.keys(orte).length, 'Regeln', regeln.length, 'mit Item', Object.values(orte).filter(Array.isArray).length, 'ohne Karte', ohne.length, 'offen', offen.length, Math.round(fs.statSync(path.join(ziel, key + '.json')).size / 1024) + ' KB');
+  console.log(key, 'Fundorte', Object.keys(orte).length, 'erkennbar', Object.keys(M).length, 'Regeln', regeln.length, 'mit Item', Object.values(orte).filter(Array.isArray).length, 'ohne Karte', ohne.length, 'offen', offen.length, Math.round(fs.statSync(path.join(ziel, key + '.json')).size / 1024) + ' KB');
   if (process.env.MEHR) { console.log('  offen:', offen.slice(0, 40).join(' | ')); console.log('  ohne Karte:', ohne.slice(0, 30).join(' | ')); console.log('  Inhalt ohne Treffer:', treffer.join(' ')); const zahl = {}; Object.values(orte).forEach(e => { if (Array.isArray(e)) { const k = e[1] + (e[2] > 1 ? ':' + e[2] : ''); zahl[k] = (zahl[k] || 0) + 1; } }); console.log('  zu viel:', Object.entries(zahl).filter(([k, n]) => { const it = items[0].get(k.split(':')[0]); return n > (it.count ? it.max : 1); }).map(x => x.join(' ')).join(', '), '| gezählt:', items[0].size && [...items[0].values()].filter(i => i.count && zahl[i.id]).map(i => i.id + ' ' + zahl[i.id] + '/' + i.max).join(', ')); }
 }
