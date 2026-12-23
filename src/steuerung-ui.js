@@ -11,7 +11,7 @@
     });
     c.appendChild(seg);
     c.appendChild(el("p", "note", now === "neu" ? "Rechter Stick: frei umschauen und zielen. C-Tasten: Steuerkreuz." : "Rechter Stick: C-Tasten, wie im Original."));
-    c.appendChild(el("p", "note", "Für Controller. Gilt ab dem nächsten Start, auch im Koop."));
+    c.appendChild(el("p", "note", "Für Controller. Gilt ab dem nächsten Start, auch im Koop" + (g.emu === "soh" ? " und mit Archipelago." : ".")));
     grid.insertBefore(c, grid.firstChild);
   };
   if (view === "game" && curGame) drawGame(curGame);

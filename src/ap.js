@@ -4,7 +4,7 @@
 const { app, ipcMain, shell, clipboard, dialog } = require("electron");
 const path = require("path"), fs = require("fs"), fsp = fs.promises, crypto = require("crypto"), { spawn, execFile } = require("child_process");
 const { DEFS, NONE, TOOLS, TP_SITE } = require("./ap-defs.js");
-const ZIP = require("./zip.js"), ROMID = require("./romid.js"), SHIP = require("./ship.js"), DIRS = require("./dirs.js"), SAVES = require("./saves.js");
+const ZIP = require("./zip.js"), ROMID = require("./romid.js"), SHIP = require("./ship.js"), DIRS = require("./dirs.js"), SAVES = require("./saves.js"), SR = require("./shiprace.js"), STEU = require("./steuerung.js");
 const WIN = process.platform === "win32";
 
 let H; // Helfer aus main.js: cfg(), save, reload, win(), EMU, sevenZip, install(id), launch(title, slot, rom, tag, mod), log(text), dotnet(key, ver)
@@ -398,10 +398,11 @@ async function start(key) {
   return { popErr };
 }
 async function startSoh(key, c) {
-  const t = A().tools.sohap, dir = path.dirname(t.exe), f = path.join(dir, "shipofharkinian.json"), k = romKey(key), g = cfg(); let j = {};
-  if (exists(f)) j = JSON.parse((await fsp.readFile(f, "utf8")).replace(/^\uFEFF/, "") || "{}");
+  const t = A().tools.sohap, dir = path.dirname(t.exe), f = path.join(dir, "shipofharkinian.json"), k = romKey(key), g = cfg(), j = SR.readConf(f);
   const obj = (o, n) => (o[n] = o[n] && typeof o[n] === "object" ? o[n] : {}), ap = obj(obj(obj(j, "CVars"), "gRemote"), "Archipelago");
-  Object.assign(ap, { ServerAddress: c.server, SlotName: c.slot, Password: c.pw || "" }); await fsp.writeFile(f, JSON.stringify(j, null, 4));
+  Object.assign(ap, { ServerAddress: c.server, SlotName: c.slot, Password: c.pw || "" });
+  try { STEU.change(j, "soh", (g.shipPad || {}).soh === "neu" ? "neu" : "alt"); } catch (e) { log("Steuerung nicht umgestellt: " + e.message); } // Schalter „Steuerung“ auf der Spielseite
+  SR.writeConf(f, j);
   try { SAVES.linkDir(path.join(dir, "Save"), savesDir(key)); } catch (e) { log("Spielstand-Ordner nicht eingerichtet: " + e.message); }
   const s = await SHIP.prepare("soh", t.exe, [g.files[k]].concat(((g.cands || {})[k] || []).map(x => x.p)).filter(Boolean), g, H.save); if (s.info || s.warn) hint(key, s.info || s.warn);
   const ch = await run(t.exe, s.args); ch.on("exit", () => SHIP.cleanup(s)); return ch;
