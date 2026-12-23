@@ -40,3 +40,7 @@ Der Launcher lädt diese Programme erst, wenn der Benutzer auf der Spielseite au
 - Die ISO für Twilight Princess entsteht auf der [Webseite des Projekts](https://ap.tprandomizer.com).
 
 `src/ap.js` und `src/zip.js` sind eigener Code. Spieldateien lädt der Launcher nie.
+
+### Item-Tracker für die normalen Spiele
+
+Benutzt dasselbe [PopTracker](https://github.com/black-sliver/PopTracker) (GPL-3.0), geladen erst beim Einschalten. Das Tracker-Paket mit Listen, Symbolen und Lua-Ablauf ist eigener Code, ohne Bilder aus den Spielen. Welche Speicherstelle welches Item enthält, steht in den Projekten, die `src/trackerread.js` nennt; Code daraus ist nicht übernommen.

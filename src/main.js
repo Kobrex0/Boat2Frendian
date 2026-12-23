@@ -940,6 +940,9 @@ async function launchGame(title, slot, mode, np) {
       olog("Launcher", EMU[g.emu].name + " startet im Koop (Anchor), Spielstände im Ordner Koop" + (coopRando ? "\\Randomizer " + coopRando.seed : "") + (g.emu === "sohkoop" ? ", Friendly Fire " + (coopOpt.ff ? "an" : "aus") + ", gemeinsamer Tod " + (coopOpt.deathLink ? "an" : "aus") : ""));
     } else { try { COOP.clearStale(g.emu, e.exe); } catch (x) { console.warn("Koop-Rest:", x.message); } }
   }
+  // Item-Tracker (PopTracker) für das normale Spiel, nicht aus Räumen und nicht beim Randomizer
+  const trk = !rr && (!mode || mode === "normal" || mode === "mods") ? await TRACK.before({ g, slot: slot || 0, variant: mode === "mods" ? "mods" : "normal", exe: e.exe, rom, run: md ? md.run : rom, custom: !!cfg.custom[g.t], saves: SAVES.gameDir(g, mode) }).catch(x => { console.error(x); return null; }) : null;
+  if (trk) args = args.concat(trk.args);
   if (rr) try { ROOMS.check(rr); } catch (x) { // zurückgesetzt, während das Spiel vorbereitet wurde
     if (coopEnd) coopEnd(); if (shipOut) SHIP.cleanup(shipOut); if (rw) [rw.stop, rw.restore].forEach(f => { try { if (f) f(); } catch (y) { console.error(y); } }); if (sv.after) sv.after(); throw x; }
   running++; let ended = false; const end = () => { if (!ended) { ended = true; running = Math.max(0, running - 1); } };
@@ -947,11 +950,13 @@ async function launchGame(title, slot, mode, np) {
   try { ch = spawn(e.exe, args, { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" }); }
   catch (x) { // Start sofort gescheitert: alles zurückstellen, was für diesen Start umgestellt wurde
     end(); if (coopEnd) coopEnd(); if (apUndo) apUndo(); if (shipOut) SHIP.cleanup(shipOut);
+    if (trk) trk.failed();
     if (rw) { [rw.stop, rw.restore].forEach(f => { try { if (f) f(); } catch (y) { console.error(y); } }); }
     if (sv.after) { try { sv.after(); } catch (y) { console.error(y); } }
     throw new Error("Das Programm ließ sich nicht starten: " + x.message);
   }
   ROOMS.track(rr, rrun, ch, e.exe);
+  if (trk) trk.started(ch);
   if (SHIP.ARCHIVES[g.emu]) { shipCh[g.emu] = ch; ch.__coop = coop; }
   if (mods) modCh[g.emu] = ch;
   if (coopEnd) { let done = false; const fin = () => { if (!done) { done = true; coopEnd(); } }; ch.on("exit", fin); ch.on("error", () => { fin(); if (sv.after) sv.after(); }); }
@@ -973,6 +978,12 @@ async function launchGame(title, slot, mode, np) {
 require("./ap.js").init({ cfg: () => cfg, save, reload: reloadCfg, EMU, sevenZip, win: () => win, install, launch: (t, s, o) => launchGame(t, s, "ap", o), log: t => olog("Archipelago", t),
   dotnet: (key, ver) => RANDO.ensureDotnet(key, sevenZip, ver),
   played: (title, ch) => { const t0 = Date.now(), p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save(); if (ch) ch.on("exit", () => { const q = cfg.play[title] = cfg.play[title] || { min: 0 }; q.min = (q.min || 0) + (Date.now() - t0) / 60000; save(); }); } });
+
+// ---- Item-Tracker für die normalen Spiele (PopTracker mit eigenen Paketen) ----
+const TRACK = require("./tracker.js");
+TRACK.init({ cfg: () => cfg, save, win: () => win, log: t => console.log(t), dataDir: DATA, keepRestore, mesenFile: exe => SAVES.mesenSettings(exe, padEnv()),
+  hint: (title, msg) => { if (win && !win.isDestroyed()) win.webContents.send("game-error", { title, info: true, msg }); },
+  memwatch: () => { const f = process.env.ZL_MEMWATCH || path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "race", "memwatch.exe"); return fs.existsSync(f) ? f : null; } });
 
 // ---- Rangliste als eigenes großes Fenster (lässt sich z. B. auf einen zweiten Bildschirm ziehen) ----
 let rankWin = null, rankData = null;

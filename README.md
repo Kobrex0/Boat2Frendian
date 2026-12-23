@@ -50,6 +50,15 @@ Lizenzen fremder Projekte: siehe [THIRD-PARTY.md](THIRD-PARTY.md).
 
 *Zelda ist eine Marke von Nintendo. Dies ist ein privates Fanprojekt ohne Verbindung zu Nintendo.*
 
+## Item-Tracker für die normalen Spiele
+
+Auf jeder Spielseite gibt es den Schalter „Startet zusammen mit dem Spiel“. Dann öffnet sich PopTracker mit einem Paket, das der Launcher selbst baut: ein Reiter mit allem, was man gerade holen kann (mit Fundort und „Nötig für“), ein Reiter mit allen Items. Bei Ocarina of Time, Majora’s Mask, The Minish Cap, den Spielen in Mesen und den Spielen in Dolphin (Wind Waker, Twilight Princess, Skyward Sword USA) liest der Launcher mit, was man schon hat. Bei den anderen hakt man selbst ab.
+
+- `src/tracker-defs.js`: Item-Listen mit Voraussetzungen und Fundorten. Kürzel nie umbenennen.
+- `src/tracker-icons.js`: selbst gezeichnete Symbole, `src/tracker-ui.js`: Karte und Bilder für das Paket
+- `src/tracker.js`: baut das Paket, startet PopTracker und schickt ihm den Stand (UAT), `src/tracker-pack.lua`: Ablauf im Paket
+- `src/trackerread.js`: liest Spielstände und Spielspeicher
+
 ## Ordner „Boat2Frendian“ in den Dokumenten
 
 Der Ordner `Boat2Frendian/` hier im Repository zeigt den Aufbau von `Dokumente\Boat2Frendian` auf dem PC (bis Version 0.9.13 hieß er `Dokumente\Zelda Launcher`, ZUSAMMENSETZEN.bat von 1.0 benennt ihn um). Er enthält nur eine kurze Erklärung pro Ordner. Spiele, Cover, Spielstände, Randomizer-Daten werden bewusst nicht hochgeladen; die fertige App gibt es unter Releases.

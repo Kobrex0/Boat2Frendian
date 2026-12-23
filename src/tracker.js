@@ -1,0 +1,169 @@
+// Item-Tracker für die normalen Spiele: PopTracker startet mit dem Spiel und zeigt, welche Items man jetzt holen kann.
+// Der Launcher baut dafür je Spiel ein eigenes PopTracker-Paket (Liste: tracker-defs.js, Ablauf: tracker-pack.lua, Bilder: tracker-ui.js)
+// und schickt über „UAT“ (kleine WebSocket-Verbindung auf diesem PC, PopTracker verbindet sich von selbst) mit, was trackerread.js im Spiel liest.
+"use strict";
+const fs = require("fs"), path = require("path"), http = require("http"), crypto = require("crypto"), fsp = fs.promises, { ipcMain } = require("electron");
+const T = require("./tracker-defs.js"), READ = require("./trackerread.js"), RACEW = require("./racewatch.js"), SAVES = require("./saves.js"), ROMID = require("./romid.js"), { POP } = require("./ap.js");
+
+let H; // Helfer aus main.js: cfg(), save(), win(), hint(title, msg), log(text), memwatch(), mesenFile(exe), keepRestore(o, fn), dataDir
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const isOn = t => !!(H.cfg().tracker || {})[t];
+
+// ---------- PopTracker-Paket bauen ----------
+const FORMAT = 1; // hochzählen, wenn sich Bilder oder Aufteilung ändern
+const SLOTS = 20, COLS = 2, CARD = [330, 62], ICON = 40, PER_ROW = 7;
+const lua = s => '"' + String(s).replace(/[\\"]/g, "\\$&").replace(/[\r\n]+/g, " ") + '"';
+const luaList = (a, f) => "{" + a.map(f).join(",") + "}";
+function daten(name, G) {
+  return ["-- Vom Launcher erzeugt (src/tracker.js)", "GAME = " + lua(name), "SLOTS = " + SLOTS, "ITEMS = {"]
+    .concat(G.items.map(i => "  { id = " + lua(i.id) + ", names = " + luaList(i.names, lua) + ", max = " + i.max + ", cards = " + T.cards(G, i) + ", count = " + i.count + ", big = " + (i.count && i.max > 9) +
+      ", where = " + luaList(i.where, lua) + ", need = " + luaList(i.need, alts => luaList(alts, alt => luaList(alt, x => "{" + lua(x.id) + "," + x.n + "}"))) + " },"), "}", "").join("\n");
+}
+function layout(G) {
+  const grid = (codes, size, per, margin) => { const rows = []; for (let i = 0; i < codes.length; i += per) rows.push(codes.slice(i, i + per)); return { type: "itemgrid", item_size: size, item_margin: margin, h_alignment: "left", rows }; };
+  const slots = Array.from({ length: SLOTS }, (_, i) => "s" + (i + 1));
+  const now = { type: "array", orientation: "vertical", margin: "4,4", content: [
+    { type: "array", orientation: "horizontal", content: [grid(["st"], "330,34", 1, "2,2"), grid(["undo", "more"], "163,34", 2, "2,2")] }, grid(slots, CARD.join(","), COLS, "2,2")] };
+  // „Alle Items“: Gruppen auf zwei etwa gleich hohe Spalten verteilen, Reihenfolge bleibt
+  const groups = []; G.items.forEach(i => { let g = groups.find(x => x.n === i.group); if (!g) groups.push(g = { n: i.group, c: [] }); g.c.push("a_" + i.id); });
+  const high = g => 30 + Math.ceil(g.c.length / PER_ROW) * (ICON + 4), sum = groups.reduce((n, g) => n + high(g), 0), cols = [[], []]; let h = 0;
+  groups.forEach(g => { cols[h + high(g) / 2 < sum / 2 ? 0 : 1].push(g); h += high(g); });
+  const col = L => ({ type: "array", orientation: "vertical", content: L.map(g => ({ type: "group", header: g.n, header_background: "#26443c", content: grid(g.c, ICON + "," + ICON, PER_ROW, "3,2") })) });
+  const all = { type: "array", orientation: "horizontal", margin: "4,4", content: cols.filter(c => c.length).map(col) };
+  return { tracker_default: { type: "tabbed", tabs: [{ title: "Jetzt holbar", content: now }, { title: "Alle Items", content: all }] } };
+}
+const LUA = () => fs.readFileSync(path.join(__dirname, "tracker-pack.lua"), "utf8");
+const packDir = name => path.join(POP.dir(), "packs", T.slug(name));
+function files(name) {
+  const G = T.all[name];
+  return { "scripts/init.lua": LUA(), "scripts/daten.lua": daten(name, G), "layouts/tracker.json": JSON.stringify(layout(G), null, 1), "settings.json": JSON.stringify({ smooth_scaling: true }),
+    "manifest.json": JSON.stringify({ name: name + " (Boat2Frendian)", game_name: name, package_uid: T.slug(name), package_version: "1", platform: "pc", author: "Boat2Frendian", min_poptracker_version: "0.25.9",
+      variants: { normal: { display_name: "Normales Spiel", flags: ["uat"] }, mods: { display_name: "Mit Mods", flags: ["uat"] } } }, null, 1) };
+}
+const draws = new Map(); let drawId = 0;
+function askImages(name) { // zeichnen kann nur die Oberfläche
+  const w = H.win(); if (!w || w.isDestroyed()) throw new Error("Das Launcher-Fenster ist zu.");
+  return new Promise((res, rej) => { const id = ++drawId, t = setTimeout(() => { draws.delete(id); rej(new Error("Die Bilder für den Tracker konnten nicht gezeichnet werden.")); }, 30000);
+    draws.set(id, r => { clearTimeout(t); draws.delete(id); r && r.files ? res(r.files) : rej(new Error(r && r.err || "Die Bilder für den Tracker konnten nicht gezeichnet werden.")); }); w.webContents.send("tracker-draw", { id, name, card: CARD, icon: ICON }); });
+}
+async function build(name) {
+  const F = files(name), dir = packDir(name), stamp = path.join(dir, "stand.txt");
+  const hash = crypto.createHash("sha256").update(FORMAT + JSON.stringify(F) + fs.readFileSync(path.join(__dirname, "tracker-icons.js")) + fs.readFileSync(path.join(__dirname, "tracker-ui.js"))).digest("hex");
+  try { if (fs.readFileSync(stamp, "utf8") === hash) return dir; } catch (e) {}
+  const img = await askImages(name), tmp = dir + ".neu"; await fsp.rm(tmp, { recursive: true, force: true });
+  for (const d of ["scripts", "layouts", "images"]) await fsp.mkdir(path.join(tmp, d), { recursive: true });
+  for (const [f, t] of Object.entries(F)) await fsp.writeFile(path.join(tmp, f), t);
+  for (const [n, b] of Object.entries(img)) if (/^\w+$/.test(n)) await fsp.writeFile(path.join(tmp, "images", n + ".png"), Buffer.from(b));
+  await fsp.writeFile(path.join(tmp, "stand.txt"), hash);
+  await fsp.rm(dir, { recursive: true, force: true }); await fsp.rename(tmp, dir); return dir;
+}
+
+// ---------- UAT-Server: PopTracker holt sich hier den Stand ab ----------
+const VARS = { game: "", items: "", live: "aus" }; let srv = null; const socks = new Set();
+const PORTS = process.env.ZL_UAT_PORT ? [Number(process.env.ZL_UAT_PORT)] : [65399, 44444]; // von PopTracker vorgegeben
+function frame(text) {
+  const b = Buffer.from(text), n = b.length, h = n < 126 ? Buffer.from([0x81, n]) : n < 65536 ? Buffer.from([0x81, 126, n >> 8, n & 255]) : null;
+  if (!h) throw new Error("zu lang"); return Buffer.concat([h, b]);
+}
+const varPkt = keys => frame(JSON.stringify(keys.map(k => ({ cmd: "Var", name: k, value: VARS[k] }))));
+function setVars(o) { const ch = Object.keys(o).filter(k => VARS[k] !== o[k]); if (!ch.length) return; Object.assign(VARS, o); const p = varPkt(ch); socks.forEach(s => { if (s.synced) s.write(p); }); }
+function upgrade(req, s) {
+  const k = req.headers["sec-websocket-key"]; s.on("error", () => {});
+  if (!k || /^https?:/i.test(req.headers.origin || "")) return s.destroy(); // Webseiten haben hier nichts zu suchen
+  s.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + crypto.createHash("sha1").update(k + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64") + "\r\n\r\n");
+  s.setNoDelay(true); s.write(frame(JSON.stringify([{ cmd: "Info", protocol: 0, name: "Boat2Frendian", version: "1", features: [], slots: [] }])));
+  let buf = Buffer.alloc(0); socks.add(s); s.on("close", () => socks.delete(s));
+  s.on("data", d => {
+    buf = Buffer.concat([buf, d]); if (buf.length > 1e6) return s.destroy();
+    for (;;) {
+      if (buf.length < 2) return; const op = buf[0] & 15, masked = buf[1] & 128; let n = buf[1] & 127, o = 2;
+      if (n === 126) { if (buf.length < 4) return; n = buf.readUInt16BE(2); o = 4; } else if (n === 127) return s.destroy();
+      const m = o; if (masked) o += 4; if (buf.length < o + n) return;
+      const p = Buffer.from(buf.subarray(o, o + n)); if (masked) for (let i = 0; i < n; i++) p[i] ^= buf[m + (i & 3)]; buf = buf.subarray(o + n);
+      if (op === 8) { s.end(Buffer.from([0x88, 0])); return; }
+      if (op === 9) { s.write(Buffer.concat([Buffer.from([0x8A, p.length]), p])); continue; }
+      if (op === 1) { let j = null; try { j = JSON.parse(p.toString()); } catch (e) {} if (Array.isArray(j) && j.some(x => x && x.cmd === "Sync")) { s.synced = true; s.write(varPkt(Object.keys(VARS))); } }
+    }
+  });
+}
+async function serve() {
+  if (srv) return true;
+  for (const port of PORTS) {
+    const s = http.createServer((q, r) => { r.statusCode = 404; r.end(); }); s.on("upgrade", upgrade);
+    if (await new Promise(res => { s.once("error", () => res(false)); s.listen(port, "127.0.0.1", () => res(true)); })) { srv = s; s.on("error", () => {}); return true; }
+  }
+  H.log("Item-Tracker: kein freier Anschluss für PopTracker (" + PORTS.join(", ") + ")"); return false;
+}
+
+// ---------- Starten ----------
+let CUR = null; // { pack, variant, ch } der offene Tracker
+let READER = null; // { stop } liest gerade ein Spiel mit
+const uid = () => CUR && POP.alive(CUR.ch) ? CUR.pack + ":" + CUR.variant : "";
+async function open(name, variant) {
+  if (!POP.ok()) throw new Error("PopTracker ist noch nicht installiert. Schalte den Item-Tracker auf der Spielseite einmal aus und wieder an.");
+  if (uid() === T.slug(name) + ":" + variant) return false;
+  await build(name); await serve(); setVars({ game: name, items: "", live: "aus" });
+  socks.forEach(s => s.destroy()); socks.clear(); // vom Tracker davor
+  const ch = await POP.start(["--load-pack", T.slug(name), "--pack-variant", variant]); CUR = { pack: T.slug(name), variant, ch };
+  H.log("Item-Tracker: PopTracker gestartet (" + name + ", " + variant + ")"); return true;
+}
+const items = r => Object.entries(r.eq).map(([k, n]) => k + "=" + Math.max(0, n)).concat(Object.entries(r.min).filter(([, n]) => n > 0).map(([k, n]) => k + "+" + n)).join(" ");
+
+// Wie wird mitgelesen? { how, … } oder null = von Hand
+function reading(title, name, emu) {
+  if (title === "Ocarina of Time" && emu === "soh") return { how: "soh" };
+  if (title === "Majora’s Mask" && emu === "2s2h") return { how: "2s2h" };
+  if (title === "The Minish Cap" && emu === "mgba") return { how: "tmc" };
+  if (emu === "mesen" && READ.DBG[name]) return { how: "mesen" };
+  if (emu === "dolphin" && READ.DOL[title]) return { how: "dolphin" };
+  return null;
+}
+// Vor dem Spielstart. Liefert { args, started(ch), failed() } oder null. Darf den Spielstart nie verhindern.
+async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mods), custom, saves }
+  const title = o.g.t, name = T.name(title, o.slot); if (!isOn(title) || !T.all[name]) return null;
+  stopReading();
+  let fresh; try { fresh = await open(name, o.variant); } catch (e) { H.hint(title, "Item-Tracker: " + e.message); return null; }
+  const R = o.custom ? null : reading(title, name, o.g.emu), run = { args: [] }, end = []; let watch = null;
+  const on = r => setVars({ live: "an", items: items(r) }), dir = path.dirname(o.exe);
+  try {
+    if (R && R.how === "mesen") {
+      const d = path.join(H.dataDir, "tracker"), sf = H.mesenFile(o.exe); fs.mkdirSync(d, { recursive: true });
+      try { for (const n of fs.readdirSync(d)) if (/^(stand|Boat2Frendian-Item-Tracker)-\d+\.(txt|lua)$/.test(n) && Date.now() - fs.statSync(path.join(d, n)).mtimeMs > 864e5) fs.rmSync(path.join(d, n), { force: true }); } catch (e) {}
+      const id = Date.now(), out = path.join(d, "stand-" + id + ".txt"), script = path.join(d, "Boat2Frendian-Item-Tracker-" + id + ".lua"), m = RACEW.mesenPrep(sf, "");
+      if (!m.ok) H.hint(title, "Mesen wurde noch nie geöffnet. Items hakst du diesmal selbst ab, ab dem nächsten Start liest der Tracker mit.");
+      else { fs.writeFileSync(script, READ.luaFor(name, out)); const undo = H.keepRestore({ how: "mesen", file: sf, old: m.old }, null); end.push(() => setTimeout(undo, 1000)); run.args.push(script); watch = () => READ.watchDump(out, name, on); }
+    } else if (R && (R.how === "soh" || R.how === "2s2h")) watch = () => READ.watchShip(path.join(dir, R.how === "soh" ? "Save" : "saves"), R.how, on);
+    else if (R && R.how === "tmc") { const f = path.join(o.saves, path.basename(o.run).replace(/\.[^.]+$/, "") + ".sav"); watch = () => READ.watchTmc(f, on); }
+    else if (R && R.how === "dolphin") {
+      const id = ROMID.discId(o.rom), mw = H.memwatch();
+      if (id && READ.DOL[title](id) && mw) watch = ch => { let stop = null; const t = setTimeout(() => { stop = READ.watchDolphin(mw, ch.pid, title, id, on, H.log); }, 3000); return () => { clearTimeout(t); if (stop) stop(); }; };
+      else H.log("Item-Tracker: diese Fassung kann nicht mitgelesen werden (" + (id || "keine Kennung") + ")");
+    }
+  } catch (e) { H.log("Item-Tracker: Mitlesen nicht möglich: " + e.message); watch = null; }
+  setVars({ live: watch ? "warten" : "aus", items: "" });
+  if (fresh) { // erst PopTracker, dann das Spiel: So liegt am Ende das Spiel vorn und bekommt den Controller
+    const t0 = Date.now(); while (!socks.size && Date.now() - t0 < 5000 && POP.alive(CUR && CUR.ch)) await wait(100);
+    const w = H.win(); if (w && !w.isDestroyed()) w.focus();
+  }
+  const mine = CUR; let done = false;
+  const finish = () => { if (done) return; done = true; end.forEach(f => f()); if (READER && READER.run === run) stopReading(); if (fresh && CUR === mine) POP.close(mine.ch).catch(() => {}); };
+  run.failed = finish;
+  run.started = ch => { READER = { run, stop: watch ? watch(ch) : null }; ch.once("exit", () => setTimeout(finish, 1200)); ch.once("error", finish); }; // kurz warten: der letzte Spielstand soll noch ankommen
+  return run;
+}
+function stopReading() { const r = READER; READER = null; if (r) { try { if (r.stop) r.stop(); } catch (e) {} setVars({ live: "aus" }); } }
+
+// ---------- Oberfläche ----------
+const HOW = { soh: "save", "2s2h": "save", tmc: "save", mesen: "live", dolphin: "live" };
+function init(h) {
+  H = h; const on = (n, f) => ipcMain.handle(n, (_, ...a) => f(...a));
+  on("tracker-info", (title, emu) => {
+    const G = T.get(String(title), 0); if (!G) return null; const R = reading(title, T.name(title, 0), emu);
+    return { on: isOn(title), pop: POP.ok(), version: POP.version(), how: (H.cfg().custom || {})[title] ? null : R && HOW[R.how] };
+  });
+  on("tracker-set", async (title, v) => { title = String(title); if (!T.get(title, 0)) return; const c = H.cfg(); c.tracker = c.tracker || {}; if (v) c.tracker[title] = true; else delete c.tracker[title]; await H.save(); });
+  on("tracker-install", async title => { if (!T.get(String(title), 0)) return; await POP.install("tracker#" + title); return true; });
+  on("tracker-open", async (title, slot) => { const n = T.name(String(title), slot | 0); if (!T.all[n]) throw new Error("Für dieses Spiel gibt es keinen Item-Tracker."); if (!await open(n, "normal")) throw new Error("Der Item-Tracker ist schon offen."); return true; });
+  on("tracker-drawn", (id, r) => { const f = draws.get(id); if (f) f(r); });
+}
+module.exports = { init, before, _test: { files, layout, build, VARS, setVars, serve, reading } };

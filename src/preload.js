@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld("api", {
   apInfo: inv("ap-info"), apSetup: inv("ap-setup"), apConn: inv("ap-conn"), apVariant: inv("ap-variant"), apPatch: inv("ap-patch"), apIso: inv("ap-iso"), apWorld: inv("ap-world"),
   apPrep: inv("ap-prep"), apStart: inv("ap-start"), apTrack: inv("ap-track"), apTool: inv("ap-tool"), apFolder: inv("ap-folder"), onAp: cb => ipcRenderer.on("ap-progress", (_, d) => cb(d)),
   modsInfo: inv("mods-info"), modsAdd: inv("mods-add"), modsSet: inv("mods-set"), modsDel: inv("mods-del"), modsOpen: inv("mods-open"),
+  trackerInfo: inv("tracker-info"), trackerSet: inv("tracker-set"), trackerInstall: inv("tracker-install"), trackerOpen: inv("tracker-open"), trackerDrawn: inv("tracker-drawn"), onTrackerDraw: cb => ipcRenderer.on("tracker-draw", (_, d) => cb(d)),
   padsSave: (p, i) => ipcRenderer.invoke("pads-save", p, i),
   emuOpen: inv("emu-open"), dirChange: inv("dir-change"), dirReset: inv("dir-reset"), dirOpen: (k, sub) => ipcRenderer.invoke("dir-open", k, sub),
   onGbaStatus: (fn) => ipcRenderer.on("gba-status", (_, d) => fn(d)), clipRead: () => ipcRenderer.invoke("clip-read"), olog: (src, t) => ipcRenderer.send("olog", src, String(t)), turnGet: () => ipcRenderer.invoke("turn-get"), turnSet: t => ipcRenderer.invoke("turn-set", t), onGbaInvites: (fn) => ipcRenderer.on("gba-invites", (_, d) => fn(d)), onGbaClosed: (fn) => ipcRenderer.on("gba-closed", () => fn()), tunStart: o => ipcRenderer.invoke("tun-start", o), tunStop: () => ipcRenderer.invoke("tun-stop"), onTunStatus: fn => ipcRenderer.on("tun-status", (_, d) => fn(d)),

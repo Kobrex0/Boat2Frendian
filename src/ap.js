@@ -244,6 +244,13 @@ async function installPop(key) {
   await fsp.writeFile(path.join(popDir(), "portable.txt"), ""); // Pakete liegen dann im Ordner „packs“ neben dem Programm
   await fsp.mkdir(path.join(popDir(), "packs"), { recursive: true }); A().pop = { version: a.version }; await H.save();
 }
+// PopTracker fragt beim allerersten Start in zwei Fenstern nach (eigene Updates, EmoTracker-Ordner) und wartet so lange. Beides mit „Nein“ vorbelegen, es lässt sich in PopTracker ändern.
+async function popConf() {
+  const f = path.join(popDir(), "portable-config", "PopTracker", "PopTracker.json"); let j = {};
+  if (exists(f)) { try { j = JSON.parse(await fsp.readFile(f, "utf8")); } catch (e) { return; } }
+  if ("check_for_updates" in j && "add_emo_packs" in j) return;
+  await fsp.mkdir(path.dirname(f), { recursive: true }); await fsp.writeFile(f, JSON.stringify(Object.assign({ check_for_updates: false, add_emo_packs: false }, j), null, 4));
+}
 // Manche Pakete haben Kommentare oder überzählige Kommas in der manifest.json, PopTracker stört das nicht
 function loose(t) {
   t = t.replace(/^\uFEFF/, ""); let o = "", i = 0;
@@ -295,12 +302,24 @@ function run(exe, args, opt) {
   return new Promise((res, rej) => { ch.once("error", rej); ch.once("spawn", () => res(ch)); });
 }
 async function client(args) { const exe = path.join(apDir(), AP_EXE); return run(exe, args); }
+// Laufende Tracker schließen. PopTracker sichert seinen Stand dabei selbst.
+async function closePop(old) {
+  if (!alive(old)) return; const gone = new Promise(res => old.once("exit", res));
+  if (WIN) execFile("taskkill", ["/PID", String(old.pid)], { windowsHide: true }, () => {}); else old.kill();
+  await Promise.race([gone, wait(4000)]); if (alive(old)) old.kill();
+}
+async function closePops() { for (const r of Object.values(RUN)) await closePop(r.pop); }
+// Für den Item-Tracker der normalen Spiele (tracker.js): dasselbe PopTracker, eigene Pakete
+const POP = {
+  dir: popDir, ok: () => exists(popExe()), version: () => (A().pop || {}).version || "",
+  install: key => exclusive(key, () => installPop(key)), close: closePop, alive,
+  async start(args) { await closePops(); await popConf(); const ch = await run(popExe(), args); RUN["#tracker"] = { pop: ch }; return ch; }
+};
 async function track(key) {
   const c = needConn(key), d = def(key), p = A().packs[d.pack.uid];
   if (!exists(popExe()) || !p || !exists(packFile(d.pack.uid))) throw new Error("PopTracker oder das Tracker-Paket ist noch nicht eingerichtet.");
-  // Der Tracker vom letzten Start zeigt noch auf den alten Raum: schließen (er sichert seinen Stand selbst)
-  for (const r of Object.values(RUN)) if (alive(r.pop)) { const old = r.pop, gone = new Promise(res => old.once("exit", res)); if (WIN) execFile("taskkill", ["/PID", String(old.pid)], { windowsHide: true }, () => {}); else old.kill(); await Promise.race([gone, wait(4000)]); if (alive(old)) old.kill(); }
-  const ch = await run(popExe(), trackerArgs(c, p.uid, variantOf(key))); (RUN[key] = RUN[key] || {}).pop = ch;
+  await closePops(); // der Tracker vom letzten Start zeigt noch auf den alten Raum
+  await popConf(); const ch = await run(popExe(), trackerArgs(c, p.uid, variantOf(key))); (RUN[key] = RUN[key] || {}).pop = ch;
   log("PopTracker gestartet (Paket " + p.uid + ", Ansicht " + variantOf(key) + ")"); return true;
 }
 // wartet, bis der Client eine neue Datei fertig geschrieben hat (Größe ändert sich nicht mehr)
@@ -467,4 +486,4 @@ function init(h) {
   on("ap-tool", async n => { if (!Object.prototype.hasOwnProperty.call(AP_TOOLS, n)) return; if (!apDir()) throw new Error("Archipelago ist noch nicht installiert."); await client(AP_TOOLS[n]); return true; });
   on("ap-folder", async (what, key) => { const d = what === "players" ? apDir() && path.join(apDir(), "Players") : what === "output" ? apDir() && path.join(apDir(), "output") : key ? gameDir(def(key) && key) : ROOT(); if (!d) throw new Error("Archipelago ist noch nicht installiert."); await fsp.mkdir(d, { recursive: true }); return shell.openPath(d); });
 }
-module.exports = { init, _test: { yamlGroup, parseServer, netloc, trackerArgs, loose, manifest, romCheck, romState, parts, setPatch, workPatch, patchInfo, ghAsset, start, info, A } };
+module.exports = { init, POP, _test: { yamlGroup, parseServer, netloc, trackerArgs, loose, manifest, romCheck, romState, parts, setPatch, workPatch, patchInfo, ghAsset, start, info, A } };
