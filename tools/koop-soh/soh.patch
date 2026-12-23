@@ -1755,7 +1755,7 @@ index a2084e816..943ff7ff6 100644
      struct CompassIcon {
 diff --git a/soh/soh/Network/Anchor/ObjectSync.cpp b/soh/soh/Network/Anchor/ObjectSync.cpp
 new file mode 100644
-index 000000000..40982df2e
+index 000000000..c7c496c8f
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/ObjectSync.cpp
 @@ -0,0 +1,1336 @@
@@ -1906,8 +1906,8 @@ index 000000000..40982df2e
 +        case ACTOR_EN_KUSA:
 +            return KIND_CARRY;
 +        case ACTOR_EN_NIW:
-+            // These belong to the cucco games in Lon Lon Ranch and to cutscenes
-+            return (actor->params == 0xA || actor->params == 0xD || actor->params == 0xE) ? KIND_NONE : KIND_CUCCO;
++            // These belong to Talon's cucco game and to the girl in the market
++            return (actor->params == 0xA || actor->params == 0xD) ? KIND_NONE : KIND_CUCCO;
 +        case ACTOR_EN_BOM:
 +            return KIND_BOMB;
 +        case ACTOR_EN_BOMBF:
@@ -3299,10 +3299,10 @@ index 000000000..858ec2d05
 +#endif
 diff --git a/soh/soh/Network/Anchor/WorldSync.cpp b/soh/soh/Network/Anchor/WorldSync.cpp
 new file mode 100644
-index 000000000..426ebf7b3
+index 000000000..071b15a1c
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/WorldSync.cpp
-@@ -0,0 +1,1398 @@
+@@ -0,0 +1,1496 @@
 +#include "Anchor.h"
 +#include "ActorMirror.h"
 +#include "WorldSync.h"
@@ -3319,13 +3319,18 @@ index 000000000..426ebf7b3
 +#include "macros.h"
 +#include "variables.h"
 +#include "functions.h"
++#include "src/overlays/actors/ovl_Bg_Bdan_Objects/z_bg_bdan_objects.h"
 +#include "src/overlays/actors/ovl_Bg_Bdan_Switch/z_bg_bdan_switch.h"
++#include "src/overlays/actors/ovl_Bg_Heavy_Block/z_bg_heavy_block.h"
 +#include "src/overlays/actors/ovl_Bg_Ice_Turara/z_bg_ice_turara.h"
++#include "src/overlays/actors/ovl_Bg_Spot06_Objects/z_bg_spot06_objects.h"
++#include "src/overlays/actors/ovl_Door_Ana/z_door_ana.h"
 +#include "src/overlays/actors/ovl_Door_Shutter/z_door_shutter.h"
 +#include "src/overlays/actors/ovl_En_Box/z_en_box.h"
 +#include "src/overlays/actors/ovl_En_Door/z_en_door.h"
 +#include "src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.h"
 +#include "src/overlays/actors/ovl_En_Ge2/z_en_ge2.h"
++#include "src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.h"
 +#include "src/overlays/actors/ovl_En_Kanban/z_en_kanban.h"
 +#include "src/overlays/actors/ovl_En_Md/z_en_md.h"
 +#include "src/overlays/actors/ovl_Obj_Comb/z_obj_comb.h"
@@ -3338,10 +3343,13 @@ index 000000000..426ebf7b3
 +
 +void func_8086D5E0(BgBdanSwitch* bdanSwitch, PlayState* play);
 +void BgIceTurara_Break(BgIceTurara* icicle, PlayState* play, f32 height);
++void DoorAna_WaitClosed(DoorAna* grotto, PlayState* play);
++void DoorAna_WaitOpen(DoorAna* grotto, PlayState* play);
 +void EnBox_AppearOnRoomClear(EnBox* box, PlayState* play);
 +void EnDoor_Open(EnDoor* door, PlayState* play);
 +void EnGSwitch_SilverRupeeIdle(EnGSwitch* rupee, PlayState* play);
 +void EnGSwitch_SilverRupeeCollected(EnGSwitch* rupee, PlayState* play);
++void func_80A90264(EnKakasi2* scarecrow, PlayState* play);
 +void EnMd_BlockPath(EnMd* mido, PlayState* play);
 +void ObjComb_Break(ObjComb* comb, PlayState* play);
 +void ObjLightswitch_Off(ObjLightswitch* lightswitch, PlayState* play);
@@ -3363,7 +3371,7 @@ index 000000000..426ebf7b3
 + *               owner's stands and is drawn like the owner's.
 + * - MODE_ACTION: like MODE_LOOK, but only while something is happening, and it stays in its place. For doors and for
 + *               switches that a player has to stay on.
-+ * - MODE_COLLECT: only its end is synced
++ * - MODE_ONCE:  only one change is synced: a rupee was collected, a grotto was opened, a scarecrow appeared
 + *
 + * An actor belongs to whoever touches, uses or talks to it. If nobody does, the last owner keeps it. Every change of
 + * hands raises a counter, so everybody agrees on the latest owner no matter in which order the packets arrive.
@@ -3371,7 +3379,7 @@ index 000000000..426ebf7b3
 + * Operations ("op"):
 + * - up:   states of actors the sender owns, "a" is a list of [id, counter, flags, state]
 + * - need: asks for complete states, sent for everything that was just loaded and if a difference couldn't be applied
-+ * - gone: these actors ended (broken, caught, collected)
++ * - gone: these actors ended (broken, caught, collected), or the change of MODE_ONCE happened
 + */
 +
 +namespace {
@@ -3383,7 +3391,7 @@ index 000000000..426ebf7b3
 +    MODE_FULL,
 +    MODE_LOOK,
 +    MODE_ACTION,
-+    MODE_COLLECT,
++    MODE_ONCE,
 +};
 +
 +enum StateFlags {
@@ -3454,10 +3462,13 @@ index 000000000..426ebf7b3
 +        case ACTOR_BG_HAKA_SGAMI:
 +        case ACTOR_BG_HAKA_SHIP:
 +        case ACTOR_BG_HAKA_TRAP:
++        case ACTOR_BG_HAKA_TUBO:
 +        case ACTOR_BG_HAKA_WATER:
 +        case ACTOR_BG_HIDAN_CURTAIN:
++        case ACTOR_BG_HIDAN_DALM:
 +        case ACTOR_BG_HIDAN_FSLIFT:
 +        case ACTOR_BG_HIDAN_KOUSI:
++        case ACTOR_BG_HIDAN_KOWARERUKABE:
 +        case ACTOR_BG_HIDAN_RSEKIZOU:
 +        case ACTOR_BG_HIDAN_SIMA:
 +        case ACTOR_BG_HIDAN_SYOKU:
@@ -3467,6 +3478,7 @@ index 000000000..426ebf7b3
 +        case ACTOR_BG_JYA_IRONOBJ:
 +        case ACTOR_BG_JYA_KANAAMI:
 +        case ACTOR_BG_JYA_LIFT:
++        case ACTOR_BG_JYA_MEGAMI:
 +        case ACTOR_BG_JYA_ZURERUKABE:
 +        case ACTOR_BG_MENKURI_KAITEN:
 +        case ACTOR_BG_MIZU_MOVEBG:
@@ -3483,6 +3495,7 @@ index 000000000..426ebf7b3
 +        case ACTOR_BG_SPOT18_SHUTTER:
 +        case ACTOR_BG_YDAN_HASI:
 +        case ACTOR_BG_YDAN_MARUTA:
++        case ACTOR_DOOR_GERUDO:
 +        case ACTOR_EN_GOROIWA:
 +        case ACTOR_EN_PU_BOX:
 +        case ACTOR_EN_SIOFUKI:
@@ -3504,6 +3517,18 @@ index 000000000..426ebf7b3
 +        case ACTOR_OBJ_HSBLOCK:
 +            // The others stand still or are part of a platform that carries them along, see CarryChild
 +            return (actor->params & 3) == 1 ? MODE_FULL : MODE_NONE;
++        case ACTOR_BG_BDAN_OBJECTS: {
++            // The elevator and the platform that sinks. The others belong to Big Octo or follow a switch.
++            s32 type = actor->params & 0xFF;
++            return type == 1 || type > 2 ? MODE_FULL : MODE_NONE;
++        }
++        case ACTOR_BG_HEAVY_BLOCK: {
++            s32 type = actor->params & 0xFF;
++            return type != HEAVYBLOCK_BIG_PIECE && type != HEAVYBLOCK_SMALL_PIECE ? MODE_FULL : MODE_NONE;
++        }
++        case ACTOR_BG_SPOT06_OBJECTS:
++            // The lock of the Water Temple, everything else follows from flags
++            return ((actor->params >> 8) & 0xFF) == 1 ? MODE_FULL : MODE_NONE;
 +        case ACTOR_BG_HIDAN_ROCK:
 +            // The other one is pushed
 +            return (actor->params & 0xFF) != 0 ? MODE_FULL : MODE_NONE;
@@ -3529,17 +3554,21 @@ index 000000000..426ebf7b3
 +        // Characters and animals
 +        case ACTOR_EN_ANI:
 +        case ACTOR_EN_BIRD:
++        case ACTOR_EN_BOM_BOWL_MAN:
 +        case ACTOR_EN_BUTTE:
 +        case ACTOR_EN_COW:
 +        case ACTOR_EN_CS:
 +        case ACTOR_EN_DAIKU:
 +        case ACTOR_EN_DAIKU_KAKARIKO:
++        case ACTOR_EN_DIVING_GAME:
 +        case ACTOR_EN_DNS:
 +        case ACTOR_EN_DOG:
 +        case ACTOR_EN_DS:
 +        case ACTOR_EN_DU:
 +        case ACTOR_EN_FISH:
++        case ACTOR_EN_FR:
 +        case ACTOR_EN_FU:
++        case ACTOR_EN_GB:
 +        case ACTOR_EN_GE1:
 +        case ACTOR_EN_GE3:
 +        case ACTOR_EN_GM:
@@ -3551,11 +3580,16 @@ index 000000000..426ebf7b3
 +        case ACTOR_EN_HEISHI2:
 +        case ACTOR_EN_HEISHI3:
 +        case ACTOR_EN_HEISHI4:
++        case ACTOR_EN_HORSE_LINK_CHILD:
++        case ACTOR_EN_HORSE_NORMAL:
 +        case ACTOR_EN_HS:
 +        case ACTOR_EN_HS2:
 +        case ACTOR_EN_HY:
++        case ACTOR_EN_IN:
 +        case ACTOR_EN_INSECT:
 +        case ACTOR_EN_JS:
++        case ACTOR_EN_KAKASI:
++        case ACTOR_EN_KAKASI3:
 +        case ACTOR_EN_KO:
 +        case ACTOR_EN_KZ:
 +        case ACTOR_EN_MA1:
@@ -3574,15 +3608,21 @@ index 000000000..426ebf7b3
 +        case ACTOR_EN_SA:
 +        case ACTOR_EN_SSH:
 +        case ACTOR_EN_STH:
++        case ACTOR_EN_SYATEKI_MAN:
 +        case ACTOR_EN_TA:
++        case ACTOR_EN_TAKARA_MAN:
 +        case ACTOR_EN_TG:
 +        case ACTOR_EN_TK:
 +        case ACTOR_EN_TORYO:
 +        case ACTOR_EN_ZO:
 +            return MODE_LOOK;
 +
++        case ACTOR_DOOR_ANA:
++            return (actor->params & 0x300) != 0 ? MODE_ONCE : MODE_NONE;
++        case ACTOR_EN_KAKASI2:
++            return MODE_ONCE;
 +        case ACTOR_EN_G_SWITCH:
-+            return ((actor->params >> 0xC) & 0xF) == ENGSWITCH_SILVER_RUPEE ? MODE_COLLECT : MODE_NONE;
++            return ((actor->params >> 0xC) & 0xF) == ENGSWITCH_SILVER_RUPEE ? MODE_ONCE : MODE_NONE;
 +
 +        default:
 +            return MODE_NONE;
@@ -4047,6 +4087,27 @@ index 000000000..426ebf7b3
 +    }
 +}
 +
++// Takes over everything but what is about the local player
++void ApplyShared(Actor* actor, Bytes& state) {
++    if (actor->id == ACTOR_OBJ_SWITCH) {
++        // Whether the player just stepped on it
++        ObjSwitch* objSwitch = (ObjSwitch*)actor;
++        u8 prevColFlags = objSwitch->prevColFlags;
++        ActorMirror::Apply(actor, ActorMirror::PART_ALL, state);
++        objSwitch->prevColFlags = prevColFlags;
++    } else if (actor->id == ACTOR_BG_BDAN_OBJECTS && actor->params == 1) {
++        // The camera is different while standing on the elevator
++        BgBdanObjects* elevator = (BgBdanObjects*)actor;
++        u8 standingTimer = elevator->switchFlag;
++        s32 cameraSetting = elevator->cameraSetting;
++        ActorMirror::Apply(actor, ActorMirror::PART_ALL, state);
++        elevator->switchFlag = standingTimer;
++        elevator->cameraSetting = cameraSetting;
++    } else {
++        ActorMirror::Apply(actor, ActorMirror::PART_ALL, state);
++    }
++}
++
 +void ApplyFull(Actor* actor, Synced& synced, bool isStill, bool isNew) {
 +    // Some platforms only react to players in the same room, like the elevator in the Forest Temple
 +    if (IsHeld(actor) || GetAnchor().clients[synced.owner].curRoomNum != gPlayState->roomCtx.curRoom.num) {
@@ -4062,7 +4123,7 @@ index 000000000..426ebf7b3
 +    }
 +    if (IsFollowing(actor, synced)) {
 +        Vec3f oldPos = actor->world.pos;
-+        ActorMirror::Apply(actor, ActorMirror::PART_ALL, synced.received);
++        ApplyShared(actor, synced.received);
 +        SetTarget(synced, actor->world.pos, isNew);
 +        if (GetDistance(oldPos, synced.target) < JUMP_DISTANCE) {
 +            actor->world.pos = oldPos;
@@ -4078,12 +4139,7 @@ index 000000000..426ebf7b3
 +        ApplyTorch((ObjSyokudai*)actor, (const ObjSyokudai*)GetValues(synced.received), synced);
 +        return;
 +    }
-+    u8 prevColFlags = actor->id == ACTOR_OBJ_SWITCH ? ((ObjSwitch*)actor)->prevColFlags : (u8)0;
-+    ActorMirror::Apply(actor, ActorMirror::PART_ALL, synced.received);
-+    if (actor->id == ACTOR_OBJ_SWITCH) {
-+        // Tells whether the local player just stepped on it
-+        ((ObjSwitch*)actor)->prevColFlags = prevColFlags;
-+    }
++    ApplyShared(actor, synced.received);
 +}
 +
 +// MARK: - Owning
@@ -4195,6 +4251,18 @@ index 000000000..426ebf7b3
 +
 +// MARK: - Ending
 +
++// The one change that MODE_ONCE is about
++bool HasChanged(const Actor* actor) {
++    switch (actor->id) {
++        case ACTOR_DOOR_ANA:
++            return ((const DoorAna*)actor)->actionFunc != DoorAna_WaitClosed;
++        case ACTOR_EN_KAKASI2:
++            return ((const EnKakasi2*)actor)->actionFunc != func_80A90264;
++        default:
++            return ((const EnGSwitch*)actor)->actionFunc == EnGSwitch_SilverRupeeCollected;
++    }
++}
++
 +void EndCopy(Actor* actor) {
 +    applyingRemote = true;
 +    switch (actor->id) {
@@ -4205,6 +4273,36 @@ index 000000000..426ebf7b3
 +            BgIceTurara_Break((BgIceTurara*)actor, gPlayState, 40.0f);
 +            SoundSource_PlaySfxAtFixedWorldPos(gPlayState, &actor->world.pos, 30, NA_SE_EV_ICE_BROKEN);
 +            break;
++        case ACTOR_BG_HEAVY_BLOCK:
++        case ACTOR_BG_HIDAN_DALM:
++        case ACTOR_BG_HIDAN_KOWARERUKABE:
++        case ACTOR_BG_JYA_MEGAMI:
++            SoundSource_PlaySfxAtFixedWorldPos(gPlayState, &actor->world.pos, 40, NA_SE_EV_WALL_BROKEN);
++            break;
++        case ACTOR_DOOR_ANA: {
++            DoorAna* grotto = (DoorAna*)actor;
++            if (grotto->actionFunc == DoorAna_WaitClosed) {
++                if (actor->params & 0x200) {
++                    Collider_DestroyCylinder(gPlayState, &grotto->collider);
++                }
++                actor->params &= ~0x300;
++                actor->flags &= ~ACTOR_FLAG_UPDATE_CULLING_DISABLED;
++                grotto->actionFunc = DoorAna_WaitOpen;
++                Sfx_PlaySfxCentered(NA_SE_SY_CORRECT_CHIME);
++            }
++            applyingRemote = false;
++            return;
++        }
++        case ACTOR_EN_KAKASI2:
++            if (((EnKakasi2*)actor)->actionFunc == func_80A90264) {
++                // It comes out for whoever asks this way
++                s16 previous = BREG(1);
++                BREG(1) = 1;
++                func_80A90264((EnKakasi2*)actor, gPlayState);
++                BREG(1) = previous;
++            }
++            applyingRemote = false;
++            return;
 +        case ACTOR_EN_G_SWITCH:
 +            if (((EnGSwitch*)actor)->actionFunc != EnGSwitch_SilverRupeeIdle) {
 +                applyingRemote = false;
@@ -4235,7 +4333,7 @@ index 000000000..426ebf7b3
 +
 +void OnBeforeInit(Actor* actor) {
 +    Mode mode = GetMode(actor);
-+    if (mode == MODE_NONE || (mode != MODE_COLLECT && !ActorMirror::IsSupported(actor))) {
++    if (mode == MODE_NONE || (mode != MODE_ONCE && !ActorMirror::IsSupported(actor))) {
 +        return;
 +    }
 +    Synced synced;
@@ -4265,7 +4363,7 @@ index 000000000..426ebf7b3
 +
 +void OnBeforeUpdate(Actor* actor, bool* should) {
 +    auto it = actors.find(actor);
-+    if (it == actors.end() || it->second.mode == MODE_COLLECT) {
++    if (it == actors.end() || it->second.mode == MODE_ONCE) {
 +        return;
 +    }
 +    Synced& synced = it->second;
@@ -4296,14 +4394,14 @@ index 000000000..426ebf7b3
 +        !IsGoneForEveryone(actor, it->second.mode)) {
 +        return;
 +    }
-+    if (it->second.mode != MODE_COLLECT) {
++    if (it->second.mode != MODE_ONCE) {
 +        ReportGone(it->second);
 +    }
 +}
 +
 +void ProcessActor(Actor* actor, Synced& synced, std::vector<Update>& updates) {
-+    if (synced.mode == MODE_COLLECT) {
-+        if (((EnGSwitch*)actor)->actionFunc == EnGSwitch_SilverRupeeCollected && !dead.contains(synced.id)) {
++    if (synced.mode == MODE_ONCE) {
++        if (HasChanged(actor) && !dead.contains(synced.id)) {
 +            ReportGone(synced);
 +        }
 +        return;
@@ -4453,7 +4551,7 @@ index 000000000..426ebf7b3
 +    int flags = entry.at(2).get<int>();
 +    Synced* found = nullptr;
 +    Actor* actor = FindSynced(id, found);
-+    if (actor == nullptr || found->mode == MODE_COLLECT) {
++    if (actor == nullptr || found->mode == MODE_ONCE) {
 +        return;
 +    }
 +    Synced& synced = *found;
@@ -4533,7 +4631,7 @@ index 000000000..426ebf7b3
 +        }
 +        Synced* found = nullptr;
 +        Actor* actor = FindSynced(id, found);
-+        if (actor == nullptr || found->mode == MODE_COLLECT) {
++        if (actor == nullptr || found->mode == MODE_ONCE) {
 +            continue;
 +        }
 +        Synced& synced = *found;
