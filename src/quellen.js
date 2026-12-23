@@ -143,7 +143,8 @@
     ["The Wind Waker HD", "Cover-Vorlage", "https://gamesdb.launchbox-app.com/games/details/17265"],
     ["Twilight Princess HD", "Cover-Vorlage", "https://gamesdb.launchbox-app.com/games/details/33462"],
     ["Freshly-Picked Tingle’s Rosy Rupeeland", "Cover-Vorlage", "https://gamesdb.launchbox-app.com/games/details/17496-freshly-picked-tingles-rosy-rupeeland"],
-    ["Tingle’s Balloon Trip of Love", "Cover-Vorlage", "https://gamesdb.launchbox-app.com/games/details/367888-ripened-tingles-balloon-trip-of-love"]
+    ["Tingle’s Balloon Trip of Love", "Cover-Vorlage", "https://gamesdb.launchbox-app.com/games/details/367888-ripened-tingles-balloon-trip-of-love"],
+    ["Doshin the Giant", "Cover-Vorlage", "https://gamesdb.launchbox-app.com/games/details/23569-doshin-the-giant"]
    ]]
   ];
   var b = $("srcList"); if (!b) return;

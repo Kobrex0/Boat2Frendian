@@ -4,7 +4,7 @@ const fs = require("fs"), path = require("path");
 // Spielkennung (ohne Regionsbuchstaben) → [Spieltitel, Slot]
 const CODES = {
   // GameCube / Wii (Disc-ID, 3 Zeichen)
-  GZL: ["The Wind Waker", 0], G4S: ["Four Swords Adventures", 0], GZ2: ["Twilight Princess", 0], RZD: ["Twilight Princess", 0], SOU: ["Skyward Sword", 0],
+  GZL: ["The Wind Waker", 0], G4S: ["Four Swords Adventures", 0], GZ2: ["Twilight Princess", 0], RZD: ["Twilight Princess", 0], SOU: ["Skyward Sword", 0], GKD: ["Doshin the Giant", 0],
   // GBA (0xAC)
   BZM: ["The Minish Cap", 0], AZL: ["Four Swords", 0],
   // DS (0x0C)
@@ -34,7 +34,7 @@ const REGLANG = { E: ["en"], J: ["ja"], D: ["de"], F: ["fr"], S: ["es"], I: ["it
 // Europäische Versionen dieser Spiele haben mehrere Sprachen an Bord
 const MULTI = {
   GZL: ["en", "de", "fr", "es", "it"], G4S: ["en", "de", "fr", "es", "it"], GZ2: ["en", "de", "fr", "es", "it"], RZD: ["en", "de", "fr", "es", "it"], SOU: ["en", "de", "fr", "es", "it"],
-  BZM: ["en", "de", "fr", "es", "it"], AZL: ["en", "de", "fr", "es", "it"], AZE: ["en", "de", "fr", "es", "it"], BKI: ["en", "de", "fr", "es", "it", "nl"], ACH: ["en", "de", "fr", "es", "it"]
+  BZM: ["en", "de", "fr", "es", "it"], AZL: ["en", "de", "fr", "es", "it"], AZE: ["en", "de", "fr", "es", "it"], BKI: ["en", "de", "fr", "es", "it", "nl"], ACH: ["en", "de", "fr", "es", "it"], GKD: ["en", "de", "fr", "es", "it"]
 };
 const TAGLANG = { en: "en", de: "de", fr: "fr", es: "es", it: "it", nl: "nl", ja: "ja", pt: "pt", sv: "sv", da: "da", ko: "ko", ru: "ru" };
 const TAGREG = { europe: "P", germany: "D", usa: "E", "u": "E", "e": "P", japan: "J", "j": "J", "g": "D", france: "F", spain: "S", italy: "I", australia: "U", netherlands: "H", korea: "K" };

@@ -31,7 +31,8 @@ var META = {
   "Phantom Hourglass": ["2007-06-23", 2], "Spirit Tracks": ["2009-12-07", 2], "A Link to the Past": ["1991-11-21", 2], "Link’s Awakening": ["1993-06-06", 2],
   "Oracle of Seasons & Oracle of Ages": ["2001-02-27", 2], "A Link Between Worlds": ["2013-11-22", 2], "Tri Force Heroes": ["2015-10-22", 2],
   "The Legend of Zelda": ["1986-02-21", 2], "Zelda II: The Adventure of Link": ["1987-01-14", 2], "Breath of the Wild": ["2017-03-03", 3],
-  "Freshly-Picked Tingle’s Rosy Rupeeland": ["2006-09-02", 2], "Tingle’s Balloon Trip of Love": ["2009-08-12", 2]
+  "Freshly-Picked Tingle’s Rosy Rupeeland": ["2006-09-02", 2], "Tingle’s Balloon Trip of Love": ["2009-08-12", 2],
+  "Doshin the Giant": ["2002-03-14", 3]
 };
 function gDate(g) { return (META[g.t] || ["9999"])[0]; }
 function gDim(g) { return (META[g.t] || [0, 3])[1]; }
