@@ -22,7 +22,7 @@ Four Swords (GBA) online läuft über die Web-App [mgba-splitscreen](https://git
 
 Fan-Übersetzung von Tingle’s Balloon Trip of Love: Der Patch stammt von [Team Tingle](https://tingletranslation.blogspot.com/). Er ist nicht enthalten, der Launcher wendet nur die Patch-Datei des Benutzers auf dessen eigene Spieldatei an (`src/vcdiff.js` ist eigener Code nach RFC 3284).
 
-Mitgeliefert (tools/soh-koop.7z): Ship of Harkinian 9.3.3 mit eigenen Koop-Änderungen, gebaut aus [HarbourMasters/Shipwright](https://github.com/HarbourMasters/Shipwright/tree/9.3.3), Stand f78e25d. Unsere Änderungen liegen in tools/koop-soh (Abgleich beweglicher Objekte und der Haltung zwischen Mitspielern, Tunic-Farbe, Loslassen von Tasten beim Fensterwechsel). Das Projekt legt dem Quellcode keine Lizenzdatei bei. Bauanleitung: .github/workflows/koop-soh.yml. Enthält keine Spieldaten von Nintendo.
+Mitgeliefert (tools/soh-koop.7z): Ship of Harkinian 9.3.3 mit eigenen Koop-Änderungen, gebaut aus [HarbourMasters/Shipwright](https://github.com/HarbourMasters/Shipwright/tree/9.3.3), Stand f78e25d. Unsere Änderungen liegen in tools/koop-soh (Abgleich beweglicher Objekte und der Haltung zwischen Mitspielern, Tunic-Farbe, Masken aus Majora’s Mask, die jeder aus der eigenen Spieldatei mitbringt, Loslassen von Tasten beim Fensterwechsel). Das Projekt legt dem Quellcode keine Lizenzdatei bei. Bauanleitung: .github/workflows/koop-soh.yml. Enthält keine Spieldaten von Nintendo.
 
 Mitgeliefert (tools/2ship-koop.7z): 2 Ship 2 Harkinian mit Koop „Anchor“, von uns unverändert gebaut aus [garrettjoecox/2ship2harkinian](https://github.com/garrettjoecox/2ship2harkinian/tree/anchor), Stand bc54b04 (CC0 1.0). Bauanleitung: .github/workflows/koop-2ship.yml. Enthält keine Spieldaten von Nintendo.
 

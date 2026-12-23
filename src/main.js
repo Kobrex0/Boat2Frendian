@@ -474,6 +474,9 @@ ROOMS.init({ file: path.join(DATA, "raum-spiele" + (INSTANCE > 1 ? "-" + INSTANC
   closeGba: async () => { const on = !!(gbaWin && !gbaWin.isDestroyed()); await gbaCloseWait(); return on; },
   games: () => ZELDA.flatMap(s => s.g).map(g => ({ t: g.t, dir: SAVES.folderName(g.t), online: g.online || "" })) });
 ipcMain.handle("room-reset", (_, o) => { if (raceCur) raceStop(); return ROOMS.reset(o); });
+// Mögliche Majora’s-Mask-Dateien des Spielers, daraus kommen die Masken für den Koop in Ocarina of Time
+const mmRoms = () => { const k = "Majora’s Mask#0"; return [...new Set([cfg.files[k]].concat(((cfg.cands || {})[k] || []).map(c => c.p)).filter(Boolean))]; };
+ipcMain.handle("mm-masks", () => MMM.check(mmRoms()));
 ipcMain.handle("room-saves", () => ROOMS.list());
 ipcMain.handle("room-saves-del", (_, id) => { if (running > 0 || (gbaWin && !gbaWin.isDestroyed())) throw new Error("Bitte schließ zuerst das laufende Spiel."); return ROOMS.remove(String(id)); });
 function gbaCloseWait() {
@@ -713,7 +716,7 @@ function undoOpenRaces() { if (raceCur || !Array.isArray(cfg.raceRestore) || !cf
 // Ship of Harkinian / 2 Ship 2 Harkinian: Seed und Raum-Einstellungen in die Einstellungsdatei des Programms schreiben.
 // SoH erstellt den Seed dann über seine Fernsteuerung („Sail“) selbst, 2S2H beim Anlegen einer neuen Datei.
 // Nach dem Rennen kommen genau diese Teile der Datei wieder auf den alten Stand.
-const SR = require("./shiprace.js"), COOP = require("./coop.js");
+const SR = require("./shiprace.js"), COOP = require("./coop.js"), MMM = require("./mmmasken.js");
 const shipCh = {}; // zuletzt gestartetes SoH / 2S2H
 async function shipRacePrep(g, e, race) {
   const defs = (require("./rando-defs.json"))[g.emu] || [], seed = String(race.seed || "").replace(/\D/g, "").slice(0, 9);
@@ -934,10 +937,12 @@ async function launchGame(title, slot, mode, np) {
           sail = SR.sail({ seed: coopRando.seed, exe: e.exe, log, on: null, onSeed: r => { log("Seed im Spiel erstellt" + (r.icons ? ", Symbole " + r.icons : "")); if (win) win.webContents.send("race-seed", { title, coop: true, seed: coopRando.seed, hash: r.core, icons: r.icons || "" }); } });
           o.sailPort = await sail.ready; o.defs = require("./rando-defs.json").soh;
         }
+        // Majora-Masken: Modelle und Bilder aus der eigenen Spieldatei holen. Ohne sie geht der Koop trotzdem, nur ohne die Masken.
+        if (coopOpt.masks) { let r; try { r = MMM.prepare(path.dirname(e.exe), mmRoms()); } catch (x) { r = { ok: false, why: x.message }; } olog("Koop", r.ok ? "Majora-Masken bereit" : "Majora-Masken fehlen: " + r.why); }
         const undo = keepRestore(COOP.prepare(g.emu, e.exe, o), null); coopEnd = () => { if (sail) sail.stop(); undo(); };
       }
       catch (x) { if (sail) sail.stop(); if (sv.after) sv.after(); throw new Error("Koop konnte nicht eingerichtet werden: " + x.message); }
-      olog("Launcher", EMU[g.emu].name + " startet im Koop (Anchor), Spielstände im Ordner Koop" + (coopRando ? "\\Randomizer " + coopRando.seed : "") + (g.emu === "sohkoop" ? ", Friendly Fire " + (coopOpt.ff ? "an" : "aus") + ", gemeinsamer Tod " + (coopOpt.deathLink ? "an" : "aus") : ""));
+      olog("Launcher", EMU[g.emu].name + " startet im Koop (Anchor), Spielstände im Ordner Koop" + (coopRando ? "\\Randomizer " + coopRando.seed : "") + (g.emu === "sohkoop" ? ", Friendly Fire " + (coopOpt.ff ? "an" : "aus") + ", gemeinsamer Tod " + (coopOpt.deathLink ? "an" : "aus") + ", Majora-Masken " + (coopOpt.masks ? "an" : "aus") : ""));
     } else { try { COOP.clearStale(g.emu, e.exe); } catch (x) { console.warn("Koop-Rest:", x.message); } }
   }
   // Item-Tracker (PopTracker) für das normale Spiel, nicht aus Räumen und nicht beim Randomizer
