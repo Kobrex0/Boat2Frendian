@@ -1,0 +1,365 @@
+diff --git a/soh/soh/Network/Anchor/Anchor.h b/soh/soh/Network/Anchor/Anchor.h
+index 224ab1a0..23296d14 100644
+--- a/soh/soh/Network/Anchor/Anchor.h
++++ b/soh/soh/Network/Anchor/Anchor.h
+@@ -185,11 +185,18 @@ class Anchor : public Network {
+     void SendPacket_UpdateTeamState();
+ };
+ 
++// A Deku Nut stuns as long as it does with most enemies. Nobody can be stunned again right after waking up, or frozen
++// again right after thawing
++#define ANCHOR_STUN_FRAMES 20
++#define ANCHOR_NUT_STUN_FRAMES 80
++#define ANCHOR_IMMUNITY_FRAMES 100
++
+ typedef enum {
+     // Starting at 5 to continue from the last value in the PlayerDamageResponseType enum
+     DUMMY_PLAYER_HIT_RESPONSE_STUN = 5,
+     DUMMY_PLAYER_HIT_RESPONSE_FIRE,
+     DUMMY_PLAYER_HIT_RESPONSE_NORMAL,
++    DUMMY_PLAYER_HIT_RESPONSE_NUT_STUN,
+ } DummyPlayerDamageResponseType;
+ 
+ class AnchorRoomWindow : public Ship::GuiWindow {
+diff --git a/soh/soh/Network/Anchor/DummyPlayer.cpp b/soh/soh/Network/Anchor/DummyPlayer.cpp
+index 82923b3d..8fbe3463 100644
+--- a/soh/soh/Network/Anchor/DummyPlayer.cpp
++++ b/soh/soh/Network/Anchor/DummyPlayer.cpp
+@@ -1,31 +1,40 @@
+ #include "Anchor.h"
+ #include "soh/Enhancements/nametag.h"
+ 
++#include <unordered_map>
++
+ extern "C" {
+ #include "macros.h"
+ #include "variables.h"
+ #include "functions.h"
++#include "src/overlays/actors/ovl_En_Bom/z_en_bom.h"
++#include "src/overlays/actors/ovl_En_Bombf/z_en_bombf.h"
++#include "src/overlays/actors/ovl_En_Ishi/z_en_ishi.h"
+ extern PlayState* gPlayState;
+ 
++void EnIshi_Fly(EnIshi* ishi, PlayState* play);
++
+ void Player_UseItem(PlayState* play, Player* player, s32 item);
+ void Player_Draw(Actor* actor, PlayState* play);
+ }
+ 
++// Damage is counted in half hearts. Kokiri Sword 1 heart, Master Sword, Deku Stick and hammer 2 hearts, Biggoron's Sword 3
++// hearts, twice as much with a jump slash. Slingshot half a heart, bow 1 heart, light arrow 3 hearts
+ static DamageTable DummyPlayerDamageTable = {
+-    /* Deku nut      */ DMG_ENTRY(0, DUMMY_PLAYER_HIT_RESPONSE_STUN),
+-    /* Deku stick    */ DMG_ENTRY(2, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
++    /* Deku nut      */ DMG_ENTRY(0, DUMMY_PLAYER_HIT_RESPONSE_NUT_STUN),
++    /* Deku stick    */ DMG_ENTRY(4, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
+     /* Slingshot     */ DMG_ENTRY(1, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
+     /* Explosive     */ DMG_ENTRY(2, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
+     /* Boomerang     */ DMG_ENTRY(0, DUMMY_PLAYER_HIT_RESPONSE_STUN),
+     /* Normal arrow  */ DMG_ENTRY(2, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
+-    /* Hammer swing  */ DMG_ENTRY(2, PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE),
++    /* Hammer swing  */ DMG_ENTRY(4, PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE),
+     /* Hookshot      */ DMG_ENTRY(0, DUMMY_PLAYER_HIT_RESPONSE_STUN),
+-    /* Kokiri sword  */ DMG_ENTRY(1, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
+-    /* Master sword  */ DMG_ENTRY(2, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
+-    /* Giant's Knife */ DMG_ENTRY(4, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
++    /* Kokiri sword  */ DMG_ENTRY(2, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
++    /* Master sword  */ DMG_ENTRY(4, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
++    /* Giant's Knife */ DMG_ENTRY(6, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
+     /* Fire arrow    */ DMG_ENTRY(2, DUMMY_PLAYER_HIT_RESPONSE_FIRE),
+-    /* Ice arrow     */ DMG_ENTRY(4, PLAYER_HIT_RESPONSE_FROZEN),
+-    /* Light arrow   */ DMG_ENTRY(2, PLAYER_HIT_RESPONSE_ELECTRIFIED),
++    /* Ice arrow     */ DMG_ENTRY(2, PLAYER_HIT_RESPONSE_FROZEN),
++    /* Light arrow   */ DMG_ENTRY(6, PLAYER_HIT_RESPONSE_ELECTRIFIED),
+     /* Unk arrow 1   */ DMG_ENTRY(2, PLAYER_HIT_RESPONSE_NONE),
+     /* Unk arrow 2   */ DMG_ENTRY(2, PLAYER_HIT_RESPONSE_NONE),
+     /* Unk arrow 3   */ DMG_ENTRY(2, PLAYER_HIT_RESPONSE_NONE),
+@@ -34,18 +43,114 @@ static DamageTable DummyPlayerDamageTable = {
+     /* Light magic   */ DMG_ENTRY(0, PLAYER_HIT_RESPONSE_ELECTRIFIED),
+     /* Shield        */ DMG_ENTRY(0, PLAYER_HIT_RESPONSE_NONE),
+     /* Mirror Ray    */ DMG_ENTRY(0, PLAYER_HIT_RESPONSE_NONE),
+-    /* Kokiri spin   */ DMG_ENTRY(1, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
+-    /* Giant spin    */ DMG_ENTRY(4, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
+-    /* Master spin   */ DMG_ENTRY(2, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
+-    /* Kokiri jump   */ DMG_ENTRY(2, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
+-    /* Giant jump    */ DMG_ENTRY(8, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
+-    /* Master jump   */ DMG_ENTRY(4, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
++    /* Kokiri spin   */ DMG_ENTRY(2, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
++    /* Giant spin    */ DMG_ENTRY(6, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
++    /* Master spin   */ DMG_ENTRY(4, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
++    /* Kokiri jump   */ DMG_ENTRY(4, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
++    /* Giant jump    */ DMG_ENTRY(12, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
++    /* Master jump   */ DMG_ENTRY(8, DUMMY_PLAYER_HIT_RESPONSE_NORMAL),
+     /* Unknown 1     */ DMG_ENTRY(0, PLAYER_HIT_RESPONSE_NONE),
+     /* Unblockable   */ DMG_ENTRY(0, PLAYER_HIT_RESPONSE_NONE),
+-    /* Hammer jump   */ DMG_ENTRY(4, PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE),
++    /* Hammer jump   */ DMG_ENTRY(8, PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE),
+     /* Unknown 2     */ DMG_ENTRY(0, PLAYER_HIT_RESPONSE_NONE),
+ };
+ 
++constexpr u8 THROWN_OBJECT_DAMAGE = 1; // Half a heart
++constexpr s16 HIT_COOLDOWN_FRAMES = 20;
++
++// Frames until a client can be hit again. Their own invincibility arrives with a delay, without this one swing would hit
++// them several times.
++static std::unordered_map<uint32_t, s16> hitCooldowns;
++static std::unordered_map<uint32_t, s16> stunCooldowns;
++
++// The explosion of a bomb another client placed. They already hit everyone with the original.
++static bool IsExplosionOfOtherClient(const Actor* attacker) {
++    if (attacker == nullptr) {
++        return false;
++    }
++    if (attacker->id == ACTOR_EN_BOM) {
++        return !(((const EnBom*)attacker)->explosionCollider.base.atFlags & AT_TYPE_ENEMY);
++    }
++    if (attacker->id == ACTOR_EN_BOMBF) {
++        return !(((const EnBombf*)attacker)->explosionCollider.base.atFlags & AT_TYPE_ENEMY);
++    }
++    return false;
++}
++
++// Rocks can't hurt anyone in the original game, so unlike pots and crates they have no attack collider. Only the client
++// that threw the rock runs its flight, so nobody else reports the same hit.
++static bool IsHitByThrownRock(Player* player, PlayState* play) {
++    const Cylinder16& body = player->cylinder.dim;
++
++    for (Actor* actor = play->actorCtx.actorLists[ACTORCAT_PROP].head; actor != NULL; actor = actor->next) {
++        if (actor->id != ACTOR_EN_ISHI || actor->update == NULL || ((EnIshi*)actor)->actionFunc != EnIshi_Fly) {
++            continue;
++        }
++
++        const Cylinder16& rock = ((EnIshi*)actor)->collider.dim;
++        f32 bodyBottom = player->actor.world.pos.y + body.yShift;
++        f32 rockBottom = actor->world.pos.y + rock.yShift;
++        if (Math_Vec3f_DistXZ(&player->actor.world.pos, &actor->world.pos) < body.radius + rock.radius &&
++            rockBottom < bodyBottom + body.height && bodyBottom < rockBottom + rock.height) {
++            // Breaks on its next update, as if it had hit a wall
++            actor->bgCheckFlags |= BGCHECKFLAG_WALL;
++            return true;
++        }
++    }
++    return false;
++}
++
++// The flames of a burning player are only drawn in their own game, so show some here
++static void SpawnFlames(Player* player, PlayState* play) {
++    for (s32 i = 0; i < PLAYER_BODYPART_MAX; i += 2) {
++        EffectSsEnFire_SpawnVec3f(play, &player->actor, &player->bodyPartsPos[i], 60, 0, 0, -1);
++    }
++}
++
++static void ProcessHits(Player* player, uint32_t clientId, PlayState* play) {
++    if (player->invincibilityTimer != 0 || (player->stateFlags2 & PLAYER_STATE2_FROZEN) ||
++        (player->stateFlags1 & (PLAYER_STATE1_DEAD | PLAYER_STATE1_IN_ITEM_CS | PLAYER_STATE1_IN_CUTSCENE))) {
++        return;
++    }
++
++    u8 damageEffect = player->actor.colChkInfo.damageEffect;
++    u8 damage = player->actor.colChkInfo.damage;
++
++    if (player->cylinder.base.acFlags & AC_HIT) {
++        const Actor* attacker = player->cylinder.base.ac;
++        if (IsExplosionOfOtherClient(attacker)) {
++            return;
++        }
++        if (attacker != nullptr && (attacker->id == ACTOR_OBJ_TSUBO || attacker->id == ACTOR_OBJ_KIBAKO)) {
++            damage = THROWN_OBJECT_DAMAGE;
++        }
++    } else if (IsHitByThrownRock(player, play)) {
++        damageEffect = DUMMY_PLAYER_HIT_RESPONSE_NORMAL;
++        damage = THROWN_OBJECT_DAMAGE;
++    } else {
++        return;
++    }
++
++    bool isNutStun = damageEffect == DUMMY_PLAYER_HIT_RESPONSE_NUT_STUN;
++    if (isNutStun || damageEffect == DUMMY_PLAYER_HIT_RESPONSE_STUN) {
++        if (stunCooldowns[clientId] > 0) {
++            return;
++        }
++        s16 duration = isNutStun ? ANCHOR_NUT_STUN_FRAMES : ANCHOR_STUN_FRAMES;
++        stunCooldowns[clientId] = duration + ANCHOR_IMMUNITY_FRAMES;
++        Anchor::Instance->SendPacket_DamagePlayer(clientId, damageEffect, damage);
++        Actor_SetColorFilter(&player->actor, 0, 0xFF, 0, duration);
++    } else {
++        Anchor::Instance->SendPacket_DamagePlayer(clientId, damageEffect, damage);
++        player->actor.colorFilterTimer = 0; // A hit ends the stun
++        if (damageEffect == DUMMY_PLAYER_HIT_RESPONSE_FIRE) {
++            SpawnFlames(player, play);
++        }
++        player->invincibilityTimer = HIT_COOLDOWN_FRAMES;
++        hitCooldowns[clientId] = HIT_COOLDOWN_FRAMES;
++    }
++}
++
+ void DummyPlayer_Init(Actor* actor, PlayState* play) {
+     Player* player = (Player*)actor;
+ 
+@@ -117,10 +222,12 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
+         actor->world.pos.y = -9999.0f;
+         actor->world.pos.z = -9999.0f;
+         actor->shape.shadowAlpha = 0;
++        actor->flags &= ~ACTOR_FLAG_ATTENTION_ENABLED;
+         return;
+     }
+ 
+     actor->shape.shadowAlpha = 255;
++    actor->flags |= ACTOR_FLAG_ATTENTION_ENABLED;
+     Math_Vec3s_Copy(&player->upperLimbRot, &client.upperLimbRot);
+     Math_Vec3s_Copy(&actor->shape.rot, &client.posRot.rot);
+     Math_Vec3f_Copy(&actor->world.pos, &client.posRot.pos);
+@@ -135,6 +242,12 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
+     player->itemAction = client.itemAction;
+     player->heldItemAction = client.heldItemAction;
+     player->invincibilityTimer = client.invincibilityTimer;
++    s16& stunCooldown = stunCooldowns[clientId];
++    DECR(stunCooldown);
++    s16& hitCooldown = hitCooldowns[clientId];
++    if (hitCooldown > 0 && --hitCooldown > 0 && player->invincibilityTimer == 0) {
++        player->invincibilityTimer = hitCooldown;
++    }
+     player->unk_862 =
+         (client.unk_862 > (s16)GID_MAXIMUM) ? (s16)GID_STONE_OF_AGONY : client.unk_862; // prevent OOB, show SoA if OOB
+     player->unk_85C = client.unk_85C;
+@@ -154,21 +267,14 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
+     if (Anchor::Instance->roomState.pvpMode == 0 ||
+         (Anchor::Instance->roomState.pvpMode == 1 &&
+          client.teamId == CVarGetString(CVAR_REMOTE_ANCHOR("TeamId"), "default"))) {
+-        actor->flags |= ACTOR_FLAG_LOCK_ON_DISABLED;
++        // Can be targeted like any friendly character
++        actor->flags &= ~ACTOR_FLAG_HOSTILE;
+         return;
+     }
+ 
+-    actor->flags &= ~ACTOR_FLAG_LOCK_ON_DISABLED;
++    actor->flags |= ACTOR_FLAG_HOSTILE;
+ 
+-    if (player->cylinder.base.acFlags & AC_HIT && player->invincibilityTimer == 0) {
+-        Anchor::Instance->SendPacket_DamagePlayer(client.clientId, player->actor.colChkInfo.damageEffect,
+-                                                  player->actor.colChkInfo.damage);
+-        if (player->actor.colChkInfo.damageEffect == DUMMY_PLAYER_HIT_RESPONSE_STUN) {
+-            Actor_SetColorFilter(&player->actor, 0, 0xFF, 0, 24);
+-        } else {
+-            player->invincibilityTimer = 20;
+-        }
+-    }
++    ProcessHits(player, clientId, play);
+ 
+     Collider_UpdateCylinder(&player->actor, &player->cylinder);
+ 
+diff --git a/soh/soh/Network/Anchor/Packets/DamagePlayer.cpp b/soh/soh/Network/Anchor/Packets/DamagePlayer.cpp
+index b6a87712..0b10db4c 100644
+--- a/soh/soh/Network/Anchor/Packets/DamagePlayer.cpp
++++ b/soh/soh/Network/Anchor/Packets/DamagePlayer.cpp
+@@ -1,10 +1,13 @@
+ #include <nlohmann/json.hpp>
+ 
+ #include "soh/Network/Anchor/Anchor.h"
++#include "soh/Enhancements/game-interactor/GameInteractor.h"
++#include "soh/ShipInit.hpp"
+ 
+ extern "C" {
+ #include "macros.h"
+ #include "functions.h"
++#include "variables.h"
+ extern PlayState* gPlayState;
+ void func_80838280(Player* player);
+ }
+@@ -27,6 +30,26 @@ void Anchor::SendPacket_DamagePlayer(u32 clientId, u8 damageEffect, u8 damage) {
+     SendJsonToRemote(payload);
+ }
+ 
++// Period of the current scene in which the player was stunned or frozen
++struct Incapacitation {
++    s16 scene = SCENE_ID_MAX;
++    u32 start = 0;
++    u32 end = 0;
++
++    void Set(u32 duration) {
++        scene = gPlayState->sceneNum;
++        start = gPlayState->gameplayFrames;
++        end = start + duration;
++    }
++
++    bool IsActive(u32 extraFrames) const {
++        return scene == gPlayState->sceneNum && gPlayState->gameplayFrames >= start &&
++               gPlayState->gameplayFrames < end + extraFrames;
++    }
++};
++static Incapacitation stun;
++static Incapacitation freeze;
++
+ void Anchor::HandlePacket_DamagePlayer(nlohmann::json payload) {
+     uint32_t clientId = payload.at("clientId").get<uint32_t>();
+     if (!clients.contains(clientId) || clients[clientId].player == nullptr) {
+@@ -43,22 +66,63 @@ void Anchor::HandlePacket_DamagePlayer(nlohmann::json payload) {
+         return;
+     }
+ 
++    // Still recovering from the last hit, dodging, frozen or already dead
++    if (self->invincibilityTimer != 0 || (self->stateFlags1 & PLAYER_STATE1_DEAD) ||
++        (self->stateFlags2 & PLAYER_STATE2_FROZEN) || gSaveContext.health <= 0) {
++        return;
++    }
++
+     u8 damageEffect = payload.at("damageEffect").get<u8>();
+     u8 damage = payload.at("damage").get<u8>();
+ 
+-    self->actor.colChkInfo.damage = damage * 8; // Arbitrary number currently, need to fine tune
++    if (damageEffect == DUMMY_PLAYER_HIT_RESPONSE_STUN || damageEffect == DUMMY_PLAYER_HIT_RESPONSE_NUT_STUN) {
++        if (stun.IsActive(ANCHOR_IMMUNITY_FRAMES)) {
++            return;
++        }
++        s16 duration =
++            damageEffect == DUMMY_PLAYER_HIT_RESPONSE_NUT_STUN ? ANCHOR_NUT_STUN_FRAMES : ANCHOR_STUN_FRAMES;
++        stun.Set(duration);
++        self->actor.freezeTimer = duration;
++        // The filter only starts to run out when the player can move again
++        Actor_SetColorFilter(&self->actor, 0, 0xFF, 0, 4);
++        return;
++    }
++
++    // A hit ends the stun, otherwise the player would stay invincible until it is over
++    if (stun.IsActive(0)) {
++        self->actor.freezeTimer = 0;
++        self->actor.colorFilterTimer = 0;
++    }
++
++    // Frozen not long ago: the arrow hurts, but doesn't freeze again
++    if (damageEffect == PLAYER_HIT_RESPONSE_FROZEN && freeze.IsActive(ANCHOR_IMMUNITY_FRAMES)) {
++        damageEffect = DUMMY_PLAYER_HIT_RESPONSE_NORMAL;
++    }
++
++    self->actor.colChkInfo.damage = damage * 8; // Half hearts, one heart is 16
+ 
+     if (damageEffect == DUMMY_PLAYER_HIT_RESPONSE_FIRE) {
+         for (int i = 0; i < ARRAY_COUNT(self->bodyFlameTimers); i++) {
+             self->bodyFlameTimers[i] = static_cast<uint8_t>(Rand_S16Offset(0, 200));
+         }
+         self->bodyIsBurning = true;
+-    } else if (damageEffect == DUMMY_PLAYER_HIT_RESPONSE_STUN) {
+-        self->actor.freezeTimer = 20;
+-        Actor_SetColorFilter(&self->actor, 0, 0xFF, 0, 24);
+-        return;
+     }
+ 
+-    func_80837C0C(gPlayState, self, damageEffect, 4.0f, 5.0f,
++    // Speed only matters for hits that throw the player back, like the hammer
++    func_80837C0C(gPlayState, self, damageEffect, 8.0f, 6.5f,
+                   Actor_WorldYawTowardActor(&otherPlayer->actor, &self->actor), 20);
++
++    // Otherwise it would be added to the next hit
++    self->actor.colChkInfo.damage = 0;
+ }
++
++// How long the ice holds depends on how fast the player struggles, so note every frame in it
++static void RegisterFreezeTracking() {
++    COND_HOOK(OnPlayerUpdate, true, []() {
++        if (GET_PLAYER(gPlayState)->stateFlags2 & PLAYER_STATE2_FROZEN) {
++            freeze.Set(1);
++        }
++    });
++}
++
++static RegisterShipInitFunc initFunc(RegisterFreezeTracking);
