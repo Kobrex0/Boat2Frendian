@@ -56,7 +56,7 @@ local function usedFor(it)
     end
   end
   if #out > 8 then local r = #out - 8; out = { table.unpack(out, 1, 8) }; out[9] = "und " .. r .. " mehr" end
-  return #out > 0 and "\nNötig für: " .. table.concat(out, ", ") or ""
+  return #out > 0 and "Nötig für: " .. table.concat(out, ", ") or ""
 end
 
 local function set(id, n)
@@ -132,6 +132,14 @@ local function put(item, key, icon, name, overlay)
   last[key] = { icon, name, overlay }
 end
 
+-- PopTracker zeigt den Namen beim Darüberfahren oben rechts in zwei schmalen Zeilen: kürzen, sonst fehlt der Anfang
+local function cut(t, n)
+  local len = utf8.len(t)
+  if not len or len <= n then return t end
+  return string.sub(t, 1, utf8.offset(t, n) - 1) .. "…"
+end
+local function hint(a, b) return cut(a, 72) .. (b ~= "" and "\n" .. cut(b, 72) or "") end
+
 local function draw()
   local list, total, got = {}, 0, 0
   for pass = 1, 2 do -- erst einzelne Items, dann große Sammelsachen
@@ -145,7 +153,7 @@ local function draw()
     local look = n >= it.max and "x" or (can and "j" or (n > 0 and "x" or "n"))
     local name = n >= it.max and at(it.names, it.max - 1) or at(it.names, n)
     if n < it.max then
-      if can then name = name .. "\nWo: " .. at(it.where, n) .. usedFor(it) else name = name .. "\nBraucht noch: " .. missing(it) end
+      if can then name = hint(name .. ": " .. at(it.where, n), usedFor(it)) else name = hint(name, "Braucht noch: " .. missing(it)) end
     end
     put(GRID[it.id], "a_" .. it.id, it.id .. "_" .. look, name, it.max > 1 and (n .. "/" .. it.max) or "")
   end
@@ -155,19 +163,19 @@ local function draw()
     if it then
       local n = S[it.id]
       put(SLOT[i], "s" .. i, "k_" .. it.id .. "_" .. math.min(n, it.cards - 1),
-        at(it.names, n) .. "\nWo: " .. at(it.where, n) .. usedFor(it) .. (it.count and "\nKlick: +1, Rechtsklick: −1, Mausrad: +10" or "\nAnklicken, wenn du es hast"),
+        hint(usedFor(it) ~= "" and usedFor(it) or at(it.names, n), it.count and "Klick: +1, Rechtsklick: −1, Mausrad: +10" or "Anklicken, wenn du es hast"),
         it.count and (n .. "/" .. it.max) or "")
     else
       put(SLOT[i], "s" .. i, "leer", "", "")
     end
   end
   local rest = #list - SLOTS
-  put(moreItem, "more", rest > 0 and "mehr" or "leer2", rest > 0 and "Weitere holbare Items stehen im Reiter „Alle Items“ mit goldenem Rahmen" or "", rest > 0 and ("+" .. rest) or "")
-  local text = live == "an" and "Der Launcher liest dein Spiel mit und hakt Items selbst ab. Was er nicht erkennt, klickst du an."
-    or live == "warten" and "Warte auf deinen Spielstand. Danach werden Items selbst abgehakt."
+  put(moreItem, "more", rest > 0 and "mehr" or "leer2", rest > 0 and "Weitere holbare Items:\nReiter „Alle Items“, goldener Rahmen" or "", rest > 0 and ("+" .. rest) or "")
+  local text = live == "an" and "Was der Launcher nicht erkennt, klickst du an."
+    or live == "warten" and "Sobald ein Spielstand da ist, hakt der Launcher selbst ab."
     or "Klick ein Item an, sobald du es hast."
   put(statusItem, "st", live == "an" and "st_an" or live == "warten" and "st_warten" or "st_aus",
-    text .. "\nNeues Spiel begonnen? Oben auf „Neu laden“ (F5) klicken, dann ist alles leer.", got .. "/" .. total)
+    text .. "\nNeues Spiel begonnen? F5 leert den Tracker.", got .. "/" .. total)
 end
 
 -- Stand vom Launcher: "kürzel=3" gilt genau, "kürzel+1" gilt mindestens (Tauschgegenstände, die wieder verschwinden)

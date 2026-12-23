@@ -88,9 +88,11 @@ function upgrade(req, s) {
 }
 async function serve() {
   if (srv) return true;
+  const listen = (port, host) => { const s = http.createServer((q, r) => { r.statusCode = 404; r.end(); }); s.on("upgrade", upgrade);
+    return new Promise(res => { s.once("error", () => res(null)); s.listen(port, host, () => { s.on("error", () => {}); res(s); }); }); };
   for (const port of PORTS) {
-    const s = http.createServer((q, r) => { r.statusCode = 404; r.end(); }); s.on("upgrade", upgrade);
-    if (await new Promise(res => { s.once("error", () => res(false)); s.listen(port, "127.0.0.1", () => res(true)); })) { srv = s; s.on("error", () => {}); return true; }
+    srv = await listen(port, "127.0.0.1");
+    if (srv) { await listen(port, "::1"); return true; } // Windows probiert „localhost“ zuerst über IPv6 und wartet sonst gut 2 Sekunden
   }
   H.log("Item-Tracker: kein freier Anschluss für PopTracker (" + PORTS.join(", ") + ")"); return false;
 }
@@ -102,10 +104,10 @@ const uid = () => CUR && POP.alive(CUR.ch) ? CUR.pack + ":" + CUR.variant : "";
 async function open(name, variant) {
   if (!POP.ok()) throw new Error("PopTracker ist noch nicht installiert. Schalte den Item-Tracker auf der Spielseite einmal aus und wieder an.");
   if (uid() === T.slug(name) + ":" + variant) return false;
-  await build(name); await serve(); setVars({ game: name, items: "", live: "aus" });
+  const t0 = Date.now(); await build(name); const t1 = Date.now(); await serve(); setVars({ game: name, items: "", live: "aus" });
   socks.forEach(s => s.destroy()); socks.clear(); // vom Tracker davor
   const ch = await POP.start(["--load-pack", T.slug(name), "--pack-variant", variant]); CUR = { pack: T.slug(name), variant, ch };
-  H.log("Item-Tracker: PopTracker gestartet (" + name + ", " + variant + ")"); return true;
+  H.log("Item-Tracker: PopTracker gestartet (" + name + ", " + variant + "), Paket " + (t1 - t0) + " ms, Start " + (Date.now() - t1) + " ms"); return true;
 }
 const items = r => Object.entries(r.eq).map(([k, n]) => k + "=" + Math.max(0, n)).concat(Object.entries(r.min).filter(([, n]) => n > 0).map(([k, n]) => k + "+" + n)).join(" ");
 
@@ -143,6 +145,7 @@ async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mo
   setVars({ live: watch ? "warten" : "aus", items: "" });
   if (fresh) { // erst PopTracker, dann das Spiel: So liegt am Ende das Spiel vorn und bekommt den Controller
     const t0 = Date.now(); while (!socks.size && Date.now() - t0 < 5000 && POP.alive(CUR && CUR.ch)) await wait(100);
+    H.log("Item-Tracker: " + (socks.size ? "PopTracker verbunden nach " : "PopTracker nicht verbunden, gewartet ") + (Date.now() - t0) + " ms");
     const w = H.win(); if (w && !w.isDestroyed()) w.focus();
   }
   const mine = CUR; let done = false;

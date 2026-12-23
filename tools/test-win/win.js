@@ -18,7 +18,7 @@ function nes(list) { const c = [0x78, 0xD8]; for (const [a, v] of list) c.push(0
   const sv = q => W(path.join(E, "soh", "Save", "file1.sav"), JSON.stringify({ sections: { base: { data: { inventory: { items: Array(24).fill(255), equipment: 0x11, upgrades: 0, questItems: q, gsTokens: 12 }, healthCapacity: 64 } } } }));
   sv((1 << 18) | (1 << 12) | (1 << 14)); await sl(4000); ui("front"); await sl(500); shot("2-gelesen");
   ui("move", "", 120, 160); await sl(1500); shot("3-hinweis"); ui("click", "", 120, 160); await sl(1000); shot("4-klick");
-  ui("click", "", 200, 60); await sl(1000); shot("5-reiter"); ui("move", "", 60, 130); await sl(1200); shot("6-alle-hinweis");
+  ui("click", "", 386, 76); await sl(1000); shot("5-reiter"); ui("move", "", 40, 150); await sl(1200); shot("6-alle-hinweis"); for (const t of ["Majora’s Mask", "Breath of the Wild"]) { try { await p.evaluate(t => api.trackerOpen(t, 0), t); await sl(5000); ui("front"); shot("6-" + t[0] + "-jetzt"); ui("click", "", 386, 76); await sl(900); shot("6-" + t[0] + "-alle"); } catch (e) { log(e.message); } }
   fs.writeFileSync(path.join(E, "soh", "stop"), ""); await sl(5000); log("PopTracker nach Spielende:", ui("rect"));
   await p.evaluate(() => api.launch("Ocarina of Time", 0)); await sl(5000); ui("front"); await sl(500); shot("7-zweiter-start"); fs.writeFileSync(path.join(E, "soh", "stop"), ""); await sl(4000);
   // echtes Mesen mit eigenem Mini-Programm
