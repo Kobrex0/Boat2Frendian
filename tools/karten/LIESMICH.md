@@ -6,6 +6,7 @@
 - `lua/`: Nachbau der Lua-Schnittstelle von PopTracker. `gen.lua` probiert aus, welche Item-Kombinationen einen Fundort in der Logik des Pakets öffnen, `lua/cfg/` übersetzt die Items und stellt das Paket auf das normale Spiel
 - `hand.js`: Regeln von Hand, wo das Paket nichts Brauchbares ergibt
 - `inhalt.js`: was im normalen Spiel an einem Fundort liegt
+- `merker.js`: woran man im Spielstand erkennt, dass ein Fundort erledigt ist (`merker` in den JSON-Dateien). Braucht zusätzlich Klone von ArchipelagoMW/Archipelago (`z_Archipelago`), HarbourMasters/Archipelago-SoH (`z_AP-SoH`) und WritingHusky/Twilight_Princess_apworld (`z_Twilight_Princess_apworld`), aus denen nur Text gelesen wird
 
 Neu bauen (Lua 5.4, die Pakete als Klone `<Besitzer>_<Projekt>` auf dem Stand aus `spiele.js`):
 

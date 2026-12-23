@@ -3,6 +3,7 @@ const R = path.join(__dirname, "../.."), OUT = path.join(R, "out"), sl = ms => n
 const ps = (...a) => { const r = cp.spawnSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(__dirname, "win.ps1"), ...a], { encoding: "utf8", timeout: 60000 }); return (r.stdout + r.stderr).trim(); };
 const frist = (x, ms, w) => Promise.race([x, new Promise((_, n) => setTimeout(() => n(new Error("Zeit um: " + w)), ms))]);
 setTimeout(() => { console.log("ABBRUCH nach 20 Minuten"); process.exit(3); }, 12e5);
+const alt = console.log; console.log = (...a) => { alt(...a); fs.appendFileSync(path.join(OUT, "log.txt"), a.join(" ") + "\n"); };
 const plan = JSON.parse(fs.readFileSync(path.join(__dirname, "plan.json"), "utf8"));
 (async () => {
   try { cp.execSync('powershell -NoProfile -Command "Set-DisplayResolution -Width 1920 -Height 1080 -Force"', { stdio: "inherit" }); } catch (e) { console.log("Auflösung bleibt"); }
@@ -10,10 +11,11 @@ const plan = JSON.parse(fs.readFileSync(path.join(__dirname, "plan.json"), "utf8
   const p = await app.firstWindow(); p.on("pageerror", e => console.log("PAGEERR", e.message));
   await p.waitForFunction(() => typeof D !== "undefined" && D && D.emus, null, { timeout: 60000 }); await sl(3000);
   let n = 0;
-  for (const [titel, slot, klicks] of plan) {
+  for (const [titel, slot, klicks, werte] of plan) {
     n++; const t0 = Date.now(); let r;
     try { r = await frist(p.evaluate(async ([t, s]) => { const h = await api.trackerInstall(t); await api.trackerOpen(t, s); return h; }, [titel, slot]), 150000, "öffnen"); } catch (e) { console.log("FEHLER", titel, e.message.slice(0, 400)); continue; }
     const t1 = Date.now(); await sl(3500);
+    if (werte) { const vor = Date.now(); try { console.log("gesetzt", await app.evaluate(({}, w) => { const r = process.mainModule.require("./tracker.js")._test; r.setVars({ live: "an", items: w[0], orte: Array.from({ length: w[1] }, (_, i) => i).join(" ") }); return Object.keys(r.VARS).join(); }, werte)); } catch (e) { console.log("FEHLER setzen", e.message.slice(0, 300)); } await sl(4000); void vor; }
     const base = String(n).padStart(2, "0"); console.log("==", base, titel, slot, "Hinweis:", r || "-", "bereit nach", t1 - t0, "ms");
     (klicks || [""]).forEach((k, i) => console.log("  ", ps("-aktion", "x", "-datei", path.join(OUT, base + "-" + i + ".png"), "-klicks", k || " ")));
     if (n === 1) { const doc = await app.evaluate(({ app }) => app.getPath("documents")); console.log("Dokumente", doc);
