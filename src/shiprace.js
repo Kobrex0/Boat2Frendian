@@ -18,6 +18,8 @@ const fs = require("fs"), path = require("path"), net = require("net"), crypto =
 const CONF = { soh: "shipofharkinian.json", sohkoop: "shipofharkinian.json", "2s2h": "2ship2harkinian.json", "2s2hkoop": "2ship2harkinian.json" };
 // welche Teile der Einstellungsdatei der Launcher anfasst (und danach zurückstellt)
 const KEYS = { soh: ["CVars.gRandoSettings", "CVars.gRemote.Sail", "CVars.gGeneral.SpoilerLog"], "2s2h": ["CVars.gRando"] };
+// nur Koop als Randomizer: im Spiel ist dann nur „Randomizer“ wählbar
+const QUESTS = ["HideNormalQuest", "HideMasterQuest", "HideRandomizerQuest", "HideBossRushQuest", "HideSpeedrunQuest", "HideSpeedrunMasterQuest"].map(k => "CVars.gEnhancements.FileSelect." + k);
 const SCENE_GANON_BOSS = 0x4F, SCENE_CHAMBER_OF_THE_SAGES = 0x44;
 
 function confFile(id, exe) { return path.join(path.dirname(exe), CONF[id]); }
@@ -77,10 +79,7 @@ function restore(o) {
   if (!o || !o.file || !fs.existsSync(o.file)) return false;
   const j = readConf(o.file);
   const old = clone(o.old) || {};
-  // Koop: im Spiel selbst gewählte Farbe behalten
-  const A = "CVars.gRemote.Anchor", col = Array.isArray(o.autoColors) && getP(j, A + ".Color"), v = col && col.Value;
-  if (v && !o.autoColors.includes([v.R | 0, v.G | 0, v.B | 0].join())) old[A] = Object.assign({}, old[A], { Color: clone(col) });
-  for (const k of (Array.isArray(o.keys) ? o.keys : Object.keys(old))) if (KEYS.soh.includes(k) || KEYS["2s2h"].includes(k) || k === "CVars.gRemote.Anchor" || k === "CVars.gNetwork.Anchor" || k === "CVars.gAllowBackgroundInputs") setP(j, k, clone(old[k]));
+  for (const k of (Array.isArray(o.keys) ? o.keys : Object.keys(old))) if (KEYS.soh.includes(k) || KEYS["2s2h"].includes(k) || k === "CVars.gRemote.Anchor" || k === "CVars.gNetwork.Anchor" || k === "CVars.gAllowBackgroundInputs" || QUESTS.includes(k)) setP(j, k, clone(old[k]));
   writeConf(o.file, j); return true;
 }
 
@@ -146,15 +145,17 @@ function sail(opt) {
 
 // Spoiler-Datei des gerade erstellten Seeds finden und eine Prüfsumme bilden, die bei gleichem Seed bei allen gleich ist
 function spoilerHash(id, exe, seed, since) {
-  const dir = path.join(path.dirname(exe), id === "soh" ? "Randomizer" : "randomizer");
+  const dir = path.join(path.dirname(exe), id !== "2s2h" ? "Randomizer" : "randomizer");
   let files = []; try { files = fs.readdirSync(dir).filter(n => /\.json$/i.test(n)).map(n => path.join(dir, n)); } catch (e) { return null; }
   for (const f of files.map(f => ({ f, t: fs.statSync(f).mtimeMs })).filter(x => x.t >= since - 2000).sort((a, b) => b.t - a.t)) {
     let j; try { j = JSON.parse(fs.readFileSync(f.f, "utf8")); } catch (e) { continue; }
-    if (id === "soh") {
+    if (id !== "2s2h") {
       if (String(j.seed) !== String(seedNum(seed)) || !Array.isArray(j.file_hash)) continue;
       const loc = j.locations || {}, vals = Object.values(loc), empty = vals.filter(v => (v && v.item ? v.item : v) === "No Item").length;
       const h = crypto.createHash("sha256").update(JSON.stringify({ l: loc, s: j.settings, e: j.entrances || null })).digest("hex").slice(0, 16);
-      return { hash: h, icons: j.file_hash.map(x => String(x).padStart(2, "0")).join("-"), bad: !vals.length || empty > vals.length / 2, version: j.version || "", file: f.f, settings: j.settings || {} };
+      // core: ohne Namen von Gegenständen, denn die stehen in der Sprache des Spielers in der Datei
+      const core = crypto.createHash("sha256").update(JSON.stringify([j.version, j.finalSeed, j.file_hash, j.settings, j.masterQuestDungeons || null, j.SelectedStartingAge, (j.entrances || []).map(x => [x.type, x.index, x.override]), Object.keys(loc).map(k => [k, loc[k] && loc[k].price])])).digest("hex").slice(0, 16);
+      return { hash: h, core, icons: j.file_hash.map(x => String(x).padStart(2, "0")).join("-"), bad: !vals.length || empty > vals.length / 2, version: j.version || "", file: f.f, settings: j.settings || {} };
     }
     if (String(j.inputSeed) !== String(seed) || !j.checks) continue;
     const h = crypto.createHash("sha256").update(JSON.stringify({ s: j.finalSeed, o: j.options, c: j.checks })).digest("hex").slice(0, 16);
@@ -170,4 +171,4 @@ function watchSpoiler(id, exe, seed, since, cb, ms) {
   return () => clearInterval(t);
 }
 
-module.exports = { CONF, KEYS, confFile, readConf, writeConf, getP, setP, prepare, restore, sail, spoilerHash, watchSpoiler, toValues, seedNum };
+module.exports = { CONF, KEYS, QUESTS, confFile, readConf, writeConf, getP, setP, prepare, restore, sail, spoilerHash, watchSpoiler, toValues, seedNum };

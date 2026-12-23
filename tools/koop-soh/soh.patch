@@ -1,8 +1,1627 @@
+diff --git a/soh/soh/Network/Anchor/ActorLayouts.inc b/soh/soh/Network/Anchor/ActorLayouts.inc
+new file mode 100644
+index 000000000..03c194a1e
+--- /dev/null
++++ b/soh/soh/Network/Anchor/ActorLayouts.inc
+@@ -0,0 +1,427 @@
++// Generated from debug information: size of each actor instance and the fields in it that only mean something in the
++// world they were created in. { offset, kind, length, count, distance }
++// clang-format off
++{ ACTOR_ARMS_HOOK, { 0x288, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x268, ACTOR }, { 0x280, CODE } } } },
++{ ACTOR_ARROW_FIRE, { 0x1B8, { { 0x1A8, CODE } } } },
++{ ACTOR_ARROW_ICE, { 0x1B8, { { 0x1B0, CODE } } } },
++{ ACTOR_ARROW_LIGHT, { 0x1B8, { { 0x1B0, CODE } } } },
++{ ACTOR_BG_BDAN_OBJECTS, { 0x230, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E0, ELEMENT }, { 0x228, LOCAL, 4 } } } },
++{ ACTOR_BG_BDAN_SWITCH, { 0x250, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, COLLIDER }, { 0x1E0, POINTER }, { 0x1E8, ELEMENT } } } },
++{ ACTOR_BG_BOMBWALL, { 0x348, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D8, POINTER }, { 0x1E0, ELEMENT, 0, 3, 0x70 }, { 0x330, CODE }, { 0x338, POINTER } } } },
++{ ACTOR_BG_BOM_GUARD, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_BOWL_WALL, { 0x1D8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1D0, ACTOR } } } },
++{ ACTOR_BG_BREAKWALL, { 0x260, { { 0x190, DYNA }, { 0x1A8, POINTER }, { 0x1B1, LOCAL, 1 }, { 0x1B8, COLLIDER }, { 0x1E0, ELEMENT }, { 0x258, CODE } } } },
++{ ACTOR_BG_DDAN_JD, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_DDAN_KD, { 0x238, { { 0x190, DYNA }, { 0x1A8, ACTOR }, { 0x1C0, COLLIDER }, { 0x1E8, ELEMENT }, { 0x230, CODE } } } },
++{ ACTOR_BG_DODOAGO, { 0x308, { { 0x190, DYNA }, { 0x1B0, COLLIDER }, { 0x1D8, ELEMENT }, { 0x220, COLLIDER }, { 0x248, ELEMENT }, { 0x290, COLLIDER }, { 0x2B8, ELEMENT }, { 0x300, CODE } } } },
++{ ACTOR_BG_DY_YOSEIZO, { 0x3C50, { { 0x190, CODE }, { 0x198, SKEL }, { 0x1E0, CODE }, { 0x3B0, ACTOR, 0, 2, 0x8 } } } },
++{ ACTOR_BG_GANON_OTYUKA, { 0x1D8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_GATE_SHUTTER, { 0x1C8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_GJYO_BRIDGE, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_GND_DARKMEIRO, { 0x1B8, { { 0x190, DYNA }, { 0x1B0, CODE } } } },
++{ ACTOR_BG_GND_FIREMEIRO, { 0x1C0, { { 0x190, DYNA }, { 0x1B8, CODE } } } },
++{ ACTOR_BG_GND_ICEBLOCK, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_GND_NISEKABE, { 0x190, {  } } },
++{ ACTOR_BG_GND_SOULMEIRO, { 0x210, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x208, CODE } } } },
++{ ACTOR_BG_HAKA, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_HAKA_GATE, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_HAKA_HUTA, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_HAKA_MEGANE, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B1, LOCAL, 1 } } } },
++{ ACTOR_BG_HAKA_MEGANEBG, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_HAKA_SGAMI, { 0x410, { { 0x190, CODE }, { 0x198, LOCAL, 1 }, { 0x19C, LOCAL, 4, 2, 0x4 }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT }, { 0x218, COLLIDER }, { 0x248, POINTER }, { 0x250, ELEMENT, 0, 4, 0x70 } } } },
++{ ACTOR_BG_HAKA_SHIP, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_HAKA_TRAP, { 0x348, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C0, COLLIDER }, { 0x1E8, ELEMENT }, { 0x230, COLLIDER }, { 0x260, POINTER }, { 0x268, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_BG_HAKA_TUBO, { 0x298, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E0, ELEMENT }, { 0x228, COLLIDER }, { 0x250, ELEMENT } } } },
++{ ACTOR_BG_HAKA_WATER, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_BG_HAKA_ZOU, { 0x228, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, LOCAL, 1 }, { 0x1B8, COLLIDER }, { 0x1E0, ELEMENT } } } },
++{ ACTOR_BG_HEAVY_BLOCK, { 0x1C0, { { 0x190, DYNA }, { 0x1B8, CODE } } } },
++{ ACTOR_BG_HIDAN_CURTAIN, { 0x210, { { 0x190, CODE }, { 0x1A0, COLLIDER }, { 0x1C8, ELEMENT } } } },
++{ ACTOR_BG_HIDAN_DALM, { 0x3B0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E8, POINTER }, { 0x1F0, ELEMENT, 0, 4, 0x70 } } } },
++{ ACTOR_BG_HIDAN_FIREWALL, { 0x210, { { 0x190, CODE }, { 0x1A0, COLLIDER }, { 0x1C8, ELEMENT } } } },
++{ ACTOR_BG_HIDAN_FSLIFT, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B2, LOCAL, 2 } } } },
++{ ACTOR_BG_HIDAN_FWBIG, { 0x210, { { 0x190, CODE }, { 0x1A0, COLLIDER }, { 0x1C8, ELEMENT } } } },
++{ ACTOR_BG_HIDAN_HAMSTEP, { 0x2D0, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D8, POINTER }, { 0x1E0, ELEMENT, 0, 2, 0x70 }, { 0x2C0, CODE } } } },
++{ ACTOR_BG_HIDAN_HROCK, { 0x2D0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E8, POINTER }, { 0x1F0, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_BG_HIDAN_KOUSI, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_HIDAN_KOWARERUKABE, { 0x230, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D8, POINTER }, { 0x1E0, ELEMENT } } } },
++{ ACTOR_BG_HIDAN_ROCK, { 0x238, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C8, COLLIDER }, { 0x1F0, ELEMENT } } } },
++{ ACTOR_BG_HIDAN_RSEKIZOU, { 0x3C8, { { 0x190, DYNA }, { 0x1B0, COLLIDER }, { 0x1E0, POINTER }, { 0x1E8, ELEMENT, 0, 6, 0x50 } } } },
++{ ACTOR_BG_HIDAN_SEKIZOU, { 0x3D8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C0, COLLIDER }, { 0x1F0, POINTER }, { 0x1F8, ELEMENT, 0, 6, 0x50 } } } },
++{ ACTOR_BG_HIDAN_SIMA, { 0x290, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E8, POINTER }, { 0x1F0, ELEMENT, 0, 2, 0x50 } } } },
++{ ACTOR_BG_HIDAN_SYOKU, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_ICE_OBJECTS, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_ICE_SHELTER, { 0x298, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, COLLIDER }, { 0x1D8, ELEMENT }, { 0x220, COLLIDER }, { 0x248, ELEMENT } } } },
++{ ACTOR_BG_ICE_SHUTTER, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_ICE_TURARA, { 0x228, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E0, ELEMENT } } } },
++{ ACTOR_BG_INGATE, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_JYA_1FLIFT, { 0x228, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT }, { 0x218, CODE } } } },
++{ ACTOR_BG_JYA_AMISHUTTER, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_JYA_BIGMIRROR, { 0x1D8, { { 0x190, ACTOR, 0, 2, 0x10 }, { 0x1B8, ACTOR, 0, 3, 0x8 } } } },
++{ ACTOR_BG_JYA_BLOCK, { 0x1A8, { { 0x190, DYNA } } } },
++{ ACTOR_BG_JYA_BOMBCHUIWA, { 0x228, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_BG_JYA_BOMBIWA, { 0x238, { { 0x190, DYNA }, { 0x1B0, COLLIDER }, { 0x1E0, POINTER }, { 0x1E8, ELEMENT } } } },
++{ ACTOR_BG_JYA_COBRA, { 0x11F0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_JYA_GOROIWA, { 0x230, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_BG_JYA_HAHENIRON, { 0x228, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_BG_JYA_IRONOBJ, { 0x220, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, COLLIDER }, { 0x1D8, ELEMENT } } } },
++{ ACTOR_BG_JYA_KANAAMI, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_JYA_LIFT, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_JYA_MEGAMI, { 0x3E0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, COLLIDER }, { 0x1E0, POINTER }, { 0x1E8, ELEMENT } } } },
++{ ACTOR_BG_JYA_ZURERUKABE, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_MENKURI_EYE, { 0x220, { { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_BG_MENKURI_KAITEN, { 0x1A8, { { 0x190, DYNA } } } },
++{ ACTOR_BG_MENKURI_NISEKABE, { 0x190, {  } } },
++{ ACTOR_BG_MIZU_BWALL, { 0x360, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D8, POINTER }, { 0x1E0, ELEMENT, 0, 3, 0x70 }, { 0x330, CODE }, { 0x358, POINTER } } } },
++{ ACTOR_BG_MIZU_MOVEBG, { 0x1D8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C8, POINTER } } } },
++{ ACTOR_BG_MIZU_SHUTTER, { 0x1E0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, POINTER } } } },
++{ ACTOR_BG_MIZU_UZU, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_MIZU_WATER, { 0x1A8, { { 0x190, CODE } } } },
++{ ACTOR_BG_MJIN, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, LOCAL, 1 }, { 0x1B0, CODE } } } },
++{ ACTOR_BG_MORI_BIGST, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B2, LOCAL, 1 } } } },
++{ ACTOR_BG_MORI_ELEVATOR, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B9, LOCAL, 1 } } } },
++{ ACTOR_BG_MORI_HASHIGO, { 0x240, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D8, POINTER }, { 0x1E0, ELEMENT }, { 0x230, CODE }, { 0x23C, LOCAL, 1 } } } },
++{ ACTOR_BG_MORI_HASHIRA4, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, LOCAL, 1 } } } },
++{ ACTOR_BG_MORI_HINERI, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, LOCAL, 1, 3, 0x1 } } } },
++{ ACTOR_BG_MORI_IDOMIZU, { 0x1A8, { { 0x190, CODE }, { 0x1A4, LOCAL, 1 } } } },
++{ ACTOR_BG_MORI_KAITENKABE, { 0x1D0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1CC, LOCAL, 1 } } } },
++{ ACTOR_BG_MORI_RAKKATENJO, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1BC, LOCAL, 1 } } } },
++{ ACTOR_BG_PO_EVENT, { 0x2D0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E8, POINTER }, { 0x1F0, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_BG_PO_SYOKUDAI, { 0x220, { { 0x198, POINTER }, { 0x1B0, COLLIDER }, { 0x1D8, ELEMENT } } } },
++{ ACTOR_BG_RELAY_OBJECTS, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT00_BREAK, { 0x1A8, { { 0x190, DYNA } } } },
++{ ACTOR_BG_SPOT00_HANEBASI, { 0x1D0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, POINTER } } } },
++{ ACTOR_BG_SPOT01_FUSYA, { 0x1A8, { { 0x190, CODE } } } },
++{ ACTOR_BG_SPOT01_IDOHASHIRA, { 0x1B8, { { 0x190, DYNA } } } },
++{ ACTOR_BG_SPOT01_IDOMIZU, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_BG_SPOT01_IDOSOKO, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT01_OBJECTS2, { 0x1C8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C4, LOCAL, 1 } } } },
++{ ACTOR_BG_SPOT02_OBJECTS, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT03_TAKI, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT05_SOKO, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT06_OBJECTS, { 0x240, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E8, POINTER }, { 0x1F0, ELEMENT } } } },
++{ ACTOR_BG_SPOT07_TAKI, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT08_BAKUDANKABE, { 0x2D0, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D8, POINTER }, { 0x1E0, ELEMENT, 0, 3, 0x50 } } } },
++{ ACTOR_BG_SPOT08_ICEBLOCK, { 0x1E8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT09_OBJ, { 0x1B0, { { 0x190, DYNA } } } },
++{ ACTOR_BG_SPOT11_BAKUDANKABE, { 0x218, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_BG_SPOT11_OASIS, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_BG_SPOT12_GATE, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT12_SAKU, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT15_RRBOX, { 0x1D0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C8, LOCAL, 4 } } } },
++{ ACTOR_BG_SPOT15_SAKU, { 0x1C8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT16_BOMBSTONE, { 0x2B0, { { 0x190, CODE }, { 0x198, POINTER }, { 0x1B0, COLLIDER }, { 0x1E0, POINTER }, { 0x1E8, ELEMENT }, { 0x238, COLLIDER }, { 0x260, ELEMENT }, { 0x2AC, LOCAL, 1 } } } },
++{ ACTOR_BG_SPOT16_DOUGHNUT, { 0x198, {  } } },
++{ ACTOR_BG_SPOT17_BAKUDANKABE, { 0x1A8, { { 0x190, DYNA } } } },
++{ ACTOR_BG_SPOT17_FUNEN, { 0x190, {  } } },
++{ ACTOR_BG_SPOT18_BASKET, { 0x2A0, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D8, POINTER }, { 0x1E0, ELEMENT, 0, 2, 0x50 }, { 0x280, CODE } } } },
++{ ACTOR_BG_SPOT18_FUTA, { 0x1A8, { { 0x190, DYNA } } } },
++{ ACTOR_BG_SPOT18_OBJ, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SPOT18_SHUTTER, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_SST_FLOOR, { 0x1B0, { { 0x190, DYNA } } } },
++{ ACTOR_BG_TOKI_HIKARI, { 0x1A0, { { 0x198, CODE } } } },
++{ ACTOR_BG_TOKI_SWD, { 0x208, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT } } } },
++{ ACTOR_BG_TREEMOUTH, { 0x1B8, { { 0x190, DYNA }, { 0x1B0, CODE } } } },
++{ ACTOR_BG_UMAJUMP, { 0x1A8, { { 0x190, DYNA } } } },
++{ ACTOR_BG_VB_SIMA, { 0x1C0, { { 0x190, DYNA } } } },
++{ ACTOR_BG_YDAN_HASI, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_BG_YDAN_MARUTA, { 0x2D0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E8, POINTER }, { 0x1F0, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_BG_YDAN_SP, { 0x2D0, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B8, COLLIDER }, { 0x1E8, POINTER }, { 0x1F0, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_BG_ZG, { 0x1B0, { { 0x190, DYNA } } } },
++{ ACTOR_BOSS_DODONGO, { 0x1B18, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x220, LOCAL, 2 }, { 0x4B0, COLLIDER }, { 0x4E0, POINTER }, { 0x4E8, ELEMENT, 0, 19, 0x50 } } } },
++{ ACTOR_BOSS_FD, { 0x4870, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x1F8, SKEL }, { 0x240, CODE }, { 0x260, SKEL }, { 0x2A8, CODE, 0, 2, 0x20 }, { 0x14B8, LOCAL, 2 }, { 0x1548, COLLIDER }, { 0x1578, POINTER }, { 0x1580, ELEMENT, 0, 19, 0x50 } } } },
++{ ACTOR_BOSS_FD2, { 0x1798, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x13FE, LOCAL, 2 }, { 0x1488, COLLIDER }, { 0x14B8, POINTER }, { 0x14C0, ELEMENT, 0, 9, 0x50 } } } },
++{ ACTOR_BOSS_GANON, { 0x7B0, { { 0x190, LOCAL, 4 }, { 0x198, SKEL }, { 0x1E0, CODE, 0, 2, 0x20 }, { 0x680, COLLIDER }, { 0x6A8, ELEMENT }, { 0x70E, LOCAL, 2 } } } },
++{ ACTOR_BOSS_GANON2, { 0xAA0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x40A, LOCAL, 2 }, { 0x490, COLLIDER }, { 0x4C0, POINTER }, { 0x4C8, COLLIDER }, { 0x4F8, POINTER }, { 0x500, ELEMENT, 0, 18, 0x50 } } } },
++{ ACTOR_BOSS_GANONDROF, { 0x630, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x3C8, LOCAL, 2 }, { 0x538, POINTER }, { 0x550, COLLIDER }, { 0x578, ELEMENT }, { 0x5C0, COLLIDER }, { 0x5E8, ELEMENT } } } },
++{ ACTOR_BOSS_GOMA, { 0xC70, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x228, LOCAL, 2 }, { 0x828, COLLIDER }, { 0x858, POINTER }, { 0x860, ELEMENT, 0, 13, 0x50 } } } },
++{ ACTOR_BOSS_MO, { 0x1748, { { 0x190, ACTOR }, { 0x198, CODE }, { 0xFAE, LOCAL, 2 }, { 0x1068, COLLIDER }, { 0x1098, POINTER }, { 0x10A0, ELEMENT, 0, 19, 0x50 }, { 0x1690, COLLIDER }, { 0x16B8, ELEMENT } } } },
++{ ACTOR_BOSS_SST, { 0xC38, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x440, COLLIDER }, { 0x470, POINTER }, { 0x478, ELEMENT, 0, 11, 0x50 }, { 0x7E8, COLLIDER }, { 0x810, ELEMENT } } } },
++{ ACTOR_BOSS_TW, { 0x748, { { 0x190, CODE }, { 0x5B0, SKEL }, { 0x5F8, CODE }, { 0x618, COLLIDER }, { 0x640, ELEMENT }, { 0x68C, LOCAL, 2 } } } },
++{ ACTOR_BOSS_VA, { 0x490, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2F8, COLLIDER }, { 0x320, ELEMENT }, { 0x368, COLLIDER }, { 0x398, POINTER }, { 0x3A0, ELEMENT }, { 0x3F0, COLLIDER }, { 0x418, ELEMENT } } } },
++{ ACTOR_DEMO_6K, { 0x2E8, { { 0x190, CODE }, { 0x1A8, POINTER }, { 0x2D0, CODE, 0, 2, 0x8 }, { 0x2E6, LOCAL, 1 } } } },
++{ ACTOR_DEMO_DU, { 0x220, { { 0x190, SKEL }, { 0x1D8, CODE } } } },
++{ ACTOR_DEMO_EC, { 0x210, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x208, LOCAL, 4, 2, 0x4 } } } },
++{ ACTOR_DEMO_EFFECT, { 0x210, { { 0x198, POINTER, 0, 2, 0x8 }, { 0x1B8, POINTER }, { 0x1C0, LOCAL, 1 }, { 0x1C8, POINTER, 0, 2, 0x8 }, { 0x1F8, CODE, 0, 3, 0x8 } } } },
++{ ACTOR_DEMO_EXT, { 0x1C8, {  } } },
++{ ACTOR_DEMO_GEFF, { 0x1B8, { { 0x198, LOCAL, 4 }, { 0x1A0, ACTOR } } } },
++{ ACTOR_DEMO_GJ, { 0x330, { { 0x190, DYNA }, { 0x1C0, ACTOR }, { 0x1D0, COLLIDER }, { 0x1F8, ELEMENT }, { 0x240, COLLIDER }, { 0x268, ELEMENT }, { 0x2B0, COLLIDER }, { 0x2D8, ELEMENT } } } },
++{ ACTOR_DEMO_GO, { 0x208, { { 0x190, SKEL }, { 0x1D8, CODE } } } },
++{ ACTOR_DEMO_GT, { 0x1F0, { { 0x190, DYNA } } } },
++{ ACTOR_DEMO_IK, { 0x220, { { 0x190, SKEL }, { 0x1D8, CODE } } } },
++{ ACTOR_DEMO_IM, { 0x390, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x2F0, COLLIDER }, { 0x318, ELEMENT } } } },
++{ ACTOR_DEMO_KANKYO, { 0x650, { { 0x190, LOCAL, 1 }, { 0x648, CODE } } } },
++{ ACTOR_DEMO_KEKKAI, { 0x290, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x288, CODE } } } },
++{ ACTOR_DEMO_SA, { 0x220, { { 0x190, SKEL }, { 0x1D8, CODE } } } },
++{ ACTOR_DEMO_SHD, { 0x1A0, { { 0x198, CODE } } } },
++{ ACTOR_DEMO_TRE_LGT, { 0x1D0, { { 0x198, POINTER, 0, 2, 0x8 }, { 0x1B8, POINTER } } } },
++{ ACTOR_DOOR_ANA, { 0x208, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, CODE } } } },
++{ ACTOR_DOOR_GERUDO, { 0x1B8, { { 0x190, DYNA }, { 0x1B0, CODE } } } },
++{ ACTOR_DOOR_KILLER, { 0x340, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x230, COLLIDER }, { 0x258, ELEMENT }, { 0x2A0, POINTER }, { 0x2AC, LOCAL, 1 }, { 0x2B0, COLLIDER }, { 0x2E0, POINTER }, { 0x2E8, ELEMENT }, { 0x338, CODE } } } },
++{ ACTOR_DOOR_SHUTTER, { 0x1C0, { { 0x190, DYNA }, { 0x1B1, LOCAL, 1 }, { 0x1B8, CODE } } } },
++{ ACTOR_DOOR_TOKI, { 0x1B0, { { 0x190, DYNA } } } },
++{ ACTOR_DOOR_WARP1, { 0x268, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x50 }, { 0x230, POINTER, 0, 2, 0x18 } } } },
++{ ACTOR_EFC_ERUPC, { 0x1AA8, { { 0x1AA0, CODE } } } },
++{ ACTOR_EFF_DUST, { 0x5B8, { { 0x5A8, CODE, 0, 2, 0x8 } } } },
++{ ACTOR_ELF_MSG, { 0x198, { { 0x190, CODE } } } },
++{ ACTOR_ELF_MSG2, { 0x198, { { 0x190, CODE } } } },
++{ ACTOR_END_TITLE, { 0x198, {  } } },
++{ ACTOR_EN_AM, { 0x468, { { 0x190, DYNA }, { 0x1A8, SKEL }, { 0x1F0, CODE, 0, 2, 0xD0 }, { 0x2E8, COLLIDER }, { 0x310, ELEMENT }, { 0x358, COLLIDER }, { 0x380, ELEMENT }, { 0x3C8, COLLIDER }, { 0x3F0, ELEMENT } } } },
++{ ACTOR_EN_ANI, { 0x348, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xF8 } } } },
++{ ACTOR_EN_ANUBICE, { 0x3C0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE0 }, { 0x320, ACTOR, 0, 5, 0x8 }, { 0x350, COLLIDER }, { 0x378, ELEMENT } } } },
++{ ACTOR_EN_ANUBICE_FIRE, { 0x268, { { 0x190, CODE }, { 0x1F0, COLLIDER }, { 0x218, ELEMENT } } } },
++{ ACTOR_EN_ANUBICE_TAG, { 0x1A8, { { 0x190, CODE }, { 0x198, ACTOR } } } },
++{ ACTOR_EN_AROW_TRAP, { 0x198, {  } } },
++{ ACTOR_EN_ARROW, { 0x2F8, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x1F8, COLLIDER }, { 0x220, ELEMENT }, { 0x2B0, LOCAL, 4 }, { 0x2D8, ACTOR }, { 0x2F0, CODE } } } },
++{ ACTOR_EN_ATTACK_NIW, { 0x358, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE0 } } } },
++{ ACTOR_EN_A_OBJ, { 0x238, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C8, COLLIDER }, { 0x1F0, ELEMENT } } } },
++{ ACTOR_EN_BA, { 0x450, { { 0x198, CODE }, { 0x370, COLLIDER }, { 0x3A0, POINTER }, { 0x3A8, ELEMENT, 0, 2, 0x50 } } } },
++{ ACTOR_EN_BB, { 0x3D0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE8 }, { 0x310, LOCAL, 4 }, { 0x318, COLLIDER }, { 0x348, POINTER }, { 0x350, ELEMENT }, { 0x3A0, LOCAL, 40 }, { 0x3C8, ACTOR } } } },
++{ ACTOR_EN_BDFIRE, { 0x238, { { 0x190, CODE, 0, 2, 0x8 }, { 0x220, POINTER } } } },
++{ ACTOR_EN_BIGOKUTA, { 0x460, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2F8, COLLIDER }, { 0x328, POINTER }, { 0x330, ELEMENT }, { 0x380, COLLIDER }, { 0x3A8, ELEMENT }, { 0x3F0, COLLIDER }, { 0x418, ELEMENT } } } },
++{ ACTOR_EN_BILI, { 0x2B0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x240, COLLIDER }, { 0x268, ELEMENT } } } },
++{ ACTOR_EN_BIRD, { 0x248, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 } } } },
++{ ACTOR_EN_BLKOBJ, { 0x1B8, { { 0x190, DYNA }, { 0x1B0, CODE } } } },
++{ ACTOR_EN_BOM, { 0x2A0, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, COLLIDER }, { 0x230, POINTER }, { 0x238, ELEMENT }, { 0x298, CODE } } } },
++{ ACTOR_EN_BOMBF, { 0x2A8, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, COLLIDER }, { 0x230, POINTER }, { 0x238, ELEMENT }, { 0x290, CODE } } } },
++{ ACTOR_EN_BOM_BOWL_MAN, { 0x2E0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xA8 }, { 0x2D0, ACTOR, 0, 2, 0x8 } } } },
++{ ACTOR_EN_BOM_BOWL_PIT, { 0x3750, { { 0x190, CODE }, { 0x19A, LOCAL, 2 }, { 0x228, ACTOR } } } },
++{ ACTOR_EN_BOM_CHU, { 0x258, { { 0x190, CODE }, { 0x1C4, LOCAL, 4, 2, 0x4 }, { 0x1D0, COLLIDER }, { 0x200, POINTER }, { 0x208, ELEMENT } } } },
++{ ACTOR_EN_BOOM, { 0x270, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x230, ACTOR, 0, 2, 0x8 }, { 0x244, LOCAL, 4 }, { 0x268, CODE } } } },
++{ ACTOR_EN_BOX, { 0x2A8, { { 0x190, DYNA }, { 0x1A8, SKEL }, { 0x1F0, CODE }, { 0x214, LOCAL, 4 }, { 0x220, CODE, 0, 2, 0x70 }, { 0x298, POINTER, 0, 2, 0x8 } } } },
++{ ACTOR_EN_BROB, { 0x378, { { 0x190, DYNA }, { 0x1A8, SKEL }, { 0x1F0, CODE, 0, 2, 0x20 }, { 0x298, COLLIDER }, { 0x2C0, ELEMENT }, { 0x308, COLLIDER }, { 0x330, ELEMENT } } } },
++{ ACTOR_EN_BUBBLE, { 0x2E0, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT, 0, 2, 0x50 } } } },
++{ ACTOR_EN_BUTTE, { 0x300, { { 0x190, COLLIDER }, { 0x1C0, POINTER }, { 0x1C8, ELEMENT }, { 0x218, SKEL }, { 0x260, CODE, 0, 2, 0x80 } } } },
++{ ACTOR_EN_BW, { 0x3E0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xB8 }, { 0x300, COLLIDER }, { 0x328, ELEMENT }, { 0x370, COLLIDER }, { 0x398, ELEMENT } } } },
++{ ACTOR_EN_BX, { 0x328, { { 0x210, COLLIDER }, { 0x238, ELEMENT }, { 0x280, COLLIDER }, { 0x2A8, ELEMENT } } } },
++{ ACTOR_EN_CHANGER, { 0x1C0, { { 0x190, CODE }, { 0x198, ACTOR, 0, 3, 0x8 } } } },
++{ ACTOR_EN_CLEAR_TAG, { 0x270, { { 0x1D8, COLLIDER }, { 0x200, ELEMENT }, { 0x24A, LOCAL, 2 } } } },
++{ ACTOR_EN_COW, { 0x338, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x270, SKEL }, { 0x2B8, CODE, 0, 2, 0x78 } } } },
++{ ACTOR_EN_CROW, { 0x330, { { 0x1C0, SKEL }, { 0x208, CODE, 0, 2, 0x20 }, { 0x2A8, COLLIDER }, { 0x2D8, POINTER }, { 0x2E0, ELEMENT } } } },
++{ ACTOR_EN_CS, { 0x3D8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_DAIKU, { 0x3E0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x294, LOCAL, 4 } } } },
++{ ACTOR_EN_DAIKU_KAKARIKO, { 0x398, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_DEKUBABA, { 0x510, { { 0x1C0, SKEL }, { 0x208, CODE, 0, 2, 0x20 }, { 0x2A0, POINTER }, { 0x2A8, COLLIDER }, { 0x2D8, POINTER }, { 0x2E0, ELEMENT, 0, 7, 0x50 } } } },
++{ ACTOR_EN_DEKUNUTS, { 0x3A8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x338, COLLIDER }, { 0x360, ELEMENT } } } },
++{ ACTOR_EN_DH, { 0x3E0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE8 }, { 0x2D0, COLLIDER }, { 0x2F8, ELEMENT }, { 0x340, COLLIDER }, { 0x370, POINTER }, { 0x378, ELEMENT } } } },
++{ ACTOR_EN_DHA, { 0x438, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x58 }, { 0x270, COLLIDER }, { 0x2A0, POINTER }, { 0x2A8, ELEMENT, 0, 5, 0x50 } } } },
++{ ACTOR_EN_DIVING_GAME, { 0x428, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x110 }, { 0x30C, LOCAL, 2 }, { 0x3B8, COLLIDER }, { 0x3E0, ELEMENT } } } },
++{ ACTOR_EN_DNS, { 0x360, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF8 }, { 0x2D8, COLLIDER }, { 0x300, ELEMENT }, { 0x350, POINTER } } } },
++{ ACTOR_EN_DNT_DEMO, { 0x270, { { 0x190, CODE }, { 0x1A6, LOCAL, 2 }, { 0x220, ACTOR, 0, 10, 0x8 } } } },
++{ ACTOR_EN_DNT_JIJI, { 0x340, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xC0 }, { 0x2C8, ACTOR }, { 0x2D0, COLLIDER }, { 0x2F8, ELEMENT } } } },
++{ ACTOR_EN_DNT_NOMAL, { 0x418, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xA8 }, { 0x2E9, LOCAL, 1 }, { 0x308, COLLIDER }, { 0x330, ELEMENT }, { 0x3A8, COLLIDER }, { 0x3D0, ELEMENT } } } },
++{ ACTOR_EN_DODOJR, { 0x358, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x270, ACTOR } } } },
++{ ACTOR_EN_DODONGO, { 0x880, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x198 }, { 0x43C, LOCAL, 4 }, { 0x440, COLLIDER }, { 0x468, ELEMENT }, { 0x4E0, COLLIDER }, { 0x510, POINTER }, { 0x518, ELEMENT, 0, 3, 0x70 }, { 0x668, COLLIDER }, { 0x698, POINTER }, { 0x6A0, ELEMENT, 0, 6, 0x50 } } } },
++{ ACTOR_EN_DOG, { 0x328, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x270, POINTER } } } },
++{ ACTOR_EN_DOOR, { 0x250, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x1FB, LOCAL, 1 }, { 0x240, CODE } } } },
++{ ACTOR_EN_DS, { 0x260, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x80 } } } },
++{ ACTOR_EN_DU, { 0x2B0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_DY_EXTRA, { 0x1C0, { { 0x190, CODE } } } },
++{ ACTOR_EN_EG, { 0x198, {  } } },
++{ ACTOR_EN_EIYER, { 0x368, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2F8, COLLIDER }, { 0x320, ELEMENT } } } },
++{ ACTOR_EN_ELF, { 0x358, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x2E0, POINTER, 0, 2, 0x18 }, { 0x310, ACTOR }, { 0x348, CODE, 0, 2, 0x8 } } } },
++{ ACTOR_EN_ENCOUNT1, { 0x1C0, { { 0x190, CODE }, { 0x1B8, ACTOR } } } },
++{ ACTOR_EN_ENCOUNT2, { 0xB30, { { 0x190, CODE } } } },
++{ ACTOR_EN_EX_ITEM, { 0x200, { { 0x190, CODE }, { 0x1B4, LOCAL, 1 }, { 0x1C8, CODE, 0, 2, 0x8 }, { 0x1F8, CODE } } } },
++{ ACTOR_EN_EX_RUPPY, { 0x1B0, { { 0x190, CODE } } } },
++{ ACTOR_EN_FD, { 0x3648, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x230, POINTER }, { 0x238, ELEMENT, 0, 12, 0x50 } } } },
++{ ACTOR_EN_FD_FIRE, { 0x218, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT } } } },
++{ ACTOR_EN_FHG, { 0x310, { { 0x210, LOCAL, 2 }, { 0x240, CODE }, { 0x250, POINTER, 0, 2, 0x50 }, { 0x2A8, SKEL }, { 0x2F0, CODE } } } },
++{ ACTOR_EN_FHG_FIRE, { 0x278, { { 0x190, CODE }, { 0x1E8, POINTER }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_FIREFLY, { 0x410, { { 0x1B8, SKEL }, { 0x200, CODE, 0, 2, 0x20 }, { 0x388, COLLIDER }, { 0x3B8, POINTER }, { 0x3C0, ELEMENT } } } },
++{ ACTOR_EN_FIRE_ROCK, { 0x258, { { 0x1B0, CODE }, { 0x1E0, ACTOR }, { 0x1E8, COLLIDER }, { 0x210, ELEMENT } } } },
++{ ACTOR_EN_FISH, { 0x2F0, { { 0x190, COLLIDER }, { 0x1C0, POINTER }, { 0x1C8, ELEMENT }, { 0x218, SKEL }, { 0x260, CODE, 0, 2, 0x78 } } } },
++{ ACTOR_EN_FLOORMAS, { 0x3A8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x338, COLLIDER }, { 0x360, ELEMENT } } } },
++{ ACTOR_EN_FR, { 0x468, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x318, SKEL }, { 0x360, CODE, 0, 2, 0x80 }, { 0x3E8, POINTER }, { 0x3FE, LOCAL, 1 }, { 0x408, CODE }, { 0x440, ACTOR } } } },
++{ ACTOR_EN_FU, { 0x340, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xF0 } } } },
++{ ACTOR_EN_FW, { 0x7E8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x230, POINTER }, { 0x238, ELEMENT } } } },
++{ ACTOR_EN_FZ, { 0xD28, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT }, { 0x208, COLLIDER }, { 0x230, ELEMENT }, { 0x278, COLLIDER }, { 0x2A0, ELEMENT } } } },
++{ ACTOR_EN_GANON_MANT, { 0x1750, {  } } },
++{ ACTOR_EN_GB, { 0x548, { { 0x190, DYNA }, { 0x1A8, SKEL }, { 0x1F0, CODE, 0, 2, 0xB0 }, { 0x2A8, COLLIDER }, { 0x2D0, ELEMENT }, { 0x318, COLLIDER }, { 0x340, ELEMENT }, { 0x388, COLLIDER }, { 0x3B0, ELEMENT }, { 0x3F8, COLLIDER }, { 0x420, ELEMENT }, { 0x468, POINTER } } } },
++{ ACTOR_EN_GE1, { 0x358, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE }, { 0x340, POINTER }, { 0x348, CODE, 0, 2, 0x8 } } } },
++{ ACTOR_EN_GE2, { 0x3A0, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0x150 } } } },
++{ ACTOR_EN_GE3, { 0x3A8, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0x158 } } } },
++{ ACTOR_EN_GELDB, { 0x5D8, { { 0x1D0, SKEL }, { 0x218, CODE, 0, 2, 0x148 }, { 0x38C, LOCAL, 4 }, { 0x390, COLLIDER }, { 0x3B8, ELEMENT }, { 0x400, COLLIDER }, { 0x428, ELEMENT }, { 0x4A0, COLLIDER }, { 0x4D0, POINTER }, { 0x4D8, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_EN_GIRLA, { 0x268, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, LOCAL, 1 }, { 0x208, CODE, 0, 2, 0x18 }, { 0x228, CODE, 0, 2, 0x10 }, { 0x240, CODE, 0, 2, 0x8 }, { 0x258, CODE } } } },
++{ ACTOR_EN_GM, { 0x368, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF8 }, { 0x2D8, CODE }, { 0x2E0, COLLIDER }, { 0x308, ELEMENT }, { 0x350, LOCAL, 1 } } } },
++{ ACTOR_EN_GO, { 0x7A8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_GO2, { 0x688, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x228, COLLIDER }, { 0x250, ELEMENT }, { 0x298, POINTER }, { 0x656, LOCAL, 2 }, { 0x680, CODE } } } },
++{ ACTOR_EN_GOMA, { 0x460, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x140 }, { 0x378, POINTER }, { 0x380, COLLIDER }, { 0x3A8, ELEMENT }, { 0x3F0, COLLIDER }, { 0x418, ELEMENT } } } },
++{ ACTOR_EN_GOROIWA, { 0x248, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_EN_GS, { 0x278, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, CODE } } } },
++{ ACTOR_EN_GUEST, { 0x3A0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE0 }, { 0x2C0, COLLIDER }, { 0x2E8, ELEMENT }, { 0x39C, LOCAL, 1 } } } },
++{ ACTOR_EN_G_SWITCH, { 0x14F8, { { 0x190, CODE }, { 0x1C0, LOCAL, 1 }, { 0x1C8, COLLIDER }, { 0x1F0, ELEMENT } } } },
++{ ACTOR_EN_HATA, { 0x308, { { 0x190, DYNA }, { 0x1A8, SKEL }, { 0x1F0, CODE }, { 0x210, COLLIDER }, { 0x238, ELEMENT } } } },
++{ ACTOR_EN_HEISHI1, { 0x320, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF0 } } } },
++{ ACTOR_EN_HEISHI2, { 0x480, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF0 }, { 0x380, LOCAL, 2 }, { 0x388, ACTOR }, { 0x410, COLLIDER }, { 0x438, ELEMENT } } } },
++{ ACTOR_EN_HEISHI3, { 0x360, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF0 }, { 0x2F0, COLLIDER }, { 0x318, ELEMENT } } } },
++{ ACTOR_EN_HEISHI4, { 0x3A0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF0 }, { 0x330, COLLIDER }, { 0x358, ELEMENT } } } },
++{ ACTOR_EN_HINTNUTS, { 0x2F0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x280, COLLIDER }, { 0x2A8, ELEMENT } } } },
++{ ACTOR_EN_HONOTRAP, { 0x2D0, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_EN_HORSE, { 0x4F8, { { 0x1A0, LOCAL, 1 }, { 0x1A8, POINTER, 0, 2, 0x50 }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0x78 }, { 0x2F8, COLLIDER }, { 0x320, ELEMENT }, { 0x368, COLLIDER }, { 0x390, ELEMENT }, { 0x3D8, COLLIDER }, { 0x408, POINTER }, { 0x410, ELEMENT }, { 0x480, ACTOR } } } },
++{ ACTOR_EN_HORSE_GANON, { 0x368, { { 0x198, POINTER, 0, 2, 0x50 }, { 0x1F0, SKEL }, { 0x238, CODE }, { 0x270, COLLIDER }, { 0x298, ELEMENT }, { 0x2E0, COLLIDER }, { 0x310, POINTER }, { 0x318, ELEMENT } } } },
++{ ACTOR_EN_HORSE_LINK_CHILD, { 0x368, { { 0x198, POINTER, 0, 2, 0x50 }, { 0x1F0, SKEL }, { 0x238, CODE }, { 0x268, COLLIDER }, { 0x290, ELEMENT }, { 0x2D8, COLLIDER }, { 0x308, POINTER }, { 0x310, ELEMENT } } } },
++{ ACTOR_EN_HORSE_NORMAL, { 0x410, { { 0x198, POINTER, 0, 2, 0x50 }, { 0x1F0, SKEL }, { 0x238, CODE }, { 0x2A0, COLLIDER }, { 0x2C8, ELEMENT }, { 0x310, COLLIDER }, { 0x340, POINTER }, { 0x348, ELEMENT }, { 0x398, COLLIDER }, { 0x3C0, ELEMENT } } } },
++{ ACTOR_EN_HORSE_ZELDA, { 0x368, { { 0x198, POINTER, 0, 2, 0x50 }, { 0x1F0, SKEL }, { 0x238, CODE }, { 0x270, COLLIDER }, { 0x298, ELEMENT }, { 0x2E0, COLLIDER }, { 0x310, POINTER }, { 0x318, ELEMENT } } } },
++{ ACTOR_EN_HS, { 0x340, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xF0 } } } },
++{ ACTOR_EN_HS2, { 0x340, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xF0 } } } },
++{ ACTOR_EN_HY, { 0x3F0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x202, LOCAL, 1, 4, 0x1 }, { 0x208, COLLIDER }, { 0x230, ELEMENT }, { 0x2A0, POINTER }, { 0x3E8, CODE } } } },
++{ ACTOR_EN_ICE_HONO, { 0x230, { { 0x190, CODE }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT }, { 0x218, POINTER } } } },
++{ ACTOR_EN_IK, { 0x5E0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x198 }, { 0x378, LOCAL, 40 }, { 0x3A0, COLLIDER }, { 0x3C8, ELEMENT }, { 0x410, COLLIDER }, { 0x438, ELEMENT }, { 0x4B0, COLLIDER }, { 0x4E0, POINTER }, { 0x4E8, ELEMENT, 0, 2, 0x70 }, { 0x5C8, LOCAL, 4 } } } },
++{ ACTOR_EN_IN, { 0x438, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x274, LOCAL, 1 }, { 0x280, LOCAL, 2, 2, 0x2 } } } },
++{ ACTOR_EN_INSECT, { 0x3C8, { { 0x190, COLLIDER }, { 0x1C0, POINTER }, { 0x1C8, ELEMENT }, { 0x218, SKEL }, { 0x260, CODE, 0, 2, 0x140 }, { 0x3B8, ACTOR } } } },
++{ ACTOR_EN_ISHI, { 0x208, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT } } } },
++{ ACTOR_EN_IT, { 0x208, { { 0x198, COLLIDER }, { 0x1C0, ELEMENT } } } },
++{ ACTOR_EN_ITEM00, { 0x250, { { 0x190, CODE }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT }, { 0x248, CODE } } } },
++{ ACTOR_EN_JJ, { 0x3B0, { { 0x190, DYNA }, { 0x1A8, SKEL }, { 0x1F0, CODE }, { 0x318, COLLIDER }, { 0x340, ELEMENT }, { 0x388, CODE }, { 0x390, ACTOR, 0, 2, 0x8 } } } },
++{ ACTOR_EN_JS, { 0x320, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xD0 } } } },
++{ ACTOR_EN_JSJUTAN, { 0x1C0, { { 0x190, DYNA } } } },
++{ ACTOR_EN_KAKASI, { 0x2A0, { { 0x190, CODE }, { 0x198, SKEL }, { 0x1E0, CODE }, { 0x228, COLLIDER }, { 0x250, ELEMENT }, { 0x298, LOCAL, 2 } } } },
++{ ACTOR_EN_KAKASI2, { 0x288, { { 0x190, CODE }, { 0x198, SKEL }, { 0x1E0, CODE }, { 0x218, COLLIDER }, { 0x240, ELEMENT } } } },
++{ ACTOR_EN_KAKASI3, { 0x2A0, { { 0x190, CODE }, { 0x198, SKEL }, { 0x1E0, CODE }, { 0x228, COLLIDER }, { 0x250, ELEMENT }, { 0x298, LOCAL, 2 } } } },
++{ ACTOR_EN_KANBAN, { 0x258, { { 0x1E8, COLLIDER }, { 0x210, ELEMENT } } } },
++{ ACTOR_EN_KAREBABA, { 0x348, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x260, POINTER }, { 0x268, COLLIDER }, { 0x290, ELEMENT }, { 0x2D8, COLLIDER }, { 0x300, ELEMENT } } } },
++{ ACTOR_EN_KO, { 0x3C0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, LOCAL, 1, 4, 0x1 }, { 0x208, COLLIDER }, { 0x230, ELEMENT }, { 0x278, POINTER } } } },
++{ ACTOR_EN_KUSA, { 0x210, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT }, { 0x20A, LOCAL, 1 } } } },
++{ ACTOR_EN_KZ, { 0x368, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x2A2, LOCAL, 2, 2, 0x2 } } } },
++{ ACTOR_EN_LIGHT, { 0x1B0, { { 0x198, POINTER } } } },
++{ ACTOR_EN_LIGHTBOX, { 0x1A8, { { 0x190, DYNA } } } },
++{ ACTOR_EN_MA1, { 0x2A0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_MA2, { 0x318, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_MA3, { 0x318, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_MAG, { 0x186F8, {  } } },
++{ ACTOR_EN_MB, { 0x600, { { 0x1D0, SKEL }, { 0x218, CODE, 0, 2, 0x178 }, { 0x3D8, COLLIDER }, { 0x400, ELEMENT }, { 0x448, COLLIDER }, { 0x470, ELEMENT }, { 0x4E8, COLLIDER }, { 0x518, POINTER }, { 0x520, ELEMENT, 0, 2, 0x70 } } } },
++{ ACTOR_EN_MD, { 0x3B8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_MK, { 0x318, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xC8 } } } },
++{ ACTOR_EN_MM, { 0x3B0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_MM2, { 0x350, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_MS, { 0x2E8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x90 }, { 0x270, COLLIDER }, { 0x298, ELEMENT } } } },
++{ ACTOR_EN_MU, { 0x2E0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_M_FIRE1, { 0x208, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT } } } },
++{ ACTOR_EN_M_THUNDER, { 0x240, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, POINTER }, { 0x230, CODE } } } },
++{ ACTOR_EN_NB, { 0x3B8, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x300, COLLIDER }, { 0x328, ELEMENT } } } },
++{ ACTOR_EN_NIW, { 0x898, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE0 }, { 0x378, COLLIDER }, { 0x3A0, ELEMENT } } } },
++{ ACTOR_EN_NIW_GIRL, { 0x398, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF0 }, { 0x2F8, ACTOR }, { 0x300, COLLIDER }, { 0x328, ELEMENT } } } },
++{ ACTOR_EN_NIW_LADY, { 0x3B8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE0 }, { 0x2EC, LOCAL, 1, 2, 0x1 }, { 0x320, COLLIDER }, { 0x348, ELEMENT }, { 0x3B0, CODE } } } },
++{ ACTOR_EN_NUTSBALL, { 0x210, { { 0x190, CODE }, { 0x198, LOCAL, 1 }, { 0x1A0, COLLIDER }, { 0x1C8, ELEMENT } } } },
++{ ACTOR_EN_NWC, { 0x858, { { 0x190, COLLIDER }, { 0x1C0, POINTER, 0, 2, 0x48 }, { 0x270, POINTER, 0, 15, 0x68 }, { 0x850, CODE } } } },
++{ ACTOR_EN_NY, { 0x330, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_EN_OE2, { 0x1E0, { { 0x1D8, CODE } } } },
++{ ACTOR_EN_OKARINA_EFFECT, { 0x1A0, { { 0x198, CODE } } } },
++{ ACTOR_EN_OKARINA_TAG, { 0x1A8, { { 0x190, CODE } } } },
++{ ACTOR_EN_OKUTA, { 0x450, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x3E0, COLLIDER }, { 0x408, ELEMENT } } } },
++{ ACTOR_EN_OSSAN, { 0x3A0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, CODE }, { 0x208, COLLIDER }, { 0x230, ELEMENT }, { 0x27C, LOCAL, 1, 3, 0x1 }, { 0x290, CODE }, { 0x2A0, ACTOR, 0, 9, 0x8 } } } },
++{ ACTOR_EN_OWL, { 0x4D8, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE }, { 0x368, SKEL }, { 0x3B0, CODE }, { 0x490, POINTER }, { 0x4BA, LOCAL, 2 }, { 0x4C8, CODE, 0, 2, 0x8 } } } },
++{ ACTOR_EN_PART, { 0x1A8, { { 0x198, POINTER } } } },
++{ ACTOR_EN_PEEHAT, { 0x508, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x148 }, { 0x370, COLLIDER }, { 0x398, ELEMENT }, { 0x3E0, COLLIDER }, { 0x410, POINTER }, { 0x418, ELEMENT }, { 0x468, COLLIDER }, { 0x490, ELEMENT } } } },
++{ ACTOR_EN_POH, { 0x468, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x202, LOCAL, 1 }, { 0x310, POINTER, 0, 2, 0x8 }, { 0x330, COLLIDER }, { 0x358, ELEMENT }, { 0x3A0, COLLIDER }, { 0x3D0, POINTER }, { 0x3D8, ELEMENT } } } },
++{ ACTOR_EN_PO_DESERT, { 0x318, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x290, POINTER }, { 0x2A8, COLLIDER }, { 0x2D0, ELEMENT } } } },
++{ ACTOR_EN_PO_FIELD, { 0x398, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2A0, POINTER }, { 0x2B8, COLLIDER }, { 0x2E0, ELEMENT }, { 0x328, COLLIDER }, { 0x350, ELEMENT } } } },
++{ ACTOR_EN_PO_RELAY, { 0x370, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2E8, POINTER }, { 0x300, COLLIDER }, { 0x328, ELEMENT } } } },
++{ ACTOR_EN_PO_SISTERS, { 0x3D8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x308, POINTER }, { 0x320, COLLIDER }, { 0x348, ELEMENT } } } },
++{ ACTOR_EN_PU_BOX, { 0x1B0, { { 0x190, DYNA } } } },
++{ ACTOR_EN_RD, { 0x408, { { 0x1D0, SKEL }, { 0x218, CODE, 0, 2, 0x160 }, { 0x398, COLLIDER }, { 0x3C0, ELEMENT } } } },
++{ ACTOR_EN_REEBA, { 0x370, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x100 }, { 0x300, COLLIDER }, { 0x328, ELEMENT } } } },
++{ ACTOR_EN_RIVER_SOUND, { 0x198, {  } } },
++{ ACTOR_EN_RL, { 0x218, { { 0x190, SKEL }, { 0x1D8, CODE } } } },
++{ ACTOR_EN_RR, { 0x2458, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT }, { 0x208, COLLIDER }, { 0x230, ELEMENT } } } },
++{ ACTOR_EN_RU1, { 0x458, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x2E0, ACTOR, 0, 2, 0x18 }, { 0x328, COLLIDER }, { 0x350, ELEMENT }, { 0x398, COLLIDER }, { 0x3C0, ELEMENT } } } },
++{ ACTOR_EN_RU2, { 0x3A8, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x330, COLLIDER }, { 0x358, ELEMENT }, { 0x3A0, LOCAL, 2 } } } },
++{ ACTOR_EN_SA, { 0x380, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_SB, { 0x2A8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x270, LOCAL, 40 } } } },
++{ ACTOR_EN_SCENE_CHANGE, { 0x198, { { 0x190, CODE } } } },
++{ ACTOR_EN_SDA, { 0x190, {  } } },
++{ ACTOR_EN_SHOPNUTS, { 0x350, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2E0, COLLIDER }, { 0x308, ELEMENT } } } },
++{ ACTOR_EN_SI, { 0x238, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT }, { 0x230, CODE } } } },
++{ ACTOR_EN_SIOFUKI, { 0x1E8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_EN_SKB, { 0x400, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x118 }, { 0x300, LOCAL, 40 }, { 0x328, COLLIDER }, { 0x358, POINTER }, { 0x360, ELEMENT, 0, 2, 0x50 } } } },
++{ ACTOR_EN_SKJ, { 0x398, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x108 }, { 0x2E8, COLLIDER }, { 0x310, ELEMENT } } } },
++{ ACTOR_EN_SKJNEEDLE, { 0x250, { { 0x1D8, COLLIDER }, { 0x200, ELEMENT } } } },
++{ ACTOR_EN_SSH, { 0x740, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x188 }, { 0x368, COLLIDER }, { 0x390, ELEMENT }, { 0x3D8, COLLIDER }, { 0x400, ELEMENT }, { 0x448, COLLIDER }, { 0x470, ELEMENT }, { 0x4B8, COLLIDER }, { 0x4E0, ELEMENT }, { 0x528, COLLIDER }, { 0x550, ELEMENT }, { 0x598, COLLIDER }, { 0x5C0, ELEMENT }, { 0x608, COLLIDER }, { 0x638, POINTER }, { 0x640, ELEMENT }, { 0x6A4, LOCAL, 4 } } } },
++{ ACTOR_EN_ST, { 0x6E8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x270, COLLIDER }, { 0x298, ELEMENT }, { 0x2E0, COLLIDER }, { 0x308, ELEMENT }, { 0x350, COLLIDER }, { 0x378, ELEMENT }, { 0x3C0, COLLIDER }, { 0x3E8, ELEMENT }, { 0x430, COLLIDER }, { 0x458, ELEMENT }, { 0x4A0, COLLIDER }, { 0x4D0, POINTER }, { 0x4D8, ELEMENT }, { 0x570, LOCAL, 4 } } } },
++{ ACTOR_EN_STH, { 0x358, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, SKEL }, { 0x248, CODE, 0, 2, 0xE8 }, { 0x338, LOCAL, 1 }, { 0x350, CODE } } } },
++{ ACTOR_EN_STREAM, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_EN_SW, { 0x578, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x230, POINTER }, { 0x238, ELEMENT }, { 0x4C8, POINTER } } } },
++{ ACTOR_EN_SYATEKI_ITM, { 0x260, { { 0x190, CODE }, { 0x1E8, ACTOR, 0, 15, 0x8 } } } },
++{ ACTOR_EN_SYATEKI_MAN, { 0x2A8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x90 }, { 0x290, ACTOR }, { 0x298, CODE }, { 0x2A0, LOCAL, 2 } } } },
++{ ACTOR_EN_SYATEKI_NIW, { 0x508, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xE0 }, { 0x368, COLLIDER }, { 0x390, ELEMENT } } } },
++{ ACTOR_EN_TA, { 0x398, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xF0 }, { 0x2D0, CODE }, { 0x2D8, COLLIDER }, { 0x300, ELEMENT }, { 0x348, CODE }, { 0x358, ACTOR, 0, 3, 0x8 }, { 0x37C, LOCAL, 2, 2, 0x2 }, { 0x390, POINTER } } } },
++{ ACTOR_EN_TAKARA_MAN, { 0x2A8, { { 0x190, CODE }, { 0x198, SKEL }, { 0x1E0, CODE } } } },
++{ ACTOR_EN_TANA, { 0x190, {  } } },
++{ ACTOR_EN_TEST, { 0xA38, { { 0x1D0, SKEL }, { 0x218, CODE }, { 0x518, SKEL }, { 0x560, CODE, 0, 2, 0x300 }, { 0x888, LOCAL, 40 }, { 0x8B4, LOCAL, 4 }, { 0x8B8, COLLIDER }, { 0x8E0, ELEMENT }, { 0x928, COLLIDER }, { 0x950, ELEMENT }, { 0x9C8, COLLIDER }, { 0x9F0, ELEMENT } } } },
++{ ACTOR_EN_TG, { 0x2A0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_TITE, { 0x420, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x150 }, { 0x330, LOCAL, 40 }, { 0x368, COLLIDER }, { 0x398, POINTER }, { 0x3A0, ELEMENT } } } },
++{ ACTOR_EN_TK, { 0x858, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x2A0, ACTOR } } } },
++{ ACTOR_EN_TORCH, { 0x190, {  } } },
++{ ACTOR_EN_TORCH2, { 0xC90, { { 0x1A8, POINTER, 0, 4, 0x8 }, { 0x1D8, POINTER, 0, 3, 0x10 }, { 0x200, POINTER, 0, 3, 0x8 }, { 0x228, POINTER, 0, 3, 0x8 }, { 0x240, SKEL }, { 0x288, CODE }, { 0x460, ACTOR, 0, 2, 0x20 }, { 0x4F0, ACTOR, 0, 4, 0x10 }, { 0x548, LOCAL, 2 }, { 0x578, COLLIDER }, { 0x5A0, ELEMENT }, { 0x5E8, COLLIDER }, { 0x610, ELEMENT }, { 0x688, COLLIDER }, { 0x6B0, ELEMENT }, { 0x728, COLLIDER }, { 0x750, ELEMENT }, { 0x7C8, ACTOR }, { 0x7D8, LOCAL, 4 }, { 0x7E0, CODE }, { 0x7E8, POINTER }, { 0x7F8, ACTOR, 0, 3, 0x8 }, { 0x818, ACTOR, 0, 2, 0x18 }, { 0x858, SKEL }, { 0x8A0, CODE, 0, 2, 0x140 }, { 0xC30, CODE, 0, 2, 0x50 } } } },
++{ ACTOR_EN_TORYO, { 0x370, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_TP, { 0x250, { { 0x198, CODE }, { 0x1C0, COLLIDER }, { 0x1F0, POINTER }, { 0x1F8, ELEMENT }, { 0x248, ACTOR } } } },
++{ ACTOR_EN_TR, { 0x360, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x170 }, { 0x358, POINTER } } } },
++{ ACTOR_EN_TRAP, { 0x258, { { 0x1E8, COLLIDER }, { 0x210, ELEMENT } } } },
++{ ACTOR_EN_TUBO_TRAP, { 0x218, { { 0x190, CODE }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_EN_VALI, { 0x518, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x368, COLLIDER }, { 0x390, ELEMENT }, { 0x408, COLLIDER }, { 0x430, ELEMENT }, { 0x4A8, COLLIDER }, { 0x4D0, ELEMENT } } } },
++{ ACTOR_EN_VASE, { 0x190, {  } } },
++{ ACTOR_EN_VB_BALL, { 0x220, { { 0x1B0, COLLIDER }, { 0x1D8, ELEMENT } } } },
++{ ACTOR_EN_VIEWER, { 0x6C8, { { 0x190, POINTER, 0, 2, 0x50 }, { 0x1E8, SKEL }, { 0x230, CODE }, { 0x250, LOCAL, 1 }, { 0x258, CODE } } } },
++{ ACTOR_EN_VM, { 0x488, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0xA8 }, { 0x2D8, COLLIDER }, { 0x300, ELEMENT }, { 0x348, COLLIDER }, { 0x370, ELEMENT }, { 0x3E8, COLLIDER }, { 0x410, ELEMENT } } } },
++{ ACTOR_EN_WALLMAS, { 0x3A8, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x338, COLLIDER }, { 0x360, ELEMENT } } } },
++{ ACTOR_EN_WALL_TUBO, { 0x1C0, { { 0x190, CODE }, { 0x1A8, ACTOR } } } },
++{ ACTOR_EN_WEATHER_TAG, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_EN_WEIYER, { 0x360, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x2F0, COLLIDER }, { 0x318, ELEMENT } } } },
++{ ACTOR_EN_WF, { 0x5F0, { { 0x1D0, SKEL }, { 0x218, CODE, 0, 2, 0x130 }, { 0x378, COLLIDER }, { 0x3A8, POINTER }, { 0x3B0, ELEMENT, 0, 4, 0x50 }, { 0x4F0, COLLIDER }, { 0x518, ELEMENT }, { 0x560, COLLIDER }, { 0x588, ELEMENT } } } },
++{ ACTOR_EN_WONDER_ITEM, { 0x240, { { 0x190, CODE }, { 0x1C8, COLLIDER }, { 0x1F0, ELEMENT } } } },
++{ ACTOR_EN_WONDER_TALK, { 0x1B0, { { 0x190, CODE } } } },
++{ ACTOR_EN_WONDER_TALK2, { 0x1B8, { { 0x190, CODE } } } },
++{ ACTOR_EN_WOOD02, { 0x210, { { 0x1A0, COLLIDER }, { 0x1C8, ELEMENT } } } },
++{ ACTOR_EN_XC, { 0x3D0, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x328, COLLIDER }, { 0x350, ELEMENT }, { 0x3A0, ACTOR } } } },
++{ ACTOR_EN_YABUSAME_MARK, { 0x278, { { 0x190, CODE }, { 0x1D8, COLLIDER }, { 0x200, ELEMENT } } } },
++{ ACTOR_EN_YUKABYUN, { 0x210, { { 0x190, CODE }, { 0x1A0, COLLIDER }, { 0x1C8, ELEMENT } } } },
++{ ACTOR_EN_ZF, { 0x620, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x278 }, { 0x480, LOCAL, 4 }, { 0x488, COLLIDER }, { 0x4B0, ELEMENT }, { 0x4F8, COLLIDER }, { 0x520, ELEMENT } } } },
++{ ACTOR_EN_ZL1, { 0x2B0, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x278, LOCAL, 2 }, { 0x280, POINTER, 0, 2, 0x10 }, { 0x298, POINTER } } } },
++{ ACTOR_EN_ZL2, { 0x2E8, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x2DC, LOCAL, 4 } } } },
++{ ACTOR_EN_ZL3, { 0x4B8, { { 0x190, SKEL }, { 0x1D8, CODE }, { 0x378, POINTER }, { 0x388, LOCAL, 4 }, { 0x3E8, COLLIDER }, { 0x410, ELEMENT }, { 0x468, ACTOR } } } },
++{ ACTOR_EN_ZL4, { 0x380, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x200, COLLIDER }, { 0x228, ELEMENT } } } },
++{ ACTOR_EN_ZO, { 0x778, { { 0x190, SKEL }, { 0x1D8, CODE, 0, 2, 0x20 }, { 0x228, COLLIDER }, { 0x250, ELEMENT } } } },
++{ ACTOR_FISHING, { 0x698, { { 0x220, SKEL }, { 0x268, CODE }, { 0x288, POINTER }, { 0x2A0, COLLIDER }, { 0x2D0, POINTER }, { 0x2D8, ELEMENT, 0, 12, 0x50 } } } },
++{ ACTOR_ITEM_B_HEART, { 0x1D8, { { 0x1D0, CODE } } } },
++{ ACTOR_ITEM_ETCETERA, { 0x1D8, { { 0x190, CODE }, { 0x19C, LOCAL, 1 }, { 0x1A0, CODE, 0, 2, 0x8 }, { 0x1D0, CODE } } } },
++{ ACTOR_ITEM_INBOX, { 0x198, { { 0x190, CODE } } } },
++{ ACTOR_ITEM_OCARINA, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_ITEM_SHIELD, { 0x278, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x270, CODE } } } },
++{ ACTOR_MAGIC_DARK, { 0x1A8, {  } } },
++{ ACTOR_MAGIC_FIRE, { 0x218, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT } } } },
++{ ACTOR_MAGIC_WIND, { 0x1D0, { { 0x198, POINTER, 0, 2, 0x8 }, { 0x1B8, POINTER }, { 0x1C8, CODE } } } },
++{ ACTOR_MIR_RAY, { 0x340, { { 0x190, COLLIDER }, { 0x1C0, POINTER }, { 0x1C8, ELEMENT }, { 0x218, COLLIDER }, { 0x240, ELEMENT }, { 0x328, POINTER } } } },
++{ ACTOR_OBJECT_KANKYO, { 0x17A8, { { 0x179C, LOCAL, 1 }, { 0x17A0, CODE } } } },
++{ ACTOR_OBJ_BEAN, { 0x268, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1B0, COLLIDER }, { 0x1D8, ELEMENT }, { 0x228, CODE } } } },
++{ ACTOR_OBJ_BLOCKSTOP, { 0x190, {  } } },
++{ ACTOR_OBJ_BOMBIWA, { 0x200, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT } } } },
++{ ACTOR_OBJ_COMB, { 0x228, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_OBJ_DEKUJR, { 0x210, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT } } } },
++{ ACTOR_OBJ_ELEVATOR, { 0x1C0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_OBJ_HAMISHI, { 0x210, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT } } } },
++{ ACTOR_OBJ_HANA, { 0x200, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT } } } },
++{ ACTOR_OBJ_HSBLOCK, { 0x1B0, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_OBJ_ICE_POLY, { 0x280, { { 0x190, CODE }, { 0x1A0, COLLIDER }, { 0x1C8, ELEMENT }, { 0x210, COLLIDER }, { 0x238, ELEMENT } } } },
++{ ACTOR_OBJ_KIBAKO, { 0x208, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT } } } },
++{ ACTOR_OBJ_KIBAKO2, { 0x228, { { 0x190, DYNA }, { 0x1A8, COLLIDER }, { 0x1D0, ELEMENT }, { 0x218, CODE } } } },
++{ ACTOR_OBJ_LIFT, { 0x1B8, { { 0x190, DYNA }, { 0x1A8, CODE } } } },
++{ ACTOR_OBJ_LIGHTSWITCH, { 0x238, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C8, POINTER }, { 0x1D0, ELEMENT } } } },
++{ ACTOR_OBJ_MAKEKINSUTA, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_OBJ_MURE, { 0x230, { { 0x190, CODE }, { 0x1A0, ACTOR, 0, 15, 0x8 } } } },
++{ ACTOR_OBJ_MURE2, { 0x200, { { 0x190, CODE }, { 0x198, ACTOR, 0, 12, 0x8 } } } },
++{ ACTOR_OBJ_MURE3, { 0x1D8, { { 0x190, CODE }, { 0x198, ACTOR, 0, 7, 0x8 } } } },
++{ ACTOR_OBJ_OSHIHIKI, { 0x240, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C8, LOCAL, 4, 5, 0x4 }, { 0x1E0, POINTER, 0, 5, 0x8 }, { 0x220, ACTOR }, { 0x230, POINTER } } } },
++{ ACTOR_OBJ_ROOMTIMER, { 0x1A0, { { 0x190, CODE } } } },
++{ ACTOR_OBJ_SWITCH, { 0x2E8, { { 0x190, DYNA }, { 0x1A8, CODE }, { 0x1C0, POINTER }, { 0x1D0, COLLIDER }, { 0x200, POINTER }, { 0x208, ELEMENT, 0, 2, 0x50 }, { 0x278, ELEMENT } } } },
++{ ACTOR_OBJ_SYOKUDAI, { 0x290, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, COLLIDER }, { 0x228, ELEMENT }, { 0x278, POINTER } } } },
++{ ACTOR_OBJ_TIMEBLOCK, { 0x1C8, { { 0x190, DYNA }, { 0x1A8, CODE, 0, 2, 0x8 } } } },
++{ ACTOR_OBJ_TSUBO, { 0x210, { { 0x190, CODE }, { 0x198, COLLIDER }, { 0x1C0, ELEMENT }, { 0x208, LOCAL, 1 } } } },
++{ ACTOR_OBJ_WARP2BLOCK, { 0x1C8, { { 0x190, DYNA }, { 0x1A8, CODE, 0, 2, 0x8 } } } },
++{ ACTOR_OCEFF_SPOT, { 0x1D0, { { 0x190, POINTER, 0, 2, 0x18 }, { 0x1C8, CODE } } } },
++{ ACTOR_OCEFF_STORM, { 0x1A0, { { 0x198, CODE } } } },
++{ ACTOR_OCEFF_WIPE, { 0x198, {  } } },
++{ ACTOR_OCEFF_WIPE2, { 0x198, {  } } },
++{ ACTOR_OCEFF_WIPE3, { 0x198, {  } } },
++{ ACTOR_OCEFF_WIPE4, { 0x198, {  } } },
++{ ACTOR_SHOT_SUN, { 0x218, { { 0x190, COLLIDER }, { 0x1B8, ELEMENT }, { 0x200, CODE } } } },
++// clang-format on
+diff --git a/soh/soh/Network/Anchor/ActorMirror.cpp b/soh/soh/Network/Anchor/ActorMirror.cpp
+new file mode 100644
+index 000000000..ba88310b1
+--- /dev/null
++++ b/soh/soh/Network/Anchor/ActorMirror.cpp
+@@ -0,0 +1,983 @@
++#include "ActorMirror.h"
++#include "Anchor.h"
++#include "soh/ActorDB.h"
++
++#include <cmath>
++#include <cstddef>
++#include <cstring>
++#include <unordered_map>
++
++#if defined(_WIN32)
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++extern "C" IMAGE_DOS_HEADER __ImageBase;
++#elif defined(__linux__)
++extern "C" char __executable_start, etext, end;
++#endif
++
++extern "C" {
++#include "macros.h"
++#include "variables.h"
++#include "functions.h"
++extern PlayState* gPlayState;
++ActorDBEntry* ActorDB_Retrieve(const int id);
++
++u8 gKoopCopyUpdate = false;
++}
++
++namespace {
++
++// MARK: - Layouts
++
++enum FieldKind : uint8_t {
++    LOCAL,    // Value that only means something in this world, `length` bytes
++    POINTER,  // Pointer to a constant, into the instance, or to something this world allocated by itself
++    CODE,     // Function pointer
++    ACTOR,    // Pointer to an actor
++    SKEL,     // SkelAnime
++    COLLIDER, // Collider, the common part of all collider types
++    ELEMENT,  // ColliderInfo
++    DYNA,     // Fields of DynaPolyActor behind the actor
++};
++
++struct Field {
++    uint32_t offset;
++    FieldKind kind;
++    uint32_t length = 0;
++    uint32_t count = 1;
++    uint32_t distance = 0;
++};
++
++struct Layout {
++    uint32_t size;
++    std::vector<Field> fields;
++};
++
++const std::unordered_map<s16, Layout>& GetLayouts() {
++    static const std::unordered_map<s16, Layout> layouts = {
++#include "ActorLayouts.inc"
++    };
++    return layouts;
++}
++
++struct ExtraRange {
++    uint8_t* data;
++    size_t size;
++    ActorMirror::RangeKind kind;
++};
++
++// Only bits that the actor itself is responsible for are copied
++constexpr u32 LOCAL_ACTOR_FLAGS = ACTOR_FLAG_INSIDE_CULLING_VOLUME | ACTOR_FLAG_TALK | ACTOR_FLAG_HOOKSHOT_ATTACHED |
++                                  ACTOR_FLAG_ATTACHED_TO_ARROW | ACTOR_FLAG_SFX_FOR_PLAYER_BODY_HIT;
++constexpr u8 LOCAL_AT_FLAGS = AT_HIT | AT_BOUNCED;
++constexpr u8 LOCAL_AC_FLAGS = AC_HIT | AC_BOUNCED;
++constexpr u8 LOCAL_OC1_FLAGS = OC1_HIT;
++constexpr u8 LOCAL_OC2_FLAGS = OC2_HIT_PLAYER;
++constexpr u8 LOCAL_TOUCH_FLAGS = TOUCH_HIT | TOUCH_DREW_HITMARK;
++constexpr u8 LOCAL_BUMP_FLAGS = BUMP_HIT | BUMP_DRAW_HITMARK;
++constexpr u8 LOCAL_OCELEM_FLAGS = OCELEM_HIT;
++constexpr u16 DYNA_COLLISION_FLAGS = 4 | 8; // Collision or ceiling of a moving platform switched off
++
++struct Header {
++    uint8_t parts;
++    uint8_t category;
++    s16 actorId;
++    uint32_t spawnCount;
++};
++static_assert(sizeof(Header) == 8);
++
++// MARK: - Identity
++
++struct Identity {
++    uint64_t id = 0;
++    uint64_t parentId = 0;
++    uint32_t spawnCount = 0;
++};
++
++std::unordered_map<const Actor*, Identity> identities;
++std::unordered_map<uint64_t, Actor*> actorsById;
++std::unordered_map<s16, std::vector<ExtraRange>> extraRanges;
++std::vector<Actor*> running;
++uint32_t playerSpawnCount = 0;
++uint64_t forcedId = 0;
++uint64_t forcedParentId = 0;
++
++constexpr uint64_t ID_MASK = (1ULL << 48) - 1;
++
++uint64_t Hash(const void* data, size_t size, uint64_t hash = 0xCBF29CE484222325) {
++    for (size_t i = 0; i < size; i++) {
++        hash = (hash ^ ((const uint8_t*)data)[i]) * 0x100000001B3;
++    }
++    return hash;
++}
++
++uint64_t MakeId(uint64_t kind, uint64_t a, uint64_t b, uint64_t c = 0, uint64_t d = 0) {
++    uint64_t values[] = { kind, a, b, c, d };
++    uint64_t id = Hash(values, sizeof(values));
++    id = (id ^ (id >> 48)) & ID_MASK;
++    return id != 0 ? id : 1;
++}
++
++bool IsLocalPlayer(const Actor* actor) {
++    return gPlayState != nullptr && GET_PLAYER(gPlayState) != nullptr && actor == &GET_PLAYER(gPlayState)->actor;
++}
++
++Actor* FindPlayer(uint64_t id) {
++    if (gPlayState == nullptr || Anchor::Instance == nullptr) {
++        return nullptr;
++    }
++    if (id == ActorMirror::GetPlayerId(Anchor::Instance->ownClientId)) {
++        return (Actor*)GET_PLAYER(gPlayState);
++    }
++    for (auto& [clientId, client] : Anchor::Instance->clients) {
++        if (id == ActorMirror::GetPlayerId(clientId)) {
++            return (Actor*)client.player;
++        }
++    }
++    return nullptr;
++}
++
++// MARK: - Pointers
++
++// A pointer travels as a number with its meaning in the highest byte
++enum PointerTag : uint64_t {
++    TAG_NULL,
++    TAG_SELF,    // Offset into the instance
++    TAG_PROGRAM, // Offset into the program (functions, constants, static variables)
++    TAG_ACTOR,   // Id of an actor
++    TAG_LOCAL,   // Something else, the receiver keeps its own pointer
++};
++
++constexpr uint64_t VALUE_MASK = (1ULL << 56) - 1;
++
++struct Program {
++    uintptr_t start = 0;
++    uintptr_t end = 0;
++    uintptr_t codeStart = 0;
++    uintptr_t codeEnd = 0;
++};
++
++const Program& GetProgram() {
++    static const Program program = []() {
++        Program result;
++#if defined(_WIN32)
++        result.start = (uintptr_t)&__ImageBase;
++        auto* headers = (IMAGE_NT_HEADERS*)(result.start + __ImageBase.e_lfanew);
++        result.end = result.start + headers->OptionalHeader.SizeOfImage;
++        auto* section = IMAGE_FIRST_SECTION(headers);
++        for (int i = 0; i < headers->FileHeader.NumberOfSections; i++, section++) {
++            if (section->Characteristics & IMAGE_SCN_CNT_CODE) {
++                result.codeStart = result.start + section->VirtualAddress;
++                result.codeEnd = result.codeStart + section->Misc.VirtualSize;
++                break;
++            }
++        }
++#elif defined(__linux__)
++        result.start = result.codeStart = (uintptr_t)&__executable_start;
++        result.codeEnd = (uintptr_t)&etext;
++        result.end = (uintptr_t)&end;
++#endif
++        return result;
++    }();
++    return program;
++}
++
++bool IsInProgram(uintptr_t address) {
++    return address >= GetProgram().start && address < GetProgram().end;
++}
++
++bool IsCode(uintptr_t address) {
++    return address >= GetProgram().codeStart && address < GetProgram().codeEnd;
++}
++
++// States come from the network, so a function pointer must at least lead to the start of a function
++bool IsFunction(uintptr_t address) {
++    if (!IsCode(address)) {
++        return false;
++    }
++#if defined(_WIN32) && defined(_M_X64)
++    DWORD64 base = 0;
++    PRUNTIME_FUNCTION entry = RtlLookupFunctionEntry(address, &base, NULL);
++    if (entry != NULL) {
++        return base + entry->BeginAddress == address;
++    }
++    // Functions without a stack frame have no entry
++    return address % 16 == 0;
++#else
++    return true;
++#endif
++}
++
++uint64_t PackPointer(const void* pointer, const Actor* self, size_t size) {
++    uintptr_t address = (uintptr_t)pointer;
++    if (address == 0) {
++        return TAG_NULL;
++    }
++    if (address >= (uintptr_t)self && address < (uintptr_t)self + size) {
++        return (TAG_SELF << 56) | (address - (uintptr_t)self);
++    }
++    if (IsInProgram(address)) {
++        return (TAG_PROGRAM << 56) | (address - GetProgram().start);
++    }
++    uint64_t id = ActorMirror::GetId((const Actor*)pointer);
++    return id != 0 ? (TAG_ACTOR << 56) | id : TAG_LOCAL << 56;
++}
++
++enum PointerUse {
++    TO_ANYTHING,
++    TO_CODE,
++    TO_ACTOR,
++};
++
++void* UnpackPointer(uint64_t packed, void* current, Actor* self, size_t size, PointerUse use) {
++    bool mustBeCode = use == TO_CODE;
++    uint64_t value = packed & VALUE_MASK;
++    uint64_t currentTag = PackPointer(current, self, size) >> 56;
++
++    switch (packed >> 56) {
++        case TAG_NULL:
++            // Memory this world allocated has to be freed by this world
++            return currentTag == TAG_LOCAL ? current : NULL;
++        case TAG_SELF:
++            return !mustBeCode && value < size ? (uint8_t*)self + value : current;
++        case TAG_PROGRAM: {
++            uintptr_t address = GetProgram().start + value;
++            if (!IsInProgram(address) || currentTag == TAG_LOCAL) {
++                return current;
++            }
++            return (mustBeCode || IsCode(address)) && !IsFunction(address) ? current : (void*)address;
++        }
++        case TAG_ACTOR: {
++            Actor* actor = ActorMirror::Find(value);
++            if (!mustBeCode && actor != nullptr) {
++                return actor;
++            }
++            break;
++        }
++        default:
++            break;
++    }
++    // The actor it used to lead to may be long gone
++    return use == TO_ACTOR && currentTag == TAG_LOCAL ? NULL : current;
++}
++
++uint64_t ReadNumber(const uint8_t* data) {
++    uint64_t number;
++    memcpy(&number, data, sizeof(number));
++    return number;
++}
++
++void WriteNumber(uint8_t* data, uint64_t number) {
++    memcpy(data, &number, sizeof(number));
++}
++
++// MARK: - Walking through an instance
++
++/**
++ * Used in both directions on a copy of an instance:
++ * - packing: replaces pointers by numbers and clears everything that stays in this world
++ * - unpacking: the copy holds a received state, everything that stays in this world is taken from the actor
++ */
++struct Walker {
++    uint8_t* copy;
++    Actor* self;
++    size_t size;
++    bool isPacking;
++
++    void Keep(size_t offset, size_t length) {
++        if (isPacking) {
++            memset(copy + offset, 0, length);
++        } else {
++            memcpy(copy + offset, (uint8_t*)self + offset, length);
++        }
++    }
++
++    template <typename T> void KeepBits(size_t offset, T bits) {
++        T value, own;
++        memcpy(&value, copy + offset, sizeof(T));
++        memcpy(&own, (uint8_t*)self + offset, sizeof(T));
++        value = (value & ~bits) | (isPacking ? 0 : own & bits);
++        memcpy(copy + offset, &value, sizeof(T));
++    }
++
++    void Pointer(size_t offset, PointerUse use = TO_ANYTHING) {
++        void* current;
++        memcpy(&current, (uint8_t*)self + offset, sizeof(current));
++        if (isPacking) {
++            WriteNumber(copy + offset, PackPointer(current, self, size));
++        } else {
++            WriteNumber(copy + offset, (uint64_t)UnpackPointer(ReadNumber(copy + offset), current, self, size, use));
++        }
++    }
++
++    void ActorFields() {
++#define KEEP(first, last) \
++    Keep(offsetof(Actor, first), offsetof(Actor, last) + sizeof(((Actor*)0)->last) - offsetof(Actor, first))
++        KEEP(id, room);
++        KeepBits<u32>(offsetof(Actor, flags), LOCAL_ACTOR_FLAGS);
++        KEEP(objBankIndex, objBankIndex);
++        KEEP(sfx, sfx);
++        KEEP(wallPoly, floorBgId);
++        KEEP(yawTowardsPlayer, yDistToPlayer);
++        Pointer(offsetof(Actor, colChkInfo.damageTable));
++        KEEP(colChkInfo.displacement, colChkInfo.displacement);
++        KEEP(colChkInfo.damage, colChkInfo.acHitEffect);
++        Pointer(offsetof(Actor, shape.shadowDraw), TO_CODE);
++        KEEP(projectedPos, projectedW);
++        KEEP(prevPos, textId);
++        KEEP(isDrawn, isDrawn);
++        Pointer(offsetof(Actor, parent), TO_ACTOR);
++        Pointer(offsetof(Actor, child), TO_ACTOR);
++        KEEP(prev, destroy);
++        Pointer(offsetof(Actor, update), TO_CODE);
++        Pointer(offsetof(Actor, draw), TO_CODE);
++        KEEP(reset, dbgPad);
++#undef KEEP
++        // Only Actor_Kill ends an actor
++        ActorFunc update;
++        memcpy(&update, copy + offsetof(Actor, update), sizeof(update));
++        if (!isPacking && update == NULL) {
++            Keep(offsetof(Actor, update), sizeof(update));
++        }
++    }
++
++    void FieldAt(const Field& field, size_t offset) {
++        switch (field.kind) {
++            case LOCAL:
++                Keep(offset, field.length);
++                break;
++            case POINTER:
++                Pointer(offset);
++                break;
++            case ACTOR:
++                Pointer(offset, TO_ACTOR);
++                break;
++            case CODE:
++                Pointer(offset, TO_CODE);
++                break;
++            case SKEL:
++                Keep(offset + offsetof(SkelAnime, limbCount), 1);
++                Keep(offset + offsetof(SkelAnime, dListCount), 1);
++                Keep(offset + offsetof(SkelAnime, skeleton), sizeof(void*));
++                Pointer(offset + offsetof(SkelAnime, animation));
++                Keep(offset + offsetof(SkelAnime, jointTable), sizeof(void*));
++                Keep(offset + offsetof(SkelAnime, morphTable), sizeof(void*));
++                Keep(offset + offsetof(SkelAnime, skeletonHeader), sizeof(void*));
++                break;
++            case COLLIDER:
++                Keep(offset + offsetof(Collider, actor), 4 * sizeof(void*));
++                KeepBits<u8>(offset + offsetof(Collider, atFlags), LOCAL_AT_FLAGS);
++                KeepBits<u8>(offset + offsetof(Collider, acFlags), LOCAL_AC_FLAGS);
++                KeepBits<u8>(offset + offsetof(Collider, ocFlags1), LOCAL_OC1_FLAGS);
++                KeepBits<u8>(offset + offsetof(Collider, ocFlags2), LOCAL_OC2_FLAGS);
++                break;
++            case ELEMENT:
++                Keep(offset + offsetof(ColliderInfo, bumper.hitPos), sizeof(Vec3s));
++                KeepBits<u8>(offset + offsetof(ColliderInfo, toucherFlags), LOCAL_TOUCH_FLAGS);
++                KeepBits<u8>(offset + offsetof(ColliderInfo, bumperFlags), LOCAL_BUMP_FLAGS);
++                KeepBits<u8>(offset + offsetof(ColliderInfo, ocElemFlags), LOCAL_OCELEM_FLAGS);
++                Keep(offset + offsetof(ColliderInfo, atHit), 4 * sizeof(void*));
++                break;
++            case DYNA:
++                Keep(offsetof(DynaPolyActor, bgId),
++                     offsetof(DynaPolyActor, unk_158) + sizeof(s16) - offsetof(DynaPolyActor, bgId));
++                Keep(offsetof(DynaPolyActor, interactFlags), 1);
++                break;
++        }
++    }
++
++    void Everything(const Layout& layout) {
++        ActorFields();
++        for (const Field& field : layout.fields) {
++            for (uint32_t i = 0; i < field.count; i++) {
++                FieldAt(field, field.offset + i * field.distance);
++            }
++        }
++    }
++};
++
++const Layout* GetLayout(s16 actorId) {
++    auto it = GetLayouts().find(actorId);
++    if (it == GetLayouts().end() || ActorDB_Retrieve(actorId)->instanceSize != it->second.size) {
++        return nullptr;
++    }
++    return &it->second;
++}
++
++struct Table {
++    Vec3s* data;
++    size_t size;
++};
++
++// Joint and morph tables of all skeletons
++std::vector<Table> GetTables(const Actor* actor, const Layout& layout) {
++    std::vector<Table> tables;
++    for (const Field& field : layout.fields) {
++        for (uint32_t i = 0; field.kind == SKEL && i < field.count; i++) {
++            auto* skelAnime = (const SkelAnime*)((const uint8_t*)actor + field.offset + i * field.distance);
++            for (Vec3s* data : { skelAnime->jointTable, skelAnime->morphTable }) {
++                if (data != NULL) {
++                    tables.push_back({ data, skelAnime->limbCount * sizeof(Vec3s) });
++                }
++            }
++        }
++    }
++    return tables;
++}
++
++bool IsInside(const Table& table, const Actor* actor, size_t size) {
++    return (uintptr_t)table.data >= (uintptr_t)actor && (uintptr_t)table.data + table.size <= (uintptr_t)actor + size;
++}
++
++u16* GetCollisionFlags(const Actor* actor, const Layout& layout) {
++    for (const Field& field : layout.fields) {
++        if (field.kind == DYNA) {
++            s32 bgId = ((const DynaPolyActor*)actor)->bgId;
++            return bgId >= 0 && bgId < BG_ACTOR_MAX ? &gPlayState->colCtx.dyna.bgActorFlags[bgId] : nullptr;
++        }
++    }
++    return nullptr;
++}
++
++// MARK: - Text
++
++constexpr char BASE64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
++
++std::string ToText(const ActorMirror::Bytes& data) {
++    std::string text;
++    text.reserve((data.size() + 2) / 3 * 4);
++    for (size_t i = 0; i < data.size(); i += 3) {
++        uint32_t block = 0;
++        for (size_t k = 0; k < 3; k++) {
++            block = (block << 8) | (i + k < data.size() ? data[i + k] : 0);
++        }
++        for (size_t k = 0; k < 4; k++) {
++            if (i + k <= data.size()) {
++                text += BASE64[(block >> (18 - 6 * k)) & 63];
++            }
++        }
++    }
++    return text;
++}
++
++bool FromText(const std::string& text, ActorMirror::Bytes& data) {
++    uint32_t block = 0;
++    int bits = 0;
++    data.clear();
++    data.reserve(text.size() * 3 / 4);
++    for (char c : text) {
++        const char* found = c != 0 ? strchr(BASE64, c) : nullptr;
++        if (found == nullptr) {
++            return false;
++        }
++        block = (block << 6) | (uint32_t)(found - BASE64);
++        bits += 6;
++        if (bits >= 8) {
++            bits -= 8;
++            data.push_back((uint8_t)(block >> bits));
++        }
++    }
++    return true;
++}
++
++void PutNumber(ActorMirror::Bytes& data, uint32_t number) {
++    for (; number >= 0x80; number >>= 7) {
++        data.push_back((uint8_t)(number | 0x80));
++    }
++    data.push_back((uint8_t)number);
++}
++
++bool TakeNumber(const ActorMirror::Bytes& data, size_t& pos, uint32_t& number) {
++    number = 0;
++    for (int shift = 0; shift < 32 && pos < data.size(); shift += 7) {
++        uint8_t byte = data[pos++];
++        number |= (uint32_t)(byte & 0x7F) << shift;
++        if (byte < 0x80) {
++            return true;
++        }
++    }
++    return false;
++}
++
++uint32_t Checksum(const ActorMirror::Bytes& data) {
++    return (uint32_t)(Hash(data.data(), data.size()) >> 16) & 0xFFFFFFF;
++}
++
++constexpr uint32_t MAX_STATE_SIZE = 0x20000;
++
++} // namespace
++
++namespace ActorMirror {
++
++// MARK: - Identity
++
++uint64_t GetPlayerId(uint32_t clientId) {
++    return MakeId(1, clientId, 0);
++}
++
++uint64_t GetId(const Actor* actor) {
++    if (actor == nullptr) {
++        return 0;
++    }
++    if (IsLocalPlayer(actor)) {
++        return Anchor::Instance != nullptr ? GetPlayerId(Anchor::Instance->ownClientId) : 0;
++    }
++    auto it = identities.find(actor);
++    if (it == identities.end()) {
++        return 0;
++    }
++    if (actor->id == ACTOR_EN_OE2 && Anchor::Instance != nullptr) {
++        uint32_t clientId = Anchor::Instance->GetDummyPlayerClientId(actor);
++        if (clientId != 0) {
++            return GetPlayerId(clientId);
++        }
++    }
++    return it->second.id;
++}
++
++uint64_t GetParentId(const Actor* actor) {
++    auto it = identities.find(actor);
++    return it != identities.end() ? it->second.parentId : 0;
++}
++
++Actor* Find(uint64_t id) {
++    auto it = actorsById.find(id);
++    if (it != actorsById.end()) {
++        return it->second->update != NULL ? it->second : nullptr;
++    }
++    return FindPlayer(id);
++}
++
++Actor* Spawn(uint64_t id, Actor* parent, s16 actorId, const Vec3f& pos, const Vec3s& rot, s16 params) {
++    if (id == 0 || Find(id) != nullptr) {
++        return nullptr;
++    }
++
++    forcedId = id;
++    forcedParentId = GetId(parent);
++    Actor* actor = parent != nullptr ? Actor_SpawnAsChild(&gPlayState->actorCtx, parent, gPlayState, actorId, pos.x,
++                                                          pos.y, pos.z, rot.x, rot.y, rot.z, params)
++                                     : Actor_Spawn(&gPlayState->actorCtx, gPlayState, actorId, pos.x, pos.y, pos.z,
++                                                   rot.x, rot.y, rot.z, params);
++    forcedId = 0;
++    forcedParentId = 0;
++    return actor != NULL && actor->update != NULL ? actor : nullptr;
++}
++
++Actor* GetCurrent() {
++    return running.empty() ? nullptr : running.back();
++}
++
++// MARK: - State
++
++bool IsSupported(const Actor* actor) {
++    return actor != nullptr && GetLayout(actor->id) != nullptr;
++}
++
++void AddRange(s16 actorId, void* data, size_t size, RangeKind kind) {
++    extraRanges[actorId].push_back({ (uint8_t*)data, size, kind });
++}
++
++bool Capture(const Actor* actor, int parts, Bytes& out) {
++    const Layout* layout = GetLayout(actor->id);
++    if (layout == nullptr) {
++        return false;
++    }
++
++    auto identity = identities.find(actor);
++    Header header = { (uint8_t)parts, actor->category, actor->id,
++                      identity != identities.end() ? identity->second.spawnCount : 0 };
++
++    out.resize(sizeof(Header) + layout->size);
++    memcpy(out.data(), &header, sizeof(Header));
++
++    uint8_t* copy = out.data() + sizeof(Header);
++    std::vector<Table> tables = GetTables(actor, *layout);
++
++    if (parts & PART_STATE) {
++        memcpy(copy, actor, layout->size);
++        Walker{ copy, (Actor*)actor, layout->size, true }.Everything(*layout);
++    }
++    for (const Table& table : tables) {
++        if (IsInside(table, actor, layout->size)) {
++            size_t offset = (uint8_t*)table.data - (uint8_t*)actor;
++            if (parts & PART_POSE) {
++                memcpy(copy + offset, table.data, table.size);
++            } else {
++                memset(copy + offset, 0, table.size);
++            }
++        }
++    }
++
++    for (const Table& table : tables) {
++        if ((parts & PART_POSE) && !IsInside(table, actor, layout->size)) {
++            out.insert(out.end(), (uint8_t*)table.data, (uint8_t*)table.data + table.size);
++        }
++    }
++
++    if (parts & PART_STATE) {
++        u16* collisionFlags = GetCollisionFlags(actor, *layout);
++        out.push_back(collisionFlags != nullptr ? *collisionFlags & DYNA_COLLISION_FLAGS : 0);
++
++        auto ranges = extraRanges.find(actor->id);
++        if (ranges != extraRanges.end()) {
++            for (const ExtraRange& range : ranges->second) {
++                size_t start = out.size();
++                out.insert(out.end(), range.data, range.data + range.size);
++                for (size_t i = 0; range.kind == RANGE_POINTERS && i + 8 <= range.size; i += 8) {
++                    WriteNumber(&out[start + i], PackPointer((void*)ReadNumber(range.data + i), actor, layout->size));
++                }
++            }
++        }
++    }
++    return true;
++}
++
++static bool ApplyPose(Actor* actor, const Layout& layout, const std::vector<Table>& tables, int parts,
++                      const Bytes& state) {
++    const uint8_t* source = state.data() + sizeof(Header);
++    size_t pos = sizeof(Header) + layout.size;
++    for (const Table& table : tables) {
++        if (!(parts & PART_POSE)) {
++            break;
++        }
++        if (IsInside(table, actor, layout.size)) {
++            memcpy(table.data, source + ((uint8_t*)table.data - (uint8_t*)actor), table.size);
++        } else {
++            memcpy(table.data, &state[pos], table.size);
++            pos += table.size;
++        }
++    }
++    return true;
++}
++
++bool Apply(Actor* actor, int parts, const Bytes& state) {
++    const Layout* layout = GetLayout(actor->id);
++    Header header;
++    if (layout == nullptr || state.size() < sizeof(Header) + layout->size) {
++        return false;
++    }
++    memcpy(&header, state.data(), sizeof(Header));
++    if (header.actorId != actor->id) {
++        return false;
++    }
++
++    // Everything has to fit before anything is changed
++    std::vector<Table> tables = GetTables(actor, *layout);
++    auto ranges = extraRanges.find(actor->id);
++    size_t expected = sizeof(Header) + layout->size;
++    for (const Table& table : tables) {
++        if ((header.parts & PART_POSE) && !IsInside(table, actor, layout->size)) {
++            expected += table.size;
++        }
++    }
++    size_t rangesStart = expected + 1;
++    if (header.parts & PART_STATE) {
++        expected++;
++        for (size_t i = 0; ranges != extraRanges.end() && i < ranges->second.size(); i++) {
++            expected += ranges->second[i].size;
++        }
++    }
++    if (expected != state.size()) {
++        return false;
++    }
++    parts &= header.parts | PART_LOOK;
++
++    const uint8_t* source = state.data() + sizeof(Header);
++
++    // Some actors wait for their object before they set up their skeleton. They can't be drawn like the original yet.
++    for (const Field& field : layout->fields) {
++        for (uint32_t i = 0; (parts & PART_STATE) && field.kind == SKEL && i < field.count; i++) {
++            size_t offset = field.offset + i * field.distance;
++            if (((SkelAnime*)((uint8_t*)actor + offset))->skeleton == NULL &&
++                ReadNumber(source + offset + offsetof(SkelAnime, animation)) != 0) {
++                return false;
++            }
++        }
++    }
++
++    if (parts & PART_STATE) {
++        Bytes copy(source, source + layout->size);
++        Walker walker = { copy.data(), actor, layout->size, false };
++        walker.Everything(*layout);
++        for (const Table& table : tables) {
++            if (IsInside(table, actor, layout->size)) {
++                walker.Keep((uint8_t*)table.data - (uint8_t*)actor, table.size);
++            }
++        }
++        memcpy(actor, copy.data(), layout->size);
++
++        if (parts & PART_LOOK) {
++            // Everything outside of the instance stays as it is
++            return ApplyPose(actor, *layout, tables, parts, state);
++        }
++
++        auto identity = identities.find(actor);
++        if (identity != identities.end()) {
++            identity->second.spawnCount = header.spawnCount;
++        }
++
++        u16* collisionFlags = GetCollisionFlags(actor, *layout);
++        u8 flags = state[rangesStart - 1] & DYNA_COLLISION_FLAGS;
++        if (collisionFlags != nullptr && (*collisionFlags & DYNA_COLLISION_FLAGS) != flags) {
++            *collisionFlags = (*collisionFlags & ~DYNA_COLLISION_FLAGS) | flags;
++            gPlayState->colCtx.dyna.bitFlag |= DYNAPOLY_INVALIDATE_LOOKUP;
++        }
++
++        for (size_t i = 0, pos = rangesStart; ranges != extraRanges.end() && i < ranges->second.size(); i++) {
++            const ExtraRange& range = ranges->second[i];
++            if (range.kind == RANGE_RAW) {
++                memcpy(range.data, &state[pos], range.size);
++            }
++            for (size_t k = 0; range.kind == RANGE_POINTERS && k + 8 <= range.size; k += 8) {
++                void* current = (void*)ReadNumber(range.data + k);
++                WriteNumber(range.data + k, (uint64_t)UnpackPointer(ReadNumber(&state[pos + k]), current, actor,
++                                                                    layout->size, TO_ANYTHING));
++            }
++            pos += range.size;
++        }
++    }
++
++    return ApplyPose(actor, *layout, tables, parts, state);
++}
++
++u8 GetCategory(const Bytes& state) {
++    Header header = {};
++    memcpy(&header, state.data(), std::min(state.size(), sizeof(Header)));
++    return header.category;
++}
++
++const Actor* GetActorValues(const Bytes& state) {
++    return state.size() >= sizeof(Header) + sizeof(Actor) ? (const Actor*)(state.data() + sizeof(Header)) : nullptr;
++}
++
++// Compares one number in every field of a kind
++static bool HasSameNumbers(const Bytes& a, const Bytes& b, FieldKind kind, size_t offsetInField) {
++    Header headerA, headerB;
++    if (a.size() < sizeof(Header) || b.size() < sizeof(Header)) {
++        return false;
++    }
++    memcpy(&headerA, a.data(), sizeof(Header));
++    memcpy(&headerB, b.data(), sizeof(Header));
++    const Layout* layout = GetLayout(headerA.actorId);
++    if (layout == nullptr || headerA.actorId != headerB.actorId || a.size() < sizeof(Header) + layout->size ||
++        b.size() < sizeof(Header) + layout->size) {
++        return false;
++    }
++    for (const Field& field : layout->fields) {
++        for (uint32_t i = 0; field.kind == kind && i < field.count; i++) {
++            size_t offset = sizeof(Header) + field.offset + i * field.distance + offsetInField;
++            if (ReadNumber(&a[offset]) != ReadNumber(&b[offset])) {
++                return false;
++            }
++        }
++    }
++    return true;
++}
++
++bool HasSameCode(const Bytes& a, const Bytes& b) {
++    return HasSameNumbers(a, b, CODE, 0);
++}
++
++bool HasSameAnimation(const Bytes& a, const Bytes& b) {
++    return HasSameNumbers(a, b, SKEL, offsetof(SkelAnime, animation));
++}
++
++std::vector<SkelAnime*> GetSkeletons(const Actor* actor) {
++    std::vector<SkelAnime*> skeletons;
++    const Layout* layout = GetLayout(actor->id);
++    if (layout != nullptr) {
++        for (const Field& field : layout->fields) {
++            for (uint32_t i = 0; field.kind == SKEL && i < field.count; i++) {
++                skeletons.push_back((SkelAnime*)((uint8_t*)actor + field.offset + i * field.distance));
++            }
++        }
++    }
++    return skeletons;
++}
++
++bool IsPlatform(const Actor* actor) {
++    const Layout* layout = GetLayout(actor->id);
++    if (layout != nullptr) {
++        for (const Field& field : layout->fields) {
++            if (field.kind == DYNA) {
++                return true;
++            }
++        }
++    }
++    return false;
++}
++
++bool IsHit(const Actor* actor) {
++    const Layout* layout = GetLayout(actor->id);
++    if (layout == nullptr) {
++        return false;
++    }
++    for (const Field& field : layout->fields) {
++        for (uint32_t i = 0; field.kind == COLLIDER && i < field.count; i++) {
++            auto* collider = (const Collider*)((const uint8_t*)actor + field.offset + i * field.distance);
++            if ((collider->atFlags & AT_HIT) || (collider->acFlags & AC_HIT)) {
++                return true;
++            }
++        }
++    }
++    return false;
++}
++
++// MARK: - Untranslated copies
++
++bool Save(const Actor* actor, Bytes& out) {
++    const Layout* layout = GetLayout(actor->id);
++    if (layout == nullptr) {
++        return false;
++    }
++    out.assign((const uint8_t*)actor, (const uint8_t*)actor + layout->size);
++    for (const Table& table : GetTables(actor, *layout)) {
++        if (!IsInside(table, actor, layout->size)) {
++            out.insert(out.end(), (uint8_t*)table.data, (uint8_t*)table.data + table.size);
++        }
++    }
++    return true;
++}
++
++void Restore(Actor* actor, const Bytes& saved) {
++    const Layout* layout = GetLayout(actor->id);
++    memcpy(actor, saved.data(), layout->size);
++    size_t pos = layout->size;
++    for (const Table& table : GetTables(actor, *layout)) {
++        if (!IsInside(table, actor, layout->size)) {
++            memcpy(table.data, &saved[pos], table.size);
++            pos += table.size;
++        }
++    }
++}
++
++// MARK: - Transfer
++
++// First byte: 0 = complete, 1 = difference. Then the size, for a difference the checksum of the base, and pairs of
++// (number of unchanged bytes, number of changed bytes, changed bytes)
++std::string Encode(const Bytes& base, const Bytes& state) {
++    bool isDifference = !base.empty() && base.size() == state.size();
++    Bytes data;
++    data.push_back(isDifference);
++    PutNumber(data, (uint32_t)state.size());
++    if (isDifference) {
++        PutNumber(data, Checksum(base));
++    }
++
++    auto isChanged = [&](size_t i) { return state[i] != (isDifference ? base[i] : 0); };
++    size_t pos = 0;
++    while (pos < state.size()) {
++        size_t start = pos;
++        while (start < state.size() && !isChanged(start)) {
++            start++;
++        }
++        if (start == state.size()) {
++            break;
++        }
++        // Two unchanged bytes in between are cheaper to send than a new pair
++        size_t stop = start + 1;
++        for (size_t i = stop; i < state.size() && i < stop + 3; i++) {
++            if (isChanged(i)) {
++                stop = i + 1;
++            }
++        }
++        PutNumber(data, (uint32_t)(start - pos));
++        PutNumber(data, (uint32_t)(stop - start));
++        data.insert(data.end(), state.begin() + start, state.begin() + stop);
++        pos = stop;
++    }
++    return ToText(data);
++}
++
++bool Decode(Bytes& base, const std::string& text) {
++    Bytes data;
++    uint32_t size, checksum;
++    size_t pos = 1;
++    if (!FromText(text, data) || data.empty() || !TakeNumber(data, pos, size) || size > MAX_STATE_SIZE) {
++        return false;
++    }
++    Bytes state;
++    if (data[0] == 1) {
++        if (!TakeNumber(data, pos, checksum) || base.size() != size || Checksum(base) != checksum) {
++            return false;
++        }
++        state = base;
++    } else {
++        state.assign(size, 0);
++    }
++    size_t target = 0;
++    while (pos < data.size()) {
++        uint32_t skip, length;
++        if (!TakeNumber(data, pos, skip) || !TakeNumber(data, pos, length) || skip > size || length > size ||
++            target + skip + length > size || pos + length > data.size()) {
++            return false;
++        }
++        target += skip;
++        memcpy(state.data() + target, data.data() + pos, length);
++        target += length;
++        pos += length;
++    }
++    base = std::move(state);
++    return true;
++}
++
++} // namespace ActorMirror
++
++// MARK: - Called by z_actor.c
++
++extern "C" void ActorMirror_OnSpawn(Actor* actor) {
++    Identity identity;
++    Actor* parent = ActorMirror::GetCurrent();
++
++    if (forcedId != 0) {
++        identity.id = forcedId;
++        identity.parentId = forcedParentId;
++        forcedId = 0;
++    } else if (parent != nullptr && ActorMirror::GetId(parent) != 0) {
++        auto it = identities.find(parent);
++        uint32_t& count = IsLocalPlayer(parent) || it == identities.end() ? playerSpawnCount : it->second.spawnCount;
++        identity.parentId = ActorMirror::GetId(parent);
++        identity.id = MakeId(2, identity.parentId, ++count);
++    } else {
++        const Vec3f& pos = actor->home.pos;
++        uint64_t what = ((uint64_t)(u16)actor->id << 16) | (u16)actor->params;
++        uint64_t where = ((uint64_t)(u32)lroundf(pos.x) << 32) | (u32)lroundf(pos.z);
++        for (int i = 0; i < 100; i++) {
++            identity.id = MakeId(3, what, where, (u32)lroundf(pos.y), i);
++            if (ActorMirror::Find(identity.id) == nullptr) {
++                break;
++            }
++        }
++    }
++
++    actorsById[identity.id] = actor;
++    identities[actor] = identity;
++}
++
++extern "C" void ActorMirror_OnDelete(Actor* actor) {
++    auto it = identities.find(actor);
++    if (it == identities.end()) {
++        return;
++    }
++    auto byId = actorsById.find(it->second.id);
++    if (byId != actorsById.end() && byId->second == actor) {
++        actorsById.erase(byId);
++    }
++    identities.erase(it);
++}
++
++extern "C" void ActorMirror_Enter(Actor* actor) {
++    running.push_back(actor);
++}
++
++extern "C" void ActorMirror_Leave(void) {
++    if (!running.empty()) {
++        running.pop_back();
++    }
++}
+diff --git a/soh/soh/Network/Anchor/ActorMirror.h b/soh/soh/Network/Anchor/ActorMirror.h
+new file mode 100644
+index 000000000..663459765
+--- /dev/null
++++ b/soh/soh/Network/Anchor/ActorMirror.h
+@@ -0,0 +1,100 @@
++#pragma once
++
++#include "z64.h"
++
++#ifdef __cplusplus
++#include <cstdint>
++#include <string>
++#include <vector>
++
++/**
++ * Copies the state of an actor from one world into the same actor of another world.
++ *
++ * Everyone in a room runs the same program, so an actor instance has the same layout everywhere. That makes it possible
++ * to transfer the instance as a whole, whatever kind of actor it is: position, animation, timers, action function. Only
++ * the pointers need translation, and a few fields only mean something in the world they were created in (list links,
++ * object slots, effect and camera ids, hits of the current frame). ActorLayouts.inc knows where these are.
++ */
++namespace ActorMirror {
++
++using Bytes = std::vector<uint8_t>;
++
++enum Part {
++    PART_STATE = 1, // The instance itself
++    PART_POSE = 2,  // Joint and morph tables of all skeletons
++    PART_ALL = PART_STATE | PART_POSE,
++    PART_LOOK = 4, // For Apply: only touches the instance, meant for showing a state for the moment
++};
++
++enum RangeKind {
++    RANGE_RAW,      // Plain values
++    RANGE_POINTERS, // Array of pointers (functions, constants, actors)
++};
++
++// MARK: - Identity
++
++// Same number for the same actor in every world, at most 48 bits, 0 if unknown.
++// Actors placed by the scene: actor id, params and home position. Actors spawned by another actor (in its init or
++// update): id of that actor and how many it had spawned before. Everything the local player spawns counts from the
++// player id, so it is unique to this client.
++uint64_t GetId(const Actor* actor);
++Actor* Find(uint64_t id); // NULL if it doesn't exist or was killed
++uint64_t GetPlayerId(uint32_t clientId);
++uint64_t GetParentId(const Actor* actor); // Actor it was spawned by, 0 for actors of the scene
++
++// Spawns an actor under the id it has in the world of another client. The parent may be NULL.
++Actor* Spawn(uint64_t id, Actor* parent, s16 actorId, const Vec3f& pos, const Vec3s& rot, s16 params);
++
++// The actor whose init or update is running right now, NULL outside of them
++Actor* GetCurrent();
++
++// MARK: - State
++
++bool IsSupported(const Actor* actor);
++
++// Adds memory outside of the instance that belongs to an actor, like the static variables of a boss
++void AddRange(s16 actorId, void* data, size_t size, RangeKind kind);
++
++bool Capture(const Actor* actor, int parts, Bytes& out);
++// False if the state doesn't fit the actor. The category is not changed, see GetCategory.
++bool Apply(Actor* actor, int parts, const Bytes& state);
++
++// Whether the local player (or something of theirs) hit the actor or was hit by it. Only valid before its update.
++bool IsHit(const Actor* actor);
++std::vector<SkelAnime*> GetSkeletons(const Actor* actor);
++bool IsPlatform(const Actor* actor); // Whether it is a DynaPolyActor
++
++// Copies for this world only, to put an actor back exactly as it was
++bool Save(const Actor* actor, Bytes& out);
++void Restore(Actor* actor, const Bytes& saved);
++
++// Reading single values from a captured state
++u8 GetCategory(const Bytes& state);
++const Actor* GetActorValues(const Bytes& state); // Only the plain values are valid, no pointers
++// Compares the action functions (and all other function pointers) of a captured state with an actor or another state
++bool HasSameCode(const Bytes& a, const Bytes& b);
++bool HasSameAnimation(const Bytes& a, const Bytes& b);
++
++// MARK: - Transfer
++
++// Text for a packet that turns `base` into `state`. An empty base gives a complete state.
++std::string Encode(const Bytes& base, const Bytes& state);
++// Brings `base` up to date, false if the text is damaged or needs another base
++bool Decode(Bytes& base, const std::string& text);
++
++} // namespace ActorMirror
++
++extern "C" {
++#endif
++
++// Set while the update of a copy is running that must not reach the local player (camera, text boxes)
++extern u8 gKoopCopyUpdate;
++
++void ActorMirror_OnSpawn(Actor* actor);
++void ActorMirror_OnDelete(Actor* actor);
++void ActorMirror_Enter(Actor* actor);
++void ActorMirror_Leave(void);
++
++#ifdef __cplusplus
++}
++#endif
 diff --git a/soh/soh/Network/Anchor/Anchor.cpp b/soh/soh/Network/Anchor/Anchor.cpp
-index 76a6e98f0..f36f64ae3 100644
+index 76a6e98f0..0278f36ca 100644
 --- a/soh/soh/Network/Anchor/Anchor.cpp
 +++ b/soh/soh/Network/Anchor/Anchor.cpp
-@@ -139,6 +139,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+@@ -27,17 +27,29 @@ void Anchor::Disable() {
+     RefreshClientActors();
+ }
+ 
++// OnConnected and OnDisconnected run in the network thread. Registering hooks or reading CVars there, while the game
++// uses the same lists, can damage them and leave the game in an endless loop. So all of that waits for the next frame.
+ void Anchor::OnConnected() {
+-    SendPacket_Handshake();
+-    RegisterHooks();
+-
+-    if (IsSaveLoaded()) {
+-        SendPacket_RequestTeamState();
+-    }
++    connectionChanged = true;
+ }
+ 
+ void Anchor::OnDisconnected() {
++    connectionChanged = true;
++}
++
++void Anchor::ProcessConnectionChange() {
++    if (!connectionChanged.exchange(false)) {
++        return;
++    }
++
++    if (isConnected) {
++        SendPacket_Handshake();
++    }
+     RegisterHooks();
++
++    if (isConnected && IsSaveLoaded()) {
++        SendPacket_RequestTeamState();
++    }
+ }
+ 
+ void Anchor::ProcessOutgoingPackets() {
+@@ -70,13 +82,12 @@ void Anchor::SendJsonToRemote(nlohmann::json payload) {
+         SPDLOG_DEBUG("[Anchor] Queuing payload:\n{}", payload.dump());
+     }
+ 
+-    if (payload["type"] == HANDSHAKE) {
+-        Network::SendJsonToRemote(payload);
+-        return;
+-    }
+-
+     // Queue the packet to be sent on the network thread
+     std::lock_guard<std::mutex> lock(outgoingPacketQueueMutex);
++    if (payload["type"] == HANDSHAKE) {
++        // Always the first packet of a connection, anything older was meant for the last one
++        outgoingPacketQueue = {};
++    }
+     outgoingPacketQueue.push(payload);
+ }
+ 
+@@ -91,18 +102,6 @@ void Anchor::OnIncomingJson(nlohmann::json payload) {
+         SPDLOG_DEBUG("[Anchor] Received payload:\n{}", payload.dump());
+     }
+ 
+-    std::string packetType = payload["type"].get<std::string>();
+-
+-    // Ignore packets from mismatched clients, except for ALL_CLIENT_STATE, UPDATE_CLIENT_STATE, and PLAYER_UPDATE
+-    if (packetType != ALL_CLIENT_STATE && packetType != UPDATE_CLIENT_STATE && packetType != PLAYER_UPDATE) {
+-        if (payload.contains("clientId")) {
+-            uint32_t clientId = payload["clientId"].get<uint32_t>();
+-            if (clients.contains(clientId) && clients[clientId].clientVersion != clientVersion) {
+-                return;
+-            }
+-        }
+-    }
+-
+     // Queue all packets to be processed on the game thread
+     std::lock_guard<std::mutex> lock(incomingPacketQueueMutex);
+     incomingPacketQueue.push(payload);
+@@ -126,6 +125,17 @@ void Anchor::ProcessIncomingPacketQueue() {
+         isProcessingIncomingPacket = true;
+ 
+         try {
++            // Ignore packets from mismatched clients, except for ALL_CLIENT_STATE, UPDATE_CLIENT_STATE, and
++            // PLAYER_UPDATE. Not in OnIncomingJson, because the list of clients belongs to the game thread.
++            if (packetType != ALL_CLIENT_STATE && packetType != UPDATE_CLIENT_STATE && packetType != PLAYER_UPDATE &&
++                payload.contains("clientId")) {
++                auto client = clients.find(payload["clientId"].get<uint32_t>());
++                if (client != clients.end() && client->second.clientVersion != clientVersion) {
++                    isProcessingIncomingPacket = false;
++                    continue;
++                }
++            }
++
+             // packetType here is a string so we can't use a switch statement
+             if (packetType == ALL_CLIENT_STATE)
+                 HandlePacket_AllClientState(payload);
+@@ -139,6 +149,8 @@ void Anchor::ProcessIncomingPacketQueue() {
                  HandlePacket_GameComplete(payload);
              else if (packetType == GIVE_ITEM)
                  HandlePacket_GiveItem(payload);
@@ -11,11 +1630,37 @@ index 76a6e98f0..f36f64ae3 100644
              else if (packetType == OCARINA_SFX)
                  HandlePacket_OcarinaSfx(payload);
              else if (packetType == PLAYER_UPDATE)
+@@ -157,6 +169,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+                 HandlePacket_SetCheckStatus(payload);
+             else if (packetType == SET_FLAG)
+                 HandlePacket_SetFlag(payload);
++            else if (packetType == SHARED_DEATH)
++                HandlePacket_SharedDeath(payload);
+             else if (packetType == TELEPORT_TO)
+                 HandlePacket_TeleportTo(payload);
+             else if (packetType == UNSET_FLAG)
+@@ -169,6 +183,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+                 HandlePacket_UpdateRoomState(payload);
+             else if (packetType == UPDATE_DUNGEON_ITEMS)
+                 HandlePacket_UpdateDungeonItems(payload);
++            else if (packetType == WORLD_SYNC)
++                HandlePacket_WorldSync(payload);
+         } catch (const std::exception& e) {
+             SPDLOG_ERROR("[Anchor] Exception while processing incoming packet {}", e.what());
+             SPDLOG_ERROR("[Anchor] Packet: {}", payload.dump());
 diff --git a/soh/soh/Network/Anchor/Anchor.h b/soh/soh/Network/Anchor/Anchor.h
-index 9cd7608be..25b66ffbb 100644
+index 9cd7608be..f044631ce 100644
 --- a/soh/soh/Network/Anchor/Anchor.h
 +++ b/soh/soh/Network/Anchor/Anchor.h
-@@ -39,7 +39,6 @@ typedef struct {
+@@ -6,6 +6,7 @@
+ #include <libultraship/bridge/consolevariablebridge.h>
+ #include <ship/window/gui/GuiWindow.h>
+ #include <spdlog/spdlog.h>
++#include <atomic>
+ #include <queue>
+ #include <mutex>
+ 
+@@ -39,7 +40,6 @@ typedef struct {
      PosRot posRot;
      Vec3s jointTable[24];
      u8 movementFlags;
@@ -23,25 +1668,29 @@ index 9cd7608be..25b66ffbb 100644
      Vec3s upperLimbRot;
      s8 currentBoots;
      s8 currentShield;
-@@ -74,6 +73,8 @@ class Anchor : public Network {
+@@ -74,6 +74,9 @@ class Anchor : public Network {
    private:
      uint32_t spawningDummyPlayerForClientId = 0;
      bool shouldRefreshActors = false;
++    std::atomic<bool> connectionChanged = false;
 +    bool sceneAnnouncementPending = false;
 +    bool playerUpdatePending = false;
      bool justLoadedSave = false;
      bool isHandlingUpdateTeamState = false;
      bool isProcessingIncomingPacket = false;
-@@ -85,6 +86,8 @@ class Anchor : public Network {
+@@ -85,6 +88,11 @@ class Anchor : public Network {
      nlohmann::json PrepClientState();
      nlohmann::json PrepRoomState();
      void RegisterHooks();
 +    void RegisterObjectSyncHooks();
 +    void ProcessObjectSync();
++    void RegisterWorldSyncHooks();
++    void ProcessWorldSync();
++    void ProcessSharedDeath();
      void RefreshClientActors();
      void SetDummyPlayerClientId(const Actor* actor, uint32_t clientId);
  
-@@ -95,6 +98,7 @@ class Anchor : public Network {
+@@ -95,11 +103,13 @@ class Anchor : public Network {
      void HandlePacket_EntranceDiscovered(nlohmann::json payload);
      void HandlePacket_GameComplete(nlohmann::json payload);
      void HandlePacket_GiveItem(nlohmann::json payload);
@@ -49,7 +1698,21 @@ index 9cd7608be..25b66ffbb 100644
      void HandlePacket_OcarinaSfx(nlohmann::json payload);
      void HandlePacket_PlayerSfx(nlohmann::json payload);
      void HandlePacket_PlayerUpdate(nlohmann::json payload);
-@@ -123,6 +127,7 @@ class Anchor : public Network {
+     void HandlePacket_RequestTeamState(nlohmann::json payload);
+     void HandlePacket_RequestTeleport(nlohmann::json payload);
++    void HandlePacket_SharedDeath(nlohmann::json payload);
+     void HandlePacket_ServerMessage(nlohmann::json payload);
+     void HandlePacket_SetCheckStatus(nlohmann::json payload);
+     void HandlePacket_SetFlag(nlohmann::json payload);
+@@ -110,6 +120,7 @@ class Anchor : public Network {
+     void HandlePacket_UpdateDungeonItems(nlohmann::json payload);
+     void HandlePacket_UpdateRoomState(nlohmann::json payload);
+     void HandlePacket_UpdateTeamState(nlohmann::json payload);
++    void HandlePacket_WorldSync(nlohmann::json payload);
+ 
+   public:
+     uint32_t ownClientId;
+@@ -123,6 +134,7 @@ class Anchor : public Network {
      inline static const std::string GAME_COMPLETE = "GAME_COMPLETE";
      inline static const std::string GIVE_ITEM = "GIVE_ITEM";
      inline static const std::string HANDSHAKE = "HANDSHAKE";
@@ -57,6 +1720,38 @@ index 9cd7608be..25b66ffbb 100644
      inline static const std::string OCARINA_SFX = "OCARINA_SFX";
      inline static const std::string PLAYER_SFX = "PLAYER_SFX";
      inline static const std::string PLAYER_UPDATE = "PLAYER_UPDATE";
+@@ -131,6 +143,7 @@ class Anchor : public Network {
+     inline static const std::string SERVER_MESSAGE = "SERVER_MESSAGE";
+     inline static const std::string SET_CHECK_STATUS = "SET_CHECK_STATUS";
+     inline static const std::string SET_FLAG = "SET_FLAG";
++    inline static const std::string SHARED_DEATH = "SHARED_DEATH";
+     inline static const std::string TELEPORT_TO = "TELEPORT_TO";
+     inline static const std::string UNSET_FLAG = "UNSET_FLAG";
+     inline static const std::string UPDATE_BEANS_COUNT = "UPDATE_BEANS_COUNT";
+@@ -138,6 +151,7 @@ class Anchor : public Network {
+     inline static const std::string UPDATE_DUNGEON_ITEMS = "UPDATE_DUNGEON_ITEMS";
+     inline static const std::string UPDATE_ROOM_STATE = "UPDATE_ROOM_STATE";
+     inline static const std::string UPDATE_TEAM_STATE = "UPDATE_TEAM_STATE";
++    inline static const std::string WORLD_SYNC = "WORLD_SYNC";
+ 
+     static Anchor* Instance;
+     std::map<uint32_t, AnchorClient> clients;
+@@ -148,6 +162,7 @@ class Anchor : public Network {
+     void OnIncomingJson(nlohmann::json payload);
+     void OnConnected();
+     void OnDisconnected();
++    void ProcessConnectionChange();
+     void ProcessOutgoingPackets();
+     void DrawMenu();
+     void ProcessIncomingPacketQueue();
+@@ -169,6 +184,7 @@ class Anchor : public Network {
+     void SendPacket_RequestTeleport(u32 clientId);
+     void SendPacket_SetCheckStatus(RandomizerCheck rc);
+     void SendPacket_SetFlag(s16 sceneNum, s16 flagType, s16 flag);
++    void SendPacket_SharedDeath();
+     void SendPacket_TeleportTo(u32 clientId);
+     void SendPacket_UnsetFlag(s16 sceneNum, s16 flagType, s16 flag);
+     void SendPacket_UpdateBeansCount();
 diff --git a/soh/soh/Network/Anchor/DummyPlayer.cpp b/soh/soh/Network/Anchor/DummyPlayer.cpp
 index 71943745c..82923b3db 100644
 --- a/soh/soh/Network/Anchor/DummyPlayer.cpp
@@ -99,7 +1794,7 @@ index 71943745c..82923b3db 100644
          // Hack to account for usage of gSaveContext
          s32 originalAge = gSaveContext.linkAge;
 diff --git a/soh/soh/Network/Anchor/HookHandlers.cpp b/soh/soh/Network/Anchor/HookHandlers.cpp
-index a2084e816..42b475bb8 100644
+index a2084e816..943ff7ff6 100644
 --- a/soh/soh/Network/Anchor/HookHandlers.cpp
 +++ b/soh/soh/Network/Anchor/HookHandlers.cpp
 @@ -57,7 +57,10 @@ void Anchor::RegisterHooks() {
@@ -113,7 +1808,7 @@ index a2084e816..42b475bb8 100644
          SendPacket_UpdateClientState();
  
          if (IsSaveLoaded()) {
-@@ -90,15 +93,33 @@ void Anchor::RegisterHooks() {
+@@ -90,15 +93,35 @@ void Anchor::RegisterHooks() {
              SendPacket_RequestTeamState();
          }
  
@@ -145,11 +1840,13 @@ index a2084e816..42b475bb8 100644
 +
 +        ProcessIncomingPacketQueue();
 +        ProcessObjectSync();
++        ProcessWorldSync();
++        ProcessSharedDeath();
 +    });
  
      COND_HOOK(OnPlayerSfx, isConnected, [&](u16 sfxId) { SendPacket_PlayerSfx(sfxId); });
      COND_HOOK(OnOcarinaNote, isConnected,
-@@ -207,7 +228,10 @@ void Anchor::RegisterHooks() {
+@@ -207,7 +230,10 @@ void Anchor::RegisterHooks() {
      COND_ID_HOOK(OnActorUpdate, ACTOR_EN_ITEM00, isConnected, [&](void* refActor) {
          EnItem00* actor = static_cast<EnItem00*>(refActor);
  
@@ -161,21 +1858,338 @@ index a2084e816..42b475bb8 100644
              Actor_Kill(&actor->actor);
          }
      });
-@@ -415,6 +439,8 @@ void Anchor::RegisterHooks() {
+@@ -415,6 +441,9 @@ void Anchor::RegisterHooks() {
  
      // #endregion
  
 +    RegisterObjectSyncHooks();
++    RegisterWorldSyncHooks();
 +
      // #region Hooks for visual effects that don't affect gameplay
  
      struct CompassIcon {
+diff --git a/soh/soh/Network/Anchor/HorseSync.cpp b/soh/soh/Network/Anchor/HorseSync.cpp
+new file mode 100644
+index 000000000..e74060989
+--- /dev/null
++++ b/soh/soh/Network/Anchor/HorseSync.cpp
+@@ -0,0 +1,279 @@
++#include "HorseSync.h"
++#include "Anchor.h"
++#include "JsonConversions.hpp"
++#include <cmath>
++#include <memory>
++#include <unordered_map>
++
++extern "C" {
++#include "macros.h"
++#include "variables.h"
++#include "functions.h"
++#include "objects/object_hni/object_hni.h"
++#include "objects/object_horse/object_horse.h"
++#include "src/overlays/actors/ovl_En_Horse/z_en_horse.h"
++extern PlayState* gPlayState;
++
++void Actor_Draw(PlayState* play, Actor* actor);
++void EnHorse_Draw(Actor* actor, PlayState* play);
++}
++
++/**
++ * The horse a player rides
++ *
++ * Everyone has their own Epona, she can't carry two players. So in contrast to everything else in the world she isn't
++ * kept in the same place for all. Instead the horse of each player is shown to the others as a picture without any
++ * behavior, from the moment it is mounted until its owner leaves the scene.
++ *
++ * Sent as operation "horse" of WORLD_SYNC, but unlike the rest of it to everyone in the scene, no matter which age.
++ */
++
++namespace {
++
++constexpr s32 HEARTBEAT_FRAMES = 20;
++constexpr s32 IDLE_FRAMES = 5;
++constexpr f32 SAME_PLACE = 60.0f;
++
++const char* const EPONA_ANIMS[] = {
++    gEponaIdleAnim,     gEponaWhinnyAnim,    gEponaRefuseAnim,  gEponaRearingAnim,     gEponaWalkingAnim,
++    gEponaTrottingAnim, gEponaGallopingAnim, gEponaJumpingAnim, gEponaJumpingHighAnim,
++};
++const char* const INGO_HORSE_ANIMS[] = {
++    gHorseIngoIdleAnim,      gHorseIngoWhinnyAnim,  gHorseIngoRefuseAnim,
++    gHorseIngoRearingAnim,   gHorseIngoWalkingAnim, gHorseIngoTrottingAnim,
++    gHorseIngoGallopingAnim, gHorseIngoJumpingAnim, gHorseIngoJumpingHighAnim,
++};
++static_assert(ARRAY_COUNT(EPONA_ANIMS) == ENHORSE_ANIM_HIGH_JUMP + 1);
++static_assert(ARRAY_COUNT(INGO_HORSE_ANIMS) == ENHORSE_ANIM_HIGH_JUMP + 1);
++
++// Not part of the actor lists: nothing in the game can find, mount or push it
++struct Picture {
++    EnHorse horse = {};
++    bool isRidden = false;
++
++    Picture(s32 type) {
++        horse.type = type;
++        horse.actor.id = ACTOR_EN_HORSE;
++        horse.actor.category = ACTORCAT_BG;
++        horse.actor.room = -1;
++        horse.actor.draw = EnHorse_Draw;
++        horse.jntSph.base.actor = &horse.actor; // Without an update function, the collider is never added
++        Actor_SetScale(&horse.actor, 0.01f);
++        ActorShape_Init(&horse.actor.shape, 0.0f, ActorShadow_DrawHorse, 20.0f);
++        Skin_Init(gPlayState, &horse.skin, (SkeletonHeader*)(type == HORSE_HNI ? gHorseIngoSkel : gEponaSkel),
++                  GetAnim(ENHORSE_ANIM_IDLE));
++        SetAnim(ENHORSE_ANIM_IDLE, 0.0f, 0.0f);
++    }
++    ~Picture() {
++        Skin_Free(gPlayState, &horse.skin);
++    }
++    Picture(const Picture&) = delete;
++    Picture& operator=(const Picture&) = delete;
++
++    AnimationHeader* GetAnim(s32 index) const {
++        return (AnimationHeader*)(horse.type == HORSE_HNI ? INGO_HORSE_ANIMS : EPONA_ANIMS)[index];
++    }
++
++    void SetAnim(s32 index, f32 frame, f32 morphFrames) {
++        AnimationHeader* anim = GetAnim(index);
++        horse.animationIdx = index;
++        Animation_Change(&horse.skin.skelAnime, anim, 1.0f, frame, Animation_GetLastFrame(anim), ANIMMODE_LOOP,
++                         morphFrames);
++    }
++};
++
++std::unordered_map<uint32_t, std::unique_ptr<Picture>> pictures;
++
++EnHorse* ownHorse = nullptr; // The one the local player mounted last
++Vec3f sentPos = { 0 };
++s16 sentYaw = 0;
++s32 sentAnim = 0;
++bool sentRidden = false;
++s32 sendTimer = 0;
++
++bool IsWatching(const AnchorClient& client) {
++    return !client.self && client.online && client.isSaveLoaded && client.sceneNum == gPlayState->sceneNum;
++}
++
++void Send(nlohmann::json& packet) {
++    packet["type"] = Anchor::WORLD_SYNC;
++    packet["quiet"] = true;
++    packet["op"] = "horse";
++    packet["sceneNum"] = gPlayState->sceneNum;
++    for (auto& [clientId, client] : Anchor::Instance->clients) {
++        if (IsWatching(client)) {
++            packet["targetClientId"] = clientId;
++            Anchor::Instance->SendJsonToRemote(packet);
++        }
++    }
++}
++
++bool IsStillThere(const EnHorse* horse) {
++    for (Actor* actor = gPlayState->actorCtx.actorLists[ACTORCAT_BG].head; actor != NULL; actor = actor->next) {
++        if (actor == &horse->actor) {
++            return actor->update != NULL;
++        }
++    }
++    return false;
++}
++
++void SendOwnHorse() {
++    Player* player = GET_PLAYER(gPlayState);
++    if (player->rideActor != NULL && player->rideActor->id == ACTOR_EN_HORSE) {
++        ownHorse = (EnHorse*)player->rideActor;
++    }
++    if (ownHorse == nullptr) {
++        return;
++    }
++    if (!IsStillThere(ownHorse)) {
++        ownHorse = nullptr;
++        nlohmann::json packet;
++        packet["gone"] = true;
++        Send(packet);
++        return;
++    }
++
++    const Actor& actor = ownHorse->actor;
++    bool isRidden = (player->stateFlags1 & PLAYER_STATE1_ON_HORSE) && player->rideActor == &actor;
++    bool hasMoved = Math_Vec3f_DistXYZ(&sentPos, (Vec3f*)&actor.world.pos) > 0.1f || sentYaw != actor.shape.rot.y;
++    bool hasChanged = sentAnim != ownHorse->animationIdx || sentRidden != isRidden;
++    s32 interval = hasMoved || hasChanged ? 1 : isRidden ? IDLE_FRAMES : HEARTBEAT_FRAMES;
++    if (++sendTimer < interval) {
++        return;
++    }
++    sendTimer = 0;
++    sentPos = actor.world.pos;
++    sentYaw = actor.shape.rot.y;
++    sentAnim = ownHorse->animationIdx;
++    sentRidden = isRidden;
++
++    nlohmann::json packet;
++    packet["horse"] = ownHorse->type;
++    packet["pos"] = actor.world.pos;
++    packet["rot"] = actor.shape.rot;
++    packet["anim"] = ownHorse->animationIdx;
++    packet["frame"] = ownHorse->skin.skelAnime.curFrame;
++    packet["speed"] = ownHorse->skin.skelAnime.playSpeed;
++    packet["action"] = (s32)ownHorse->action;
++    packet["flags"] = ownHorse->stateFlags & (ENHORSE_JUMPING | ENHORSE_FLAG_18 | ENHORSE_INACTIVE);
++    packet["ridden"] = isRidden;
++    Send(packet);
++}
++
++// The same as at the end of EnHorse_Update
++void RaiseDust(EnHorse& horse) {
++    static Vec3f velocity = { 0.0f, 1.0f, 0.0f };
++    static Vec3f accel = { 0.0f, 0.0f, 0.0f };
++    Vec3f* hoofs[] = { &horse.frontRightHoof, &horse.frontLeftHoof, &horse.backRightHoof, &horse.backLeftHoof };
++
++    for (s32 i = 0; i < ARRAY_COUNT(hoofs); i++) {
++        if (horse.dustFlags & (1 << i)) {
++            horse.dustFlags &= ~(1 << i);
++            func_800287AC(gPlayState, hoofs[i], &velocity, &accel, (s16)(Rand_ZeroFloat(100.0f) + 200.0f),
++                          (s16)(Rand_ZeroFloat(10.0f) + 30.0f), (s16)(Rand_ZeroFloat(20.0f) + 30.0f));
++            break;
++        }
++    }
++}
++
++void UpdatePicture(EnHorse& horse) {
++    Actor& actor = horse.actor;
++    s32 bgId;
++    Vec3f pos = actor.world.pos;
++    pos.y += 50.0f;
++
++    SkelAnime_Update(&horse.skin.skelAnime);
++    horse.curFrame = horse.skin.skelAnime.curFrame;
++    actor.focus.pos = pos;
++    actor.floorHeight = BgCheck_EntityRaycastFloor3(&gPlayState->colCtx, &actor.floorPoly, &bgId, &pos);
++
++    if (horse.blinkTimer != 0 || Rand_ZeroOne() < 0.025f) {
++        horse.blinkTimer = (horse.blinkTimer + 1) % 4;
++    }
++    RaiseDust(horse);
++}
++
++// Before they are ridden, the horses of all players stand in the same place. Don't show several of them in each other.
++bool IsInsideOwnHorse(const Vec3f& pos) {
++    for (Actor* actor = gPlayState->actorCtx.actorLists[ACTORCAT_BG].head; actor != NULL; actor = actor->next) {
++        if (actor->id == ACTOR_EN_HORSE && actor->draw != NULL &&
++            Math_Vec3f_DistXYZ(&actor->world.pos, (Vec3f*)&pos) < SAME_PLACE) {
++            return true;
++        }
++    }
++    return false;
++}
++
++} // namespace
++
++void HorseSync::OnFrameEnd() {
++    if (!Anchor::Instance->IsSaveLoaded()) {
++        return;
++    }
++
++    SendOwnHorse();
++
++    std::erase_if(pictures, [](const auto& entry) {
++        auto client = Anchor::Instance->clients.find(entry.first);
++        return client == Anchor::Instance->clients.end() || !IsWatching(client->second);
++    });
++    for (auto& [clientId, picture] : pictures) {
++        UpdatePicture(picture->horse);
++    }
++}
++
++void HorseSync::OnPlayDestroy() {
++    pictures.clear();
++    ownHorse = nullptr;
++    sendTimer = 0;
++}
++
++void HorseSync::HandlePacket(uint32_t clientId, const nlohmann::json& payload) {
++    auto client = Anchor::Instance->clients.find(clientId);
++    if (client == Anchor::Instance->clients.end() || !IsWatching(client->second)) {
++        return;
++    }
++    if (payload.contains("gone")) {
++        pictures.erase(clientId);
++        return;
++    }
++
++    s32 type = payload.at("horse").get<s32>() == HORSE_HNI ? HORSE_HNI : HORSE_EPONA;
++    s32 anim = payload.at("anim").get<s32>();
++    f32 frame = payload.at("frame").get<f32>();
++    Vec3f pos = payload.at("pos").get<Vec3f>();
++    if (anim < 0 || anim > ENHORSE_ANIM_HIGH_JUMP || !std::isfinite(frame) || !std::isfinite(pos.x) ||
++        !std::isfinite(pos.y) || !std::isfinite(pos.z)) {
++        return;
++    }
++
++    std::unique_ptr<Picture>& picture = pictures[clientId];
++    if (picture == nullptr || picture->horse.type != type) {
++        picture = std::make_unique<Picture>(type);
++    }
++
++    EnHorse& horse = picture->horse;
++    SkelAnime& skelAnime = horse.skin.skelAnime;
++    horse.actor.world.pos = pos;
++    horse.actor.shape.rot = payload.at("rot").get<Vec3s>();
++    horse.action = (EnHorseAction)payload.value("action", (s32)ENHORSE_ACT_IDLE);
++    horse.stateFlags = payload.value("flags", 0u);
++    picture->isRidden = payload.value("ridden", false);
++
++    frame = CLAMP(frame, 0.0f, Animation_GetLastFrame(picture->GetAnim(anim)));
++    if (horse.animationIdx != anim) {
++        picture->SetAnim(anim, frame, -3.0f);
++    } else if (std::fabs(skelAnime.curFrame - frame) > 1.0f) {
++        skelAnime.curFrame = frame;
++    }
++    f32 speed = payload.value("speed", 1.0f);
++    skelAnime.playSpeed = std::isfinite(speed) ? CLAMP(speed, -5.0f, 5.0f) : 1.0f;
++}
++
++extern "C" void HorseSync_DrawAll(PlayState* play) {
++    for (auto& [clientId, picture] : pictures) {
++        if (picture->isRidden || !IsInsideOwnHorse(picture->horse.actor.world.pos)) {
++            Actor_Draw(play, &picture->horse.actor);
++        }
++    }
++}
+diff --git a/soh/soh/Network/Anchor/HorseSync.h b/soh/soh/Network/Anchor/HorseSync.h
+new file mode 100644
+index 000000000..afa595a04
+--- /dev/null
++++ b/soh/soh/Network/Anchor/HorseSync.h
+@@ -0,0 +1,25 @@
++#pragma once
++
++#include "z64.h"
++
++#ifdef __cplusplus
++#include <nlohmann/json.hpp>
++
++namespace HorseSync {
++
++// Call once per frame, after all actors were updated
++void OnFrameEnd();
++void OnPlayDestroy();
++void HandlePacket(uint32_t clientId, const nlohmann::json& payload);
++
++} // namespace HorseSync
++
++extern "C" {
++#endif
++
++// Draws the horses of the other players
++void HorseSync_DrawAll(PlayState* play);
++
++#ifdef __cplusplus
++}
++#endif
 diff --git a/soh/soh/Network/Anchor/ObjectSync.cpp b/soh/soh/Network/Anchor/ObjectSync.cpp
 new file mode 100644
-index 000000000..d13d60d67
+index 000000000..c7c496c8f
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/ObjectSync.cpp
-@@ -0,0 +1,1339 @@
+@@ -0,0 +1,1336 @@
 +#include "Anchor.h"
 +#include "JsonConversions.hpp"
 +#include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -200,7 +2214,6 @@ index 000000000..d13d60d67
 +#include "src/overlays/actors/ovl_Bg_Po_Event/z_bg_po_event.h"
 +#include "src/overlays/actors/ovl_Bg_Spot15_Rrbox/z_bg_spot15_rrbox.h"
 +#include "src/overlays/actors/ovl_Bg_Spot18_Obj/z_bg_spot18_obj.h"
-+#include "src/overlays/actors/ovl_En_Am/z_en_am.h"
 +#include "src/overlays/actors/ovl_En_Bom/z_en_bom.h"
 +#include "src/overlays/actors/ovl_En_Bom_Chu/z_en_bom_chu.h"
 +#include "src/overlays/actors/ovl_En_Bombf/z_en_bombf.h"
@@ -324,8 +2337,8 @@ index 000000000..d13d60d67
 +        case ACTOR_EN_KUSA:
 +            return KIND_CARRY;
 +        case ACTOR_EN_NIW:
-+            // These belong to the cucco games in Lon Lon Ranch and to cutscenes
-+            return (actor->params == 0xA || actor->params == 0xD || actor->params == 0xE) ? KIND_NONE : KIND_CUCCO;
++            // These belong to Talon's cucco game and to the girl in the market
++            return (actor->params == 0xA || actor->params == 0xD) ? KIND_NONE : KIND_CUCCO;
 +        case ACTOR_EN_BOM:
 +            return KIND_BOMB;
 +        case ACTOR_EN_BOMBF:
@@ -350,8 +2363,6 @@ index 000000000..d13d60d67
 +            return (actor->params & 0xFF) == BGHAKAGATE_STATUE ? KIND_PUSH : KIND_NONE;
 +        case ACTOR_BG_PO_EVENT:
 +            return ((actor->params >> 8) & 0xF) < 2 ? KIND_PUSH : KIND_NONE;
-+        case ACTOR_EN_AM:
-+            return actor->params == ARMOS_STATUE ? KIND_PUSH : KIND_NONE;
 +        default:
 +            return KIND_NONE;
 +    }
@@ -1554,3 +3565,1887 @@ index b43ae0a48..29f80360e 100644
          client.upperLimbRot = payload.value("upperLimbRot", Vec3s{ 0 });
          client.currentBoots = payload.value("currentBoots", (s8)0);
          client.currentShield = payload.value("currentShield", (s8)0);
+diff --git a/soh/soh/Network/Anchor/Packets/SetFlag.cpp b/soh/soh/Network/Anchor/Packets/SetFlag.cpp
+index f77a7f40d..b8519c8b3 100644
+--- a/soh/soh/Network/Anchor/Packets/SetFlag.cpp
++++ b/soh/soh/Network/Anchor/Packets/SetFlag.cpp
+@@ -1,6 +1,7 @@
+ #include <nlohmann/json.hpp>
+ 
+ #include "soh/Network/Anchor/Anchor.h"
++#include "soh/Network/Anchor/WorldSync.h"
+ #include "soh/Enhancements/game-interactor/GameInteractionEffect.h"
+ 
+ extern "C" {
+@@ -85,5 +86,9 @@ void Anchor::HandlePacket_SetFlag(nlohmann::json payload) {
+         effect->parameters[1] = flagType;
+         effect->parameters[2] = flag;
+         effect->Apply();
++
++        if (flagType == FLAG_SCENE_SWITCH && sceneNum == gPlayState->sceneNum) {
++            WorldSync::OnRemoteSwitchFlag(flag);
++        }
+     }
+ }
+diff --git a/soh/soh/Network/Anchor/Packets/SharedDeath.cpp b/soh/soh/Network/Anchor/Packets/SharedDeath.cpp
+new file mode 100644
+index 000000000..5a99c0c98
+--- /dev/null
++++ b/soh/soh/Network/Anchor/Packets/SharedDeath.cpp
+@@ -0,0 +1,78 @@
++#include "soh/Network/Anchor/Anchor.h"
++#include "soh/Network/Anchor/SharedDeath.h"
++#include "soh/Notification/Notification.h"
++#include <nlohmann/json.hpp>
++
++extern "C" {
++#include "macros.h"
++#include "functions.h"
++extern PlayState* gPlayState;
++
++u8 gKoopSharedDeath = false;
++}
++
++/**
++ * SHARED_DEATH
++ *
++ * Fired when the local player dies while the room setting "one player dies, all die" is on
++ *
++ * The launcher gives everyone in a room the same setting. Being saved by a fairy doesn't count as dying. The death of
++ * someone else can't be survived with a fairy though, and it isn't passed on.
++ */
++
++static bool wasDying = false;
++static bool isDeathPending = false; // Someone else died, but the local player is still standing
++
++static bool IsSharedDeathOn() {
++    return CVarGetInteger("gRemote.AnchorKoopDeathLink", 0) != 0;
++}
++
++static bool IsDying() {
++    return gPlayState->gameOverCtx.state >= GAMEOVER_DEATH_START &&
++           gPlayState->gameOverCtx.state <= GAMEOVER_DEATH_MENU;
++}
++
++void Anchor::SendPacket_SharedDeath() {
++    nlohmann::json payload;
++    payload["type"] = SHARED_DEATH;
++    payload["targetTeamId"] = CVarGetString(CVAR_REMOTE_ANCHOR("TeamId"), "default");
++
++    SendJsonToRemote(payload);
++}
++
++void Anchor::HandlePacket_SharedDeath(nlohmann::json payload) {
++    uint32_t clientId = payload.at("clientId").get<uint32_t>();
++    if (!IsSharedDeathOn() || !IsSaveLoaded() || clientId == ownClientId || !clients.contains(clientId) || IsDying()) {
++        return;
++    }
++
++    Notification::Emit({
++        .prefix = clients[clientId].name,
++        .message = "died",
++    });
++
++    gKoopSharedDeath = true;
++    isDeathPending = true;
++}
++
++void Anchor::ProcessSharedDeath() {
++    if (!IsSaveLoaded()) {
++        isDeathPending = false;
++        return;
++    }
++
++    bool isDying = IsDying();
++    if (isDying && !wasDying && !gKoopSharedDeath && IsSharedDeathOn()) {
++        SendPacket_SharedDeath();
++    }
++    if (isDying) {
++        isDeathPending = false;
++    } else if (isDeathPending) {
++        // The game does the rest as soon as the player is able to fall over
++        gSaveContext.healthAccumulator = 0;
++        gSaveContext.health = 0;
++    } else if (gSaveContext.health > 0) {
++        gKoopSharedDeath = false;
++    }
++    wasDying = isDying;
++}
+diff --git a/soh/soh/Network/Anchor/Packets/UnsetFlag.cpp b/soh/soh/Network/Anchor/Packets/UnsetFlag.cpp
+index 57cf9e309..2fb0f3d2b 100644
+--- a/soh/soh/Network/Anchor/Packets/UnsetFlag.cpp
++++ b/soh/soh/Network/Anchor/Packets/UnsetFlag.cpp
+@@ -1,6 +1,7 @@
+ #include <nlohmann/json.hpp>
+ 
+ #include "soh/Network/Anchor/Anchor.h"
++#include "soh/Network/Anchor/WorldSync.h"
+ #include "soh/Enhancements/game-interactor/GameInteractionEffect.h"
+ 
+ extern "C" {
+@@ -111,5 +112,9 @@ void Anchor::HandlePacket_UnsetFlag(nlohmann::json payload) {
+         effect->parameters[1] = flagType;
+         effect->parameters[2] = flag;
+         effect->Apply();
++
++        if (flagType == FLAG_SCENE_SWITCH && sceneNum == gPlayState->sceneNum) {
++            WorldSync::OnRemoteSwitchFlag(flag);
++        }
+     }
+ }
+diff --git a/soh/soh/Network/Anchor/Packets/UpdateRoomState.cpp b/soh/soh/Network/Anchor/Packets/UpdateRoomState.cpp
+index a49aacad1..f26a21a59 100644
+--- a/soh/soh/Network/Anchor/Packets/UpdateRoomState.cpp
++++ b/soh/soh/Network/Anchor/Packets/UpdateRoomState.cpp
+@@ -49,4 +49,10 @@ void Anchor::HandlePacket_UpdateRoomState(nlohmann::json payload) {
+     roomState.showLocationsMode = payload["state"]["showLocationsMode"].get<u8>();
+     roomState.teleportMode = payload["state"]["teleportMode"].get<u8>();
+     roomState.syncItemsAndFlags = payload["state"]["syncItemsAndFlags"].get<u8>();
++
++    // The launcher gives everyone in its rooms the same settings. The server still has the old ones if the settings were
++    // changed after the room was opened there.
++    if (std::string(CVarGetString(CVAR_REMOTE_ANCHOR("RoomId"), "")).starts_with("b2f-")) {
++        roomState.pvpMode = CVarGetInteger(CVAR_REMOTE_ANCHOR("RoomSettings.PvpMode"), 1);
++    }
+ }
+diff --git a/soh/soh/Network/Anchor/SharedDeath.h b/soh/soh/Network/Anchor/SharedDeath.h
+new file mode 100644
+index 000000000..858ec2d05
+--- /dev/null
++++ b/soh/soh/Network/Anchor/SharedDeath.h
+@@ -0,0 +1,14 @@
++#pragma once
++
++#include "z64.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++// Set while the local player dies because someone else did
++extern u8 gKoopSharedDeath;
++
++#ifdef __cplusplus
++}
++#endif
+diff --git a/soh/soh/Network/Anchor/WorldSync.cpp b/soh/soh/Network/Anchor/WorldSync.cpp
+new file mode 100644
+index 000000000..30bf5ef59
+--- /dev/null
++++ b/soh/soh/Network/Anchor/WorldSync.cpp
+@@ -0,0 +1,1504 @@
++#include "Anchor.h"
++#include "ActorMirror.h"
++#include "HorseSync.h"
++#include "WorldSync.h"
++#include "soh/Enhancements/game-interactor/GameInteractor.h"
++#include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++
++#include <cmath>
++#include <set>
++#include <unordered_map>
++#include <utility>
++
++extern "C" {
++#include "macros.h"
++#include "variables.h"
++#include "functions.h"
++#include "src/overlays/actors/ovl_Bg_Bdan_Objects/z_bg_bdan_objects.h"
++#include "src/overlays/actors/ovl_Bg_Bdan_Switch/z_bg_bdan_switch.h"
++#include "src/overlays/actors/ovl_Bg_Heavy_Block/z_bg_heavy_block.h"
++#include "src/overlays/actors/ovl_Bg_Ice_Turara/z_bg_ice_turara.h"
++#include "src/overlays/actors/ovl_Bg_Spot06_Objects/z_bg_spot06_objects.h"
++#include "src/overlays/actors/ovl_Door_Ana/z_door_ana.h"
++#include "src/overlays/actors/ovl_Door_Shutter/z_door_shutter.h"
++#include "src/overlays/actors/ovl_En_Box/z_en_box.h"
++#include "src/overlays/actors/ovl_En_Door/z_en_door.h"
++#include "src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.h"
++#include "src/overlays/actors/ovl_En_Ge2/z_en_ge2.h"
++#include "src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.h"
++#include "src/overlays/actors/ovl_En_Kanban/z_en_kanban.h"
++#include "src/overlays/actors/ovl_En_Md/z_en_md.h"
++#include "src/overlays/actors/ovl_Obj_Comb/z_obj_comb.h"
++#include "src/overlays/actors/ovl_Obj_Lightswitch/z_obj_lightswitch.h"
++#include "src/overlays/actors/ovl_Obj_Switch/z_obj_switch.h"
++#include "src/overlays/actors/ovl_Obj_Syokudai/z_obj_syokudai.h"
++extern PlayState* gPlayState;
++extern s16 sCollectedCount; // z_en_g_switch.c
++extern s32 sLitTorchCount;  // z_obj_syokudai.c
++
++void func_8086D5E0(BgBdanSwitch* bdanSwitch, PlayState* play);
++void BgIceTurara_Break(BgIceTurara* icicle, PlayState* play, f32 height);
++void DoorAna_WaitClosed(DoorAna* grotto, PlayState* play);
++void DoorAna_WaitOpen(DoorAna* grotto, PlayState* play);
++void EnBox_AppearOnRoomClear(EnBox* box, PlayState* play);
++void EnDoor_Open(EnDoor* door, PlayState* play);
++void EnGSwitch_SilverRupeeIdle(EnGSwitch* rupee, PlayState* play);
++void EnGSwitch_SilverRupeeCollected(EnGSwitch* rupee, PlayState* play);
++void func_80A90264(EnKakasi2* scarecrow, PlayState* play);
++void EnMd_BlockPath(EnMd* mido, PlayState* play);
++void ObjComb_Break(ObjComb* comb, PlayState* play);
++void ObjLightswitch_Off(ObjLightswitch* lightswitch, PlayState* play);
++void ObjSwitch_FloorDown(ObjSwitch* floorSwitch, PlayState* play);
++void ObjSwitch_FloorUp(ObjSwitch* floorSwitch, PlayState* play);
++}
++
++/**
++ * WORLD_SYNC
++ *
++ * Keeps everything that moves without being an enemy in step for everyone in the same scene: platforms, traps,
++ * switches, doors, boulders, animals and characters. Objects the players carry or push are handled by OBJECT_SYNC.
++ *
++ * Every world runs the original code of all actors, so usually nothing has to be corrected. On top of that, one client
++ * owns each actor and sends its state now and then, and whenever it changes. The others compare it with their copy:
++ * - MODE_FULL:  the copy takes over the whole state if it is off. For things that work the same for every player. While
++ *               the owner's player is using it (standing on a platform), the copy only follows.
++ * - MODE_LOOK:  the copy keeps thinking for itself (it may be talking to the local player), but it stands where the
++ *               owner's stands and is drawn like the owner's.
++ * - MODE_ACTION: like MODE_LOOK, but only while something is happening, and it stays in its place. For doors and for
++ *               switches that a player has to stay on.
++ * - MODE_ONCE:  only one change is synced: a rupee was collected, a grotto was opened, a scarecrow appeared
++ *
++ * An actor belongs to whoever touches, uses or talks to it. If nobody does, the last owner keeps it. Every change of
++ * hands raises a counter, so everybody agrees on the latest owner no matter in which order the packets arrive.
++ *
++ * Operations ("op"):
++ * - up:   states of actors the sender owns, "a" is a list of [id, counter, flags, state]
++ * - need: asks for complete states, sent for everything that was just loaded and if a difference couldn't be applied
++ * - gone: these actors ended (broken, caught, collected), or the change of MODE_ONCE happened
++ * - horse: the horse of the sender, see HorseSync.cpp
++ */
++
++namespace {
++
++using ActorMirror::Bytes;
++
++enum Mode {
++    MODE_NONE,
++    MODE_FULL,
++    MODE_LOOK,
++    MODE_ACTION,
++    MODE_ONCE,
++};
++
++enum StateFlags {
++    FLAG_BUSY = 1,    // The owner's player is using it
++    FLAG_RELEASE = 2, // The owner doesn't look after it any longer
++    FLAG_STILL = 4,   // It didn't change since the last time
++};
++
++struct Synced {
++    uint64_t id = 0;
++    Mode mode = MODE_NONE;
++    s8 room = -1;
++    uint32_t owner = 0; // Current or last owner
++    uint32_t counter = 0;
++    bool live = false; // The owner is looking after it
++    bool ownerBusy = false;
++    s16 silence = 0; // Frames since the owner sent something
++    s16 vacant = 0;  // Frames without an owner
++    s16 asleep = 0;  // Frames since its last update
++    s16 hold = 0;    // Frames for which the local player still counts as using it
++    s16 sendTimer = 0;
++    bool wasHit = false;
++    bool wasLit = false;       // Torches
++    bool wasTriggered = false; // Switches: it just changed because of the local player
++    bool urgent = false;
++    Bytes sent;     // What the others know, if it is ours
++    Bytes received; // What we know, if it isn't
++    Bytes look;     // Received state that keeps being animated
++    Vec3f target = { 0 };
++    Vec3f ahead = { 0 };
++    Vec3f speed = { 0 };
++    s16 speedFrames = 0;
++};
++
++constexpr s16 HOLD_FRAMES = 10;
++constexpr s16 OWNER_TIMEOUT_FRAMES = 70;
++constexpr s16 SLOW_FRAMES = 20;
++constexpr s16 FAST_FRAMES = 4;
++constexpr f32 JUMP_DISTANCE = 200.0f;
++constexpr f32 SIGN_DISTANCE = 480.0f;
++constexpr size_t MAX_PACKET_SIZE = 24000;
++
++std::unordered_map<const Actor*, Synced> actors;
++std::unordered_map<uint64_t, s8> dead; // Actors that ended and the room they belong to
++std::set<uint64_t> needed;
++bool applyingRemote = false;
++bool isRestarting = false; // The connection was lost or is new
++
++std::set<s32> remoteSwitchFlags; // Changed by other clients since the last frame
++void* switchAction = nullptr;    // Before the update of the current switch
++
++// Draw calls don't nest
++Bytes drawOriginal;
++Bytes drawApplied;
++bool isDrawingLook = false;
++
++// MARK: - What is synced
++
++Mode GetMode(const Actor* actor) {
++    switch (actor->id) {
++        // Platforms, traps, gates and everything else that moves by itself or by being touched
++        case ACTOR_BG_DDAN_JD:
++        case ACTOR_BG_DDAN_KD:
++        case ACTOR_BG_GATE_SHUTTER:
++        case ACTOR_BG_GND_FIREMEIRO:
++        case ACTOR_BG_GND_SOULMEIRO:
++        case ACTOR_BG_HAKA_MEGANEBG:
++        case ACTOR_BG_HAKA_SGAMI:
++        case ACTOR_BG_HAKA_SHIP:
++        case ACTOR_BG_HAKA_TRAP:
++        case ACTOR_BG_HAKA_TUBO:
++        case ACTOR_BG_HAKA_WATER:
++        case ACTOR_BG_HIDAN_CURTAIN:
++        case ACTOR_BG_HIDAN_DALM:
++        case ACTOR_BG_HIDAN_FSLIFT:
++        case ACTOR_BG_HIDAN_KOUSI:
++        case ACTOR_BG_HIDAN_KOWARERUKABE:
++        case ACTOR_BG_HIDAN_RSEKIZOU:
++        case ACTOR_BG_HIDAN_SIMA:
++        case ACTOR_BG_HIDAN_SYOKU:
++        case ACTOR_BG_ICE_TURARA:
++        case ACTOR_BG_JYA_1FLIFT:
++        case ACTOR_BG_JYA_GOROIWA:
++        case ACTOR_BG_JYA_IRONOBJ:
++        case ACTOR_BG_JYA_KANAAMI:
++        case ACTOR_BG_JYA_LIFT:
++        case ACTOR_BG_JYA_MEGAMI:
++        case ACTOR_BG_JYA_ZURERUKABE:
++        case ACTOR_BG_MENKURI_KAITEN:
++        case ACTOR_BG_MIZU_MOVEBG:
++        case ACTOR_BG_MIZU_SHUTTER:
++        case ACTOR_BG_MORI_ELEVATOR:
++        case ACTOR_BG_MORI_HASHIGO:
++        case ACTOR_BG_MORI_HASHIRA4:
++        case ACTOR_BG_MORI_RAKKATENJO:
++        case ACTOR_BG_SPOT01_FUSYA:
++        case ACTOR_BG_SPOT08_ICEBLOCK:
++        case ACTOR_BG_SPOT15_SAKU:
++        case ACTOR_BG_SPOT18_BASKET:
++        case ACTOR_BG_SPOT18_FUTA:
++        case ACTOR_BG_SPOT18_SHUTTER:
++        case ACTOR_BG_YDAN_HASI:
++        case ACTOR_BG_YDAN_MARUTA:
++        case ACTOR_DOOR_GERUDO:
++        case ACTOR_EN_GOROIWA:
++        case ACTOR_EN_PU_BOX:
++        case ACTOR_EN_SIOFUKI:
++        case ACTOR_OBJ_BEAN:
++        case ACTOR_OBJ_COMB:
++        case ACTOR_OBJ_ELEVATOR:
++        case ACTOR_OBJ_ICE_POLY:
++        case ACTOR_OBJ_LIFT:
++        case ACTOR_OBJ_SYOKUDAI:
++        case ACTOR_OBJ_TIMEBLOCK:
++        case ACTOR_OBJ_WARP2BLOCK:
++            return MODE_FULL;
++        case ACTOR_EN_GE2:
++            // Before they are friendly, they patrol and can be knocked out
++            return CHECK_QUEST_ITEM(QUEST_GERUDO_CARD) || (actor->params & 0xFF) > 1 ? MODE_LOOK : MODE_FULL;
++        case ACTOR_EN_KANBAN:
++            // The pieces lying around are made in every world, see CutSign
++            return actor->params != ENKANBAN_PIECE ? MODE_FULL : MODE_NONE;
++        case ACTOR_OBJ_HSBLOCK:
++            // The others stand still or are part of a platform that carries them along, see CarryChild
++            return (actor->params & 3) == 1 ? MODE_FULL : MODE_NONE;
++        case ACTOR_BG_BDAN_OBJECTS: {
++            // The elevator and the platform that sinks. The others belong to Big Octo or follow a switch.
++            s32 type = actor->params & 0xFF;
++            return type == 1 || type > 2 ? MODE_FULL : MODE_NONE;
++        }
++        case ACTOR_BG_HEAVY_BLOCK: {
++            s32 type = actor->params & 0xFF;
++            return type != HEAVYBLOCK_BIG_PIECE && type != HEAVYBLOCK_SMALL_PIECE ? MODE_FULL : MODE_NONE;
++        }
++        case ACTOR_BG_SPOT06_OBJECTS:
++            // The lock of the Water Temple, everything else follows from flags
++            return ((actor->params >> 8) & 0xFF) == 1 ? MODE_FULL : MODE_NONE;
++        case ACTOR_BG_HIDAN_ROCK:
++            // The other one is pushed
++            return (actor->params & 0xFF) != 0 ? MODE_FULL : MODE_NONE;
++
++        // These close or release themselves in a world where nobody stands there
++        case ACTOR_OBJ_SWITCH: {
++            s32 type = actor->params & 7;
++            s32 subType = (actor->params >> 4) & 7;
++            return type == OBJSWITCH_TYPE_FLOOR &&
++                           (subType == OBJSWITCH_SUBTYPE_FLOOR_2 || subType == OBJSWITCH_SUBTYPE_FLOOR_3)
++                       ? MODE_ACTION
++                       : MODE_FULL;
++        }
++        case ACTOR_BG_BDAN_SWITCH:
++            return (actor->params & 0xFF) == BLUE ? MODE_ACTION : MODE_FULL;
++        case ACTOR_OBJ_LIGHTSWITCH:
++            return ((actor->params >> 4) & 3) == OBJLIGHTSWITCH_TYPE_2 ? MODE_ACTION : MODE_FULL;
++        case ACTOR_BG_JYA_AMISHUTTER:
++        case ACTOR_DOOR_SHUTTER:
++        case ACTOR_EN_DOOR:
++            return MODE_ACTION;
++
++        // Characters and animals
++        case ACTOR_EN_ANI:
++        case ACTOR_EN_BIRD:
++        case ACTOR_EN_BOM_BOWL_MAN:
++        case ACTOR_EN_BUTTE:
++        case ACTOR_EN_COW:
++        case ACTOR_EN_CS:
++        case ACTOR_EN_DAIKU:
++        case ACTOR_EN_DAIKU_KAKARIKO:
++        case ACTOR_EN_DIVING_GAME:
++        case ACTOR_EN_DNS:
++        case ACTOR_EN_DOG:
++        case ACTOR_EN_DS:
++        case ACTOR_EN_DU:
++        case ACTOR_EN_FISH:
++        case ACTOR_EN_FR:
++        case ACTOR_EN_FU:
++        case ACTOR_EN_GB:
++        case ACTOR_EN_GE1:
++        case ACTOR_EN_GE3:
++        case ACTOR_EN_GM:
++        case ACTOR_EN_GO:
++        case ACTOR_EN_GO2:
++        case ACTOR_EN_GS:
++        case ACTOR_EN_GUEST:
++        case ACTOR_EN_HEISHI1:
++        case ACTOR_EN_HEISHI2:
++        case ACTOR_EN_HEISHI3:
++        case ACTOR_EN_HEISHI4:
++        case ACTOR_EN_HORSE_LINK_CHILD:
++        case ACTOR_EN_HORSE_NORMAL:
++        case ACTOR_EN_HS:
++        case ACTOR_EN_HS2:
++        case ACTOR_EN_HY:
++        case ACTOR_EN_IN:
++        case ACTOR_EN_INSECT:
++        case ACTOR_EN_JS:
++        case ACTOR_EN_KAKASI:
++        case ACTOR_EN_KAKASI3:
++        case ACTOR_EN_KO:
++        case ACTOR_EN_KZ:
++        case ACTOR_EN_MA1:
++        case ACTOR_EN_MA2:
++        case ACTOR_EN_MA3:
++        case ACTOR_EN_MD:
++        case ACTOR_EN_MK:
++        case ACTOR_EN_MM:
++        case ACTOR_EN_MM2:
++        case ACTOR_EN_MS:
++        case ACTOR_EN_MU:
++        case ACTOR_EN_NIW_GIRL:
++        case ACTOR_EN_NIW_LADY:
++        case ACTOR_EN_NWC:
++        case ACTOR_EN_RU1:
++        case ACTOR_EN_SA:
++        case ACTOR_EN_SSH:
++        case ACTOR_EN_STH:
++        case ACTOR_EN_SYATEKI_MAN:
++        case ACTOR_EN_TA:
++        case ACTOR_EN_TAKARA_MAN:
++        case ACTOR_EN_TG:
++        case ACTOR_EN_TK:
++        case ACTOR_EN_TORYO:
++        case ACTOR_EN_ZO:
++            return MODE_LOOK;
++
++        case ACTOR_DOOR_ANA:
++            return (actor->params & 0x300) != 0 ? MODE_ONCE : MODE_NONE;
++        case ACTOR_EN_KAKASI2:
++            return MODE_ONCE;
++        case ACTOR_EN_G_SWITCH:
++            return ((actor->params >> 0xC) & 0xF) == ENGSWITCH_SILVER_RUPEE ? MODE_ONCE : MODE_NONE;
++
++        default:
++            return MODE_NONE;
++    }
++}
++
++// Characters only leave through the story, which is synced by its flags. Everything else is gone for everyone.
++bool IsGoneForEveryone(const Actor* actor, Mode mode) {
++    if (mode != MODE_LOOK) {
++        return mode != MODE_ACTION;
++    }
++    return actor->id == ACTOR_EN_BUTTE || actor->id == ACTOR_EN_FISH || actor->id == ACTOR_EN_GS ||
++           actor->id == ACTOR_EN_INSECT || actor->id == ACTOR_EN_MD;
++}
++
++// MARK: - Clients
++
++Anchor& GetAnchor() {
++    return *Anchor::Instance;
++}
++
++uint32_t GetOwnId() {
++    return GetAnchor().ownClientId;
++}
++
++// A child and an adult live in different versions of the same scene, and so do day and night in some places
++bool IsPartner(const AnchorClient& client) {
++    auto own = GetAnchor().clients.find(GetOwnId());
++    return own != GetAnchor().clients.end() && !client.self && client.online && client.isSaveLoaded &&
++           client.sceneNum == gPlayState->sceneNum && client.clientVersion == Anchor::clientVersion &&
++           client.teamId == own->second.teamId && client.linkAge == gSaveContext.linkAge;
++}
++
++bool IsPartner(uint32_t clientId) {
++    auto it = GetAnchor().clients.find(clientId);
++    return it != GetAnchor().clients.end() && IsPartner(it->second);
++}
++
++bool HasActor(const AnchorClient& client, s8 room) {
++    return room < 0 || client.curRoomNum == room;
++}
++
++bool IsAnyoneAt(s8 room) {
++    for (auto& [clientId, client] : GetAnchor().clients) {
++        if (IsPartner(client) && HasActor(client, room)) {
++            return true;
++        }
++    }
++    return false;
++}
++
++bool IsRoomInUse(s8 room) {
++    if (room < 0 || room == gPlayState->roomCtx.curRoom.num || room == gPlayState->roomCtx.prevRoom.num) {
++        return true;
++    }
++    return IsAnyoneAt(room);
++}
++
++// MARK: - The local player
++
++bool IsInOwnCutscene() {
++    return gPlayState->csCtx.state != CS_STATE_IDLE;
++}
++
++bool IsHeld(const Actor* actor) {
++    Player* player = GET_PLAYER(gPlayState);
++    return actor->parent == &player->actor || player->heldActor == actor;
++}
++
++// Something is going on that ends by itself or when the player leaves
++bool IsInAction(const Actor* actor) {
++    switch (actor->id) {
++        case ACTOR_EN_DOOR:
++            return ((const EnDoor*)actor)->playerIsOpening || ((const EnDoor*)actor)->actionFunc == EnDoor_Open;
++        case ACTOR_DOOR_SHUTTER:
++            return ((const DoorShutter*)actor)->unk_164 != 0;
++        case ACTOR_BG_JYA_AMISHUTTER:
++            return actor->world.pos.y != actor->home.pos.y;
++        case ACTOR_OBJ_SWITCH:
++            return ((const ObjSwitch*)actor)->actionFunc != ObjSwitch_FloorUp;
++        case ACTOR_BG_BDAN_SWITCH:
++            return ((const BgBdanSwitch*)actor)->actionFunc != func_8086D5E0;
++        case ACTOR_OBJ_LIGHTSWITCH:
++            return ((const ObjLightswitch*)actor)->actionFunc != ObjLightswitch_Off;
++        default:
++            return false;
++    }
++}
++
++bool IsLit(const Actor* torch) {
++    return ((const ObjSyokudai*)torch)->litTimer != 0;
++}
++
++// Standing on a platform or pushing it
++bool IsPlayerOn(const Actor* platform) {
++    const DynaPolyActor* dyna = (const DynaPolyActor*)platform;
++    return (dyna->interactFlags & (DYNA_INTERACT_PLAYER_ON_TOP | DYNA_INTERACT_PLAYER_ABOVE)) || dyna->unk_150 != 0.0f;
++}
++
++bool IsUsedLocally(const Actor* actor, const Synced& synced) {
++    Player* player = GET_PLAYER(gPlayState);
++    if (synced.mode == MODE_ACTION) {
++        return IsInAction(actor);
++    }
++    if (IsHeld(actor) || synced.wasHit) {
++        return true;
++    }
++    if (actor->id == ACTOR_OBJ_SYOKUDAI) {
++        return IsLit(actor) && !synced.wasLit;
++    }
++    if ((player->stateFlags1 & PLAYER_STATE1_TALKING) && player->talkActor == actor) {
++        return true;
++    }
++    if ((player->stateFlags2 & PLAYER_STATE2_OCARINA_PLAYING) && player->unk_6A8 == actor) {
++        return true;
++    }
++    if (actor->id == ACTOR_EN_GOROIWA) {
++        // It reacts to players in its way
++        return actor->xzDistToPlayer < 150.0f;
++    }
++    if (synced.mode == MODE_FULL && ActorMirror::IsPlatform(actor)) {
++        if (IsPlayerOn(actor)) {
++            return true;
++        }
++        // Some consist of two halves, or have a target for the hookshot on them
++        for (const Actor* part : { actor->parent, actor->child }) {
++            if (part != NULL && part->update != NULL && (part->id == actor->id || part->id == ACTOR_OBJ_HSBLOCK) &&
++                IsPlayerOn(part)) {
++                return true;
++            }
++        }
++    }
++    return false;
++}
++
++// The owner's player is moving it, so its own code would only work against that
++bool IsFollowing(const Actor* actor, const Synced& synced) {
++    return synced.mode == MODE_FULL && synced.live && synced.owner != GetOwnId() && synced.ownerBusy &&
++           synced.hold == 0 && !synced.received.empty() && actor->id != ACTOR_OBJ_SYOKUDAI &&
++           actor->id != ACTOR_BG_HAKA_TRAP && // Moves by its own rhythm, whoever stands there
++           !IsUsedLocally(actor, synced);
++}
++
++// The local player sees their own version of it
++bool IsOwnVersionShown(const Synced& synced) {
++    return synced.hold > 0 || IsInOwnCutscene();
++}
++
++bool HasLook(const Synced& synced) {
++    return !synced.look.empty() && synced.live && synced.owner != GetOwnId() && !IsOwnVersionShown(synced);
++}
++
++// MARK: - Packets
++
++nlohmann::json MakePacket(const char* op) {
++    nlohmann::json packet;
++    packet["type"] = Anchor::WORLD_SYNC;
++    packet["quiet"] = true;
++    packet["op"] = op;
++    packet["sceneNum"] = gPlayState->sceneNum;
++    packet["layer"] = gSaveContext.sceneLayer;
++    return packet;
++}
++
++void SendToPartners(nlohmann::json& packet) {
++    for (auto& [clientId, client] : GetAnchor().clients) {
++        if (IsPartner(client)) {
++            packet["targetClientId"] = clientId;
++            GetAnchor().SendJsonToRemote(packet);
++        }
++    }
++}
++
++struct Update {
++    uint64_t id;
++    uint32_t counter;
++    int flags;
++    std::string text;
++};
++
++void SendUpdates(const std::vector<Update>& updates, uint32_t targetClientId = 0) {
++    for (size_t next = 0; next < updates.size();) {
++        nlohmann::json packet = MakePacket("up");
++        packet["time"] = gPlayState->gameplayFrames;
++        nlohmann::json list = nlohmann::json::array();
++        for (size_t size = 0; next < updates.size() && size < MAX_PACKET_SIZE; next++) {
++            const Update& update = updates[next];
++            list.push_back({ update.id, update.counter, update.flags, update.text });
++            size += update.text.size() + 30;
++        }
++        packet["a"] = std::move(list);
++        if (targetClientId != 0) {
++            packet["targetClientId"] = targetClientId;
++            GetAnchor().SendJsonToRemote(packet);
++        } else {
++            SendToPartners(packet);
++        }
++    }
++}
++
++void SendGone(const std::vector<std::pair<uint64_t, s8>>& ended, uint32_t targetClientId = 0) {
++    nlohmann::json packet = MakePacket("gone");
++    packet["a"] = ended;
++    if (targetClientId != 0) {
++        packet["targetClientId"] = targetClientId;
++        GetAnchor().SendJsonToRemote(packet);
++    } else {
++        SendToPartners(packet);
++    }
++}
++
++// MARK: - Looks
++
++int GetParts(const Synced& synced) {
++    // The others animate a look by themselves, so the pose isn't needed
++    return synced.mode == MODE_FULL ? ActorMirror::PART_ALL : ActorMirror::PART_STATE;
++}
++
++// The fields every actor has, readable and writable in a captured state
++Actor* GetValues(Bytes& state) {
++    return const_cast<Actor*>(ActorMirror::GetActorValues(state));
++}
++
++f32 GetDistance(const Vec3f& a, const Vec3f& b) {
++    return sqrtf(SQ(a.x - b.x) + SQ(a.y - b.y) + SQ(a.z - b.z));
++}
++
++bool IsFinite(const Vec3f& vec) {
++    return std::isfinite(vec.x) && std::isfinite(vec.y) && std::isfinite(vec.z);
++}
++
++bool IsReasonable(Bytes& state) {
++    Actor* values = GetValues(state);
++    return values != nullptr && IsFinite(values->world.pos) && IsFinite(values->home.pos) && IsFinite(values->scale) &&
++           IsFinite(values->velocity) && std::isfinite(values->speedXZ);
++}
++
++void PlayActionSound(Actor* actor, bool isStarting) {
++    if (actor->id == ACTOR_EN_DOOR) {
++        Audio_PlayActorSound2(actor, isStarting ? NA_SE_OC_DOOR_OPEN : NA_SE_EV_DOOR_CLOSE);
++    } else if (actor->id == ACTOR_DOOR_SHUTTER) {
++        Audio_PlayActorSound2(actor, isStarting ? NA_SE_EV_SLIDE_DOOR_OPEN : NA_SE_EV_SLIDE_DOOR_CLOSE);
++    } else {
++        Audio_PlayActorSound2(actor, NA_SE_EV_FOOT_SWITCH);
++    }
++}
++
++// States arrive every few frames. In between, the movement since the last one is continued.
++void SetTarget(Synced& synced, const Vec3f& target, bool isNew) {
++    s16 elapsed = synced.silence;
++    if (!isNew && elapsed > 0 && elapsed <= 2 * SLOW_FRAMES && GetDistance(target, synced.target) < JUMP_DISTANCE) {
++        synced.speed.x = (target.x - synced.target.x) / elapsed;
++        synced.speed.y = (target.y - synced.target.y) / elapsed;
++        synced.speed.z = (target.z - synced.target.z) / elapsed;
++        synced.speedFrames = elapsed;
++    } else {
++        synced.speed = { 0.0f, 0.0f, 0.0f };
++        synced.speedFrames = 0;
++    }
++    synced.target = target;
++    // Where it should be when the next state arrives
++    synced.ahead.x = target.x + synced.speed.x * synced.speedFrames;
++    synced.ahead.y = target.y + synced.speed.y * synced.speedFrames;
++    synced.ahead.z = target.z + synced.speed.z * synced.speedFrames;
++}
++
++void MoveToTarget(Synced& synced, Vec3f& pos) {
++    if (GetDistance(pos, synced.ahead) > 2 * JUMP_DISTANCE) {
++        pos = synced.target;
++        return;
++    }
++    f32 step = synced.speedFrames > 0 ? 1.0f / synced.speedFrames : 0.4f;
++    pos.x += (synced.ahead.x - pos.x) * step;
++    pos.y += (synced.ahead.y - pos.y) * step;
++    pos.z += (synced.ahead.z - pos.z) * step;
++    if (synced.speedFrames > 0) {
++        synced.speedFrames--;
++    }
++}
++
++// Merges a received state into the look. The pose goes on from where it is right now.
++void UpdateLook(Actor* actor, Synced& synced) {
++    Bytes original;
++    bool isNew = synced.look.empty();
++    Vec3f oldPos = actor->world.pos;
++    s16 oldYaw = actor->shape.rot.y;
++
++    ActorMirror::Save(actor, original);
++    if (!isNew) {
++        ActorMirror::Apply(actor, ActorMirror::PART_ALL | ActorMirror::PART_LOOK, synced.look);
++        oldPos = actor->world.pos;
++        oldYaw = actor->shape.rot.y;
++    }
++
++    std::vector<SkelAnime*> skeletons = ActorMirror::GetSkeletons(actor);
++    std::vector<std::pair<void*, f32>> old;
++    for (SkelAnime* skelAnime : skeletons) {
++        old.push_back({ skelAnime->animation, skelAnime->curFrame });
++    }
++
++    ActorMirror::Apply(actor, ActorMirror::PART_STATE | ActorMirror::PART_LOOK, synced.received);
++
++    for (size_t i = 0; i < skeletons.size(); i++) {
++        SkelAnime* skelAnime = skeletons[i];
++        if (skelAnime->animation == old[i].first) {
++            // A few frames more or less are only the way the packets arrive
++            if (fabsf(skelAnime->curFrame - old[i].second) < 4.0f * fabsf(skelAnime->playSpeed) + 1.0f) {
++                skelAnime->curFrame = old[i].second;
++            }
++        } else if (skelAnime->morphWeight != 0.0f && skelAnime->morphTable != NULL && skelAnime->jointTable != NULL) {
++            memcpy(skelAnime->morphTable, skelAnime->jointTable, skelAnime->limbCount * sizeof(Vec3s));
++        }
++    }
++
++    SetTarget(synced, actor->world.pos, isNew);
++    if (GetDistance(oldPos, synced.target) < JUMP_DISTANCE) {
++        actor->world.pos = oldPos;
++        actor->shape.rot.y = oldYaw + (s16)(actor->shape.rot.y - oldYaw) / 2;
++    }
++
++    ActorMirror::Capture(actor, ActorMirror::PART_ALL, synced.look);
++    ActorMirror::Restore(actor, original);
++}
++
++// One frame further
++void AnimateLook(Actor* actor, Synced& synced) {
++    Bytes original;
++    ActorMirror::Save(actor, original);
++    ActorMirror::Apply(actor, ActorMirror::PART_ALL | ActorMirror::PART_LOOK, synced.look);
++
++    for (SkelAnime* skelAnime : ActorMirror::GetSkeletons(actor)) {
++        if (skelAnime->animation != NULL && skelAnime->jointTable != NULL && skelAnime->update.normal != NULL) {
++            SkelAnime_Update(skelAnime);
++        }
++    }
++
++    MoveToTarget(synced, actor->world.pos);
++
++    ActorMirror::Capture(actor, ActorMirror::PART_ALL, synced.look);
++    ActorMirror::Restore(actor, original);
++}
++
++void MoveToLook(Actor* actor, Synced& synced) {
++    const Actor* values = ActorMirror::GetActorValues(synced.look);
++    actor->world.pos = values->world.pos;
++    actor->world.rot = values->world.rot;
++    actor->shape.rot = values->shape.rot;
++}
++
++void DropLook(Synced& synced) {
++    synced.look.clear();
++    synced.speedFrames = 0;
++}
++
++// MARK: - Taking over states
++
++// Torches count how many of their group are burning
++void ApplyTorch(ObjSyokudai* torch, const ObjSyokudai* values, Synced& synced) {
++    bool isLit = values->litTimer != 0;
++    s32 type = torch->actor.params & 0xF000;
++    s32 groupSize = (torch->actor.params >> 6) & 0xF;
++    s32 switchFlag = torch->actor.params & 0x3F;
++    groupSize = groupSize == 10 ? 24 : groupSize;
++
++    if ((torch->litTimer != 0) != isLit) {
++        if (type != 0 && groupSize != 0) {
++            sLitTorchCount = MAX(sLitTorchCount + (isLit ? 1 : -1), 0);
++            // If two players lit the last two at the same time, neither of them saw all of them burning
++            if (isLit && sLitTorchCount >= groupSize && !Flags_GetSwitch(gPlayState, switchFlag)) {
++                Flags_SetSwitch(gPlayState, switchFlag);
++            }
++        }
++        if (isLit) {
++            Audio_PlayActorSound2(&torch->actor, NA_SE_EV_FLAME_IGNITION);
++        }
++    }
++    torch->litTimer = values->litTimer;
++    synced.wasLit = isLit;
++}
++
++// Only the sign's own code can make the piece that falls off, so it is hit in the same way here
++void CutSign(EnKanban* sign, const EnKanban* values, const Vec3f& ownerPos) {
++    if ((values->partFlags & ~sign->partFlags) != 0) {
++        // Repaired by a song
++        for (Actor* piece = gPlayState->actorCtx.actorLists[ACTORCAT_PROP].head; piece != NULL; piece = piece->next) {
++            if (piece->id == ACTOR_EN_KANBAN && piece->params == ENKANBAN_PIECE && piece->parent == &sign->actor &&
++                (((EnKanban*)piece)->partFlags & ~values->partFlags) == 0) {
++                Actor_Kill(piece);
++            }
++        }
++    }
++    if ((sign->partFlags & ~values->partFlags) == 0) {
++        return;
++    }
++    // By its cut types: post, down the middle, across, both diagonals. The mirrored ones follow from the direction.
++    static constexpr PlayerMeleeWeaponAnimation swings[] = {
++        PLAYER_MWA_STAB_1H,          PLAYER_MWA_FORWARD_SLASH_1H, PLAYER_MWA_RIGHT_SLASH_1H,
++        PLAYER_MWA_FORWARD_COMBO_1H, PLAYER_MWA_FORWARD_COMBO_1H, PLAYER_MWA_FORWARD_SLASH_1H,
++    };
++    static ColliderInfo hit = {};
++    hit.toucher.dmgFlags = DMG_SLASH_KOKIRI;
++
++    Player* player = GET_PLAYER(gPlayState);
++    s8 ownSwing = player->meleeWeaponAnimation;
++    s16 ownYaw = sign->actor.yawTowardsPlayer;
++    player->meleeWeaponAnimation = swings[MIN(values->cutType, ARRAY_COUNT(swings) - 1)];
++    Vec3f pos = ownerPos;
++    sign->actor.yawTowardsPlayer = Math_Vec3f_Yaw(&sign->actor.world.pos, &pos);
++    sign->invincibilityTimer = 0;
++    sign->collider.info.acHitInfo = &hit;
++    sign->collider.base.acFlags |= AC_HIT;
++
++    sign->actor.update(&sign->actor, gPlayState);
++
++    sign->actor.yawTowardsPlayer = ownYaw;
++    player->meleeWeaponAnimation = ownSwing;
++}
++
++// Whether a copy is far enough off to be corrected. Between two worlds there are always a few frames of difference, the
++// time the packets are on their way.
++bool IsOff(Actor* actor, Bytes& own, Bytes& received, bool isStill) {
++    const Actor* values = GetValues(received);
++
++    if (actor->id == ACTOR_OBJ_SYOKUDAI) {
++        s16 ownTimer = ((ObjSyokudai*)actor)->litTimer;
++        s16 timer = ((const ObjSyokudai*)values)->litTimer;
++        return (ownTimer != 0) != (timer != 0) || (ownTimer < 0) != (timer < 0) || ABS(ownTimer - timer) > 20;
++    }
++    if (actor->id == ACTOR_EN_KANBAN && ((EnKanban*)actor)->partFlags != ((const EnKanban*)values)->partFlags) {
++        return true;
++    }
++    if (isStill && own != received) {
++        return true;
++    }
++    if (!ActorMirror::HasSameCode(own, received)) {
++        return true;
++    }
++    f32 step = GetDistance(actor->world.pos, actor->prevPos);
++    step = MAX(step, sqrtf(SQ(values->velocity.x) + SQ(values->velocity.y) + SQ(values->velocity.z)));
++    if (GetDistance(actor->world.pos, values->world.pos) > 5.0f + 2.5f * MIN(step, 60.0f)) {
++        return true;
++    }
++    for (auto [a, b] :
++         { std::pair{ actor->shape.rot.x, values->shape.rot.x }, std::pair{ actor->shape.rot.y, values->shape.rot.y },
++           std::pair{ actor->shape.rot.z, values->shape.rot.z } }) {
++        s16 difference = a - b;
++        if (ABS(difference) > 0xC00) {
++            return true;
++        }
++    }
++    return fabsf(actor->scale.x - values->scale.x) > 0.1f * fabsf(actor->scale.x) ||
++           fabsf(actor->scale.y - values->scale.y) > 0.1f * fabsf(actor->scale.y);
++}
++
++// The hookshot targets on platforms are moved along by code that isn't running while following
++void CarryChild(Actor* actor, const Vec3f& oldPos) {
++    Actor* child = actor->child;
++    if (child != NULL && child->update != NULL && child->id == ACTOR_OBJ_HSBLOCK) {
++        child->world.pos.x += actor->world.pos.x - oldPos.x;
++        child->world.pos.y += actor->world.pos.y - oldPos.y;
++        child->world.pos.z += actor->world.pos.z - oldPos.z;
++    }
++}
++
++// Takes over everything but what is about the local player
++void ApplyShared(Actor* actor, Bytes& state) {
++    if (actor->id == ACTOR_OBJ_SWITCH) {
++        // Whether the player just stepped on it
++        ObjSwitch* objSwitch = (ObjSwitch*)actor;
++        u8 prevColFlags = objSwitch->prevColFlags;
++        ActorMirror::Apply(actor, ActorMirror::PART_ALL, state);
++        objSwitch->prevColFlags = prevColFlags;
++    } else if (actor->id == ACTOR_BG_BDAN_OBJECTS && actor->params == 1) {
++        // The camera is different while standing on the elevator
++        BgBdanObjects* elevator = (BgBdanObjects*)actor;
++        u8 standingTimer = elevator->switchFlag;
++        s32 cameraSetting = elevator->cameraSetting;
++        ActorMirror::Apply(actor, ActorMirror::PART_ALL, state);
++        elevator->switchFlag = standingTimer;
++        elevator->cameraSetting = cameraSetting;
++    } else {
++        ActorMirror::Apply(actor, ActorMirror::PART_ALL, state);
++    }
++}
++
++void ApplyFull(Actor* actor, Synced& synced, bool isStill, bool isNew) {
++    // Some platforms only react to players in the same room, like the elevator in the Forest Temple
++    if (IsHeld(actor) || GetAnchor().clients[synced.owner].curRoomNum != gPlayState->roomCtx.curRoom.num) {
++        return;
++    }
++    if (actor->id == ACTOR_EN_KANBAN) {
++        // A sign is whole again as soon as the player of that world is far away
++        const Vec3f& ownerPos = GetAnchor().clients[synced.owner].posRot.pos;
++        if (MAX(actor->xzDistToPlayer, GetDistance(ownerPos, actor->world.pos)) > SIGN_DISTANCE) {
++            return;
++        }
++        CutSign((EnKanban*)actor, (const EnKanban*)GetValues(synced.received), ownerPos);
++    }
++    if (IsFollowing(actor, synced)) {
++        Vec3f oldPos = actor->world.pos;
++        ApplyShared(actor, synced.received);
++        SetTarget(synced, actor->world.pos, isNew);
++        if (GetDistance(oldPos, synced.target) < JUMP_DISTANCE) {
++            actor->world.pos = oldPos;
++        }
++        CarryChild(actor, oldPos);
++        return;
++    }
++    Bytes own;
++    if (!ActorMirror::Capture(actor, GetParts(synced), own) || !IsOff(actor, own, synced.received, isStill)) {
++        return;
++    }
++    if (actor->id == ACTOR_OBJ_SYOKUDAI) {
++        ApplyTorch((ObjSyokudai*)actor, (const ObjSyokudai*)GetValues(synced.received), synced);
++        return;
++    }
++    ApplyShared(actor, synced.received);
++}
++
++// MARK: - Owning
++
++void SetVacant(Synced& synced) {
++    synced.live = false;
++    synced.vacant = 0;
++    DropLook(synced);
++}
++
++void Claim(Actor* actor, Synced& synced) {
++    bool wasForeign = synced.live && synced.owner != GetOwnId();
++    // Go on where the other one stopped, unless they were in the middle of something we aren't
++    if (synced.mode == MODE_LOOK && wasForeign && !synced.look.empty() && synced.hold == 0) {
++        Bytes own;
++        ActorMirror::Capture(actor, ActorMirror::PART_STATE, own);
++        if (ActorMirror::HasSameCode(own, synced.look)) {
++            ActorMirror::Apply(actor, ActorMirror::PART_ALL, synced.look);
++        }
++    }
++    synced.owner = GetOwnId();
++    synced.counter++;
++    synced.live = true;
++    synced.ownerBusy = false;
++    synced.vacant = 0;
++    synced.sent.clear();
++    synced.received.clear();
++    synced.urgent = true;
++    DropLook(synced);
++}
++
++// Characters look at the nearest player and some traps react to them, so they belong to whoever is close
++bool IsMuchCloser(const Actor* actor, const Synced& synced) {
++    auto it = GetAnchor().clients.find(synced.owner);
++    if (it == GetAnchor().clients.end()) {
++        return false;
++    }
++    const Vec3f& pos = actor->world.pos;
++    f32 distance = GetDistance(pos, GET_PLAYER(gPlayState)->actor.world.pos);
++    return distance < 500.0f && distance < 0.6f * GetDistance(pos, it->second.posRot.pos) - 20.0f;
++}
++
++bool ShouldClaim(const Actor* actor, Synced& synced) {
++    bool isForeign = synced.live && synced.owner != GetOwnId();
++
++    if (synced.hold > 0) {
++        return !(isForeign && synced.ownerBusy) || synced.wasTriggered;
++    }
++    if (synced.mode == MODE_ACTION || synced.asleep > 1) {
++        return false;
++    }
++    if (isForeign) {
++        return !synced.ownerBusy && synced.silence < SLOW_FRAMES && IsMuchCloser(actor, synced);
++    }
++    s32 rank = 0;
++    for (auto& [clientId, client] : GetAnchor().clients) {
++        if (clientId < GetOwnId() && IsPartner(client) && HasActor(client, synced.room)) {
++            rank++;
++        }
++    }
++    return ++synced.vacant > 3 + rank * 8;
++}
++
++void SendOwn(Actor* actor, Synced& synced, std::vector<Update>& updates) {
++    bool isBusy = synced.hold > 0;
++
++    // What a guard does while catching someone only concerns that player
++    if (actor->id == ACTOR_EN_GE2 && Player_InCsMode(gPlayState)) {
++        return;
++    }
++
++    // Nothing to look after: a door that closed again, or it isn't running here (out of sight)
++    if (synced.mode == MODE_ACTION ? !isBusy : synced.asleep > 3) {
++        SetVacant(synced);
++        updates.push_back({ synced.id, synced.counter, FLAG_RELEASE, "" });
++        return;
++    }
++
++    synced.sendTimer++;
++    Bytes state;
++    if (!ActorMirror::Capture(actor, GetParts(synced), state)) {
++        return;
++    }
++
++    bool isFirst = synced.sent.empty();
++    bool isNewAction = !isFirst && !ActorMirror::HasSameCode(state, synced.sent);
++    bool isLively = isBusy;
++    if (!isFirst && synced.mode == MODE_LOOK) {
++        const Actor* sent = GetValues(synced.sent);
++        isLively |= GetDistance(sent->world.pos, actor->world.pos) > 2.0f ||
++                    ABS((s16)(sent->shape.rot.y - actor->shape.rot.y)) > 0x400 ||
++                    !ActorMirror::HasSameAnimation(state, synced.sent);
++    }
++
++    s16 pause = !isLively ? SLOW_FRAMES : synced.mode == MODE_ACTION ? 2 : FAST_FRAMES;
++    if (!isFirst && !synced.urgent && !(isNewAction && synced.sendTimer >= 2) && synced.sendTimer < pause) {
++        return;
++    }
++
++    int flags = isBusy ? FLAG_BUSY : 0;
++    if (!isFirst && state == synced.sent) {
++        flags |= FLAG_STILL;
++    }
++    updates.push_back({ synced.id, synced.counter, flags, ActorMirror::Encode(synced.sent, state) });
++    synced.sent = std::move(state);
++    synced.sendTimer = 0;
++    synced.urgent = false;
++}
++
++// MARK: - Ending
++
++// The one change that MODE_ONCE is about
++bool HasChanged(const Actor* actor) {
++    switch (actor->id) {
++        case ACTOR_DOOR_ANA:
++            return ((const DoorAna*)actor)->actionFunc != DoorAna_WaitClosed;
++        case ACTOR_EN_KAKASI2:
++            return ((const EnKakasi2*)actor)->actionFunc != func_80A90264;
++        default:
++            return ((const EnGSwitch*)actor)->actionFunc == EnGSwitch_SilverRupeeCollected;
++    }
++}
++
++void EndCopy(Actor* actor) {
++    applyingRemote = true;
++    switch (actor->id) {
++        case ACTOR_OBJ_COMB:
++            ObjComb_Break((ObjComb*)actor, gPlayState);
++            break;
++        case ACTOR_BG_ICE_TURARA:
++            BgIceTurara_Break((BgIceTurara*)actor, gPlayState, 40.0f);
++            SoundSource_PlaySfxAtFixedWorldPos(gPlayState, &actor->world.pos, 30, NA_SE_EV_ICE_BROKEN);
++            break;
++        case ACTOR_BG_HEAVY_BLOCK:
++        case ACTOR_BG_HIDAN_DALM:
++        case ACTOR_BG_HIDAN_KOWARERUKABE:
++        case ACTOR_BG_JYA_MEGAMI:
++            SoundSource_PlaySfxAtFixedWorldPos(gPlayState, &actor->world.pos, 40, NA_SE_EV_WALL_BROKEN);
++            break;
++        case ACTOR_DOOR_ANA: {
++            DoorAna* grotto = (DoorAna*)actor;
++            if (grotto->actionFunc == DoorAna_WaitClosed) {
++                if (actor->params & 0x200) {
++                    Collider_DestroyCylinder(gPlayState, &grotto->collider);
++                }
++                actor->params &= ~0x300;
++                actor->flags &= ~ACTOR_FLAG_UPDATE_CULLING_DISABLED;
++                grotto->actionFunc = DoorAna_WaitOpen;
++                Sfx_PlaySfxCentered(NA_SE_SY_CORRECT_CHIME);
++            }
++            applyingRemote = false;
++            return;
++        }
++        case ACTOR_EN_KAKASI2:
++            if (((EnKakasi2*)actor)->actionFunc == func_80A90264) {
++                // It comes out for whoever asks this way
++                s16 previous = BREG(1);
++                BREG(1) = 1;
++                func_80A90264((EnKakasi2*)actor, gPlayState);
++                BREG(1) = previous;
++            }
++            applyingRemote = false;
++            return;
++        case ACTOR_EN_G_SWITCH:
++            if (((EnGSwitch*)actor)->actionFunc != EnGSwitch_SilverRupeeIdle) {
++                applyingRemote = false;
++                return;
++            }
++            sCollectedCount++;
++            Sfx_PlaySfxCentered(NA_SE_SY_GET_RUPY);
++            break;
++        default:
++            break;
++    }
++    Actor_Kill(actor);
++    applyingRemote = false;
++}
++
++void ReportGone(const Synced& synced) {
++    dead[synced.id] = synced.room;
++    SendGone({ { synced.id, synced.room } });
++}
++
++void CleanDead() {
++    for (auto it = dead.begin(); it != dead.end();) {
++        it = IsRoomInUse(it->second) ? std::next(it) : dead.erase(it);
++    }
++}
++
++// MARK: - Hooks
++
++void OnBeforeInit(Actor* actor) {
++    Mode mode = GetMode(actor);
++    if (mode == MODE_NONE || (mode != MODE_ONCE && !ActorMirror::IsSupported(actor))) {
++        return;
++    }
++    Synced synced;
++    synced.id = ActorMirror::GetId(actor);
++    synced.mode = mode;
++    synced.room = actor->room;
++    if (synced.id != 0) {
++        actors[actor] = std::move(synced);
++    }
++}
++
++void OnAfterInit(Actor* actor) {
++    auto it = actors.find(actor);
++    if (it == actors.end()) {
++        return;
++    }
++    if (actor->update == NULL) {
++        actors.erase(it);
++        return;
++    }
++    // A room that nobody was in starts afresh
++    if (!IsAnyoneAt(it->second.room)) {
++        dead.erase(it->second.id);
++    }
++    needed.insert(it->second.id);
++}
++
++void OnBeforeUpdate(Actor* actor, bool* should) {
++    auto it = actors.find(actor);
++    if (it == actors.end() || it->second.mode == MODE_ONCE) {
++        return;
++    }
++    Synced& synced = it->second;
++    if (synced.asleep > SLOW_FRAMES / 2 && synced.mode == MODE_FULL && synced.live && synced.owner != GetOwnId()) {
++        needed.insert(synced.id); // It stood still while it was out of sight
++    }
++    synced.asleep = 0;
++    synced.wasHit |= ActorMirror::IsHit(actor);
++    if (IsFollowing(actor, synced)) {
++        *should = false;
++    }
++    if (actor->id == ACTOR_OBJ_SWITCH) {
++        switchAction = (void*)((ObjSwitch*)actor)->actionFunc;
++    }
++}
++
++void OnAfterSwitchUpdate(Actor* actor) {
++    auto it = actors.find(actor);
++    if (it != actors.end() && (void*)((ObjSwitch*)actor)->actionFunc != switchAction) {
++        it->second.wasTriggered = true;
++    }
++}
++
++void OnKill(Actor* actor) {
++    auto it = actors.find(actor);
++    // Only if it ended itself: actors are also killed when their room is unloaded
++    if (it == actors.end() || applyingRemote || actor->init != NULL || ActorMirror::GetCurrent() != actor ||
++        !IsGoneForEveryone(actor, it->second.mode)) {
++        return;
++    }
++    if (it->second.mode != MODE_ONCE) {
++        ReportGone(it->second);
++    }
++}
++
++void ProcessActor(Actor* actor, Synced& synced, std::vector<Update>& updates) {
++    if (synced.mode == MODE_ONCE) {
++        if (HasChanged(actor) && !dead.contains(synced.id)) {
++            ReportGone(synced);
++        }
++        return;
++    }
++
++    bool isUsed = synced.asleep <= 1 && !IsInOwnCutscene() && IsUsedLocally(actor, synced);
++    synced.wasHit = false;
++    synced.wasLit = actor->id == ACTOR_OBJ_SYOKUDAI && IsLit(actor);
++    if (isUsed) {
++        synced.hold = synced.mode == MODE_ACTION ? 2 : HOLD_FRAMES;
++    } else if (synced.hold > 0 && --synced.hold == 0) {
++        synced.urgent = true; // The copies go on by themselves from here
++    }
++
++    if (synced.live && synced.owner != GetOwnId()) {
++        if (++synced.silence > OWNER_TIMEOUT_FRAMES || !IsPartner(synced.owner)) {
++            SetVacant(synced);
++        }
++    }
++
++    if (!(synced.live && synced.owner == GetOwnId()) && ShouldClaim(actor, synced)) {
++        Claim(actor, synced);
++    }
++    synced.wasTriggered = false;
++
++    if (synced.live && synced.owner == GetOwnId()) {
++        SendOwn(actor, synced, updates);
++    } else if (!synced.look.empty()) {
++        AnimateLook(actor, synced);
++        if (synced.mode == MODE_LOOK && HasLook(synced)) {
++            MoveToLook(actor, synced);
++        }
++    } else if (IsFollowing(actor, synced)) {
++        Vec3f oldPos = actor->world.pos;
++        MoveToTarget(synced, actor->world.pos);
++        CarryChild(actor, oldPos);
++    }
++
++    if (synced.asleep < 100) {
++        synced.asleep++;
++    }
++}
++
++// Someone else released a switch, but the local player (or a block) is still holding it down
++void KeepSwitchPressed(s32 flag) {
++    for (auto& [key, synced] : actors) {
++        if (key->id != ACTOR_OBJ_SWITCH || synced.mode != MODE_ACTION || key->update == NULL) {
++            continue;
++        }
++        ObjSwitch* floorSwitch = (ObjSwitch*)key;
++        if (((key->params >> 8) & 0x3F) != flag || floorSwitch->actionFunc != ObjSwitch_FloorDown ||
++            !DynaPolyActor_IsSwitchPressed(&floorSwitch->dyna)) {
++            continue;
++        }
++        bool isSetWhileDown = ((key->params >> 4) & 7) == OBJSWITCH_SUBTYPE_FLOOR_2;
++        if (isSetWhileDown && !Flags_GetSwitch(gPlayState, flag)) {
++            Flags_SetSwitch(gPlayState, flag);
++        } else if (!isSetWhileDown && Flags_GetSwitch(gPlayState, flag)) {
++            Flags_UnsetSwitch(gPlayState, flag);
++        }
++    }
++}
++
++void OnFrameEnd() {
++    if (!GetAnchor().IsSaveLoaded()) {
++        return;
++    }
++
++    if (std::exchange(isRestarting, false)) {
++        dead.clear();
++    }
++
++    for (s32 flag : std::exchange(remoteSwitchFlags, {})) {
++        KeepSwitchPressed(flag);
++    }
++
++    bool hasPartner = false;
++    for (auto& [clientId, client] : GetAnchor().clients) {
++        hasPartner |= IsPartner(client);
++    }
++    if (!hasPartner) {
++        // Whoever comes in later gets everything the way it is by then
++        for (auto& [actor, synced] : actors) {
++            SetVacant(synced);
++        }
++        needed.clear();
++        return;
++    }
++
++    std::vector<Update> updates;
++    for (auto& [key, synced] : actors) {
++        if (key->update != NULL && key->init == NULL) {
++            ProcessActor((Actor*)key, synced, updates);
++        }
++    }
++    SendUpdates(updates);
++
++    if (!needed.empty()) {
++        nlohmann::json packet = MakePacket("need");
++        packet["ids"] = std::vector<uint64_t>(needed.begin(), needed.end());
++        SendToPartners(packet);
++        needed.clear();
++    }
++    if (gPlayState->gameplayFrames % 20 == 0) {
++        CleanDead();
++    }
++}
++
++void OnSceneLeave() {
++    actors.clear();
++    dead.clear();
++    needed.clear();
++    remoteSwitchFlags.clear();
++}
++
++// MARK: - Receiving
++
++Actor* FindSynced(uint64_t id, Synced*& synced) {
++    Actor* actor = ActorMirror::Find(id);
++    auto it = actors.find(actor);
++    if (actor == nullptr || it == actors.end() || actor->init != NULL) {
++        return nullptr;
++    }
++    synced = &it->second;
++    return actor;
++}
++
++// Some platforms move by the frame counter of the scene. The client with the lowest id sets the pace.
++void AdjustTime(uint32_t clientId, uint32_t time) {
++    if (clientId > GetOwnId()) {
++        return;
++    }
++    for (auto& [otherId, client] : GetAnchor().clients) {
++        if (otherId < clientId && IsPartner(client)) {
++            return;
++        }
++    }
++    s32 difference = (s32)(time - gPlayState->gameplayFrames);
++    if (ABS(difference) > 6) {
++        gPlayState->gameplayFrames = time;
++    }
++}
++
++void ApplyUpdate(uint32_t clientId, const nlohmann::json& entry) {
++    uint64_t id = entry.at(0).get<uint64_t>();
++    uint32_t counter = entry.at(1).get<uint32_t>();
++    int flags = entry.at(2).get<int>();
++    Synced* found = nullptr;
++    Actor* actor = FindSynced(id, found);
++    if (actor == nullptr || found->mode == MODE_ONCE) {
++        return;
++    }
++    Synced& synced = *found;
++
++    // The latest change of hands counts. If two took it at the same time, everyone agrees on the lower client id.
++    if (counter < synced.counter ||
++        (counter == synced.counter && synced.owner != clientId && synced.owner != 0 && synced.owner < clientId)) {
++        return;
++    }
++    if (synced.owner != clientId || counter != synced.counter) {
++        synced.received.clear();
++        synced.sent.clear();
++        DropLook(synced);
++    }
++    synced.owner = clientId;
++    synced.counter = counter;
++
++    if (flags & FLAG_RELEASE) {
++        if (synced.mode == MODE_ACTION && HasLook(synced)) {
++            PlayActionSound(actor, false);
++        }
++        std::string text = entry.at(3).get<std::string>();
++        if (!text.empty() && synced.mode == MODE_FULL && ActorMirror::Decode(synced.received, text) &&
++            IsReasonable(synced.received)) {
++            ApplyFull(actor, synced, true, true);
++        }
++        SetVacant(synced);
++        return;
++    }
++
++    bool isNew = synced.received.empty();
++    synced.live = true;
++    synced.ownerBusy = flags & FLAG_BUSY;
++    if (!ActorMirror::Decode(synced.received, entry.at(3).get_ref<const std::string&>())) {
++        synced.received.clear();
++        needed.insert(id);
++        return;
++    }
++    if (!IsReasonable(synced.received)) {
++        synced.received.clear();
++        return;
++    }
++
++    if (synced.mode == MODE_FULL) {
++        ApplyFull(actor, synced, flags & FLAG_STILL, isNew);
++    } else {
++        bool isStarting = synced.mode == MODE_ACTION && synced.look.empty();
++        UpdateLook(actor, synced);
++        if (isStarting && HasLook(synced)) {
++            PlayActionSound(actor, true);
++        }
++    }
++    synced.silence = 0;
++}
++
++void AnswerNeed(uint32_t clientId, const nlohmann::json& ids) {
++    std::vector<Update> updates;
++    std::vector<std::pair<uint64_t, s8>> gone;
++
++    CleanDead();
++
++    // If the owner left, one of those who are still here has to answer
++    auto isDeputy = [&](const Synced& synced) {
++        for (auto& [otherId, client] : GetAnchor().clients) {
++            if (otherId < GetOwnId() && otherId != clientId && IsPartner(client) && HasActor(client, synced.room)) {
++                return false;
++            }
++        }
++        return true;
++    };
++
++    for (const auto& value : ids) {
++        uint64_t id = value.get<uint64_t>();
++        if (dead.contains(id)) {
++            gone.push_back({ id, dead[id] });
++            continue;
++        }
++        Synced* found = nullptr;
++        Actor* actor = FindSynced(id, found);
++        if (actor == nullptr || found->mode == MODE_ONCE) {
++            continue;
++        }
++        Synced& synced = *found;
++        bool isOwn = synced.owner == GetOwnId();
++        if (!isOwn && (IsPartner(synced.owner) || !isDeputy(synced))) {
++            continue;
++        }
++        if (isOwn && synced.live) {
++            // The one who asked gets the state the others already have, so the difference that comes next fits for
++            // everyone
++            if (!synced.sent.empty()) {
++                updates.push_back(
++                    { id, synced.counter, synced.hold > 0 ? FLAG_BUSY : 0, ActorMirror::Encode(Bytes(), synced.sent) });
++            }
++            synced.urgent = true;
++        } else if (synced.mode == MODE_FULL) {
++            Bytes state;
++            if (ActorMirror::Capture(actor, GetParts(synced), state)) {
++                if (!isOwn) {
++                    synced.owner = GetOwnId();
++                    synced.counter++;
++                }
++                updates.push_back({ id, synced.counter, FLAG_RELEASE, ActorMirror::Encode(Bytes(), state) });
++            }
++        }
++    }
++
++    if (!updates.empty()) {
++        SendUpdates(updates, clientId);
++    }
++    if (!gone.empty()) {
++        SendGone(gone, clientId);
++    }
++}
++
++void ApplyGone(const nlohmann::json& ended) {
++    for (const auto& entry : ended) {
++        uint64_t id = entry.at(0).get<uint64_t>();
++        Synced* found = nullptr;
++        Actor* actor = FindSynced(id, found);
++        dead[id] = entry.at(1).get<s8>();
++        if (actor != nullptr && IsGoneForEveryone(actor, found->mode) && !IsHeld(actor)) {
++            EndCopy(actor);
++        }
++    }
++}
++
++} // namespace
++
++void Anchor::HandlePacket_WorldSync(nlohmann::json payload) {
++    if (!IsSaveLoaded() || payload.value("sceneNum", (s16)SCENE_ID_MAX) != gPlayState->sceneNum) {
++        return;
++    }
++
++    uint32_t clientId = payload.at("clientId").get<uint32_t>();
++    std::string op = payload.at("op").get<std::string>();
++    if (op == "horse") {
++        HorseSync::HandlePacket(clientId, payload);
++        return;
++    }
++
++    if (payload.value("layer", (s32)-1) != gSaveContext.sceneLayer || !IsPartner(clientId)) {
++        return;
++    }
++
++    if (op == "up") {
++        AdjustTime(clientId, payload.value("time", gPlayState->gameplayFrames));
++        for (const auto& entry : payload.at("a")) {
++            ApplyUpdate(clientId, entry);
++        }
++    } else if (op == "need") {
++        AnswerNeed(clientId, payload.at("ids"));
++    } else if (op == "gone") {
++        ApplyGone(payload.at("a"));
++    }
++}
++
++void Anchor::RegisterWorldSyncHooks() {
++    isRestarting = true;
++
++    COND_HOOK(ShouldActorInit, isConnected, [](void* actor, bool* should) { OnBeforeInit((Actor*)actor); });
++    COND_HOOK(OnActorInit, isConnected, [](void* actor) { OnAfterInit((Actor*)actor); });
++    COND_HOOK(OnActorDestroy, true, [](void* actor) { actors.erase((Actor*)actor); });
++    COND_HOOK(OnActorKill, isConnected, [](void* actor) { OnKill((Actor*)actor); });
++    COND_HOOK(ShouldActorUpdate, isConnected, [](void* actor, bool* should) { OnBeforeUpdate((Actor*)actor, should); });
++    COND_ID_HOOK(OnActorUpdate, ACTOR_OBJ_SWITCH, isConnected, [](void* actor) { OnAfterSwitchUpdate((Actor*)actor); });
++    COND_HOOK(OnPlayDestroy, true, []() {
++        OnSceneLeave();
++        HorseSync::OnPlayDestroy();
++    });
++
++    // Mido only decides once whether he lets someone pass: when he is spoken to. For everyone else he has to notice
++    // that it already happened in another world.
++    COND_VB_SHOULD(VB_MOVE_MIDO_IN_KOKIRI_FOREST, isConnected, {
++        EnMd* mido = va_arg(args, EnMd*);
++        Player* player = GET_PLAYER(gPlayState);
++        bool hasMoved = false;
++
++        if (gPlayState->sceneNum == SCENE_KOKIRI_FOREST) {
++            hasMoved =
++                GameInteractor_Should(VB_MIDO_CONSIDER_DEKU_TREE_DEAD, CHECK_QUEST_ITEM(QUEST_KOKIRI_EMERALD), mido)
++                    ? Flags_GetEventChkInf(EVENTCHKINF_SPOKE_TO_MIDO_AFTER_DEKU_TREES_DEATH)
++                    : Flags_GetEventChkInf(EVENTCHKINF_SHOWED_MIDO_SWORD_SHIELD);
++        } else if (gPlayState->sceneNum == SCENE_LOST_WOODS) {
++            hasMoved = Flags_GetEventChkInf(EVENTCHKINF_PLAYED_SARIAS_SONG_FOR_MIDO_AS_ADULT);
++        }
++        if (!hasMoved || mido->interactInfo.talkState == NPC_TALK_STATE_ACTION) {
++            return;
++        }
++
++        *should = true;
++        if (mido->interactInfo.talkState != NPC_TALK_STATE_IDLE && player->talkActor == &mido->actor) {
++            Message_CloseTextbox(gPlayState);
++        }
++        mido->interactInfo.talkState = NPC_TALK_STATE_ACTION;
++    });
++
++    // Chests appear once a room was cleared here. If someone else cleared it, only the permanent flag is known.
++    COND_ID_HOOK(ShouldActorUpdate, ACTOR_EN_BOX, isConnected, [](void* refActor, bool* should) {
++        EnBox* box = (EnBox*)refActor;
++        s8 room = box->dyna.actor.room;
++        if (box->actionFunc == EnBox_AppearOnRoomClear && room >= 0 && Flags_GetClear(gPlayState, room) &&
++            !Flags_GetTempClear(gPlayState, room)) {
++            Flags_SetTempClear(gPlayState, room);
++        }
++    });
++}
++
++void Anchor::ProcessWorldSync() {
++    OnFrameEnd();
++    HorseSync::OnFrameEnd();
++}
++
++// Not right away: what changes while a packet is handled isn't sent to the others
++void WorldSync::OnRemoteSwitchFlag(s32 flag) {
++    remoteSwitchFlags.insert(flag);
++}
++
++// MARK: - Called by z_actor.c
++
++extern "C" bool WorldSync_BeginDraw(Actor* actor) {
++    auto it = actors.find(actor);
++    isDrawingLook = false;
++    if (it == actors.end() || !HasLook(it->second) || !GetAnchor().isConnected ||
++        !ActorMirror::Save(actor, drawOriginal)) {
++        return true;
++    }
++
++    ActorMirror::Apply(actor, ActorMirror::PART_ALL | ActorMirror::PART_LOOK, it->second.look);
++    if (actor->draw == NULL) {
++        ActorMirror::Restore(actor, drawOriginal);
++        return false;
++    }
++    ActorMirror::Save(actor, drawApplied);
++    isDrawingLook = true;
++    return true;
++}
++
++extern "C" void WorldSync_EndDraw(Actor* actor) {
++    if (!isDrawingLook) {
++        return;
++    }
++    isDrawingLook = false;
++
++    // Drawing also calculates a few things, like where to aim at. Keep those.
++    Bytes drawn;
++    ActorMirror::Save(actor, drawn);
++    for (size_t i = 0; i < drawn.size(); i++) {
++        if (drawn[i] != drawApplied[i]) {
++            drawOriginal[i] = drawn[i];
++        }
++    }
++    ActorMirror::Restore(actor, drawOriginal);
++}
+diff --git a/soh/soh/Network/Anchor/WorldSync.h b/soh/soh/Network/Anchor/WorldSync.h
+new file mode 100644
+index 000000000..44f191365
+--- /dev/null
++++ b/soh/soh/Network/Anchor/WorldSync.h
+@@ -0,0 +1,22 @@
++#pragma once
++
++#include "z64.h"
++
++#ifdef __cplusplus
++namespace WorldSync {
++
++// Call after another client changed a switch flag of the current scene
++void OnRemoteSwitchFlag(s32 flag);
++
++} // namespace WorldSync
++
++extern "C" {
++#endif
++
++// Shows an actor the way its owner sees it. If BeginDraw returns false, it is invisible there and must not be drawn.
++bool WorldSync_BeginDraw(Actor* actor);
++void WorldSync_EndDraw(Actor* actor);
++
++#ifdef __cplusplus
++}
++#endif
+diff --git a/soh/soh/Network/Network.cpp b/soh/soh/Network/Network.cpp
+index 57c166445..855540d94 100644
+--- a/soh/soh/Network/Network.cpp
++++ b/soh/soh/Network/Network.cpp
+@@ -81,7 +81,8 @@ void Network::ReceiveFromServer() {
+         // Listen to socket messages
+         while (isConnected && networkSocket && isEnabled) {
+             // we check first if socket has data, to not block in the TCP_Recv
+-            int socketsReady = SDLNet_CheckSockets(socketSet, 0);
++            // Waiting a few milliseconds keeps this thread from using up a whole CPU core
++            int socketsReady = SDLNet_CheckSockets(socketSet, 5);
+ 
+             if (socketsReady == -1) {
+                 SPDLOG_ERROR("[Network] SDLNet_CheckSockets: {}", SDLNet_GetError());
+diff --git a/soh/soh/OTRGlobals.cpp b/soh/soh/OTRGlobals.cpp
+index c9a453ad4..a259d8d9b 100644
+--- a/soh/soh/OTRGlobals.cpp
++++ b/soh/soh/OTRGlobals.cpp
+@@ -1690,6 +1690,8 @@ extern "C" uint64_t GetUnixTimestamp() {
+ }
+ 
+ extern "C" void Graph_StartFrame() {
++    Anchor::Instance->ProcessConnectionChange();
++
+     auto gui = std::dynamic_pointer_cast<Fast::Fast3dGui>(Ship::Context::GetRawInstance()->GetWindow()->GetGui());
+ #ifndef __WIIU__
+     using Ship::KbScancode;
+diff --git a/soh/src/code/z_actor.c b/soh/src/code/z_actor.c
+index 77c5abce3..4a1eec494 100644
+--- a/soh/src/code/z_actor.c
++++ b/soh/src/code/z_actor.c
+@@ -14,6 +14,9 @@
+ #include "soh/Enhancements/game-interactor/GameInteractor.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+ #include "soh/Enhancements/nametag.h"
++#include "soh/Network/Anchor/ActorMirror.h"
++#include "soh/Network/Anchor/HorseSync.h"
++#include "soh/Network/Anchor/WorldSync.h"
+ 
+ #include "soh/ActorDB.h"
+ #include "soh/OTRGlobals.h"
+@@ -691,7 +694,7 @@ void Flags_SetSwitch(PlayState* play, s32 flag) {
+  * Unsets current scene switch flag.
+  */
+ void Flags_UnsetSwitch(PlayState* play, s32 flag) {
+-    u8 previouslyOn = Flags_GetSwitch(play, flag);
++    u8 previouslyOn = Flags_GetSwitch(play, flag) != 0; // The mask does not fit into u8
+     if (flag < 0x20) {
+         play->actorCtx.flags.swch &= ~(1 << flag);
+     } else {
+@@ -778,7 +781,7 @@ void Flags_SetClear(PlayState* play, s32 flag) {
+  * Unsets current scene clear flag.
+  */
+ void Flags_UnsetClear(PlayState* play, s32 flag) {
+-    u8 previouslyOn = Flags_GetClear(play, flag);
++    u8 previouslyOn = Flags_GetClear(play, flag) != 0;
+     play->actorCtx.flags.clear &= ~(1 << flag);
+     if (previouslyOn) {
+         LUSLOG_INFO("Clear Flag Unset - %#x", flag);
+@@ -1259,7 +1262,9 @@ void Actor_Init(Actor* actor, PlayState* play) {
+         Actor_SetObjectDependency(play, actor);
+ 
+         if (GameInteractor_ShouldActorInit(actor)) {
++            ActorMirror_Enter(actor);
+             actor->init(actor, play);
++            ActorMirror_Leave();
+             actor->init = NULL;
+ 
+             GameInteractor_ExecuteOnActorInit(actor);
+@@ -2643,7 +2648,9 @@ void Actor_UpdateAll(PlayState* play, ActorContext* actorCtx) {
+                     Actor_SetObjectDependency(play, actor);
+ 
+                     if (GameInteractor_ShouldActorInit(actor)) {
++                        ActorMirror_Enter(actor);
+                         actor->init(actor, play);
++                        ActorMirror_Leave();
+                         actor->init = NULL;
+ 
+                         GameInteractor_ExecuteOnActorInit(actor);
+@@ -2694,7 +2701,9 @@ void Actor_UpdateAll(PlayState* play, ActorContext* actorCtx) {
+                         actor->colorFilterTimer--;
+                     }
+                     if (GameInteractor_ShouldActorUpdate(actor)) {
++                        ActorMirror_Enter(actor);
+                         actor->update(actor, play);
++                        ActorMirror_Leave();
+                         GameInteractor_ExecuteOnActorUpdate(actor);
+                     }
+                     func_8003F8EC(play, &play->colCtx.dyna, actor);
+@@ -2756,6 +2765,10 @@ void Actor_Draw(PlayState* play, Actor* actor) {
+     FaultClient faultClient;
+     Lights* lights;
+ 
++    if (!WorldSync_BeginDraw(actor)) {
++        return;
++    }
++
+     Fault_AddClient(&faultClient, Actor_FaultPrint, actor, "Actor_draw");
+ 
+     FrameInterpolation_RecordOpenChild(actor, 0);
+@@ -2819,6 +2832,8 @@ void Actor_Draw(PlayState* play, Actor* actor) {
+     CLOSE_DISPS(play->state.gfxCtx);
+     FrameInterpolation_RecordCloseChild();
+ 
++    WorldSync_EndDraw(actor);
++
+     Fault_RemoveClient(&faultClient);
+ }
+ 
+@@ -3128,6 +3143,8 @@ void Actor_DrawAll(PlayState* play, ActorContext* actorCtx) {
+         }
+     }
+ 
++    HorseSync_DrawAll(play);
++
+     if ((HREG(64) != 1) || (HREG(73) != 0)) {
+         Effect_DrawAll(play->state.gfxCtx);
+     }
+@@ -3408,6 +3425,8 @@ Actor* Actor_Spawn(ActorContext* actorCtx, PlayState* play, s16 actorId, f32 pos
+ 
+     Actor_AddToCategory(actorCtx, actor, dbEntry->category);
+ 
++    ActorMirror_OnSpawn(actor);
++
+     temp = gSegments[6];
+     Actor_Init(actor, play);
+     gSegments[6] = temp;
+@@ -3519,6 +3538,8 @@ Actor* Actor_Delete(ActorContext* actorCtx, Actor* actor, PlayState* play) {
+ 
+     newHead = Actor_RemoveFromCategory(play, actorCtx, actor);
+ 
++    ActorMirror_OnDelete(actor);
++
+     // #region SOH [ObjectExtension]
+     ObjectExtension_Free(actor);
+     // #endregion
+diff --git a/soh/src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.c b/soh/src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.c
+index 689ce5674..e93109694 100644
+--- a/soh/src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.c
++++ b/soh/src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.c
+@@ -41,7 +41,7 @@ void EnGSwitch_SpawnEffects(EnGSwitch* this, Vec3f* pos, s16 scale, s16 colorIdx
+ void EnGSwitch_UpdateEffects(EnGSwitch* this, PlayState* play);
+ void EnGSwitch_DrawEffects(EnGSwitch* this, PlayState* play);
+ 
+-static s16 sCollectedCount = 0;
++s16 sCollectedCount = 0; // not static: used by WorldSync.cpp
+ 
+ static ColliderCylinderInit sCylinderInit = {
+     {
+diff --git a/soh/src/overlays/actors/ovl_Obj_Syokudai/z_obj_syokudai.c b/soh/src/overlays/actors/ovl_Obj_Syokudai/z_obj_syokudai.c
+index de8f5530a..97a1b1bad 100644
+--- a/soh/src/overlays/actors/ovl_Obj_Syokudai/z_obj_syokudai.c
++++ b/soh/src/overlays/actors/ovl_Obj_Syokudai/z_obj_syokudai.c
+@@ -77,7 +77,7 @@ static InitChainEntry sInitChain[] = {
+     ICHAIN_F32(uncullZoneDownward, 800, ICHAIN_STOP),
+ };
+ 
+-static s32 sLitTorchCount;
++s32 sLitTorchCount; // not static: used by WorldSync.cpp
+ 
+ void ObjSyokudai_Init(Actor* thisx, PlayState* play) {
+     static u8 sColTypesStand[] = { 0x09, 0x0B, 0x0B };
+diff --git a/soh/src/overlays/actors/ovl_player_actor/z_player.c b/soh/src/overlays/actors/ovl_player_actor/z_player.c
+index b778464db..0f49a52ef 100644
+--- a/soh/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/soh/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -21,6 +21,7 @@
+ #include "objects/gameplay_keep/gameplay_keep.h"
+ #include "objects/object_link_child/object_link_child.h"
+ #include <soh/Enhancements/custom-message/CustomMessageTypes.h>
++#include "soh/Network/Anchor/SharedDeath.h"
+ #include "soh/Enhancements/game-interactor/vanilla-behavior/GIVanillaBehavior.h"
+ #include "soh/Enhancements/item-tables/ItemTableTypes.h"
+ #include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
+@@ -3535,7 +3536,7 @@ void func_80836448(PlayState* play, Player* this, LinkAnimationHeader* anim) {
+     if (this->actor.category == ACTORCAT_PLAYER) {
+         Audio_SetBgmVolumeOffDuringFanfare();
+ 
+-        if (Inventory_ConsumeFairy(play)) {
++        if (!gKoopSharedDeath && Inventory_ConsumeFairy(play)) {
+             play->gameOverCtx.state = GAMEOVER_REVIVE_START;
+             this->av1.actionVar1 = 1;
+         } else {

@@ -820,6 +820,9 @@ async function launchGame(title, slot, mode, np) {
       if (n && EMU[g.emu].data && String(n.version).replace(/^v/i, "") === EMU[g.emu].data) for (const f of SHIP.ARCHIVES[g.emu]) { const p = path.join(path.dirname(n.exe), f), q = path.join(path.dirname(cfg.emuPaths[g.emu].exe), f); if (fs.existsSync(p) && !fs.existsSync(q)) await fsp.copyFile(p, q); }
     } catch (x) { console.warn(x.message); }
   }
+  // Koop als Randomizer: Seed und Einstellungen aus dem Raum, eigener Spielstand-Ordner pro Seed
+  const coopOpt = coop ? COOP.cleanOpt(g.emu === "sohkoop" && np ? np.opt : null) : null, coopRando = coopOpt && coopOpt.rando;
+  if (coop) SAVES.setCoopTag(coopRando ? "Randomizer " + coopRando.seed : "");
   const e = emuFor(g);
   if (!e) throw new Error("Für dieses Spiel ist noch kein Programm installiert.");
   if (!fs.existsSync(e.exe)) throw new Error(cfg.custom[g.t] ? "Das gewählte Programm gibt es nicht mehr: " + e.exe : (EMU[g.emu] ? EMU[g.emu].name : "Der Emulator") + " wurde nicht gefunden (" + e.exe + "). Bitte unter „Emulatoren“ neu installieren.");
@@ -913,9 +916,18 @@ async function launchGame(title, slot, mode, np) {
   let coopEnd = null;
   if (COOP.KEYS[g.emu] && !cfg.custom[g.t] && mode !== "netplay") {
     if (coop) {
-      try { coopEnd = keepRestore(COOP.prepare(g.emu, e.exe, np && typeof np === "object" ? np : {}), null); }
-      catch (x) { if (sv.after) sv.after(); throw new Error("Koop konnte nicht eingerichtet werden: " + x.message); }
-      olog("Launcher", EMU[g.emu].name + " startet im Koop (Anchor), Spielstände im Ordner Koop");
+      let sail = null;
+      try {
+        const o = Object.assign({}, np && typeof np === "object" ? np : {}, { opt: coopOpt });
+        if (coopRando) {
+          const log = t => olog("Koop", t);
+          sail = SR.sail({ seed: coopRando.seed, exe: e.exe, log, on: null, onSeed: r => { log("Seed im Spiel erstellt" + (r.icons ? ", Symbole " + r.icons : "")); if (win) win.webContents.send("race-seed", { title, coop: true, seed: coopRando.seed, hash: r.core, icons: r.icons || "" }); } });
+          o.sailPort = await sail.ready; o.defs = require("./rando-defs.json").soh;
+        }
+        const undo = keepRestore(COOP.prepare(g.emu, e.exe, o), null); coopEnd = () => { if (sail) sail.stop(); undo(); };
+      }
+      catch (x) { if (sail) sail.stop(); if (sv.after) sv.after(); throw new Error("Koop konnte nicht eingerichtet werden: " + x.message); }
+      olog("Launcher", EMU[g.emu].name + " startet im Koop (Anchor), Spielstände im Ordner Koop" + (coopRando ? "\\Randomizer " + coopRando.seed : "") + (g.emu === "sohkoop" ? ", Friendly Fire " + (coopOpt.ff ? "an" : "aus") + ", gemeinsamer Tod " + (coopOpt.deathLink ? "an" : "aus") : ""));
     } else { try { COOP.clearStale(g.emu, e.exe); } catch (x) { console.warn("Koop-Rest:", x.message); } }
   }
   running++; let ended = false; const end = () => { if (!ended) { ended = true; running = Math.max(0, running - 1); } };
