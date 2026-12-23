@@ -341,9 +341,29 @@ async function bizPrep(key) {
   // Der SNES-Kern „Snes9x“ (Voreinstellung) lässt den Archipelago-Zugriff nicht zu
   if (j && d.sys === "SNES" && (j.PreferredCores || {}).SNES !== "BSNESv115+") { j.PreferredCores = Object.assign({}, j.PreferredCores, { SNES: "BSNESv115+" }); await fsp.writeFile(f, JSON.stringify(j, null, 2)); }
   else if (j && !exists(f)) await fsp.writeFile(f, JSON.stringify(j, null, 2));
-  try { SAVES.linkDir(path.join(path.dirname(exe), d.sys, "SaveRAM"), savesDir(key)); } catch (e) { log("Spielstand-Ordner für BizHawk nicht eingerichtet: " + e.message); }
+  linkSaves(path.join(path.dirname(exe), d.sys, "SaveRAM"), key, exe);
 }
-const savesDir = key => { const t = titleOf(key); return path.join(DIRS.get("saves"), SAVES.folderName(t), "Archipelago"); };
+// Eigener Spielstand pro Raum: Der Slot-Name allein reicht nicht, denselben Namen benutzt man in vielen Räumen. Die Patch-Datei heißt nach dem Seed
+// des Raums (AP_<Seed>_P1_<Name>), ohne Patch-Datei zählt die Adresse.
+function apTag(key) {
+  const c = conn(key), m = exists(c.patch) && /AP_(\d{6,})_P(\d+)/i.exec(path.basename(c.patch)), more = DEFS[key].label ? " " + DEFS[key].label : /#[1-9]/.test(key) ? " 2" : "";
+  const id = m ? "Seed " + m[1].slice(-10) + " P" + m[2] : exists(c.patch) ? path.basename(c.patch).replace(/\.[^.]+$/, "").slice(-24) : String(c.server).replace(/:/g, " ");
+  return SAVES.folderName(id + more).slice(0, 38).trim() + " " + SAVES.folderName(c.slot).slice(0, 20);
+}
+const savesRoot = key => path.join(DIRS.get("saves"), SAVES.folderName(titleOf(key)), "Archipelago");
+// Bis 1.18 lagen alle Räume zusammen (BizHawk, Ship of Harkinian, Zelda64Recomp) oder nur nach dem Slot-Namen getrennt (Dolphin, Azahar). Der erste Start
+// danach übernimmt eine Kopie, außer die Patch-Datei ist neuer als der Spielstand: Dann ist es ein neuer Raum.
+function savesDir(key) {
+  const c = conn(key), d = DEFS[key], dir = path.join(savesRoot(key), apTag(key)), old = d.flow === "disc" || d.flow === "albw" ? path.join(savesRoot(key), SAVES.folderName(c.slot).slice(0, 60)) : savesRoot(key);
+  let at = 0; try { if (c.patch) at = fs.statSync(c.patch).mtimeMs; } catch (e) {}
+  const pick = f => { try { return old !== savesRoot(key) || !fs.statSync(f).isDirectory(); } catch (e) { return false; } }; // die Ordner der Räume nicht mitkopieren
+  if (path.resolve(old).toLowerCase() !== path.resolve(dir).toLowerCase() && !(at && SAVES.newestSave(old) < at)) SAVES.firstCopy(cfg(), "ap:" + key + (old === savesRoot(key) ? "" : ":" + c.slot.toLowerCase()), old, dir, pick);
+  fs.mkdirSync(dir, { recursive: true }); return dir;
+}
+// Klappt das Umstellen nicht, startet nichts: Sonst käme der Spielstand aus einem anderen Raum
+function linkSaves(place, key, exe) {
+  try { SAVES.linkDir(place, savesDir(key), () => H.runs(exe)); } catch (e) { throw new Error("Das Spiel wurde nicht gestartet, damit kein falscher Spielstand geladen wird. " + e.message); }
+}
 async function luaFor(d) {
   const dir = apDir(); let f;
   if (d.lua === "sni") f = await findFile(path.join(dir, "SNI", "lua"), /^Connector\.lua$/i) || await findFile(path.join(dir, "SNI"), /^Connector\.lua$/i);
@@ -366,7 +386,7 @@ async function presetAddress(c) { await editYaml(path.join(apDir(), "_persistent
 async function n64Copy(rom, dst) { const b = SHIP.toZ64(await fsp.readFile(rom)); if (!b) throw new Error("Die N64-Datei hat ein unbekanntes Format."); await fsp.writeFile(dst, b); }
 
 async function start(key) {
-  H.reload(); const d = def(key), c = needConn(key), title = titleOf(key), tag = SAVES.folderName(c.slot);
+  H.reload(); const d = def(key), c = needConn(key), title = titleOf(key), tag = apTag(key); await H.backup(SAVES.folderName(title));
   const miss = parts(key).filter(p => !p.ok && !p.opt); if (miss.length) throw new Error("Es fehlt noch: " + miss.map(p => p.name).join(", ") + ". Klick zuerst auf „Alles einrichten“.");
   const r = await romState(key); if (r.state !== "ok") throw new Error(romError(r));
   if (alive((RUN[key] || {}).client)) throw new Error("Vom letzten Start ist noch " + (d.client ? "der Archipelago-Client" : "das Spiel") + " offen. Schließ zuerst dieses Fenster.");
@@ -383,12 +403,12 @@ async function start(key) {
       send(key, "Der Client erstellt den Mod für Azahar …", null); const mod = path.join(albwOut(), d.rom.ctr), t0 = Date.now(); let prev = "";
       for (;;) { let s = ""; try { s = (await walk(mod)).map(f => f + fs.statSync(f).size).join("|"); } catch (e) {} if (s && s === prev) break; prev = s;
         if (Date.now() - t0 > 10 * 60000 || (!s && !alive(ch))) throw new Error("Der Archipelago-Client hat keinen Mod erstellt. Steht im Client-Fenster eine Fehlermeldung?"); await wait(1500); }
-      await H.launch(title, 0, { rom: r.file, tag, mod });
+      savesDir(key); await H.launch(title, 0, { rom: r.file, tag, mod });
     }
   } else if (d.flow === "ds") { await run(BIZ(), ["--lua=" + await luaFor(d), r.file]); ch = R.client = await client([d.client, "--", "--connect", url]); }
   else if (d.flow === "disc") {
     const iso = await isoOf(key); if (!iso) { if (d.prep === "fsa") { await prep(key); return start(key); } throw new Error("Es fehlt noch die fertige ISO für diesen Raum. Klick zuerst auf „" + d.prepLabel + "“."); }
-    await H.launch(title, 0, { rom: iso, tag });
+    savesDir(key); await H.launch(title, 0, { rom: iso, tag });
     if (d.clientArgs) ch = R.client = await client([d.client, "--", "--connect", url]); else { await presetAddress(c); ch = R.client = await client([d.client]); hint(key, "Klick im Archipelago-Client einmal auf „Connect“, sobald du im Spiel bist. Die Adresse ist schon eingetragen."); }
   } else if (d.flow === "soh") ch = R.client = await startSoh(key, c);
   else if (d.flow === "mm") ch = R.client = await startMm(key, c, r.file);
@@ -401,15 +421,15 @@ async function startSoh(key, c) {
   const t = A().tools.sohap, dir = path.dirname(t.exe), f = path.join(dir, "shipofharkinian.json"), k = romKey(key), g = cfg(); let j = {};
   if (exists(f)) j = JSON.parse((await fsp.readFile(f, "utf8")).replace(/^\uFEFF/, "") || "{}");
   const obj = (o, n) => (o[n] = o[n] && typeof o[n] === "object" ? o[n] : {}), ap = obj(obj(obj(j, "CVars"), "gRemote"), "Archipelago");
-  Object.assign(ap, { ServerAddress: c.server, SlotName: c.slot, Password: c.pw || "" }); await fsp.writeFile(f, JSON.stringify(j, null, 4));
-  try { SAVES.linkDir(path.join(dir, "Save"), savesDir(key)); } catch (e) { log("Spielstand-Ordner nicht eingerichtet: " + e.message); }
+  Object.assign(ap, { ServerAddress: c.server, SlotName: c.slot, Password: c.pw || "" }); const dt = obj(j.CVars, "gDeveloperTools"); if (dt.DebugSaveFileMode === undefined) dt.DebugSaveFileMode = 0; await fsp.writeFile(f, JSON.stringify(j, null, 4));
+  linkSaves(path.join(dir, "Save"), key, t.exe);
   const s = await SHIP.prepare("soh", t.exe, [g.files[k]].concat(((g.cands || {})[k] || []).map(x => x.p)).filter(Boolean), g, H.save); if (s.info || s.warn) hint(key, s.info || s.warn);
   const ch = await run(t.exe, s.args); ch.on("exit", () => SHIP.cleanup(s)); return ch;
 }
 async function startMm(key, c, rom) {
   const t = A().tools.mmrecomp, dir = path.dirname(t.exe), z = path.join(dir, "mm.n64.us.1.0.z64"); // unter diesem Namen sucht Zelda64Recomp seine Spieldatei
   if (!exists(z)) await n64Copy(rom, z);
-  try { SAVES.linkDir(path.join(dir, "saves"), savesDir(key)); } catch (e) { log("Spielstand-Ordner nicht eingerichtet: " + e.message); }
+  linkSaves(path.join(dir, "saves"), key, t.exe);
   return run(t.exe, []);
 }
 

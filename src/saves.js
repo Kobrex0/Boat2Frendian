@@ -181,6 +181,15 @@ function dolphinOnline(g, rom, env, cfg, host) {
   return ["-C", "Dolphin.Core.SlotA=8", "-C", "Dolphin.Core.GCIFolderAPath=" + dir];
 }
 
+// Verknüpfung für einen Start setzen. after() stellt sie nach dem Spiel wieder auf den normalen Spielstand, aber nur, wenn seitdem kein anderer Start
+// sie benutzt hat und das Programm (auch im zweiten Fenster) nicht mehr läuft. Windows gibt die .exe manchmal erst kurz nach dem Ende frei.
+const USED = new Map();
+function use(place, target, env) { linkDir(place, target, env.busy); const n = (USED.get(place) || 0) + 1; USED.set(place, n); return n; }
+function useBack(place, target, normal, env) {
+  const n = use(place, target, env), go = again => { if (USED.get(place) !== n) return; try { linkDir(place, normal, env.busy); } catch (e) { if (again) setTimeout(go, 2000, false).unref(); else console.error(e.message); } };
+  return { args: [], after: () => go(true) };
+}
+
 // ---- Azahar (3DS) ----
 const CTR0 = "00000000000000000000000000000000";
 function azaharUser(exe, env) {
@@ -200,12 +209,12 @@ function azahar(g, mode, exe, rom, env, cfg) {
   const tid = (rom && ROMID.ctrTitleId(rom)) || cfg.saveIds[g.t];
   if (tid) {
     const place = ctrDataDir(user, tid), normal = path.join(gameDir(g), tid); cfg.saveIds[g.t] = tid;
-    if (!isR(mode)) { linkDir(place, normal, env.busy); return { args: [] }; }
+    if (!isR(mode)) { use(place, normal, env); return { args: [] }; }
     // erst den normalen Spielstand an seinen Platz bringen, dann auf den eigenen umstellen, nach dem Spiel zurück
     if (!isLink(place)) linkDir(place, normal, env.busy);
     if (mode === "online") onlineCopy(cfg, g.t + "#" + tid, () => [[normal, path.join(dir, tid)]]);
     if (mode === "mods") firstCopy(cfg, g.t + "#mods", gameDir(g), dir);
-    linkDir(place, path.join(dir, tid), env.busy); return { args: [], after: back(place, normal, env) };
+    return useBack(place, path.join(dir, tid), normal, env);
   }
   // Title-ID unbekannt (z. B. verschlüsselte Datei): nach dem Spielen nachsehen, welcher Spielstand sich geändert hat
   const base = path.join(user, "sdmc", "Nintendo 3DS", CTR0, CTR0, "title", "00040000"), t0 = Date.now();
@@ -232,10 +241,10 @@ function cemu(g, mode, exe, rom, env, cfg) {
   cfg.saveIds = cfg.saveIds || {}; const idKey = g.t + (mode === "rando" ? "#rando" : mode === "race" ? "#race" : "");
   const tid = (rom && ROMID.wiiuTitleId(rom)) || cfg.saveIds[idKey];
   if (tid && /^0005000010/i.test(tid)) { const place = cemuSaveDir(mlc, tid), low = tid.slice(8).toLowerCase(), normal = path.join(gameDir(g), low); cfg.saveIds[idKey] = tid;
-    if (!isR(mode)) { linkDir(place, normal, env.busy); return { args: [] }; }
+    if (!isR(mode)) { use(place, normal, env); return { args: [] }; }
     if (!isLink(place)) linkDir(place, normal, env.busy);
     if (mode === "mods") firstCopy(cfg, g.t + "#mods", gameDir(g), dir);
-    linkDir(place, path.join(dir, low), env.busy); return { args: [], after: back(place, normal, env) }; }
+    return useBack(place, path.join(dir, low), normal, env); }
   // Title-ID unbekannt (.wud/.wux): nach dem Spielen nachsehen, welcher Spielstand sich geändert hat
   const base = path.join(mlc, "usr", "save", "00050000"), t0 = Date.now();
   return { args: [], after: () => {
@@ -246,18 +255,16 @@ function cemu(g, mode, exe, rom, env, cfg) {
 }
 
 // ---- SoH / 2S2H ----
-// Nach einer anderen Startart zeigt die Verknüpfung wieder auf den normalen Spielstand, außer das Programm läuft (z. B. im zweiten Fenster) noch
-const back = (place, normal, env) => () => { try { linkDir(place, normal, env.busy); } catch (e) { console.error(e); } };
 // Randomizer-Dateien im Spielstand-Ordner erkennen (SoH: fileType, 2S2H: saveType)
 const isRandoFile = f => { try { return /^file\d.*\.(sav|json)$/i.test(path.basename(f)) && /"(fileType|saveType)"\s*:\s*1\b/.test(fs.readFileSync(f, "utf8")); } catch (e) { return false; } };
 function ship(folder) { return (g, mode, exe, rom, env, cfg) => {
   const place = path.join(path.dirname(exe), folder), normal = gameDir(g), dir = gameDir(g, mode);
-  if (!isR(mode)) { linkDir(place, normal, env.busy); return { args: [] }; }
+  if (!isR(mode)) { use(place, normal, env); return { args: [] }; }
   if (exists(place) && !isLink(place)) linkDir(place, normal, env.busy);
   if (mode === "mods") firstCopy(cfg, g.t + "#mods", normal, dir);
   // Bis 1.18 lagen Randomizer-Dateien beim normalen Spielstand
   if (mode === "rando") firstCopy(cfg, g.t + "#rando", normal, dir, isRandoFile);
-  linkDir(place, dir, env.busy); return { args: [], after: back(place, normal, env) }; }; }
+  return useBack(place, dir, normal, env); }; }
 
 // Die getrennten Programme für Koop und Majora-Masken kennen nur ihren eigenen Ordner, nie die normalen Spielstände
 function coopOnly(folder) { return (g, mode, exe, rom, env, cfg) => {
@@ -319,4 +326,6 @@ function relinkAll(cfg, env, emuPaths, from, to) {
   } catch (e) { console.error(e); } });
   return n;
 }
-module.exports = { onlineCopy, firstCopy, hasSaves, setRandoTag, setWindow, MASKS, dolphinOnline, relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, setCoopTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir, ctrInstalled };
+// Neueste Änderung an den eigenen Dateien eines Ordners, 0 = noch kein Spielstand
+function newestSave(d) { let m = 0; own(d).forEach(n => { const p = path.join(d, n); try { m = Math.max(m, fs.statSync(p).isDirectory() ? newest(p) : fs.statSync(p).mtimeMs); } catch (e) {} }); return m; }
+module.exports = { newestSave, onlineCopy, firstCopy, hasSaves, setRandoTag, setWindow, MASKS, dolphinOnline, relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, setCoopTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir, ctrInstalled };

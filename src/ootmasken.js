@@ -1,11 +1,12 @@
 // Majora-Masken im normalen Ocarina of Time (Schalter auf der Spielseite, cfg.ootMasks). Die Masken kennt nur unser eigenes Programm
-// (tools/koop-soh/masks.patch), hier „sohmasks“. Es benutzt denselben Spielstand und dieselben Einstellungen wie Ship of Harkinian.
-// Das normale Programm kennt die Masken nicht: Auf einer C-Taste könnten sie es zum Absturz bringen, und beim Speichern gehen sie verloren.
-// Darum legt der Launcher sie nach dem Spiel in einen eigenen Abschnitt der Spielstand-Datei (close) und setzt sie vor dem nächsten Start mit Masken
-// wieder ein (open). Fremde Abschnitte lässt Ship of Harkinian beim Laden und Speichern stehen (SaveManager::LoadFile).
+// (tools/koop-soh/masks.patch), hier „sohmasks“. Es benutzt dieselben Einstellungen wie Ship of Harkinian, aber einen eigenen Spielstand-Ordner
+// (Saves\Ocarina of Time\Majora-Masken, beim ersten Mal eine Kopie vom normalen, siehe saves.js).
+// Bis 1.18 war es derselbe Spielstand. Das normale Programm kennt die Masken nicht: Auf einer C-Taste könnten sie es zum Absturz bringen, und beim
+// Speichern gehen sie verloren. Darum lagen sie nach dem Spiel in einem eigenen Abschnitt der Spielstand-Datei (close). open setzt sie in der Kopie
+// wieder ein, close räumt vor einem normalen Start noch Reste weg. Fremde Abschnitte lässt Ship of Harkinian beim Laden und Speichern stehen (SaveManager::LoadFile).
 "use strict";
 const fs = require("fs"), path = require("path"), SR = require("./shiprace.js");
-const PART = "boat2frendianMasken", BACKUP = "Sicherung vor Majora-Masken";
+const PART = "boat2frendianMasken";
 // Werte aus masks.patch: ITEM_MM_MASK_FIRST, PLAYER_MASK_MM_FIRST, MM_MASK_COUNT und RAND_INF_MM_MASK_00 (gilt für Ship of Harkinian 9.3.3)
 const ITEM = 0xA0, WORN = 0x20, COUNT = 24, FLAG = 3007, NONE = 0xFF;
 const EQUIPS = ["equips", "childEquips", "adultEquips"], isItem = i => i >= ITEM && i < ITEM + COUNT, isWorn = w => w >= WORN && w < WORN + COUNT;
@@ -33,8 +34,6 @@ function close(dir) {
   });
 }
 function open(dir) {
-  const L = files(dir), bak = path.join(dir, BACKUP);
-  if (L.length && !fs.existsSync(bak)) { fs.mkdirSync(bak, { recursive: true }); for (const f of L) fs.copyFileSync(f, path.join(bak, path.basename(f))); } // einmalig, vor dem ersten Start mit Masken
   each(dir, (j, b) => {
     const p = data(j, PART); if (!p) return false; delete j.sections[PART]; if (p.id !== idOf(j)) return true;
     const inf = b.randomizerInf; for (const m of p.own || []) { const k = FLAG + m; while (inf.length <= k >> 4) inf.push(0); inf[k >> 4] |= 1 << (k & 15); }
@@ -53,4 +52,4 @@ function syncConf(soh, own, masks) {
     if (JSON.stringify(j) !== JSON.stringify(SR.readConf(b))) { SR.writeConf(b, j); if (tb > ta) fs.utimesSync(b, tb / 1000, tb / 1000); else if (ta) fs.utimesSync(b, ta / 1000, ta / 1000); }
   } else if (tb > ta) { const j = SR.readConf(b), r = SR.getP(SR.readConf(a), R); SR.setP(j, R, r); SR.writeConf(a, j); fs.utimesSync(a, tb / 1000, tb / 1000); }
 }
-module.exports = { open, close, randoFiles, syncConf, PART, BACKUP };
+module.exports = { open, close, randoFiles, syncConf, PART };

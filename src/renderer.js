@@ -273,7 +273,7 @@ function drawGame(g) {
   // Cover
   var cc = card("image", "Cover");
   cc.appendChild(el("p", null, c ? "Aus deinem Cover-Ordner (Dokumente → Boat2Frendian → Resourcen → Cover)." : "Kein Bild gefunden. Leg eins in den Cover-Ordner dieses Spiels."));
-  var r3 = el("div", "row"); r3.appendChild(btn("folder", "Cover-Ordner öffnen", "sm", function () { api.openCovers(g.t); })); r3.appendChild(btn("folder", "Spielstände öffnen", "sm", function () { api.dirOpen("saves", g.t); })); cc.appendChild(r3);
+  var r3 = el("div", "row"); r3.appendChild(btn("folder", "Cover-Ordner öffnen", "sm", function () { api.openCovers(g.t); })); r3.appendChild(btn("folder", "Spielstände öffnen", "sm", function () { api.dirOpen("saves", g.t); })); r3.appendChild(btn("folder", "Sicherungen öffnen", "sm", function () { api.dirOpen("backup", g.t); })); cc.appendChild(r3);
   grid.appendChild(cc);
 }
 
@@ -390,6 +390,7 @@ function drawStore() {
     r.appendChild(el("p", "path", d.path)); r.appendChild(el("p", "note", d.desc));
     var row = el("div", "row");
     row.appendChild(btn("folder", "Öffnen", "sm", function () { api.dirOpen(d.k); }));
+    if (d.k === "saves") row.appendChild(btn("folder", "Sicherungen öffnen", "sm", function () { api.dirOpen("backup"); }));
     row.appendChild(btn("pen", "Ändern", "sm", async function () { try { var x = await api.dirChange(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); afterDir(d.k); toast(d.name + ": " + (x.moved ? "Ordner gewechselt, Dateien verschoben." : "Ordner gewechselt.") + (x.skipped && x.skipped.length ? " " + x.skipped.length + " Einträge gab es im neuen Ordner schon, sie blieben im alten." : "") + (x.failed && x.failed.length ? " Nicht verschoben (gesperrt oder in Benutzung): " + x.failed.join(", ") + "." : "")); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
     if (d.custom) row.appendChild(btn("refresh", "Zurück auf Standard", "sm", async function () { try { var x = await api.dirReset(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); afterDir(d.k); toast(d.name + ": wieder Standard-Ordner."); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
     r.appendChild(row); b.appendChild(r);

@@ -152,7 +152,6 @@ async function entries(g, slot) {
   return out;
 }
 // ROM-Hacks bekommen immer eigene Spielstände (das Spiel ist ein anderes), bei den übrigen Spielen ist es wählbar
-const ownOf = (g, slot) => state(keyOf(g, slot)).own === true;
 async function info(title) {
   const g = games().find(x => x.t === title), kind = g && kindOf(g); if (!kind) return null; if (C().custom && C().custom[g.t]) return { custom: true };
   const ex = EXTRA[g.t] || {}, out = { kind, loader: LOADER[kind].name, files: LOADER[kind].files, links: ex.links || (kind === "rom" ? HACKS : [{ name: "Mods suchen", url: "https://gamebanana.com/search?_sSearchString=" + encodeURIComponent("Zelda " + g.t.replace(/’/g, "'")) }]), ukmm: !!ex.ukmm, hd: g.ext.includes(".nes"), slots: [] };
@@ -161,7 +160,7 @@ async function info(title) {
     if (kind === "ship") { const n = await adopt(g).catch(e => { console.error(e); return 0; }); if (n) out.adopted = n; }
     await unpackDropped(g, i).catch(e => console.error(e));
     const S = state(key), L = await entries(g, i); await remember(g, i, L);
-    out.slots.push({ key, label: g.slots[i].l || "", dir, own: ownOf(g, i), ownShow: kind !== "dusk" && kind !== "rom", mods: L.map(x => ({ name: x.name, title: x.v.title || x.name.replace(/\.(o2r|otr|ootrs|dusk|ips|ups|bps|xdelta|vcdiff)$/i, ""), label: x.v.label || "", bad: x.v.bad || null, on: x.on,
+    out.slots.push({ key, label: g.slots[i].l || "", dir, ownShow: kind !== "dusk" && kind !== "rom", mods: L.map(x => ({ name: x.name, title: x.v.title || x.name.replace(/\.(o2r|otr|ootrs|dusk|ips|ups|bps|xdelta|vcdiff)$/i, ""), label: x.v.label || "", bad: x.v.bad || null, on: x.on,
       opts: x.v.type === "riiv" ? x.v.xml.flatMap(m => m.o.options.map(o => { const k = optKey(m.rel, o), v = (S.opt[x.name] || {})[k]; return { k, name: o.name, choices: o.choices, v: Number.isInteger(v) ? v : o.def }; })) : [] })) });
   }
   return out;
@@ -231,7 +230,6 @@ async function set(key, o) {
     }
     if (typeof o.opt === "string" && Number.isInteger(o.choice)) (S.opt[o.name] = S.opt[o.name] || {})[o.opt] = o.choice;
   }
-  if (typeof o.own === "boolean") S.own = o.own;
   await X.save(); return true;
 }
 // → Pfad für den Papierkorb (gelöscht wird in main.js über Windows)
@@ -327,11 +325,11 @@ async function clean(g, exe) {
 }
 async function adoptTell(g) { const n = await adopt(g); if (n) X.tell(g.t, (n === 1 ? "Ein Mod" : n + " Mods") + " aus dem Programmordner " + (n === 1 ? "liegt" : "liegen") + " jetzt in Resourcen\\Mods. Zum Spielen mit Mods auf der Spielseite „Mit Mods“ wählen."); }
 
-// → { rom, run, args, own, warn }: rom für die Spielstände, run ist die Datei, die gestartet wird
+// → { rom, run, args, warn }: rom für die Spielstände, run ist die Datei, die gestartet wird
 async function prepare(g, slot, exe, rom, cands) {
   const kind = kindOf(g), key = keyOf(g, slot), S = state(key); if (!kind) throw new Error("Für dieses Spiel gibt es keine Mods.");
   const dir = modDir(g, slot); await fsp.mkdir(dir, { recursive: true }); await unpackDropped(g, slot).catch(e => console.error(e));
-  const on = (await entries(g, slot)).filter(x => x.on), out = { rom, run: rom, args: [], own: ownOf(g, slot), warn: [] };
+  const on = (await entries(g, slot)).filter(x => x.on), out = { rom, run: rom, args: [], warn: [] };
   if (kind === "dusk") { // Mods lassen sich auch in Dusklight selbst suchen und installieren, darum geht der Start auch ohne
     const u = duskUser(g); await fsp.mkdir(u, { recursive: true }); return Object.assign(out, { full: ["--user-dir", u, "--mods", dir, "--dvd", rom] }); }
   if (!on.length) throw new Error("Es ist kein Mod eingeschaltet. Füge auf der Spielseite unter „Mods“ einen hinzu oder schalte einen ein.");
@@ -346,7 +344,6 @@ async function prepare(g, slot, exe, rom, cands) {
     else if (pat.length) { const r = await patched(g, dir, pat.slice().reverse(), rom, cands); out.rom = out.run = r; }
     if (kind === "rom") { const hd = on.filter(x => x.v.type === "hd"); if (hd.length) await hdStage(exe, hd[0], out.rom); if (hd.length > 1) out.warn.push("Es geht nur ein HD-Paket gleichzeitig, benutzt wird „" + hd[0].name + "“"); }
     else await dolphinStage(g, dir, on, out, S);
-    if (kind === "rom") out.own = out.rom !== rom;
   }
   return out;
 }
