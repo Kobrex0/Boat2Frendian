@@ -1753,6 +1753,322 @@ index a2084e816..943ff7ff6 100644
      // #region Hooks for visual effects that don't affect gameplay
  
      struct CompassIcon {
+diff --git a/soh/soh/Network/Anchor/HorseSync.cpp b/soh/soh/Network/Anchor/HorseSync.cpp
+new file mode 100644
+index 000000000..e74060989
+--- /dev/null
++++ b/soh/soh/Network/Anchor/HorseSync.cpp
+@@ -0,0 +1,279 @@
++#include "HorseSync.h"
++#include "Anchor.h"
++#include "JsonConversions.hpp"
++#include <cmath>
++#include <memory>
++#include <unordered_map>
++
++extern "C" {
++#include "macros.h"
++#include "variables.h"
++#include "functions.h"
++#include "objects/object_hni/object_hni.h"
++#include "objects/object_horse/object_horse.h"
++#include "src/overlays/actors/ovl_En_Horse/z_en_horse.h"
++extern PlayState* gPlayState;
++
++void Actor_Draw(PlayState* play, Actor* actor);
++void EnHorse_Draw(Actor* actor, PlayState* play);
++}
++
++/**
++ * The horse a player rides
++ *
++ * Everyone has their own Epona, she can't carry two players. So in contrast to everything else in the world she isn't
++ * kept in the same place for all. Instead the horse of each player is shown to the others as a picture without any
++ * behavior, from the moment it is mounted until its owner leaves the scene.
++ *
++ * Sent as operation "horse" of WORLD_SYNC, but unlike the rest of it to everyone in the scene, no matter which age.
++ */
++
++namespace {
++
++constexpr s32 HEARTBEAT_FRAMES = 20;
++constexpr s32 IDLE_FRAMES = 5;
++constexpr f32 SAME_PLACE = 60.0f;
++
++const char* const EPONA_ANIMS[] = {
++    gEponaIdleAnim,     gEponaWhinnyAnim,    gEponaRefuseAnim,  gEponaRearingAnim,     gEponaWalkingAnim,
++    gEponaTrottingAnim, gEponaGallopingAnim, gEponaJumpingAnim, gEponaJumpingHighAnim,
++};
++const char* const INGO_HORSE_ANIMS[] = {
++    gHorseIngoIdleAnim,      gHorseIngoWhinnyAnim,  gHorseIngoRefuseAnim,
++    gHorseIngoRearingAnim,   gHorseIngoWalkingAnim, gHorseIngoTrottingAnim,
++    gHorseIngoGallopingAnim, gHorseIngoJumpingAnim, gHorseIngoJumpingHighAnim,
++};
++static_assert(ARRAY_COUNT(EPONA_ANIMS) == ENHORSE_ANIM_HIGH_JUMP + 1);
++static_assert(ARRAY_COUNT(INGO_HORSE_ANIMS) == ENHORSE_ANIM_HIGH_JUMP + 1);
++
++// Not part of the actor lists: nothing in the game can find, mount or push it
++struct Picture {
++    EnHorse horse = {};
++    bool isRidden = false;
++
++    Picture(s32 type) {
++        horse.type = type;
++        horse.actor.id = ACTOR_EN_HORSE;
++        horse.actor.category = ACTORCAT_BG;
++        horse.actor.room = -1;
++        horse.actor.draw = EnHorse_Draw;
++        horse.jntSph.base.actor = &horse.actor; // Without an update function, the collider is never added
++        Actor_SetScale(&horse.actor, 0.01f);
++        ActorShape_Init(&horse.actor.shape, 0.0f, ActorShadow_DrawHorse, 20.0f);
++        Skin_Init(gPlayState, &horse.skin, (SkeletonHeader*)(type == HORSE_HNI ? gHorseIngoSkel : gEponaSkel),
++                  GetAnim(ENHORSE_ANIM_IDLE));
++        SetAnim(ENHORSE_ANIM_IDLE, 0.0f, 0.0f);
++    }
++    ~Picture() {
++        Skin_Free(gPlayState, &horse.skin);
++    }
++    Picture(const Picture&) = delete;
++    Picture& operator=(const Picture&) = delete;
++
++    AnimationHeader* GetAnim(s32 index) const {
++        return (AnimationHeader*)(horse.type == HORSE_HNI ? INGO_HORSE_ANIMS : EPONA_ANIMS)[index];
++    }
++
++    void SetAnim(s32 index, f32 frame, f32 morphFrames) {
++        AnimationHeader* anim = GetAnim(index);
++        horse.animationIdx = index;
++        Animation_Change(&horse.skin.skelAnime, anim, 1.0f, frame, Animation_GetLastFrame(anim), ANIMMODE_LOOP,
++                         morphFrames);
++    }
++};
++
++std::unordered_map<uint32_t, std::unique_ptr<Picture>> pictures;
++
++EnHorse* ownHorse = nullptr; // The one the local player mounted last
++Vec3f sentPos = { 0 };
++s16 sentYaw = 0;
++s32 sentAnim = 0;
++bool sentRidden = false;
++s32 sendTimer = 0;
++
++bool IsWatching(const AnchorClient& client) {
++    return !client.self && client.online && client.isSaveLoaded && client.sceneNum == gPlayState->sceneNum;
++}
++
++void Send(nlohmann::json& packet) {
++    packet["type"] = Anchor::WORLD_SYNC;
++    packet["quiet"] = true;
++    packet["op"] = "horse";
++    packet["sceneNum"] = gPlayState->sceneNum;
++    for (auto& [clientId, client] : Anchor::Instance->clients) {
++        if (IsWatching(client)) {
++            packet["targetClientId"] = clientId;
++            Anchor::Instance->SendJsonToRemote(packet);
++        }
++    }
++}
++
++bool IsStillThere(const EnHorse* horse) {
++    for (Actor* actor = gPlayState->actorCtx.actorLists[ACTORCAT_BG].head; actor != NULL; actor = actor->next) {
++        if (actor == &horse->actor) {
++            return actor->update != NULL;
++        }
++    }
++    return false;
++}
++
++void SendOwnHorse() {
++    Player* player = GET_PLAYER(gPlayState);
++    if (player->rideActor != NULL && player->rideActor->id == ACTOR_EN_HORSE) {
++        ownHorse = (EnHorse*)player->rideActor;
++    }
++    if (ownHorse == nullptr) {
++        return;
++    }
++    if (!IsStillThere(ownHorse)) {
++        ownHorse = nullptr;
++        nlohmann::json packet;
++        packet["gone"] = true;
++        Send(packet);
++        return;
++    }
++
++    const Actor& actor = ownHorse->actor;
++    bool isRidden = (player->stateFlags1 & PLAYER_STATE1_ON_HORSE) && player->rideActor == &actor;
++    bool hasMoved = Math_Vec3f_DistXYZ(&sentPos, (Vec3f*)&actor.world.pos) > 0.1f || sentYaw != actor.shape.rot.y;
++    bool hasChanged = sentAnim != ownHorse->animationIdx || sentRidden != isRidden;
++    s32 interval = hasMoved || hasChanged ? 1 : isRidden ? IDLE_FRAMES : HEARTBEAT_FRAMES;
++    if (++sendTimer < interval) {
++        return;
++    }
++    sendTimer = 0;
++    sentPos = actor.world.pos;
++    sentYaw = actor.shape.rot.y;
++    sentAnim = ownHorse->animationIdx;
++    sentRidden = isRidden;
++
++    nlohmann::json packet;
++    packet["horse"] = ownHorse->type;
++    packet["pos"] = actor.world.pos;
++    packet["rot"] = actor.shape.rot;
++    packet["anim"] = ownHorse->animationIdx;
++    packet["frame"] = ownHorse->skin.skelAnime.curFrame;
++    packet["speed"] = ownHorse->skin.skelAnime.playSpeed;
++    packet["action"] = (s32)ownHorse->action;
++    packet["flags"] = ownHorse->stateFlags & (ENHORSE_JUMPING | ENHORSE_FLAG_18 | ENHORSE_INACTIVE);
++    packet["ridden"] = isRidden;
++    Send(packet);
++}
++
++// The same as at the end of EnHorse_Update
++void RaiseDust(EnHorse& horse) {
++    static Vec3f velocity = { 0.0f, 1.0f, 0.0f };
++    static Vec3f accel = { 0.0f, 0.0f, 0.0f };
++    Vec3f* hoofs[] = { &horse.frontRightHoof, &horse.frontLeftHoof, &horse.backRightHoof, &horse.backLeftHoof };
++
++    for (s32 i = 0; i < ARRAY_COUNT(hoofs); i++) {
++        if (horse.dustFlags & (1 << i)) {
++            horse.dustFlags &= ~(1 << i);
++            func_800287AC(gPlayState, hoofs[i], &velocity, &accel, (s16)(Rand_ZeroFloat(100.0f) + 200.0f),
++                          (s16)(Rand_ZeroFloat(10.0f) + 30.0f), (s16)(Rand_ZeroFloat(20.0f) + 30.0f));
++            break;
++        }
++    }
++}
++
++void UpdatePicture(EnHorse& horse) {
++    Actor& actor = horse.actor;
++    s32 bgId;
++    Vec3f pos = actor.world.pos;
++    pos.y += 50.0f;
++
++    SkelAnime_Update(&horse.skin.skelAnime);
++    horse.curFrame = horse.skin.skelAnime.curFrame;
++    actor.focus.pos = pos;
++    actor.floorHeight = BgCheck_EntityRaycastFloor3(&gPlayState->colCtx, &actor.floorPoly, &bgId, &pos);
++
++    if (horse.blinkTimer != 0 || Rand_ZeroOne() < 0.025f) {
++        horse.blinkTimer = (horse.blinkTimer + 1) % 4;
++    }
++    RaiseDust(horse);
++}
++
++// Before they are ridden, the horses of all players stand in the same place. Don't show several of them in each other.
++bool IsInsideOwnHorse(const Vec3f& pos) {
++    for (Actor* actor = gPlayState->actorCtx.actorLists[ACTORCAT_BG].head; actor != NULL; actor = actor->next) {
++        if (actor->id == ACTOR_EN_HORSE && actor->draw != NULL &&
++            Math_Vec3f_DistXYZ(&actor->world.pos, (Vec3f*)&pos) < SAME_PLACE) {
++            return true;
++        }
++    }
++    return false;
++}
++
++} // namespace
++
++void HorseSync::OnFrameEnd() {
++    if (!Anchor::Instance->IsSaveLoaded()) {
++        return;
++    }
++
++    SendOwnHorse();
++
++    std::erase_if(pictures, [](const auto& entry) {
++        auto client = Anchor::Instance->clients.find(entry.first);
++        return client == Anchor::Instance->clients.end() || !IsWatching(client->second);
++    });
++    for (auto& [clientId, picture] : pictures) {
++        UpdatePicture(picture->horse);
++    }
++}
++
++void HorseSync::OnPlayDestroy() {
++    pictures.clear();
++    ownHorse = nullptr;
++    sendTimer = 0;
++}
++
++void HorseSync::HandlePacket(uint32_t clientId, const nlohmann::json& payload) {
++    auto client = Anchor::Instance->clients.find(clientId);
++    if (client == Anchor::Instance->clients.end() || !IsWatching(client->second)) {
++        return;
++    }
++    if (payload.contains("gone")) {
++        pictures.erase(clientId);
++        return;
++    }
++
++    s32 type = payload.at("horse").get<s32>() == HORSE_HNI ? HORSE_HNI : HORSE_EPONA;
++    s32 anim = payload.at("anim").get<s32>();
++    f32 frame = payload.at("frame").get<f32>();
++    Vec3f pos = payload.at("pos").get<Vec3f>();
++    if (anim < 0 || anim > ENHORSE_ANIM_HIGH_JUMP || !std::isfinite(frame) || !std::isfinite(pos.x) ||
++        !std::isfinite(pos.y) || !std::isfinite(pos.z)) {
++        return;
++    }
++
++    std::unique_ptr<Picture>& picture = pictures[clientId];
++    if (picture == nullptr || picture->horse.type != type) {
++        picture = std::make_unique<Picture>(type);
++    }
++
++    EnHorse& horse = picture->horse;
++    SkelAnime& skelAnime = horse.skin.skelAnime;
++    horse.actor.world.pos = pos;
++    horse.actor.shape.rot = payload.at("rot").get<Vec3s>();
++    horse.action = (EnHorseAction)payload.value("action", (s32)ENHORSE_ACT_IDLE);
++    horse.stateFlags = payload.value("flags", 0u);
++    picture->isRidden = payload.value("ridden", false);
++
++    frame = CLAMP(frame, 0.0f, Animation_GetLastFrame(picture->GetAnim(anim)));
++    if (horse.animationIdx != anim) {
++        picture->SetAnim(anim, frame, -3.0f);
++    } else if (std::fabs(skelAnime.curFrame - frame) > 1.0f) {
++        skelAnime.curFrame = frame;
++    }
++    f32 speed = payload.value("speed", 1.0f);
++    skelAnime.playSpeed = std::isfinite(speed) ? CLAMP(speed, -5.0f, 5.0f) : 1.0f;
++}
++
++extern "C" void HorseSync_DrawAll(PlayState* play) {
++    for (auto& [clientId, picture] : pictures) {
++        if (picture->isRidden || !IsInsideOwnHorse(picture->horse.actor.world.pos)) {
++            Actor_Draw(play, &picture->horse.actor);
++        }
++    }
++}
+diff --git a/soh/soh/Network/Anchor/HorseSync.h b/soh/soh/Network/Anchor/HorseSync.h
+new file mode 100644
+index 000000000..afa595a04
+--- /dev/null
++++ b/soh/soh/Network/Anchor/HorseSync.h
+@@ -0,0 +1,25 @@
++#pragma once
++
++#include "z64.h"
++
++#ifdef __cplusplus
++#include <nlohmann/json.hpp>
++
++namespace HorseSync {
++
++// Call once per frame, after all actors were updated
++void OnFrameEnd();
++void OnPlayDestroy();
++void HandlePacket(uint32_t clientId, const nlohmann::json& payload);
++
++} // namespace HorseSync
++
++extern "C" {
++#endif
++
++// Draws the horses of the other players
++void HorseSync_DrawAll(PlayState* play);
++
++#ifdef __cplusplus
++}
++#endif
 diff --git a/soh/soh/Network/Anchor/ObjectSync.cpp b/soh/soh/Network/Anchor/ObjectSync.cpp
 new file mode 100644
 index 000000000..c7c496c8f
@@ -3299,12 +3615,13 @@ index 000000000..858ec2d05
 +#endif
 diff --git a/soh/soh/Network/Anchor/WorldSync.cpp b/soh/soh/Network/Anchor/WorldSync.cpp
 new file mode 100644
-index 000000000..071b15a1c
+index 000000000..3be7add4e
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/WorldSync.cpp
-@@ -0,0 +1,1496 @@
+@@ -0,0 +1,1506 @@
 +#include "Anchor.h"
 +#include "ActorMirror.h"
++#include "HorseSync.h"
 +#include "WorldSync.h"
 +#include "soh/Enhancements/game-interactor/GameInteractor.h"
 +#include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
@@ -3380,6 +3697,7 @@ index 000000000..071b15a1c
 + * - up:   states of actors the sender owns, "a" is a list of [id, counter, flags, state]
 + * - need: asks for complete states, sent for everything that was just loaded and if a difference couldn't be applied
 + * - gone: these actors ended (broken, caught, collected), or the change of MODE_ONCE happened
++ * - horse: the horse of the sender, see HorseSync.cpp
 + */
 +
 +namespace {
@@ -4682,17 +5000,21 @@ index 000000000..071b15a1c
 +} // namespace
 +
 +void Anchor::HandlePacket_WorldSync(nlohmann::json payload) {
-+    if (!IsSaveLoaded() || payload.value("sceneNum", (s16)SCENE_ID_MAX) != gPlayState->sceneNum ||
-+        payload.value("layer", (s32)-1) != gSaveContext.sceneLayer) {
++    if (!IsSaveLoaded() || payload.value("sceneNum", (s16)SCENE_ID_MAX) != gPlayState->sceneNum) {
 +        return;
 +    }
 +
 +    uint32_t clientId = payload.at("clientId").get<uint32_t>();
-+    if (!IsPartner(clientId)) {
++    std::string op = payload.at("op").get<std::string>();
++    if (op == "horse") {
++        HorseSync::HandlePacket(clientId, payload);
 +        return;
 +    }
 +
-+    std::string op = payload.at("op").get<std::string>();
++    if (payload.value("layer", (s32)-1) != gSaveContext.sceneLayer || !IsPartner(clientId)) {
++        return;
++    }
++
 +    if (op == "up") {
 +        AdjustTime(clientId, payload.value("time", gPlayState->gameplayFrames));
 +        for (const auto& entry : payload.at("a")) {
@@ -4715,7 +5037,10 @@ index 000000000..071b15a1c
 +    COND_HOOK(OnActorKill, isConnected, [](void* actor) { OnKill((Actor*)actor); });
 +    COND_HOOK(ShouldActorUpdate, isConnected, [](void* actor, bool* should) { OnBeforeUpdate((Actor*)actor, should); });
 +    COND_ID_HOOK(OnActorUpdate, ACTOR_OBJ_SWITCH, isConnected, [](void* actor) { OnAfterSwitchUpdate((Actor*)actor); });
-+    COND_HOOK(OnPlayDestroy, true, []() { OnSceneLeave(); });
++    COND_HOOK(OnPlayDestroy, true, []() {
++        OnSceneLeave();
++        HorseSync::OnPlayDestroy();
++    });
 +
 +    // Mido only decides once whether he lets someone pass: when he is spoken to. For everyone else he has to notice
 +    // that it already happened in another world.
@@ -4756,6 +5081,7 @@ index 000000000..071b15a1c
 +
 +void Anchor::ProcessWorldSync() {
 +    OnFrameEnd();
++    HorseSync::OnFrameEnd();
 +}
 +
 +// Not right away: what changes while a packet is handled isn't sent to the others
@@ -4842,19 +5168,20 @@ index 57c166445..855540d94 100644
              if (socketsReady == -1) {
                  SPDLOG_ERROR("[Network] SDLNet_CheckSockets: {}", SDLNet_GetError());
 diff --git a/soh/src/code/z_actor.c b/soh/src/code/z_actor.c
-index 77c5abce3..a796a3d9f 100644
+index 77c5abce3..4a1eec494 100644
 --- a/soh/src/code/z_actor.c
 +++ b/soh/src/code/z_actor.c
-@@ -14,6 +14,8 @@
+@@ -14,6 +14,9 @@
  #include "soh/Enhancements/game-interactor/GameInteractor.h"
  #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
  #include "soh/Enhancements/nametag.h"
 +#include "soh/Network/Anchor/ActorMirror.h"
++#include "soh/Network/Anchor/HorseSync.h"
 +#include "soh/Network/Anchor/WorldSync.h"
  
  #include "soh/ActorDB.h"
  #include "soh/OTRGlobals.h"
-@@ -691,7 +693,7 @@ void Flags_SetSwitch(PlayState* play, s32 flag) {
+@@ -691,7 +694,7 @@ void Flags_SetSwitch(PlayState* play, s32 flag) {
   * Unsets current scene switch flag.
   */
  void Flags_UnsetSwitch(PlayState* play, s32 flag) {
@@ -4863,7 +5190,7 @@ index 77c5abce3..a796a3d9f 100644
      if (flag < 0x20) {
          play->actorCtx.flags.swch &= ~(1 << flag);
      } else {
-@@ -778,7 +780,7 @@ void Flags_SetClear(PlayState* play, s32 flag) {
+@@ -778,7 +781,7 @@ void Flags_SetClear(PlayState* play, s32 flag) {
   * Unsets current scene clear flag.
   */
  void Flags_UnsetClear(PlayState* play, s32 flag) {
@@ -4872,7 +5199,7 @@ index 77c5abce3..a796a3d9f 100644
      play->actorCtx.flags.clear &= ~(1 << flag);
      if (previouslyOn) {
          LUSLOG_INFO("Clear Flag Unset - %#x", flag);
-@@ -1259,7 +1261,9 @@ void Actor_Init(Actor* actor, PlayState* play) {
+@@ -1259,7 +1262,9 @@ void Actor_Init(Actor* actor, PlayState* play) {
          Actor_SetObjectDependency(play, actor);
  
          if (GameInteractor_ShouldActorInit(actor)) {
@@ -4882,7 +5209,7 @@ index 77c5abce3..a796a3d9f 100644
              actor->init = NULL;
  
              GameInteractor_ExecuteOnActorInit(actor);
-@@ -2643,7 +2647,9 @@ void Actor_UpdateAll(PlayState* play, ActorContext* actorCtx) {
+@@ -2643,7 +2648,9 @@ void Actor_UpdateAll(PlayState* play, ActorContext* actorCtx) {
                      Actor_SetObjectDependency(play, actor);
  
                      if (GameInteractor_ShouldActorInit(actor)) {
@@ -4892,7 +5219,7 @@ index 77c5abce3..a796a3d9f 100644
                          actor->init = NULL;
  
                          GameInteractor_ExecuteOnActorInit(actor);
-@@ -2694,7 +2700,9 @@ void Actor_UpdateAll(PlayState* play, ActorContext* actorCtx) {
+@@ -2694,7 +2701,9 @@ void Actor_UpdateAll(PlayState* play, ActorContext* actorCtx) {
                          actor->colorFilterTimer--;
                      }
                      if (GameInteractor_ShouldActorUpdate(actor)) {
@@ -4902,7 +5229,7 @@ index 77c5abce3..a796a3d9f 100644
                          GameInteractor_ExecuteOnActorUpdate(actor);
                      }
                      func_8003F8EC(play, &play->colCtx.dyna, actor);
-@@ -2756,6 +2764,10 @@ void Actor_Draw(PlayState* play, Actor* actor) {
+@@ -2756,6 +2765,10 @@ void Actor_Draw(PlayState* play, Actor* actor) {
      FaultClient faultClient;
      Lights* lights;
  
@@ -4913,7 +5240,7 @@ index 77c5abce3..a796a3d9f 100644
      Fault_AddClient(&faultClient, Actor_FaultPrint, actor, "Actor_draw");
  
      FrameInterpolation_RecordOpenChild(actor, 0);
-@@ -2819,6 +2831,8 @@ void Actor_Draw(PlayState* play, Actor* actor) {
+@@ -2819,6 +2832,8 @@ void Actor_Draw(PlayState* play, Actor* actor) {
      CLOSE_DISPS(play->state.gfxCtx);
      FrameInterpolation_RecordCloseChild();
  
@@ -4922,7 +5249,16 @@ index 77c5abce3..a796a3d9f 100644
      Fault_RemoveClient(&faultClient);
  }
  
-@@ -3408,6 +3422,8 @@ Actor* Actor_Spawn(ActorContext* actorCtx, PlayState* play, s16 actorId, f32 pos
+@@ -3128,6 +3143,8 @@ void Actor_DrawAll(PlayState* play, ActorContext* actorCtx) {
+         }
+     }
+ 
++    HorseSync_DrawAll(play);
++
+     if ((HREG(64) != 1) || (HREG(73) != 0)) {
+         Effect_DrawAll(play->state.gfxCtx);
+     }
+@@ -3408,6 +3425,8 @@ Actor* Actor_Spawn(ActorContext* actorCtx, PlayState* play, s16 actorId, f32 pos
  
      Actor_AddToCategory(actorCtx, actor, dbEntry->category);
  
@@ -4931,7 +5267,7 @@ index 77c5abce3..a796a3d9f 100644
      temp = gSegments[6];
      Actor_Init(actor, play);
      gSegments[6] = temp;
-@@ -3519,6 +3535,8 @@ Actor* Actor_Delete(ActorContext* actorCtx, Actor* actor, PlayState* play) {
+@@ -3519,6 +3538,8 @@ Actor* Actor_Delete(ActorContext* actorCtx, Actor* actor, PlayState* play) {
  
      newHead = Actor_RemoveFromCategory(play, actorCtx, actor);
  
