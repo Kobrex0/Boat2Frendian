@@ -1,0 +1,2584 @@
+diff --git a/soh/soh/Network/Anchor/ActorStatics.h b/soh/soh/Network/Anchor/ActorStatics.h
+new file mode 100644
+index 00000000..5d205fbd
+--- /dev/null
++++ b/soh/soh/Network/Anchor/ActorStatics.h
+@@ -0,0 +1,10 @@
++#pragma once
++
++#include "z64.h"
++
++// Static variables that belong to the state of a fight. EnemySync transfers them together with the actor.
++#define KOOP_SYNC_STATIC(field) add(actorId, &(field), sizeof(field));
++#define KOOP_SYNC_STATICS(Tag, FIELDS)                                                       \
++    void Tag##_SyncStatics(s16 actorId, void (*add)(s16 actorId, void* data, size_t size)) { \
++        FIELDS(KOOP_SYNC_STATIC)                                                             \
++    }
+diff --git a/soh/soh/Network/Anchor/Anchor.cpp b/soh/soh/Network/Anchor/Anchor.cpp
+index 7f80f8ab..d6828311 100644
+--- a/soh/soh/Network/Anchor/Anchor.cpp
++++ b/soh/soh/Network/Anchor/Anchor.cpp
+@@ -133,6 +133,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+                 HandlePacket_DamagePlayer(payload);
+             else if (packetType == DISABLE_ANCHOR)
+                 HandlePacket_DisableAnchor(payload);
++            else if (packetType == ENEMY_SYNC)
++                HandlePacket_EnemySync(payload);
+             else if (packetType == ENTRANCE_DISCOVERED)
+                 HandlePacket_EntranceDiscovered(payload);
+             else if (packetType == GAME_COMPLETE)
+diff --git a/soh/soh/Network/Anchor/Anchor.h b/soh/soh/Network/Anchor/Anchor.h
+index ca8a5d25..a9a41701 100644
+--- a/soh/soh/Network/Anchor/Anchor.h
++++ b/soh/soh/Network/Anchor/Anchor.h
+@@ -86,7 +86,9 @@ class Anchor : public Network {
+     nlohmann::json PrepClientState();
+     nlohmann::json PrepRoomState();
+     void RegisterHooks();
++    void RegisterEnemySyncHooks();
+     void RegisterObjectSyncHooks();
++    void ProcessEnemySync();
+     void ProcessObjectSync();
+     void RegisterWorldSyncHooks();
+     void ProcessWorldSync();
+@@ -98,6 +100,7 @@ class Anchor : public Network {
+     void HandlePacket_ConsumeAdultTradeItem(nlohmann::json payload);
+     void HandlePacket_DamagePlayer(nlohmann::json payload);
+     void HandlePacket_DisableAnchor(nlohmann::json payload);
++    void HandlePacket_EnemySync(nlohmann::json payload);
+     void HandlePacket_EntranceDiscovered(nlohmann::json payload);
+     void HandlePacket_GameComplete(nlohmann::json payload);
+     void HandlePacket_GiveItem(nlohmann::json payload);
+@@ -128,6 +131,7 @@ class Anchor : public Network {
+     inline static const std::string ALL_CLIENT_STATE = "ALL_CLIENT_STATE";
+     inline static const std::string DAMAGE_PLAYER = "DAMAGE_PLAYER";
+     inline static const std::string DISABLE_ANCHOR = "DISABLE_ANCHOR";
++    inline static const std::string ENEMY_SYNC = "ENEMY_SYNC";
+     inline static const std::string ENTRANCE_DISCOVERED = "ENTRANCE_DISCOVERED";
+     inline static const std::string GAME_COMPLETE = "GAME_COMPLETE";
+     inline static const std::string GIVE_ITEM = "GIVE_ITEM";
+diff --git a/soh/soh/Network/Anchor/EnemySync.cpp b/soh/soh/Network/Anchor/EnemySync.cpp
+new file mode 100644
+index 00000000..6ed08b11
+--- /dev/null
++++ b/soh/soh/Network/Anchor/EnemySync.cpp
+@@ -0,0 +1,1995 @@
++#include "Anchor.h"
++#include "ActorMirror.h"
++#include "JsonConversions.hpp"
++#include "soh/Enhancements/game-interactor/GameInteractor.h"
++#include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++
++#include <algorithm>
++#include <cmath>
++#include <map>
++#include <set>
++#include <unordered_map>
++#include <vector>
++
++extern "C" {
++#include "macros.h"
++#include "variables.h"
++#include "functions.h"
++#include "src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.h"
++#include "src/overlays/actors/ovl_Boss_Fd/z_boss_fd.h"
++#include "src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.h"
++#include "src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.h"
++#include "src/overlays/actors/ovl_Boss_Goma/z_boss_goma.h"
++#include "src/overlays/actors/ovl_Boss_Mo/z_boss_mo.h"
++#include "src/overlays/actors/ovl_Boss_Sst/z_boss_sst.h"
++#include "src/overlays/actors/ovl_Boss_Tw/z_boss_tw.h"
++#include "src/overlays/actors/ovl_En_Bb/z_en_bb.h"
++#include "src/overlays/actors/ovl_En_Boom/z_en_boom.h"
++#include "src/overlays/actors/ovl_En_fHG/z_en_fhg.h"
++#include "src/overlays/actors/ovl_En_Elf/z_en_elf.h"
++#include "src/overlays/actors/ovl_En_Fhg_Fire/z_en_fhg_fire.h"
++#include "src/overlays/actors/ovl_En_Honotrap/z_en_honotrap.h"
++#include "src/overlays/actors/ovl_En_Ik/z_en_ik.h"
++#include "src/overlays/actors/ovl_En_Sb/z_en_sb.h"
++#include "src/overlays/actors/ovl_En_Skb/z_en_skb.h"
++#include "src/overlays/actors/ovl_En_Test/z_en_test.h"
++#include "src/overlays/actors/ovl_En_Tite/z_en_tite.h"
++extern PlayState* gPlayState;
++
++void BossDodongo_IntroCutscene(BossDodongo* dodongo, PlayState* play);
++void BossGoma_Encounter(BossGoma* goma, PlayState* play);
++void BossSst_HeadLurk(BossSst* head, PlayState* play);
++void BossTw_TwinrovaIntroCS(BossTw* twinrova, PlayState* play);
++
++typedef void (*AddStatic)(s16 actorId, void* data, size_t size);
++void BossGanon_SpawnMissing(BossGanon* boss, PlayState* play);
++void BossGanon2_SpawnMissing(BossGanon2* boss, PlayState* play);
++void BossGanon2_SyncStatics(s16 actorId, AddStatic add);
++void BossSst_SyncStatics(s16 actorId, AddStatic add);
++void BossTw_SyncStatics(s16 actorId, AddStatic add);
++void BossVa_SyncStatics(s16 actorId, AddStatic add);
++void EnHintnuts_SyncStatics(s16 actorId, AddStatic add);
++void EnPoSisters_SyncStatics(s16 actorId, AddStatic add);
++void EnTorch2_SyncStatics(s16 actorId, AddStatic add);
++void EnZf_SyncStatics(s16 actorId, AddStatic add);
++}
++
++/**
++ * ENEMY_SYNC
++ *
++ * Keeps enemies and bosses in the same state for everyone in the same room.
++ *
++ * Every enemy is controlled by one client, normally the one whose player is closest to it. Only there it sees, chases
++ * and grabs the player. Everyone else runs a copy: it executes the same code as the original, but with the partner's
++ * Link in place of the local player and with the same random numbers. So projectiles, sounds, effects, drops and the
++ * death of an enemy happen in every world by themselves. The controlling client regularly sends the complete state of
++ * the enemy, which corrects whatever has drifted apart. Only drops come from the controlling client, so that everyone
++ * gets the same ones.
++ *
++ * Whoever hits a copy, or is hit by it, takes control of the enemy at once, so fights never wait for the network. Every
++ * change of control raises the turn number. The higher turn wins, and on a tie the lower client id.
++ *
++ * Operations ("op"):
++ * - here:  which rooms the sender has loaded, and whether its game is standing still
++ * - state: states of enemies the sender controls
++ * - gone:  enemies that are dead
++ * - drop:  things an enemy has left behind
++ * - hit:   a hit on an enemy that can't change hands right now, because it holds a player or is part of a cutscene
++ * - need:  asks for the complete state of an enemy
++ */
++
++namespace {
++
++using ActorMirror::Bytes;
++
++// Enemies that only work together are always controlled by the same client
++enum Group : s8 {
++    GROUP_NONE = -1, // Not synced
++    GROUP_SINGLE = 0,
++    GROUP_BOSS,
++    GROUP_PO_SISTERS,
++    GROUP_ZF,
++    GROUP_DEAD_HAND,
++    GROUP_FLOORMASTER,
++    GROUP_TAILPASARAN,
++    GROUP_FLARE_DANCER,
++    GROUP_HINT_NUTS,
++    GROUP_PARENT, // Belongs to the enemy it was spawned by
++};
++
++struct Hit {
++    uint32_t clientId;
++    uint32_t collider; // Offset in the instance
++    s16 element;
++    u32 dmgFlags;
++    u8 damage;
++    u8 effect;
++    s16 age;
++};
++
++struct Enemy {
++    uint64_t id = 0;
++    s16 actorId = 0;
++    s16 params = 0; // As spawned, many enemies change it in their init
++    PosRot home = { { 0 } };
++    s8 room = -1;
++    Group group = GROUP_SINGLE;
++    bool isPlaced = false; // Part of the scene, not spawned by something else
++    bool isGuess = false;  // Spawned by a copy, its original has not been confirmed yet
++    bool isGone = false;
++
++    uint32_t owner = 0; // Client that controls it
++    uint32_t turn = 0;  // 0 = has not started yet, there may be someone who already has it
++    uint32_t frame = 0; // Number of updates so far
++    s16 age = 0;        // Frames since it exists here
++    s16 idle = 0;       // Frames without an update, because it is out of view or our game stands still
++
++    // Colliders that were active in the last update
++    std::vector<Collider*> attackable;
++    std::vector<Collider*> attacking;
++
++    // While we control it
++    Bytes state;
++    Bytes sent;
++    uint32_t sentFrame = 0;
++    uint32_t packetNumber = 0;
++    s16 sinceSent = 0;
++    s16 held = 0;     // Frames since we took control
++    s16 sinceHit = 0; // Frames since it was hit or has hit someone
++    s16 othersCloser = 0;
++    bool sentStill = false;
++    std::set<uint32_t> informed; // Clients that have the state in `sent`
++    std::vector<Hit> hits;
++
++    // While someone else controls it
++    Bytes received;
++    uint32_t receivedNumber = 0;
++    uint32_t receivedFrame = 0;
++    bool isFresh = false;
++    bool isFirst = false;   // Nothing received from this owner yet
++    bool isWaiting = false; // We are ahead of the original, skip an update
++    bool isStill = false;   // The original isn't being updated
++    bool isBreaking = false;
++    bool isExpecting = false; // The original waits for a player
++    s16 silence = 0;
++    s16 ahead = 0;
++    uint32_t givenBy = 0;
++    uint32_t brokeAt = 0; // Frame in which our copy was last falling to pieces
++    s16 farewell = 0;     // The original is dead, but our copy may finish falling to pieces for so many frames
++};
++
++// Enemies we don't have (yet), for example because our copy of their parent did not spawn them
++struct Missing {
++    uint32_t clientId;
++    uint32_t turn;
++    uint32_t number;
++    uint32_t frame;
++    uint64_t parent;
++    s16 actorId;
++    s16 params;
++    PosRot home;
++    s8 room;
++    Bytes state;
++    s16 wait;
++};
++
++struct Peer {
++    s16 sceneNum = SCENE_ID_MAX;
++    s8 room = -1;
++    s8 prevRoom = -1;
++    bool isBusy = false;
++    bool isGreeted = false; // Knows where we are
++};
++
++constexpr s16 WAIT_FOR_STATE_FRAMES = 15; // How long a newcomer waits for the state of the others
++constexpr s16 SILENCE_FREEZE_FRAMES = 24;
++constexpr s16 SILENCE_TAKEOVER_FRAMES = 60;
++constexpr s16 MIN_HOLD_FRAMES = 20;
++constexpr s16 MIN_HOLD_BOSS_FRAMES = 60;
++constexpr s16 CLOSER_FRAMES = 10;
++constexpr s16 AFTER_HIT_FRAMES = 20;
++constexpr s16 IDLE_FRAMES = 5;
++constexpr s16 MAX_AHEAD_FRAMES = 12;
++constexpr s16 GUESS_FRAMES = 40;
++constexpr s16 FAREWELL_FRAMES = 6;
++constexpr s16 IGNORE_FRAMES = 200;
++constexpr s16 IGNORE_ABSENT_FRAMES = 1200;
++
++std::unordered_map<const Actor*, Enemy> enemies;
++std::map<uint64_t, Missing> missing;
++std::map<uint64_t, s8> dead;     // Placed enemies that died, and their room
++std::map<uint64_t, s16> ignored; // Spawned enemies that are gone, for a while
++std::map<uint32_t, Peer> peers;
++std::set<std::pair<uint32_t, uint64_t>> needed;
++Peer announced;
++uint32_t frameCount = 0;
++
++// MARK: - Which enemies
++
++Group GetGroup(const Actor* actor) {
++    s16 params = actor->params;
++
++    switch (actor->id) {
++        case ACTOR_BOSS_DODONGO:
++        case ACTOR_BOSS_FD:
++        case ACTOR_BOSS_FD2:
++        case ACTOR_BOSS_GANON:
++        case ACTOR_BOSS_GANON2:
++        case ACTOR_BOSS_GANONDROF:
++        case ACTOR_BOSS_GOMA:
++        case ACTOR_BOSS_MO:
++        case ACTOR_BOSS_SST:
++        case ACTOR_BOSS_TW:
++        case ACTOR_BOSS_VA:
++        case ACTOR_EN_FHG:
++            return GROUP_BOSS;
++        case ACTOR_EN_FHG_FIRE:
++            // The others are only visual or fly straight on
++            return params == FHGFIRE_ENERGY_BALL ? GROUP_BOSS : GROUP_NONE;
++        case ACTOR_EN_PO_SISTERS:
++            return GROUP_PO_SISTERS;
++        case ACTOR_EN_ZF:
++            return GROUP_ZF;
++        case ACTOR_EN_DH:
++        case ACTOR_EN_DHA:
++            return GROUP_DEAD_HAND;
++        case ACTOR_EN_FLOORMAS:
++            return GROUP_FLOORMASTER;
++        case ACTOR_EN_TP:
++            return GROUP_TAILPASARAN;
++        case ACTOR_EN_FD:
++        case ACTOR_EN_FW:
++            return GROUP_FLARE_DANCER;
++        case ACTOR_EN_BB:
++        case ACTOR_EN_EIYER:
++            return GROUP_PARENT;
++        case ACTOR_EN_DEKUNUTS:
++            return params == 0xA ? GROUP_NONE : GROUP_SINGLE; // Their flower
++        case ACTOR_EN_HINTNUTS:
++            return params == 0xA ? GROUP_NONE : GROUP_HINT_NUTS;
++        case ACTOR_EN_OKUTA:
++            return (params & 0xFF) == 0x10 ? GROUP_NONE : GROUP_SINGLE; // Their stones
++        case ACTOR_EN_GOMA:
++            return params >= 10 ? GROUP_NONE : GROUP_SINGLE; // Pieces of Gohma
++        case ACTOR_EN_HONOTRAP:
++            return params == HONOTRAP_EYE ? GROUP_SINGLE : GROUP_NONE;
++        case ACTOR_EN_SKJ:
++            return LINK_IS_ADULT ? GROUP_SINGLE : GROUP_NONE; // Children play and trade with them
++        case ACTOR_BG_GANON_OTYUKA:
++        case ACTOR_DOOR_KILLER:
++        case ACTOR_EN_AM:
++        case ACTOR_EN_ANUBICE:
++        case ACTOR_EN_ANUBICE_TAG:
++        case ACTOR_EN_ATTACK_NIW:
++        case ACTOR_EN_BA:
++        case ACTOR_EN_BIGOKUTA:
++        case ACTOR_EN_BILI:
++        case ACTOR_EN_BROB:
++        case ACTOR_EN_BUBBLE:
++        case ACTOR_EN_BW:
++        case ACTOR_EN_BX:
++        case ACTOR_EN_CROW:
++        case ACTOR_EN_DEKUBABA:
++        case ACTOR_EN_DODOJR:
++        case ACTOR_EN_DODONGO:
++        case ACTOR_EN_ENCOUNT1:
++        case ACTOR_EN_FIREFLY:
++        case ACTOR_EN_FZ:
++        case ACTOR_EN_GELDB:
++        case ACTOR_EN_IK:
++        case ACTOR_EN_KAREBABA:
++        case ACTOR_EN_MB:
++        case ACTOR_EN_NY:
++        case ACTOR_EN_PEEHAT:
++        case ACTOR_EN_PO_FIELD:
++        case ACTOR_EN_POH:
++        case ACTOR_EN_RD:
++        case ACTOR_EN_REEBA:
++        case ACTOR_EN_RR:
++        case ACTOR_EN_SB:
++        case ACTOR_EN_SHOPNUTS:
++        case ACTOR_EN_SKB:
++        case ACTOR_EN_ST:
++        case ACTOR_EN_SW:
++        case ACTOR_EN_TEST:
++        case ACTOR_EN_TITE:
++        case ACTOR_EN_TORCH2:
++        case ACTOR_EN_TRAP:
++        case ACTOR_EN_TUBO_TRAP:
++        case ACTOR_EN_VALI:
++        case ACTOR_EN_VM:
++        case ACTOR_EN_WALLMAS:
++        case ACTOR_EN_WEIYER:
++        case ACTOR_EN_WF:
++        case ACTOR_EN_YUKABYUN:
++            return GROUP_SINGLE;
++        default:
++            return GROUP_NONE;
++    }
++}
++
++Enemy* GetEnemy(const Actor* actor) {
++    auto it = enemies.find(actor);
++    return it != enemies.end() ? &it->second : nullptr;
++}
++
++Enemy* FindEnemy(uint64_t id, Actor** actorOut) {
++    Actor* actor = ActorMirror::Find(id);
++    Enemy* enemy = actor != NULL && actor->update != NULL ? GetEnemy(actor) : nullptr;
++    *actorOut = enemy != nullptr ? actor : NULL;
++    return enemy;
++}
++
++// All enemies that change hands together
++std::vector<std::pair<Actor*, Enemy*>> GetGroupMembers(Actor* actor, Enemy& enemy) {
++    std::vector<std::pair<Actor*, Enemy*>> members;
++
++    if (enemy.group == GROUP_SINGLE) {
++        members.push_back({ actor, &enemy });
++        return members;
++    }
++
++    auto root = [](const Actor* a) {
++        while (a->parent != NULL && a->parent->id == a->id) {
++            a = a->parent;
++        }
++        return a;
++    };
++    for (auto& [key, other] : enemies) {
++        if (other.group == enemy.group && !other.isGone && key->update != NULL &&
++            (enemy.group == GROUP_BOSS || other.room == enemy.room) &&
++            (enemy.group != GROUP_PARENT || root(key) == root(actor))) {
++            members.push_back({ (Actor*)key, &other });
++        }
++    }
++    return members;
++}
++
++// MARK: - Other clients
++
++uint32_t OwnId() {
++    return Anchor::Instance->ownClientId;
++}
++
++bool IsSharingScene(uint32_t clientId) {
++    auto& clients = Anchor::Instance->clients;
++    auto own = clients.find(OwnId());
++    auto it = clients.find(clientId);
++    return own != clients.end() && it != clients.end() && !it->second.self && it->second.online &&
++           it->second.isSaveLoaded && it->second.sceneNum == gPlayState->sceneNum &&
++           it->second.clientVersion == Anchor::clientVersion && it->second.teamId == own->second.teamId;
++}
++
++bool HasRoom(const Peer& peer, s8 room) {
++    return room < 0 || room == peer.room || room == peer.prevRoom;
++}
++
++bool IsRoomLoaded(s8 room) {
++    return room < 0 || room == gPlayState->roomCtx.curRoom.num || room == gPlayState->roomCtx.prevRoom.num;
++}
++
++bool IsInRoom(uint32_t clientId, s8 room) {
++    auto it = peers.find(clientId);
++    return it != peers.end() && it->second.sceneNum == gPlayState->sceneNum && HasRoom(it->second, room) &&
++           IsSharingScene(clientId);
++}
++
++std::vector<uint32_t> GetOthers(s8 room) {
++    std::vector<uint32_t> others;
++    for (auto& [clientId, peer] : peers) {
++        if (IsInRoom(clientId, room)) {
++            others.push_back(clientId);
++        }
++    }
++    return others;
++}
++
++bool IsAnyoneIn(s8 room) {
++    for (auto& [clientId, peer] : peers) {
++        if (IsInRoom(clientId, room)) {
++            return true;
++        }
++    }
++    return false;
++}
++
++Player* GetPartner(uint32_t clientId) {
++    auto it = Anchor::Instance->clients.find(clientId);
++    if (it == Anchor::Instance->clients.end() || it->second.player == nullptr ||
++        it->second.player->actor.update == NULL) {
++        return nullptr;
++    }
++    return it->second.player;
++}
++
++nlohmann::json MakePacket(const char* op) {
++    nlohmann::json packet;
++    packet["type"] = Anchor::ENEMY_SYNC;
++    packet["quiet"] = true;
++    packet["op"] = op;
++    packet["sceneNum"] = gPlayState->sceneNum;
++    return packet;
++}
++
++void Send(nlohmann::json& packet, uint32_t clientId) {
++    packet["targetClientId"] = clientId;
++    Anchor::Instance->SendJsonToRemote(packet);
++}
++
++// MARK: - Running updates
++
++uint32_t Mix(uint32_t value) {
++    value = (value ^ (value >> 16)) * 0x45D9F3B;
++    value = (value ^ (value >> 16)) * 0x45D9F3B;
++    return value ^ (value >> 16);
++}
++
++// Gives an update the same random numbers in every world
++class SharedRandom {
++  public:
++    SharedRandom(const Enemy& enemy) : before(Rand_Next()) {
++        Rand_Seed(Mix((uint32_t)enemy.id ^ Mix((uint32_t)(enemy.id >> 24) + enemy.frame)));
++    }
++    ~SharedRandom() {
++        Rand_Seed(before);
++    }
++
++  private:
++    uint32_t before;
++};
++
++s32 IgnorePlayer(PlayState* play, Player* player) {
++    return false;
++}
++
++s32 IgnoreCutscene(PlayState* play, Actor* actor, s32 mode) {
++    return false;
++}
++
++s32 IgnoreDamage(PlayState* play, s32 damage) {
++    return false;
++}
++
++// Puts the partner in place of the local player, and keeps everything away from the local player that a copy would do
++// to its victim: grab it, steal its shield, throw it out of the room, start a cutscene
++class PartnersView {
++  public:
++    PartnersView(Player* partner, bool isLeavingTogether)
++        : isLeavingTogether(isLeavingTogether), head(gPlayState->actorCtx.actorLists[ACTORCAT_PLAYER].head),
++          grabPlayer(gPlayState->grabPlayer), startPlayerCutscene(gPlayState->startPlayerCutscene),
++          damagePlayer(gPlayState->damagePlayer), activeCamera(gPlayState->activeCamera), csCtx(gPlayState->csCtx),
++          transitionTrigger(gPlayState->transitionTrigger), transitionType(gPlayState->transitionType),
++          nextEntranceIndex(gPlayState->nextEntranceIndex), health(gSaveContext.health), magic(gSaveContext.magic),
++          rupees(gSaveContext.rupees), rupeeAccumulator(gSaveContext.rupeeAccumulator),
++          inventory(gSaveContext.inventory), equips(gSaveContext.equips), respawnFlag(gSaveContext.respawnFlag),
++          nextCutsceneIndex(gSaveContext.nextCutsceneIndex), nextTransitionType(gSaveContext.nextTransitionType),
++          timerState(gSaveContext.timerState), timerSeconds(gSaveContext.timerSeconds),
++          subTimerState(gSaveContext.subTimerState), subTimerSeconds(gSaveContext.subTimerSeconds),
++          hudVisibilityMode(gSaveContext.hudVisibilityMode), nextHudVisibilityMode(gSaveContext.nextHudVisibilityMode),
++          hudVisibilityModeTimer(gSaveContext.hudVisibilityModeTimer), cutsceneTrigger(gSaveContext.cutsceneTrigger) {
++        gPlayState->actorCtx.actorLists[ACTORCAT_PLAYER].head = &partner->actor;
++        gPlayState->grabPlayer = IgnorePlayer;
++        gPlayState->startPlayerCutscene = IgnoreCutscene;
++        gPlayState->damagePlayer = IgnoreDamage;
++        // Cutscenes of the partner move cameras that nobody looks through
++        for (s32 i = 0; i < NUM_CAMS; i++) {
++            cameras[i] = gPlayState->cameraPtrs[i];
++            gPlayState->cameraPtrs[i] = &unusedCameras[i];
++            unusedCameras[i] = gPlayState->mainCamera;
++        }
++        gPlayState->activeCamera = CAM_ID_MAIN;
++        gKoopCopyUpdate = true;
++    }
++    ~PartnersView() {
++        gKoopCopyUpdate = false;
++        gPlayState->actorCtx.actorLists[ACTORCAT_PLAYER].head = head;
++        gPlayState->grabPlayer = grabPlayer;
++        gPlayState->startPlayerCutscene = startPlayerCutscene;
++        gPlayState->damagePlayer = damagePlayer;
++        for (s32 i = 0; i < NUM_CAMS; i++) {
++            gPlayState->cameraPtrs[i] = cameras[i];
++        }
++        gPlayState->activeCamera = activeCamera;
++        gPlayState->csCtx = csCtx;
++        gSaveContext.health = health;
++        gSaveContext.magic = magic;
++        gSaveContext.rupees = rupees;
++        gSaveContext.rupeeAccumulator = rupeeAccumulator;
++        gSaveContext.inventory = inventory;
++        gSaveContext.equips = equips;
++        gSaveContext.respawnFlag = respawnFlag;
++        gSaveContext.nextTransitionType = nextTransitionType;
++        gSaveContext.timerState = timerState;
++        gSaveContext.timerSeconds = timerSeconds;
++        gSaveContext.subTimerState = subTimerState;
++        gSaveContext.subTimerSeconds = subTimerSeconds;
++        gSaveContext.hudVisibilityMode = hudVisibilityMode;
++        gSaveContext.nextHudVisibilityMode = nextHudVisibilityMode;
++        gSaveContext.hudVisibilityModeTimer = hudVisibilityModeTimer;
++        gSaveContext.cutsceneTrigger = cutsceneTrigger;
++        if (!isLeavingTogether) {
++            gPlayState->transitionTrigger = transitionTrigger;
++            gPlayState->transitionType = transitionType;
++            gPlayState->nextEntranceIndex = nextEntranceIndex;
++            gSaveContext.nextCutsceneIndex = nextCutsceneIndex;
++        }
++    }
++
++  private:
++    inline static Camera unusedCameras[NUM_CAMS];
++
++    bool isLeavingTogether;
++    Actor* head;
++    Camera* cameras[NUM_CAMS];
++    decltype(PlayState::grabPlayer) grabPlayer;
++    decltype(PlayState::startPlayerCutscene) startPlayerCutscene;
++    decltype(PlayState::damagePlayer) damagePlayer;
++    decltype(PlayState::activeCamera) activeCamera;
++    decltype(PlayState::csCtx) csCtx;
++    decltype(PlayState::transitionTrigger) transitionTrigger;
++    decltype(PlayState::transitionType) transitionType;
++    decltype(PlayState::nextEntranceIndex) nextEntranceIndex;
++    decltype(SaveContext::health) health;
++    decltype(SaveContext::magic) magic;
++    decltype(SaveContext::rupees) rupees;
++    decltype(SaveContext::rupeeAccumulator) rupeeAccumulator;
++    decltype(SaveContext::inventory) inventory;
++    decltype(SaveContext::equips) equips;
++    decltype(SaveContext::respawnFlag) respawnFlag;
++    decltype(SaveContext::nextCutsceneIndex) nextCutsceneIndex;
++    decltype(SaveContext::nextTransitionType) nextTransitionType;
++    decltype(SaveContext::timerState) timerState;
++    decltype(SaveContext::timerSeconds) timerSeconds;
++    decltype(SaveContext::subTimerState) subTimerState;
++    decltype(SaveContext::subTimerSeconds) subTimerSeconds;
++    decltype(SaveContext::hudVisibilityMode) hudVisibilityMode;
++    decltype(SaveContext::nextHudVisibilityMode) nextHudVisibilityMode;
++    decltype(SaveContext::hudVisibilityModeTimer) hudVisibilityModeTimer;
++    decltype(SaveContext::cutsceneTrigger) cutsceneTrigger;
++};
++
++// Fills in what enemies want to know about their opponent, but the partner's Link doesn't find out by itself
++void CompletePartner(Player* partner) {
++    Actor* actor = &partner->actor;
++    Vec3f pos = actor->world.pos;
++    s32 bgId;
++    f32 surface;
++    WaterBox* waterBox;
++
++    pos.y += 50.0f;
++    actor->floorHeight =
++        BgCheck_EntityRaycastFloor5(gPlayState, &gPlayState->colCtx, &actor->floorPoly, &bgId, actor, &pos);
++    actor->floorBgId = bgId;
++    actor->bgCheckFlags = actor->world.pos.y - actor->floorHeight < 5.0f ? 1 : 0;
++
++    surface = actor->world.pos.y;
++    if (WaterBox_GetSurface1(gPlayState, &gPlayState->colCtx, actor->world.pos.x, actor->world.pos.z, &surface,
++                             &waterBox)) {
++        actor->yDistToWater = surface - actor->world.pos.y;
++    } else {
++        actor->yDistToWater = BGCHECK_Y_MIN;
++    }
++}
++
++void MeasureDistance(Actor* actor, Player* player) {
++    actor->xzDistToPlayer = Actor_WorldDistXZToActor(actor, &player->actor);
++    actor->yDistToPlayer = Actor_HeightDiff(actor, &player->actor);
++    actor->xyzDistToPlayerSq = SQ(actor->xzDistToPlayer) + SQ(actor->yDistToPlayer);
++    actor->yawTowardsPlayer = Actor_WorldYawTowardActor(actor, &player->actor);
++}
++
++void CollectColliders(Actor* actor, Enemy& enemy) {
++    CollisionCheckContext& ctx = gPlayState->colChkCtx;
++
++    enemy.attackable.clear();
++    enemy.attacking.clear();
++    for (s32 i = 0; i < ctx.colACCount; i++) {
++        if (ctx.colAC[i] != NULL && ctx.colAC[i]->actor == actor) {
++            enemy.attackable.push_back(ctx.colAC[i]);
++        }
++    }
++    for (s32 i = 0; i < ctx.colATCount; i++) {
++        if (ctx.colAT[i] != NULL && ctx.colAT[i]->actor == actor) {
++            enemy.attacking.push_back(ctx.colAT[i]);
++        }
++    }
++}
++
++std::vector<ColliderInfo*> GetElements(Collider* collider) {
++    std::vector<ColliderInfo*> elements;
++    switch (collider->shape) {
++        case COLSHAPE_JNTSPH:
++            for (s32 i = 0; i < ((ColliderJntSph*)collider)->count; i++) {
++                elements.push_back(&((ColliderJntSph*)collider)->elements[i].info);
++            }
++            break;
++        case COLSHAPE_CYLINDER:
++            elements.push_back(&((ColliderCylinder*)collider)->info);
++            break;
++        case COLSHAPE_TRIS:
++            for (s32 i = 0; i < ((ColliderTris*)collider)->count; i++) {
++                elements.push_back(&((ColliderTris*)collider)->elements[i].info);
++            }
++            break;
++        case COLSHAPE_QUAD:
++            elements.push_back(&((ColliderQuad*)collider)->info);
++            break;
++        default:
++            break;
++    }
++    return elements;
++}
++
++uint32_t GetOffset(const Actor* actor, const Collider* collider) {
++    return (uint32_t)((const u8*)collider - (const u8*)actor);
++}
++
++// Lets a hit from another world look like one the game has found itself
++void InjectHits(Actor* actor, Enemy& enemy) {
++    static ColliderCylinder weapons[8];
++    static u8 nextWeapon = 0;
++    static EnBoom boomerang;
++
++    for (auto hit = enemy.hits.begin(); hit != enemy.hits.end();) {
++        Player* partner = GetPartner(hit->clientId);
++        bool isApplied = false;
++
++        for (Collider* collider : enemy.attackable) {
++            if (GetOffset(actor, collider) != hit->collider || partner == nullptr) {
++                continue;
++            }
++            std::vector<ColliderInfo*> elements = GetElements(collider);
++            if (hit->element < 0 || hit->element >= (s16)elements.size()) {
++                continue;
++            }
++
++            ColliderCylinder& weapon = weapons[nextWeapon++ % ARRAY_COUNT(weapons)];
++            memset(&weapon, 0, sizeof(weapon));
++            weapon.base.actor = &partner->actor;
++            if (hit->dmgFlags & DMG_BOOMERANG) {
++                // Barinade asks what has hit it
++                memset(&boomerang, 0, sizeof(boomerang));
++                boomerang.actor.id = ACTOR_EN_BOOM;
++                boomerang.actor.world = partner->actor.world;
++                boomerang.actor.prevPos = partner->actor.prevPos;
++                boomerang.actor.velocity = partner->actor.velocity;
++                weapon.base.actor = &boomerang.actor;
++            }
++            weapon.base.shape = COLSHAPE_CYLINDER;
++            weapon.base.colType = COLTYPE_NONE;
++            weapon.base.atFlags = AT_ON | AT_HIT | AT_TYPE_PLAYER;
++            weapon.base.at = actor;
++            weapon.info.toucherFlags = TOUCH_ON | TOUCH_HIT;
++            weapon.info.toucher.dmgFlags = hit->dmgFlags;
++            weapon.info.toucher.damage = hit->damage;
++            weapon.info.atHit = collider;
++            weapon.info.atHitInfo = elements[hit->element];
++
++            collider->acFlags |= AC_HIT;
++            collider->ac = weapon.base.actor;
++            elements[hit->element]->bumperFlags |= BUMP_HIT;
++            elements[hit->element]->acHit = &weapon.base;
++            elements[hit->element]->acHitInfo = &weapon.info;
++            elements[hit->element]->bumper.hitPos = { (s16)actor->focus.pos.x, (s16)actor->focus.pos.y,
++                                                      (s16)actor->focus.pos.z };
++            actor->colChkInfo.damage += hit->damage;
++            actor->colChkInfo.damageEffect = hit->effect;
++            isApplied = true;
++            break;
++        }
++
++        // It may be invulnerable at the moment
++        if (isApplied || ++hit->age > 10) {
++            hit = enemy.hits.erase(hit);
++        } else {
++            hit++;
++        }
++    }
++}
++
++// Something that an enemy we control has left behind
++struct Drop {
++    const Actor* actor;
++    s16 actorId;
++    s16 params;
++    Vec3f pos;
++    s8 room;
++};
++
++// Some bosses lock the player in when the fight begins
++struct ClosedDoor {
++    PosRot world;
++    uint32_t clientId; // Whose fight it is
++};
++
++std::vector<Drop> drops;
++std::vector<ClosedDoor> closedDoors;
++Enemy* running = nullptr; // The enemy whose update is running
++
++bool IsDrop(const Actor* actor) {
++    return actor->id == ACTOR_EN_ITEM00 || (actor->id == ACTOR_EN_ELF && (actor->params & 0xF) == FAIRY_HEAL_TIMED);
++}
++
++BodyBreak* GetBodyBreak(Actor* actor, s32* partCount) {
++    switch (actor->id) {
++        case ACTOR_EN_BB:
++            *partCount = 12;
++            return &((EnBb*)actor)->bodyBreak;
++        case ACTOR_EN_IK:
++            *partCount = 3;
++            return &((EnIk*)actor)->bodyBreak;
++        case ACTOR_EN_SB:
++            *partCount = 8;
++            return &((EnSb*)actor)->bodyBreak;
++        case ACTOR_EN_SKB:
++            *partCount = 18;
++            return &((EnSkb*)actor)->bodyBreak;
++        case ACTOR_EN_TEST:
++            *partCount = 60;
++            return &((EnTest*)actor)->bodyBreak;
++        case ACTOR_EN_TITE:
++            *partCount = 24;
++            return &((EnTite*)actor)->bodyBreak;
++        default:
++            return nullptr;
++    }
++}
++
++// Whether it collects its parts while being drawn, to let them fly apart afterwards
++bool IsBreaking(Actor* actor) {
++    s32 partCount;
++    BodyBreak* bodyBreak = GetBodyBreak(actor, &partCount);
++    return bodyBreak != nullptr &&
++           (bodyBreak->val > 0 || (bodyBreak->val == BODYBREAK_STATUS_READY && bodyBreak->count > 0));
++}
++
++void StartBreaking(Actor* actor, const Enemy& enemy) {
++    s32 partCount;
++    BodyBreak* bodyBreak = GetBodyBreak(actor, &partCount);
++    if (bodyBreak != nullptr && !IsBreaking(actor) && (enemy.brokeAt == 0 || enemy.frame > enemy.brokeAt + 20)) {
++        bodyBreak->count = 0;
++        BodyBreak_Alloc(bodyBreak, partCount, gPlayState);
++    }
++}
++
++void RunOriginal(Actor* actor, Enemy& enemy, PlayState* play) {
++    if (!enemy.hits.empty()) {
++        InjectHits(actor, enemy);
++    }
++    for (Collider* collider : enemy.attackable) {
++        if (collider->acFlags & AC_HIT) {
++            enemy.sinceHit = 0;
++        }
++    }
++    for (Collider* collider : enemy.attacking) {
++        if (collider->atFlags & AT_HIT) {
++            enemy.sinceHit = 0;
++        }
++    }
++
++    {
++        SharedRandom random(enemy);
++        running = &enemy;
++        ActorMirror_Enter(actor);
++        actor->update(actor, play);
++        ActorMirror_Leave();
++        running = nullptr;
++    }
++    enemy.frame++;
++    CollectColliders(actor, enemy);
++}
++
++void RunCopy(Actor* actor, Enemy& enemy, PlayState* play) {
++    Player* partner = GetPartner(enemy.owner);
++    if (partner == nullptr) {
++        return;
++    }
++
++    u8 isTargeted = actor->isTargeted;
++    {
++        SharedRandom random(enemy);
++        // Everyone has to leave the castle after the end of the fight
++        PartnersView view(partner, actor->id == ACTOR_BOSS_GANON || actor->id == ACTOR_BOSS_GANON2);
++        MeasureDistance(actor, partner);
++        actor->isTargeted = false;
++        running = &enemy;
++        ActorMirror_Enter(actor);
++        if (actor->id == ACTOR_BOSS_GANON && actor->params < 100) {
++            BossGanon_SpawnMissing((BossGanon*)actor, play);
++        } else if (actor->id == ACTOR_BOSS_GANON2) {
++            BossGanon2_SpawnMissing((BossGanon2*)actor, play);
++        }
++        actor->update(actor, play);
++        ActorMirror_Leave();
++        running = nullptr;
++    }
++    if (IsBreaking(actor)) {
++        enemy.brokeAt = enemy.frame;
++    }
++    actor->isTargeted = isTargeted;
++    MeasureDistance(actor, GET_PLAYER(play));
++    enemy.frame++;
++    CollectColliders(actor, enemy);
++}
++
++// An additional update outside of the regular order
++void RunCopyOnce(Actor* actor, Enemy& enemy) {
++    CollisionCheckContext& ctx = gPlayState->colChkCtx;
++    s32 colATCount = ctx.colATCount;
++    s32 colACCount = ctx.colACCount;
++    s32 colOCCount = ctx.colOCCount;
++
++    Actor_SetObjectDependency(gPlayState, actor);
++    RunCopy(actor, enemy, gPlayState);
++
++    ctx.colATCount = colATCount;
++    ctx.colACCount = colACCount;
++    ctx.colOCCount = colOCCount;
++}
++
++// MARK: - Control
++
++// Nobody has told us yet whether someone is already fighting this one
++bool IsHeldBack(const Enemy& enemy) {
++    if (enemy.turn != 0 || enemy.owner != OwnId()) {
++        return false;
++    }
++    s16 wait = 0;
++    for (uint32_t clientId : GetOthers(enemy.room)) {
++        // If everyone is new here, the one with the lowest id starts
++        wait = std::max<s16>(wait, clientId < OwnId() ? 2 * WAIT_FOR_STATE_FRAMES : WAIT_FOR_STATE_FRAMES);
++    }
++    return enemy.age < wait;
++}
++
++// Most bosses wait until a player does something, for example enters the middle of the room. As long as they do, every
++// world has its own, so that it doesn't matter who of us it is.
++bool IsWaitingForPlayer(const Actor* actor) {
++    switch (actor->id) {
++        case ACTOR_BOSS_DODONGO:
++            return ((BossDodongo*)actor)->actionFunc == BossDodongo_IntroCutscene &&
++                   ((BossDodongo*)actor)->csState == 0;
++        case ACTOR_BOSS_FD:
++            return ((BossFd*)actor)->introState == BFD_CS_WAIT;
++        case ACTOR_BOSS_GANON2:
++            return ((BossGanon2*)actor)->csState == 5; // Until someone comes closer
++        case ACTOR_BOSS_GOMA: {
++            // Waits a second time until someone looks at it
++            auto* goma = (BossGoma*)actor;
++            return goma->actionFunc == BossGoma_Encounter && (goma->actionState == 0 || goma->actionState == 3);
++        }
++        case ACTOR_BOSS_MO:
++            return ((BossMo*)actor)->csState == 1; // MO_INTRO_WAIT
++        case ACTOR_BOSS_SST:
++            return ((BossSst*)actor)->actionFunc == BossSst_HeadLurk;
++        case ACTOR_BOSS_TW:
++            return ((BossTw*)actor)->actionFunc == BossTw_TwinrovaIntroCS && ((BossTw*)actor)->csState2 == 0;
++        case ACTOR_EN_FHG:
++            return ((EnfHG*)actor)->cutsceneState == 0 || ((EnfHG*)actor)->cutsceneState == 15; // INTRO_WAIT and _READY
++        default:
++            return false;
++    }
++}
++
++bool IsHoldingPlayer(const Actor* actor) {
++    Player* player = GET_PLAYER(gPlayState);
++    return player->actor.parent == actor || player->talkActor == actor ||
++           (player->csAction != 0 && player->csActor == actor);
++}
++
++bool IsInCutscene() {
++    Player* player = GET_PLAYER(gPlayState);
++    return gPlayState->csCtx.state != CS_STATE_IDLE || Play_GetActiveCamId(gPlayState) != CAM_ID_MAIN ||
++           player->csAction != 0 || (player->stateFlags1 & PLAYER_STATE1_IN_CUTSCENE);
++}
++
++// An enemy that holds our player, or a boss in the middle of a cutscene, has to stay here
++bool IsLocked(const std::vector<std::pair<Actor*, Enemy*>>& members) {
++    for (auto& [actor, enemy] : members) {
++        if (IsHoldingPlayer(actor)) {
++            return true;
++        }
++    }
++    return members.front().second->group == GROUP_BOSS && IsInCutscene();
++}
++
++// The enemy goes on with someone else, so nothing here would ever let go of our player or end the cutscene
++void ReleasePlayer(Actor* actor) {
++    Player* player = GET_PLAYER(gPlayState);
++
++    if (player->actor.parent == actor) {
++        player->actor.parent = NULL;
++        player->av2.actionVar2 = 100;
++    }
++    if (player->csAction != 0 && player->csActor == actor) {
++        Play_ClearAllSubCameras(gPlayState);
++        Play_ChangeCameraStatus(gPlayState, CAM_ID_MAIN, CAM_STAT_ACTIVE);
++        gPlayState->mainCamera.childCamIdx = gPlayState->mainCamera.parentCamIdx = SUBCAM_FREE;
++        func_80064534(gPlayState, &gPlayState->csCtx);
++        Player_SetCsActionWithHaltedActors(gPlayState, actor, 7);
++    }
++}
++
++void SetOwner(Enemy& enemy, uint32_t owner, uint32_t turn) {
++    enemy.owner = owner;
++    enemy.turn = turn;
++    enemy.held = 0;
++    enemy.othersCloser = 0;
++    enemy.silence = 0;
++    enemy.ahead = 0;
++    enemy.isWaiting = false;
++    enemy.isStill = false;
++    enemy.isFresh = false;
++    enemy.isFirst = true;
++    enemy.isGuess = false;
++    enemy.informed.clear();
++    enemy.hits.clear();
++    if (owner == OwnId()) {
++        enemy.received.clear();
++    } else {
++        enemy.sent.clear();
++        enemy.state.clear();
++    }
++}
++
++void TakeOver(Actor* actor, Enemy& enemy) {
++    uint32_t turn = 0;
++    auto members = GetGroupMembers(actor, enemy);
++    for (auto& [other, state] : members) {
++        turn = std::max(turn, state->turn);
++    }
++    for (auto& [other, state] : members) {
++        SetOwner(*state, OwnId(), turn + 1);
++        state->givenBy = 0;
++    }
++}
++
++bool IsExplosion(const Actor* actor) {
++    return actor != NULL && (actor->id == ACTOR_EN_BOM || actor->id == ACTOR_EN_BOMBF || actor->id == ACTOR_EN_BOM_CHU);
++}
++
++void ForwardHits(Actor* actor, Enemy& enemy) {
++    for (Collider* collider : enemy.attackable) {
++        // Explosions happen in every world, so the original has already seen them
++        if (!(collider->acFlags & AC_HIT) || IsExplosion(collider->ac)) {
++            continue;
++        }
++        std::vector<ColliderInfo*> elements = GetElements(collider);
++        for (size_t i = 0; i < elements.size(); i++) {
++            if (!(elements[i]->bumperFlags & BUMP_HIT) || elements[i]->acHitInfo == NULL) {
++                continue;
++            }
++            nlohmann::json packet = MakePacket("hit");
++            packet["id"] = enemy.id;
++            packet["col"] = GetOffset(actor, collider);
++            packet["el"] = i;
++            packet["flags"] = elements[i]->acHitInfo->toucher.dmgFlags;
++            packet["dmg"] = actor->colChkInfo.damage;
++            packet["fx"] = actor->colChkInfo.damageEffect;
++            Send(packet, enemy.owner);
++            return;
++        }
++    }
++}
++
++// Did the local player do something to this copy, or the copy to the player?
++bool IsTouchedLocally(Actor* actor, Enemy& enemy) {
++    for (Collider* collider : enemy.attackable) {
++        if ((collider->acFlags & AC_HIT) && !IsExplosion(collider->ac)) {
++            return true;
++        }
++    }
++    for (Collider* collider : enemy.attacking) {
++        if ((collider->atFlags & (AT_HIT | AT_BOUNCED)) && collider->at == &GET_PLAYER(gPlayState)->actor) {
++            return true;
++        }
++    }
++
++    // The ground shakes from our hammer
++    bool isShaken = gPlayState->actorCtx.unk_02 != 0;
++
++    switch (actor->id) {
++        case ACTOR_BG_GANON_OTYUKA:
++            return isShaken && actor->xyzDistToPlayerSq < SQ(70.0f);
++        case ACTOR_EN_AM:
++            return ((DynaPolyActor*)actor)->unk_150 != 0.0f; // Pushes the statue
++        case ACTOR_EN_BW:
++        case ACTOR_EN_DEKUBABA:
++        case ACTOR_EN_DEKUNUTS:
++        case ACTOR_EN_DODOJR:
++        case ACTOR_EN_FD:
++        case ACTOR_EN_HINTNUTS:
++        case ACTOR_EN_SHOPNUTS:
++        case ACTOR_EN_ST:
++        case ACTOR_EN_SW:
++        case ACTOR_EN_TITE:
++            return isShaken && actor->xzDistToPlayer < 400.0f;
++        default:
++            return false;
++    }
++}
++
++void ForgetHits(Actor* actor, Enemy& enemy) {
++    for (Collider* collider : enemy.attackable) {
++        collider->acFlags &= ~(AC_HIT | AC_BOUNCED);
++        for (ColliderInfo* element : GetElements(collider)) {
++            element->bumperFlags &= ~BUMP_HIT;
++            element->acHit = NULL;
++            element->acHitInfo = NULL;
++        }
++    }
++    for (Collider* collider : enemy.attacking) {
++        collider->atFlags &= ~(AT_HIT | AT_BOUNCED);
++    }
++    actor->colChkInfo.damage = 0;
++    actor->colChkInfo.damageEffect = 0;
++}
++
++f32 GetPlayerDistance(const Actor* actor, const Vec3f& pos) {
++    return sqrtf(SQ(actor->world.pos.x - pos.x) + SQ(actor->world.pos.y - pos.y) + SQ(actor->world.pos.z - pos.z));
++}
++
++bool CanTakeControl(uint32_t clientId, s8 room) {
++    auto& client = Anchor::Instance->clients[clientId];
++    return IsInRoom(clientId, room) && !peers[clientId].isBusy && !(client.stateFlags1 & PLAYER_STATE1_DEAD) &&
++           GetPartner(clientId) != nullptr;
++}
++
++// Passes the enemy on if someone else is closer, or if it doesn't move here
++void ConsiderHandover(Actor* actor, Enemy& enemy, const std::vector<uint32_t>& others) {
++    auto members = GetGroupMembers(actor, enemy);
++
++    // The whole group is looked at once, when it's the turn of its first member
++    s16 idle = enemy.idle;
++    s16 held = enemy.held;
++    s16 sinceHit = enemy.sinceHit;
++    for (auto& [other, state] : members) {
++        if (state->id < enemy.id && state->owner == OwnId()) {
++            return;
++        }
++        idle = std::min(idle, state->idle);
++        held = std::min(held, state->held);
++        sinceHit = std::min(sinceHit, state->sinceHit);
++    }
++
++    if (held < (enemy.group == GROUP_BOSS ? MIN_HOLD_BOSS_FRAMES : MIN_HOLD_FRAMES)) {
++        return;
++    }
++
++    auto distanceTo = [&](const Vec3f& pos) {
++        f32 nearest = 1e9f;
++        for (auto& [other, state] : members) {
++            nearest = std::min(nearest, GetPlayerDistance(other, pos));
++        }
++        return nearest;
++    };
++
++    uint32_t closest = 0;
++    f32 closestDistance = 1e9f;
++    for (uint32_t clientId : others) {
++        if (CanTakeControl(clientId, enemy.room)) {
++            f32 distance = distanceTo(Anchor::Instance->clients[clientId].posRot.pos);
++            if (distance < closestDistance) {
++                closest = clientId;
++                closestDistance = distance;
++            }
++        }
++    }
++    if (closest == 0) {
++        return;
++    }
++
++    bool isIdle = idle > IDLE_FRAMES && (closest != enemy.givenBy || held > 200);
++    f32 ownDistance = distanceTo(GET_PLAYER(gPlayState)->actor.world.pos);
++    bool isCloser = closestDistance < ownDistance * 0.7f && closestDistance + 40.0f < ownDistance;
++
++    enemy.othersCloser = isCloser ? enemy.othersCloser + 1 : 0;
++    if (!isIdle && (enemy.othersCloser < CLOSER_FRAMES || sinceHit < AFTER_HIT_FRAMES)) {
++        return;
++    }
++    // Our game may stand still in the middle of a boss cutscene, that is no reason to give it away
++    if (IsLocked(members)) {
++        return;
++    }
++
++    nlohmann::json packet = MakePacket("state");
++    packet["list"] = nlohmann::json::array();
++    uint32_t turn = 0;
++    for (auto& [other, state] : members) {
++        turn = std::max(turn, state->turn);
++    }
++    for (auto& [other, state] : members) {
++        if (state->owner != OwnId()) {
++            continue;
++        }
++        nlohmann::json entry;
++        entry["id"] = state->id;
++        entry["turn"] = turn + 1;
++        entry["owner"] = closest;
++        packet["list"].push_back(entry);
++        uint32_t frame = state->frame;
++        SetOwner(*state, closest, turn + 1);
++        state->receivedFrame = frame;
++    }
++    for (uint32_t clientId : others) {
++        Send(packet, clientId);
++    }
++}
++
++// The one who controls an enemy is gone. Everyone comes to the same result, so nobody has to ask
++void ReplaceOwner(Actor* actor, Enemy& enemy) {
++    uint32_t next = OwnId();
++    for (uint32_t clientId : GetOthers(enemy.room)) {
++        if (clientId != enemy.owner && !peers[clientId].isBusy) {
++            next = std::min(next, clientId);
++        }
++    }
++    if (next == OwnId()) {
++        TakeOver(actor, enemy);
++    } else {
++        for (auto& [other, state] : GetGroupMembers(actor, enemy)) {
++            SetOwner(*state, next, state->turn + 1);
++        }
++    }
++}
++
++// MARK: - Sending
++
++void AddState(nlohmann::json& list, Actor* actor, Enemy& enemy, bool isComplete) {
++    nlohmann::json entry;
++    entry["id"] = enemy.id;
++    entry["turn"] = enemy.turn;
++    entry["n"] = enemy.packetNumber;
++    entry["f"] = enemy.frame;
++    if (enemy.sentStill) {
++        entry["still"] = true;
++    }
++    if (IsBreaking(actor)) {
++        entry["breaks"] = true;
++    }
++    if (IsWaitingForPlayer(actor)) {
++        entry["waits"] = true;
++    }
++    if (isComplete) {
++        entry["s"] = ActorMirror::Encode({}, enemy.state);
++        entry["actor"] = enemy.actorId;
++        entry["params"] = enemy.params;
++        entry["home"] = enemy.home;
++        entry["room"] = enemy.room;
++        entry["parent"] = ActorMirror::GetParentId(actor);
++    } else {
++        entry["d"] = ActorMirror::Encode(enemy.sent, enemy.state);
++    }
++    list.push_back(entry);
++}
++
++s16 GetSendInterval(const Actor* actor, const std::vector<uint32_t>& others) {
++    f32 nearest = 1e9f;
++    for (uint32_t clientId : others) {
++        nearest = std::min(nearest, GetPlayerDistance(actor, Anchor::Instance->clients[clientId].posRot.pos));
++    }
++    return nearest < 800.0f ? 2 : nearest < 2000.0f ? 4 : 10;
++}
++
++struct Outbox {
++    nlohmann::json complete = nlohmann::json::array();
++    nlohmann::json changes = nlohmann::json::array();
++    nlohmann::json gone = nlohmann::json::array();
++    nlohmann::json drops = nlohmann::json::array();
++};
++
++std::map<uint32_t, Outbox> outbox;
++
++void SendStates(Actor* actor, Enemy& enemy, const std::vector<uint32_t>& others) {
++    Bytes state;
++    if (!ActorMirror::Capture(actor, ActorMirror::PART_STATE, state)) {
++        return;
++    }
++
++    enemy.sinceSent++;
++    bool isStill = enemy.idle > 2;
++    bool isUrgent = isStill != enemy.sentStill || (!enemy.sent.empty() && !ActorMirror::HasSameCode(enemy.sent, state));
++    bool isDue =
++        enemy.sent.empty() || isUrgent || enemy.sinceSent >= GetSendInterval(actor, others) || enemy.sinceHit == 0;
++    enemy.state = std::move(state);
++
++    bool isAnyoneNew = false;
++    for (uint32_t clientId : others) {
++        isAnyoneNew |= !enemy.informed.contains(clientId);
++    }
++    // Nothing has happened, an occasional sign of life is enough
++    if (isDue && !isUrgent && !isAnyoneNew && enemy.frame == enemy.sentFrame && enemy.sinceSent < 10) {
++        isDue = false;
++    }
++    if (!isDue && !isAnyoneNew) {
++        return;
++    }
++
++    enemy.packetNumber++;
++    enemy.sentStill = isStill;
++    for (uint32_t clientId : others) {
++        bool isComplete = !enemy.informed.contains(clientId);
++        AddState(isComplete ? outbox[clientId].complete : outbox[clientId].changes, actor, enemy, isComplete);
++    }
++    enemy.informed = std::set<uint32_t>(others.begin(), others.end());
++    enemy.sent = enemy.state;
++    enemy.sentFrame = enemy.frame;
++    enemy.sinceSent = 0;
++}
++
++void FlushOutbox() {
++    for (auto& [clientId, box] : outbox) {
++        nlohmann::json list = std::move(box.changes);
++        for (auto& entry : box.complete) {
++            list.push_back(std::move(entry));
++        }
++        // Not everything at once when someone enters a room full of enemies
++        for (size_t i = 0; i < list.size(); i += 12) {
++            nlohmann::json packet = MakePacket("state");
++            packet["list"] = nlohmann::json(list.begin() + i, list.begin() + std::min(i + 12, list.size()));
++            Send(packet, clientId);
++        }
++        if (!box.gone.empty()) {
++            nlohmann::json packet = MakePacket("gone");
++            packet["list"] = std::move(box.gone);
++            Send(packet, clientId);
++        }
++        if (!box.drops.empty()) {
++            nlohmann::json packet = MakePacket("drop");
++            packet["list"] = std::move(box.drops);
++            Send(packet, clientId);
++        }
++    }
++    outbox.clear();
++}
++
++// Runs once for every enemy that dies, before its memory is freed
++void NoteDeath(Actor* actor, Enemy& enemy) {
++    if (enemy.isGone) {
++        return;
++    }
++    enemy.isGone = true;
++
++    if (actor->update != NULL || !IsRoomLoaded(enemy.room)) {
++        return; // Only removed together with its room
++    }
++    if (enemy.isPlaced) {
++        dead[enemy.id] = enemy.room;
++    }
++    ignored[enemy.id] = IGNORE_FRAMES;
++
++    if (enemy.owner != OwnId() || enemy.isGuess) {
++        return;
++    }
++    for (uint32_t clientId : GetOthers(enemy.room)) {
++        nlohmann::json entry;
++        entry["id"] = enemy.id;
++        entry["turn"] = enemy.turn;
++        if (!enemy.state.empty() && enemy.informed.contains(clientId)) {
++            // The last thing it did was to die, its copies do the same from this state on
++            entry["f"] = enemy.frame - 1;
++            entry["n"] = enemy.packetNumber + 1;
++            entry["d"] = ActorMirror::Encode(enemy.sent, enemy.state);
++        }
++        outbox[clientId].gone.push_back(entry);
++    }
++}
++
++f32 GetSideOfDoor(const ClosedDoor& door, const Player* player) {
++    return (player->actor.world.pos.x - door.world.pos.x) * Math_SinS(door.world.rot.y) +
++           (player->actor.world.pos.z - door.world.pos.z) * Math_CosS(door.world.rot.y);
++}
++
++// Nobody should be left outside for the whole fight
++void FetchPlayer() {
++    Player* player = GET_PLAYER(gPlayState);
++    for (const ClosedDoor& door : closedDoors) {
++        Player* partner = GetPartner(door.clientId);
++        if (partner != nullptr && GetSideOfDoor(door, player) * GetSideOfDoor(door, partner) < 0.0f) {
++            player->actor.world.pos = player->actor.home.pos = partner->actor.world.pos;
++            player->actor.shape.rot.y = player->actor.world.rot.y = player->yaw = partner->actor.shape.rot.y;
++            player->linearVelocity = 0.0f;
++        }
++    }
++    closedDoors.clear();
++}
++
++void SendDrops() {
++    for (const Drop& drop : drops) {
++        nlohmann::json entry;
++        entry["actor"] = drop.actorId;
++        entry["params"] = drop.params;
++        entry["pos"] = drop.pos;
++        entry["yaw"] = drop.actor->world.rot.y;
++        for (uint32_t clientId : GetOthers(drop.room)) {
++            outbox[clientId].drops.push_back(entry);
++        }
++    }
++    drops.clear();
++}
++
++// MARK: - Receiving
++
++bool IsNewer(uint32_t turn, uint32_t clientId, const Enemy& enemy) {
++    return turn > enemy.turn || (turn == enemy.turn && clientId < enemy.owner);
++}
++
++void RequestState(uint32_t clientId, uint64_t id) {
++    if (needed.insert({ clientId, id }).second) {
++        nlohmann::json packet = MakePacket("need");
++        packet["id"] = id;
++        Send(packet, clientId);
++    }
++}
++
++void ReceiveUnknown(uint32_t clientId, uint64_t id, const nlohmann::json& entry) {
++    if (dead.contains(id)) {
++        nlohmann::json gone;
++        gone["id"] = id;
++        gone["turn"] = entry.at("turn");
++        gone["dead"] = true;
++        outbox[clientId].gone.push_back(gone);
++        return;
++    }
++    if (ignored.contains(id)) {
++        return;
++    }
++
++    auto it = missing.find(id);
++    if (entry.contains("s")) {
++        Missing item;
++        item.clientId = clientId;
++        item.actorId = entry.at("actor").get<s16>();
++        item.params = entry.at("params").get<s16>();
++        item.home = entry.at("home").get<PosRot>();
++        item.room = entry.at("room").get<s8>();
++        item.parent = entry.at("parent").get<uint64_t>();
++        item.wait = 0;
++        // Some enemies are only placed for children or adults, at day or at night, so it may be right that it's missing
++        if (item.parent == 0) {
++            ignored[id] = IGNORE_ABSENT_FRAMES;
++            return;
++        }
++        if (!ActorMirror::Decode(item.state, entry.at("s").get<std::string>())) {
++            return;
++        }
++        needed.erase({ clientId, id });
++        it = missing.insert_or_assign(id, std::move(item)).first;
++    } else if (it == missing.end()) {
++        RequestState(clientId, id);
++        return;
++    } else if (it->second.clientId != clientId || it->second.number + 1 != entry.at("n").get<uint32_t>() ||
++               !ActorMirror::Decode(it->second.state, entry.at("d").get<std::string>())) {
++        missing.erase(it);
++        RequestState(clientId, id);
++        return;
++    }
++    it->second.turn = entry.at("turn").get<uint32_t>();
++    it->second.number = entry.at("n").get<uint32_t>();
++    it->second.frame = entry.at("f").get<uint32_t>();
++}
++
++void ReceiveState(uint32_t clientId, const nlohmann::json& entry) {
++    uint64_t id = entry.at("id").get<uint64_t>();
++    uint32_t turn = entry.at("turn").get<uint32_t>();
++    Actor* actor;
++    Enemy* enemy = FindEnemy(id, &actor);
++
++    if (entry.contains("owner")) {
++        if (enemy != nullptr && turn > enemy->turn) {
++            uint32_t next = entry["owner"].get<uint32_t>();
++            uint32_t frame = std::max(enemy->frame, enemy->receivedFrame);
++            SetOwner(*enemy, next, turn);
++            enemy->frame = frame;
++            enemy->givenBy = clientId;
++        }
++        return;
++    }
++
++    if (enemy == nullptr) {
++        ReceiveUnknown(clientId, id, entry);
++        return;
++    }
++
++    if (enemy->owner != clientId || enemy->turn != turn) {
++        if (!IsNewer(turn, clientId, *enemy)) {
++            return;
++        }
++        if (enemy->owner == OwnId()) {
++            if (turn > enemy->turn && enemy->turn != 0 && IsLocked(GetGroupMembers(actor, *enemy))) {
++                enemy->turn = turn;
++                TakeOver(actor, *enemy);
++                return;
++            }
++            ReleasePlayer(actor);
++        }
++        SetOwner(*enemy, clientId, turn);
++        enemy->received.clear();
++    }
++
++    uint32_t number = entry.at("n").get<uint32_t>();
++    if (entry.contains("s")) {
++        enemy->received.clear();
++        if (!ActorMirror::Decode(enemy->received, entry["s"].get<std::string>())) {
++            return;
++        }
++        needed.erase({ clientId, id });
++    } else if (enemy->received.empty() || enemy->receivedNumber + 1 != number ||
++               !ActorMirror::Decode(enemy->received, entry.at("d").get<std::string>())) {
++        enemy->received.clear();
++        RequestState(clientId, id);
++        return;
++    }
++    enemy->receivedNumber = number;
++    enemy->receivedFrame = entry.at("f").get<uint32_t>();
++    enemy->isFresh = true;
++    enemy->isStill = entry.contains("still");
++    enemy->isBreaking = entry.contains("breaks");
++    enemy->isExpecting = entry.contains("waits");
++    enemy->silence = 0;
++    enemy->isGuess = false;
++}
++
++void ApplyState(Actor* actor, Enemy& enemy) {
++    u8 category = ActorMirror::GetCategory(enemy.received);
++
++    if (!ActorMirror::Apply(actor, ActorMirror::PART_STATE, enemy.received)) {
++        return;
++    }
++    if (category < ACTORCAT_MAX && category != actor->category) {
++        Actor_ChangeCategory(gPlayState, &gPlayState->actorCtx, actor, category);
++    }
++    enemy.frame = enemy.receivedFrame;
++    enemy.isWaiting = false;
++    enemy.ahead = 0;
++    if (enemy.isBreaking) {
++        StartBreaking(actor, enemy);
++    }
++}
++
++void ReceiveGone(uint32_t clientId, const nlohmann::json& entry) {
++    uint64_t id = entry.at("id").get<uint64_t>();
++    uint32_t turn = entry.at("turn").get<uint32_t>();
++    Actor* actor;
++    Enemy* enemy = FindEnemy(id, &actor);
++
++    missing.erase(id);
++    if (enemy == nullptr) {
++        ignored[id] = IGNORE_FRAMES;
++        return;
++    }
++    // Someone who was here before us knows that it's dead, no matter who controls it
++    if (!entry.value("dead", false) && (enemy->owner != clientId || enemy->turn != turn) &&
++        !IsNewer(turn, clientId, *enemy)) {
++        return;
++    }
++
++    if (enemy->isPlaced) {
++        dead[id] = enemy->room;
++    }
++    ignored[id] = IGNORE_FRAMES;
++    if (entry.contains("d") && enemy->owner == clientId && !enemy->received.empty() &&
++        enemy->receivedNumber + 1 == entry.at("n").get<uint32_t>() &&
++        ActorMirror::Decode(enemy->received, entry["d"].get<std::string>())) {
++        enemy->receivedFrame = entry.at("f").get<uint32_t>();
++        ApplyState(actor, *enemy);
++        RunCopyOnce(actor, *enemy);
++    }
++    if (actor->update != NULL && IsBreaking(actor)) {
++        enemy->farewell = FAREWELL_FRAMES;
++        return;
++    }
++    enemy->isGone = true;
++    if (actor->update != NULL) {
++        Actor_Kill(actor);
++    }
++}
++
++void ReceiveDrop(const nlohmann::json& entry) {
++    s16 actorId = entry.at("actor").get<s16>();
++    s16 params = entry.at("params").get<s16>();
++    Vec3f pos = entry.at("pos").get<Vec3f>();
++    Actor* drop;
++    if (actorId == ACTOR_EN_ITEM00) {
++        drop = (Actor*)Item_DropCollectible(gPlayState, &pos, params);
++    } else if (actorId == ACTOR_EN_ELF) {
++        drop = Actor_Spawn(&gPlayState->actorCtx, gPlayState, actorId, pos.x, pos.y, pos.z, 0, 0, 0, params);
++    } else {
++        return;
++    }
++    if (drop != NULL) {
++        drop->world.rot.y = entry.at("yaw").get<s16>();
++    }
++}
++
++void ReceiveHit(uint32_t clientId, const nlohmann::json& payload) {
++    Actor* actor;
++    Enemy* enemy = FindEnemy(payload.at("id").get<uint64_t>(), &actor);
++    if (enemy == nullptr || enemy->owner != OwnId() || enemy->hits.size() >= 8) {
++        return;
++    }
++    Hit hit;
++    hit.clientId = clientId;
++    hit.collider = payload.at("col").get<uint32_t>();
++    hit.element = payload.at("el").get<s16>();
++    hit.dmgFlags = payload.at("flags").get<u32>();
++    hit.damage = payload.at("dmg").get<u8>();
++    hit.effect = payload.at("fx").get<u8>();
++    hit.age = 0;
++    enemy->hits.push_back(hit);
++}
++
++void ReceiveHere(uint32_t clientId, const nlohmann::json& payload) {
++    Peer& peer = peers[clientId];
++    Peer before = peer;
++    peer.sceneNum = payload.at("sceneNum").get<s16>();
++    peer.room = payload.at("room").get<s8>();
++    peer.prevRoom = payload.at("prev").get<s8>();
++    peer.isBusy = payload.value("busy", false);
++    if (payload.value("new", false)) {
++        // Has just entered the scene, so everything we told it before is lost
++        before = Peer();
++        peer.isGreeted = false;
++        for (auto& [actor, enemy] : enemies) {
++            enemy.informed.erase(clientId);
++        }
++    }
++    if (peer.sceneNum != gPlayState->sceneNum) {
++        return;
++    }
++
++    for (auto& [actor, enemy] : enemies) {
++        if (before.sceneNum != peer.sceneNum || !HasRoom(before, enemy.room)) {
++            enemy.informed.erase(clientId);
++        }
++    }
++    for (auto& [id, room] : dead) {
++        if (HasRoom(peer, room) && (before.sceneNum != peer.sceneNum || !HasRoom(before, room))) {
++            nlohmann::json gone;
++            gone["id"] = id;
++            gone["turn"] = 0;
++            gone["dead"] = true;
++            outbox[clientId].gone.push_back(gone);
++        }
++    }
++}
++
++// MARK: - Every frame
++
++void UpdatePeers() {
++    Player* player = GET_PLAYER(gPlayState);
++    Peer now;
++    now.sceneNum = gPlayState->sceneNum;
++    now.room = gPlayState->roomCtx.curRoom.num;
++    now.prevRoom = gPlayState->roomCtx.prevRoom.num;
++    // While pausing, talking or dying our enemies stand still, someone else should take care of them
++    now.isBusy = gPlayState->pauseCtx.state != 0 ||
++                 (player->stateFlags1 & (PLAYER_STATE1_TALKING | PLAYER_STATE1_DEAD | PLAYER_STATE1_IN_ITEM_CS));
++
++    bool isNew = now.sceneNum != announced.sceneNum;
++    bool hasChanged =
++        isNew || now.room != announced.room || now.prevRoom != announced.prevRoom || now.isBusy != announced.isBusy;
++    announced = now;
++
++    auto& clients = Anchor::Instance->clients;
++    for (auto it = peers.begin(); it != peers.end();) {
++        it = clients.contains(it->first) && clients[it->first].online ? std::next(it) : peers.erase(it);
++    }
++    for (auto& [clientId, client] : clients) {
++        // Everyone is told, so whoever enters our scene knows from the first moment that we are already here
++        if (client.self || !client.online || (peers[clientId].isGreeted && !hasChanged)) {
++            continue;
++        }
++        nlohmann::json packet = MakePacket("here");
++        packet["room"] = now.room;
++        packet["prev"] = now.prevRoom;
++        packet["busy"] = now.isBusy;
++        packet["new"] = isNew;
++        Send(packet, clientId);
++        peers[clientId].isGreeted = true;
++    }
++
++    for (auto it = dead.begin(); it != dead.end();) {
++        // They are back when everyone has left the room
++        bool isKept = IsRoomLoaded(it->second) || IsAnyoneIn(it->second) ||
++                      (it->second >= 0 && Flags_GetClear(gPlayState, it->second)) ||
++                      (it->second >= 0 && Flags_GetTempClear(gPlayState, it->second));
++        it = isKept ? std::next(it) : dead.erase(it);
++    }
++    for (auto it = ignored.begin(); it != ignored.end();) {
++        it = --it->second > 0 ? std::next(it) : ignored.erase(it);
++    }
++    if (++frameCount % 20 == 0) {
++        needed.clear();
++    }
++}
++
++// Our copy of the parent has already spawned it, but counts its children differently
++void RemoveGuess(const Missing& item) {
++    for (auto& [actor, enemy] : enemies) {
++        if (enemy.isGuess && !enemy.isGone && enemy.actorId == item.actorId && enemy.params == item.params &&
++            ActorMirror::GetParentId(actor) == item.parent) {
++            enemy.isGone = true;
++            Actor_Kill((Actor*)actor);
++            return;
++        }
++    }
++}
++
++void SpawnMissing() {
++    for (auto it = missing.begin(); it != missing.end();) {
++        Missing& item = it->second;
++        Actor* actor;
++        Enemy* enemy = FindEnemy(it->first, &actor);
++
++        if (enemy == nullptr && !IsInRoom(item.clientId, item.room)) {
++            it = missing.erase(it);
++            continue;
++        }
++        // Our copy of the parent might still spawn it
++        if (enemy == nullptr && (item.wait++ < 3 || !IsRoomLoaded(item.room))) {
++            it++;
++            continue;
++        }
++        if (enemy == nullptr) {
++            RemoveGuess(item);
++            actor = ActorMirror::Spawn(it->first, ActorMirror::Find(item.parent), item.actorId, item.home.pos,
++                                       item.home.rot, item.params);
++            enemy = actor != NULL && actor->update != NULL ? GetEnemy(actor) : nullptr;
++            if (enemy != nullptr) {
++                actor->room = enemy->room = item.room;
++                enemy->isPlaced = false;
++            }
++        }
++        if (enemy != nullptr) {
++            SetOwner(*enemy, item.clientId, item.turn);
++            enemy->received = std::move(item.state);
++            enemy->receivedNumber = item.number;
++            enemy->receivedFrame = item.frame;
++            enemy->isFresh = true;
++        } else {
++            ignored[it->first] = IGNORE_FRAMES;
++        }
++        it = missing.erase(it);
++    }
++}
++
++void FollowOwner(Actor* actor, Enemy& enemy) {
++    if (enemy.isFresh) {
++        enemy.isFresh = false;
++        if (!enemy.isFirst && enemy.isExpecting && IsWaitingForPlayer(actor)) {
++            enemy.frame = enemy.receivedFrame;
++            return;
++        }
++        if (enemy.isFirst || enemy.receivedFrame >= enemy.frame || ++enemy.ahead > MAX_AHEAD_FRAMES) {
++            // Don't skip what happens in between, it may be a shot
++            for (s32 i = 0; i < 3 && !enemy.isFirst && enemy.idle == 0 && enemy.frame < enemy.receivedFrame &&
++                            actor->update != NULL;
++                 i++) {
++                RunCopyOnce(actor, enemy);
++            }
++            enemy.isFirst = false;
++            if (actor->update != NULL) {
++                ApplyState(actor, enemy);
++            }
++        } else {
++            enemy.isWaiting = true;
++        }
++        return;
++    }
++
++    if (++enemy.silence > SILENCE_TAKEOVER_FRAMES) {
++        ReplaceOwner(actor, enemy);
++    }
++}
++
++void OnFrameEnd() {
++    if (!Anchor::Instance->IsSaveLoaded()) {
++        return;
++    }
++
++    UpdatePeers();
++    SpawnMissing();
++
++    // Deaths and new enemies change the map while we go through it
++    std::vector<Actor*> actors;
++    actors.reserve(enemies.size());
++    for (auto& [actor, enemy] : enemies) {
++        actors.push_back((Actor*)actor);
++    }
++
++    for (auto& [clientId, peer] : peers) {
++        Player* partner = IsSharingScene(clientId) ? GetPartner(clientId) : nullptr;
++        if (partner != nullptr) {
++            CompletePartner(partner);
++        }
++    }
++
++    for (Actor* actor : actors) {
++        Enemy* enemy = GetEnemy(actor);
++        if (enemy == nullptr || enemy->isGone) {
++            continue;
++        }
++        if (actor->update == NULL) {
++            NoteDeath(actor, *enemy);
++            continue;
++        }
++        if (enemy->farewell > 0) {
++            if (--enemy->farewell == 0) {
++                enemy->isGone = true;
++                Actor_Kill(actor);
++            }
++            continue;
++        }
++
++        enemy->age = std::min(enemy->age + 1, 10000);
++        enemy->held = std::min(enemy->held + 1, 10000);
++        enemy->sinceHit = std::min(enemy->sinceHit + 1, 10000);
++        enemy->idle = std::min(enemy->idle + 1, 10000);
++
++        std::vector<uint32_t> others = GetOthers(enemy->room);
++        if (others.empty()) {
++            if (enemy->owner != OwnId()) {
++                TakeOver(actor, *enemy);
++            }
++            enemy->informed.clear();
++            continue;
++        }
++        if (IsHeldBack(*enemy)) {
++            continue;
++        }
++
++        if (enemy->owner != OwnId() && !IsInRoom(enemy->owner, enemy->room)) {
++            ReplaceOwner(actor, *enemy);
++        }
++        if (enemy->owner == OwnId()) {
++            enemy->turn = std::max(enemy->turn, 1u);
++            SendStates(actor, *enemy, others);
++            ConsiderHandover(actor, *enemy, others);
++        } else if (enemy->isGuess && enemy->age > GUESS_FRAMES) {
++            // The original has never spawned this one
++            enemy->isGone = true;
++            Actor_Kill(actor);
++        } else {
++            FollowOwner(actor, *enemy);
++        }
++    }
++
++    FetchPlayer();
++    SendDrops();
++    FlushOutbox();
++}
++
++// MARK: - Hooks
++
++void RegisterStatics() {
++    static bool isDone = false;
++    if (isDone) {
++        return;
++    }
++    isDone = true;
++
++    AddStatic add = [](s16 actorId, void* data, size_t size) {
++        ActorMirror::AddRange(actorId, data, size, ActorMirror::RANGE_RAW);
++    };
++    BossGanon2_SyncStatics(ACTOR_BOSS_GANON2, add);
++    BossSst_SyncStatics(ACTOR_BOSS_SST, add);
++    BossTw_SyncStatics(ACTOR_BOSS_TW, add);
++    BossVa_SyncStatics(ACTOR_BOSS_VA, add);
++    EnHintnuts_SyncStatics(ACTOR_EN_HINTNUTS, add);
++    EnPoSisters_SyncStatics(ACTOR_EN_PO_SISTERS, add);
++    EnTorch2_SyncStatics(ACTOR_EN_TORCH2, add);
++    EnZf_SyncStatics(ACTOR_EN_ZF, add);
++}
++
++// Has to run before the actor's own init, which often moves the actor or changes its params
++void OnBeforeInit(Actor* actor, bool* should) {
++    if (running != nullptr && IsDrop(actor)) {
++        if (running->owner == OwnId()) {
++            drops.push_back({ actor, actor->id, actor->params, actor->world.pos, running->room });
++        } else {
++            *should = false;
++        }
++        return;
++    }
++    if (running != nullptr && running->group == GROUP_BOSS && running->owner != OwnId() &&
++        actor->id == ACTOR_DOOR_SHUTTER) {
++        closedDoors.push_back({ actor->world, running->owner });
++        return;
++    }
++
++    Group group = GetGroup(actor);
++    if (group == GROUP_NONE || !ActorMirror::IsSupported(actor)) {
++        return;
++    }
++
++    Enemy enemy;
++    enemy.id = ActorMirror::GetId(actor);
++    if (enemy.id == 0) {
++        return;
++    }
++    enemy.actorId = actor->id;
++    enemy.params = actor->params;
++    enemy.home = actor->home;
++    enemy.room = actor->room;
++    enemy.group = group;
++    enemy.isPlaced = ActorMirror::GetParentId(actor) == 0;
++    enemy.owner = OwnId();
++
++    // Whoever controls the parent also controls what it spawns
++    Actor* parent = ActorMirror::Find(ActorMirror::GetParentId(actor));
++    Enemy* parentEnemy = parent != NULL ? GetEnemy(parent) : nullptr;
++    if (parentEnemy != nullptr) {
++        enemy.owner = parentEnemy->owner;
++        enemy.turn = parentEnemy->owner == OwnId() ? parentEnemy->turn : 0;
++        enemy.isGuess = parentEnemy->owner != OwnId();
++        enemy.room = parentEnemy->room >= 0 && enemy.room >= 0 ? parentEnemy->room : enemy.room;
++    }
++    if (enemy.isGuess) {
++        actor->room = enemy.room; // We may be in another room than the partner
++    }
++    enemies[actor] = enemy;
++}
++
++void OnAfterInit(Actor* actor) {
++    Enemy* enemy = GetEnemy(actor);
++    if (enemy == nullptr) {
++        return;
++    }
++    if (actor->update == NULL) {
++        enemy->isGone = true; // Decided by itself that it isn't needed
++        return;
++    }
++    if (enemy->isPlaced && dead.contains(enemy->id) && IsAnyoneIn(enemy->room)) {
++        enemy->isGone = true;
++        Actor_Kill(actor);
++    }
++}
++
++void OnDestroy(Actor* actor) {
++    Enemy* enemy = GetEnemy(actor);
++    if (enemy == nullptr) {
++        return;
++    }
++    if (gPlayState != nullptr) {
++        NoteDeath(actor, *enemy);
++    }
++    enemies.erase(actor);
++}
++
++void OnSceneLeave() {
++    enemies.clear();
++    missing.clear();
++    dead.clear();
++    ignored.clear();
++    needed.clear();
++    outbox.clear();
++    drops.clear();
++    closedDoors.clear();
++    announced = Peer();
++}
++
++void Update(Actor* actor, Enemy* enemy, PlayState* play) {
++    if (IsHeldBack(*enemy)) {
++        return;
++    }
++    enemy->idle = 0;
++
++    if (enemy->farewell > 0) {
++        ForgetHits(actor, *enemy);
++        RunCopy(actor, *enemy, play);
++        return;
++    }
++    if (enemy->owner != OwnId() && IsTouchedLocally(actor, *enemy)) {
++        Player* partner = GetPartner(enemy->owner);
++        bool isHeldThere = partner != nullptr && (partner->stateFlags2 & PLAYER_STATE2_GRABBED_BY_ENEMY);
++        bool isCutsceneThere =
++            partner != nullptr && enemy->group == GROUP_BOSS && (partner->stateFlags1 & PLAYER_STATE1_IN_CUTSCENE);
++        if (isHeldThere || isCutsceneThere) {
++            ForwardHits(actor, *enemy);
++        } else {
++            TakeOver(actor, *enemy);
++            enemy->sinceHit = 0;
++        }
++    }
++
++    if (enemy->owner == OwnId()) {
++        enemy->turn = std::max(enemy->turn, 1u);
++        RunOriginal(actor, *enemy, play);
++        return;
++    }
++
++    if (IsWaitingForPlayer(actor)) {
++        RunOriginal(actor, *enemy, play);
++        if (!IsWaitingForPlayer(actor)) {
++            TakeOver(actor, *enemy);
++        }
++        return;
++    }
++
++    ForgetHits(actor, *enemy);
++    if (enemy->isWaiting) {
++        enemy->isWaiting = false;
++        return;
++    }
++    if (enemy->silence <= SILENCE_FREEZE_FRAMES && !enemy->isStill) {
++        RunCopy(actor, *enemy, play);
++    }
++}
++
++// Takes the place of the enemy's own update
++void OnBeforeUpdate(Actor* actor, bool* should) {
++    Enemy* enemy = GetEnemy(actor);
++    if (enemy == nullptr || enemy->isGone || !*should) {
++        return;
++    }
++    *should = false;
++    Update(actor, enemy, gPlayState);
++    GameInteractor_ExecuteOnActorUpdate(actor);
++}
++
++} // namespace
++
++void Anchor::HandlePacket_EnemySync(nlohmann::json payload) {
++    if (!IsSaveLoaded()) {
++        return;
++    }
++
++    uint32_t clientId = payload.at("clientId").get<uint32_t>();
++    std::string op = payload.at("op").get<std::string>();
++
++    // May arrive before we know that this client has entered our scene
++    if (op == "here") {
++        ReceiveHere(clientId, payload);
++        return;
++    }
++    if (payload.value("sceneNum", (s16)SCENE_ID_MAX) != gPlayState->sceneNum || !IsSharingScene(clientId)) {
++        return;
++    }
++
++    if (op == "state") {
++        for (auto& entry : payload.at("list")) {
++            ReceiveState(clientId, entry);
++        }
++    } else if (op == "gone") {
++        for (auto& entry : payload.at("list")) {
++            ReceiveGone(clientId, entry);
++        }
++    } else if (op == "drop") {
++        for (auto& entry : payload.at("list")) {
++            ReceiveDrop(entry);
++        }
++    } else if (op == "hit") {
++        ReceiveHit(clientId, payload);
++    } else if (op == "need") {
++        Actor* actor;
++        Enemy* enemy = FindEnemy(payload.at("id").get<uint64_t>(), &actor);
++        if (enemy != nullptr) {
++            enemy->informed.erase(clientId);
++        }
++    }
++}
++
++void Anchor::RegisterEnemySyncHooks() {
++    RegisterStatics();
++    if (!isConnected) {
++        // Everything goes on here as if we had always been alone
++        for (auto& [actor, enemy] : enemies) {
++            SetOwner(enemy, ownClientId, enemy.turn);
++        }
++        peers.clear();
++        missing.clear();
++        outbox.clear();
++        announced = Peer();
++    }
++
++    COND_HOOK(ShouldActorInit, isConnected, [](void* actor, bool* should) { OnBeforeInit((Actor*)actor, should); });
++    COND_HOOK(OnActorInit, isConnected, [](void* actor) { OnAfterInit((Actor*)actor); });
++    COND_HOOK(OnActorDestroy, true, [](void* actor) { OnDestroy((Actor*)actor); });
++    COND_HOOK(ShouldActorUpdate, isConnected, [](void* actor, bool* should) { OnBeforeUpdate((Actor*)actor, should); });
++    COND_HOOK(OnPlayDestroy, true, []() { OnSceneLeave(); });
++}
++
++void Anchor::ProcessEnemySync() {
++    OnFrameEnd();
++}
+diff --git a/soh/soh/Network/Anchor/HookHandlers.cpp b/soh/soh/Network/Anchor/HookHandlers.cpp
+index 943ff7ff..86a99816 100644
+--- a/soh/soh/Network/Anchor/HookHandlers.cpp
++++ b/soh/soh/Network/Anchor/HookHandlers.cpp
+@@ -118,6 +118,7 @@ void Anchor::RegisterHooks() {
+         }
+ 
+         ProcessIncomingPacketQueue();
++        ProcessEnemySync();
+         ProcessObjectSync();
+         ProcessWorldSync();
+         ProcessSharedDeath();
+@@ -443,6 +444,7 @@ void Anchor::RegisterHooks() {
+ 
+     RegisterObjectSyncHooks();
+     RegisterWorldSyncHooks();
++    RegisterEnemySyncHooks();
+ 
+     // #region Hooks for visual effects that don't affect gameplay
+ 
+diff --git a/soh/src/code/z_message_PAL.c b/soh/src/code/z_message_PAL.c
+index 66a7baae..314c9d89 100644
+--- a/soh/src/code/z_message_PAL.c
++++ b/soh/src/code/z_message_PAL.c
+@@ -11,6 +11,7 @@
+ #include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Network/Anchor/ActorMirror.h"
+ #include "soh/OTRGlobals.h"
+ #include "soh/SaveManager.h"
+ #include "soh/ResourceManagerHelpers.h"
+@@ -187,6 +188,12 @@ u8 Message_ShouldAdvanceSilent(PlayState* play) {
+ void Message_CloseTextbox(PlayState* play) {
+     MessageContext* msgCtx = &play->msgCtx;
+ 
++    // #region SOH [Co-op]
++    if (gKoopCopyUpdate) {
++        return;
++    }
++    // #endregion
++
+     if (msgCtx->msgLength != 0) {
+         msgCtx->stateTimer = 2;
+         msgCtx->msgMode = MSGMODE_TEXT_CLOSING;
+@@ -2854,6 +2861,12 @@ void Message_OpenText(PlayState* play, u16 textId) {
+ void Message_StartTextbox(PlayState* play, u16 textId, Actor* actor) {
+     MessageContext* msgCtx = &play->msgCtx;
+ 
++    // #region SOH [Co-op]
++    if (gKoopCopyUpdate) {
++        return;
++    }
++    // #endregion
++
+     osSyncPrintf(VT_FGCOL(BLUE));
+     // "Message"
+     osSyncPrintf("めっせーじ＝%x(%d)\n", textId, actor);
+@@ -2871,6 +2884,12 @@ void Message_StartTextbox(PlayState* play, u16 textId, Actor* actor) {
+ void Message_ContinueTextbox(PlayState* play, u16 textId) {
+     MessageContext* msgCtx = &play->msgCtx;
+ 
++    // #region SOH [Co-op]
++    if (gKoopCopyUpdate) {
++        return;
++    }
++    // #endregion
++
+     osSyncPrintf(VT_FGCOL(GREEN));
+     // "Message"
+     osSyncPrintf("めっせーじ＝%x  message->msg_data\n", textId, msgCtx->msgLength);
+diff --git a/soh/src/code/z_play.c b/soh/src/code/z_play.c
+index 729edd0e..24651735 100644
+--- a/soh/src/code/z_play.c
++++ b/soh/src/code/z_play.c
+@@ -16,6 +16,7 @@
+ 
+ #include <time.h>
+ #include <assert.h>
++#include "soh/Network/Anchor/ActorMirror.h"
+ 
+ TransitionUnk sTrnsnUnk;
+ s32 gTrnsnUnkState;
+@@ -1834,9 +1835,19 @@ void func_800C016C(PlayState* play, Vec3f* src, Vec3f* dest) {
+     dest->y = (SCREEN_HEIGHT / 2) - ((dest->y / w) * (SCREEN_HEIGHT / 2));
+ }
+ 
++// #region SOH [Co-op] Cutscenes that a partner is watching move a camera that doesn't exist in our world
++#define CAM_ID_PARTNER (NUM_CAMS - 1)
++// #endregion
++
+ s16 Play_CreateSubCamera(PlayState* play) {
+     s16 i;
+ 
++    // #region SOH [Co-op]
++    if (gKoopCopyUpdate) {
++        return CAM_ID_PARTNER;
++    }
++    // #endregion
++
+     for (i = CAM_ID_SUB_FIRST; i < NUM_CAMS; i++) {
+         if (play->cameraPtrs[i] == NULL) {
+             break;
+@@ -1866,6 +1877,12 @@ s16 Play_GetActiveCamId(PlayState* play) {
+ s16 Play_ChangeCameraStatus(PlayState* play, s16 camId, s16 status) {
+     s16 camIdx = (camId == SUBCAM_ACTIVE) ? play->activeCamera : camId;
+ 
++    // #region SOH [Co-op]
++    if (play->cameraPtrs[camIdx] == NULL) {
++        return CAM_STAT_CUT;
++    }
++    // #endregion
++
+     if (status == CAM_STAT_ACTIVE) {
+         play->activeCamera = camIdx;
+     }
+@@ -1880,6 +1897,12 @@ void Play_ClearCamera(PlayState* play, s16 camId) {
+         osSyncPrintf(VT_COL(RED, WHITE) "camera control: error: never clear camera !!\n" VT_RST);
+     }
+ 
++    // #region SOH [Co-op] A cutscene can begin in one world and end in another, where it never had a camera
++    if (gKoopCopyUpdate || camIdx == CAM_ID_MAIN) {
++        return;
++    }
++    // #endregion
++
+     if (play->cameraPtrs[camIdx] != NULL) {
+         Camera_ChangeStatus(play->cameraPtrs[camIdx], CAM_STAT_UNK100);
+         play->cameraPtrs[camIdx] = NULL;
+@@ -1906,6 +1929,12 @@ void Play_ClearAllSubCameras(PlayState* play) {
+ Camera* Play_GetCamera(PlayState* play, s16 camId) {
+     s16 camIdx = (camId == SUBCAM_ACTIVE) ? play->activeCamera : camId;
+ 
++    // #region SOH [Co-op]
++    if (camIdx == CAM_ID_PARTNER && play->cameraPtrs[camIdx] == NULL) {
++        return play->cameraPtrs[CAM_ID_MAIN];
++    }
++    // #endregion
++
+     return play->cameraPtrs[camIdx];
+ }
+ 
+@@ -1915,6 +1944,12 @@ s32 Play_CameraSetAtEye(PlayState* play, s16 camId, Vec3f* at, Vec3f* eye) {
+     Camera* camera = play->cameraPtrs[camIdx];
+     Player* player;
+ 
++    // #region SOH [Co-op]
++    if (camera == NULL) {
++        return ret;
++    }
++    // #endregion
++
+     ret |= Camera_SetParam(camera, 1, at);
+     ret <<= 1;
+     ret |= Camera_SetParam(camera, 2, eye);
+@@ -1941,6 +1976,12 @@ s32 Play_CameraSetAtEyeUp(PlayState* play, s16 camId, Vec3f* at, Vec3f* eye, Vec
+     Camera* camera = play->cameraPtrs[camIdx];
+     Player* player;
+ 
++    // #region SOH [Co-op]
++    if (camera == NULL) {
++        return ret;
++    }
++    // #endregion
++
+     ret |= Camera_SetParam(camera, 1, at);
+     ret <<= 1;
+     ret |= Camera_SetParam(camera, 2, eye);
+@@ -1964,6 +2005,12 @@ s32 Play_CameraSetAtEyeUp(PlayState* play, s16 camId, Vec3f* at, Vec3f* eye, Vec
+ }
+ 
+ s32 Play_CameraSetFov(PlayState* play, s16 camId, f32 fov) {
++    // #region SOH [Co-op]
++    if (play->cameraPtrs[camId] == NULL) {
++        return 0;
++    }
++    // #endregion
++
+     s32 ret = Camera_SetParam(play->cameraPtrs[camId], 0x20, &fov) & 1;
+ 
+     return ret;
+@@ -1973,6 +2020,12 @@ s32 Play_SetCameraRoll(PlayState* play, s16 camId, s16 roll) {
+     s16 camIdx = (camId == SUBCAM_ACTIVE) ? play->activeCamera : camId;
+     Camera* camera = play->cameraPtrs[camIdx];
+ 
++    // #region SOH [Co-op]
++    if (camera == NULL) {
++        return 1;
++    }
++    // #endregion
++
+     camera->roll = roll;
+ 
+     return 1;
+@@ -1982,6 +2035,12 @@ void Play_CopyCamera(PlayState* play, s16 camId1, s16 camId2) {
+     s16 camIdx2 = (camId2 == SUBCAM_ACTIVE) ? play->activeCamera : camId2;
+     s16 camIdx1 = (camId1 == SUBCAM_ACTIVE) ? play->activeCamera : camId1;
+ 
++    // #region SOH [Co-op]
++    if (play->cameraPtrs[camIdx1] == NULL || play->cameraPtrs[camIdx2] == NULL) {
++        return;
++    }
++    // #endregion
++
+     Camera_Copy(play->cameraPtrs[camIdx1], play->cameraPtrs[camIdx2]);
+ }
+ 
+@@ -1990,6 +2049,13 @@ s32 func_800C0808(PlayState* play, s16 camId, Player* player, s16 setting) {
+     s16 camIdx = (camId == SUBCAM_ACTIVE) ? play->activeCamera : camId;
+ 
+     camera = play->cameraPtrs[camIdx];
++
++    // #region SOH [Co-op]
++    if (camera == NULL) {
++        return 0;
++    }
++    // #endregion
++
+     Camera_InitPlayerSettings(camera, player);
+     return Camera_RequestSetting(camera, setting);
+ }
+diff --git a/soh/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.c b/soh/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.c
+index 58bd1b01..4aba1448 100644
+--- a/soh/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.c
++++ b/soh/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.c
+@@ -136,6 +136,23 @@ static GanondorfEffect sEffects[200];
+     F(sEffects)
+ SHIP_SAVESTATE_DEFINE(BossGanon, BOSS_GANON_SHIP_SAVESTATE_FIELDS)
+ 
++// #region SOH [Co-op]
++// Someone who joins in the middle of a cutscene has missed where these are spawned
++void BossGanon_SpawnMissing(BossGanon* this, PlayState* play) {
++    if (this->csState == 0 || this->csState == 100) {
++        return;
++    }
++    sZelda = (EnZl3*)Actor_Find(&play->actorCtx, ACTOR_EN_ZL3, ACTORCAT_NPC);
++    if (sZelda == NULL && (this->csState < 17 || this->csState > 100)) {
++        sZelda = (EnZl3*)Actor_SpawnAsChild(&play->actorCtx, &this->actor, play, ACTOR_EN_ZL3, 0.0f,
++                                            this->csState < 17 ? 220.0f : 6000.0f, -150.0f, 0, 0, 0, 0x2000);
++    }
++    if (this->csState <= 22 && Actor_Find(&play->actorCtx, ACTOR_EN_GANON_ORGAN, ACTORCAT_BOSS) == NULL) {
++        Actor_SpawnAsChild(&play->actorCtx, &this->actor, play, ACTOR_EN_GANON_ORGAN, 0.0f, 0.0f, 0.0f, 0, 0, 0, 1);
++    }
++}
++// #endregion
++
+ static u8 sWindowShatterTex[2048] = { { 0 } };
+ 
+ void BossGanonEff_SpawnWindowShard(PlayState* play, Vec3f* pos, Vec3f* velocity, f32 scale) {
+diff --git a/soh/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c b/soh/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c
+index fee03b75..64615edf 100644
+--- a/soh/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c
++++ b/soh/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c
+@@ -57,6 +57,7 @@ const ActorInit Boss_Ganon2_InitVars = {
+ 
+ #include "z_boss_ganon2_data.c"
+ #include <libultraship/bridge/consolevariablebridge.h>
++#include "soh/Network/Anchor/ActorStatics.h"
+ 
+ static Vec3f D_8090EB20;
+ 
+@@ -89,6 +90,28 @@ static s8 D_80910638;
+     F(sEffects)
+ SHIP_SAVESTATE_DEFINE(BossGanon2, BOSS_GANON2_SHIP_SAVESTATE_FIELDS)
+ 
++// #region SOH [Co-op]
++#define BOSS_GANON2_SYNC_FIELDS(F) \
++    F(D_8090EB20)                  \
++    F(D_809105D8)                  \
++    F(D_80910608)                  \
++    F(D_80910638)
++
++KOOP_SYNC_STATICS(BossGanon2, BOSS_GANON2_SYNC_FIELDS)
++
++// Someone who joins in the middle of the fight has missed where Zelda is spawned
++void BossGanon2_SpawnMissing(BossGanon2* this, PlayState* play) {
++    if (this->actionFunc == func_808FD5F4 && this->csState == 0) {
++        return;
++    }
++    sZelda = (EnZl3*)Actor_Find(&play->actorCtx, ACTOR_EN_ZL3, ACTORCAT_NPC);
++    if (sZelda == NULL) {
++        sZelda = (EnZl3*)Actor_SpawnAsChild(&play->actorCtx, &this->actor, play, ACTOR_EN_ZL3, 724.0f, 1086.0f, -186.0f,
++                                            0, -0x5000, 0, 1);
++    }
++}
++// #endregion
++
+ void BossGanon2_InitRand(s32 seedInit0, s32 seedInit1, s32 seedInit2) {
+     sSeed1 = seedInit0;
+     sSeed2 = seedInit1;
+diff --git a/soh/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.c b/soh/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.c
+index d293b156..6d1ba8d1 100644
+--- a/soh/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.c
++++ b/soh/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.c
+@@ -195,6 +195,7 @@ void BossSst_SpawnIceShard(BossSst* this);
+ void BossSst_IceShatter(BossSst* this);
+ 
+ #include "overlays/ovl_Boss_Sst/ovl_Boss_Sst.h"
++#include "soh/Network/Anchor/ActorStatics.h"
+ 
+ static BossSst* sHead;
+ static BossSst* sHands[2];
+@@ -255,6 +256,18 @@ static s32 sHandState[] = { HAND_WAIT, HAND_WAIT };
+ 
+ SHIP_SAVESTATE_DEFINE(BossSst, BOSS_SST_SHIP_SAVESTATE_FIELDS)
+ 
++// #region SOH [Co-op]
++#define BOSS_SST_SYNC_FIELDS(F) \
++    F(sHandOffsets)             \
++    F(sHandYawOffsets)          \
++    F(sBodyStatic)              \
++    F(sBodyColor)               \
++    F(sStaticColor)             \
++    F(sHandState)
++
++KOOP_SYNC_STATICS(BossSst, BOSS_SST_SYNC_FIELDS)
++// #endregion
++
+ const ActorInit Boss_Sst_InitVars = {
+     ACTOR_BOSS_SST,
+     ACTORCAT_BOSS,
+diff --git a/soh/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c b/soh/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c
+index 5ecaaf9b..b4ac93cb 100644
+--- a/soh/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c
++++ b/soh/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c
+@@ -8,6 +8,7 @@
+ #include "soh/Enhancements/savestate_serialize.h"
+ 
+ #include <string.h>
++#include "soh/Network/Anchor/ActorStatics.h"
+ 
+ #define FLAGS                                                                                 \
+     (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE | ACTOR_FLAG_UPDATE_CULLING_DISABLED | \
+@@ -206,6 +207,34 @@ static BossTwEffect sEffects[150];
+ 
+ SHIP_SAVESTATE_DEFINE(BossTw, BOSS_TW_SHIP_SAVESTATE_FIELDS)
+ 
++// #region SOH [Co-op]
++#define BOSS_TW_SYNC_FIELDS(F) \
++    F(sEnvType)                \
++    F(sGroundBlastType)        \
++    F(sShieldFireCharge)       \
++    F(sShieldIceCharge)        \
++    F(D_8094C854)              \
++    F(D_8094C858)              \
++    F(sTwinrovaBlastType)      \
++    F(sFixedBlastType)         \
++    F(sFixedBlatSeq)           \
++    F(sFreezeState)            \
++    F(sShieldHitPos)           \
++    F(sShieldHitYaw)           \
++    F(sBeamDivertTimer)        \
++    F(D_8094C86F)              \
++    F(D_8094C870)              \
++    F(D_8094C872)              \
++    F(D_8094C874)              \
++    F(D_8094C876)              \
++    F(D_8094C878)              \
++    F(D_8094C87A)              \
++    F(D_8094C87C)              \
++    F(D_8094C87E)
++
++KOOP_SYNC_STATICS(BossTw, BOSS_TW_SYNC_FIELDS)
++// #endregion
++
+ void BossTw_AddDotEffect(PlayState* play, Vec3f* initalPos, Vec3f* initalSpeed, Vec3f* accel, f32 scale, s16 args,
+                          s16 countLimit) {
+     s16 i;
+diff --git a/soh/src/overlays/actors/ovl_Boss_Va/z_boss_va.c b/soh/src/overlays/actors/ovl_Boss_Va/z_boss_va.c
+index 73337ce6..98343f44 100644
+--- a/soh/src/overlays/actors/ovl_Boss_Va/z_boss_va.c
++++ b/soh/src/overlays/actors/ovl_Boss_Va/z_boss_va.c
+@@ -17,6 +17,7 @@
+ #include "soh/frame_interpolation.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+ #include "soh/Enhancements/savestate_serialize.h"
++#include "soh/Network/Anchor/ActorStatics.h"
+ 
+ #define FLAGS                                                                                 \
+     (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE | ACTOR_FLAG_UPDATE_CULLING_DISABLED | \
+@@ -420,6 +421,22 @@ static s8 sPhase4HP;
+ 
+ SHIP_SAVESTATE_DEFINE(BossVa, BOSS_VA_SHIP_SAVESTATE_FIELDS)
+ 
++// #region SOH [Co-op]
++#define BOSS_VA_SYNC_FIELDS(F) \
++    F(sKillBari)               \
++    F(sBodyBari)               \
++    F(sBodyState)              \
++    F(sFightPhase)             \
++    F(sCsState)                \
++    F(sDoorState)              \
++    F(sPhase3StopMoving)       \
++    F(sZapperRot)              \
++    F(sPhase2Timer)            \
++    F(sPhase4HP)
++
++KOOP_SYNC_STATICS(BossVa, BOSS_VA_SYNC_FIELDS)
++// #endregion
++
+ void BossVa_SetupAction(BossVa* this, BossVaActionFunc func) {
+     this->actionFunc = func;
+ }
+diff --git a/soh/src/overlays/actors/ovl_En_Hintnuts/z_en_hintnuts.c b/soh/src/overlays/actors/ovl_En_Hintnuts/z_en_hintnuts.c
+index 128dc5a7..2751dc62 100644
+--- a/soh/src/overlays/actors/ovl_En_Hintnuts/z_en_hintnuts.c
++++ b/soh/src/overlays/actors/ovl_En_Hintnuts/z_en_hintnuts.c
+@@ -7,6 +7,7 @@
+ #include "z_en_hintnuts.h"
+ #include "objects/object_hintnuts/object_hintnuts.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Network/Anchor/ActorStatics.h"
+ 
+ #define FLAGS (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE)
+ 
+@@ -65,6 +66,12 @@ static CollisionCheckInfoInit sColChkInfoInit = { 1, 18, 32, MASS_HEAVY };
+ 
+ static s16 sPuzzleCounter = 0;
+ 
++// #region SOH [Co-op]
++#define EN_HINTNUTS_SYNC_FIELDS(F) F(sPuzzleCounter)
++
++KOOP_SYNC_STATICS(EnHintnuts, EN_HINTNUTS_SYNC_FIELDS)
++// #endregion
++
+ static InitChainEntry sInitChain[] = {
+     ICHAIN_F32(gravity, -1, ICHAIN_CONTINUE),
+     ICHAIN_S8(naviEnemyId, 0x0A, ICHAIN_CONTINUE),
+diff --git a/soh/src/overlays/actors/ovl_En_Po_Sisters/z_en_po_sisters.c b/soh/src/overlays/actors/ovl_En_Po_Sisters/z_en_po_sisters.c
+index 9531b08f..791e5983 100644
+--- a/soh/src/overlays/actors/ovl_En_Po_Sisters/z_en_po_sisters.c
++++ b/soh/src/overlays/actors/ovl_En_Po_Sisters/z_en_po_sisters.c
+@@ -9,6 +9,7 @@
+ #include "objects/object_po_sisters/object_po_sisters.h"
+ #include "soh/frame_interpolation.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Network/Anchor/ActorStatics.h"
+ 
+ #define FLAGS                                                                                 \
+     (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE | ACTOR_FLAG_UPDATE_CULLING_DISABLED | \
+@@ -138,6 +139,12 @@ static DamageTable sDamageTable = {
+ 
+ static s32 D_80ADD784 = 0;
+ 
++// #region SOH [Co-op]
++#define EN_PO_SISTERS_SYNC_FIELDS(F) F(D_80ADD784)
++
++KOOP_SYNC_STATICS(EnPoSisters, EN_PO_SISTERS_SYNC_FIELDS)
++// #endregion
++
+ static InitChainEntry sInitChain[] = {
+     ICHAIN_VEC3F_DIV1000(scale, 7, ICHAIN_CONTINUE),
+     ICHAIN_F32(targetArrowOffset, 6000, ICHAIN_STOP),
+diff --git a/soh/src/overlays/actors/ovl_En_Torch2/z_en_torch2.c b/soh/src/overlays/actors/ovl_En_Torch2/z_en_torch2.c
+index 49de20aa..9e3dc731 100644
+--- a/soh/src/overlays/actors/ovl_En_Torch2/z_en_torch2.c
++++ b/soh/src/overlays/actors/ovl_En_Torch2/z_en_torch2.c
+@@ -8,6 +8,7 @@
+ #include "objects/object_torch2/object_torch2.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+ #include <libultraship/bridge/consolevariablebridge.h>
++#include "soh/Network/Anchor/ActorStatics.h"
+ 
+ #define FLAGS                                                                                 \
+     (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE | ACTOR_FLAG_UPDATE_CULLING_DISABLED | \
+@@ -90,6 +91,31 @@ static u8 sStaggerTimer;
+ static s8 sLastSwordAnim;
+ static u8 sAlpha;
+ 
++// #region SOH [Co-op]
++#define EN_TORCH2_SYNC_FIELDS(F) \
++    F(sStickTilt)                \
++    F(sStickAngle)               \
++    F(sSwordJumpHeight)          \
++    F(sHoldShieldTimer)          \
++    F(sZTargetFlag)              \
++    F(sDeathFlag)                \
++    F(sInput)                    \
++    F(sSwordJumpState)           \
++    F(sSpawnPoint)               \
++    F(sJumpslashTimer)           \
++    F(sJumpslashFlag)            \
++    F(sActionState)              \
++    F(sSwordJumpTimer)           \
++    F(sCounterState)             \
++    F(sDodgeRollState)           \
++    F(sStaggerCount)             \
++    F(sStaggerTimer)             \
++    F(sLastSwordAnim)            \
++    F(sAlpha)
++
++KOOP_SYNC_STATICS(EnTorch2, EN_TORCH2_SYNC_FIELDS)
++// #endregion
++
+ static DamageTable sDamageTable = {
+     /* Deku nut      */ DMG_ENTRY(0, 0x1),
+     /* Deku stick    */ DMG_ENTRY(2, 0x0),
+diff --git a/soh/src/overlays/actors/ovl_En_Zf/z_en_zf.c b/soh/src/overlays/actors/ovl_En_Zf/z_en_zf.c
+index 0fa9dfac..83d0d555 100644
+--- a/soh/src/overlays/actors/ovl_En_Zf/z_en_zf.c
++++ b/soh/src/overlays/actors/ovl_En_Zf/z_en_zf.c
+@@ -8,6 +8,7 @@
+ #include "objects/object_zf/object_zf.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+ #include "soh/Enhancements/savestate_serialize.h"
++#include "soh/Network/Anchor/ActorStatics.h"
+ 
+ #define FLAGS (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE | ACTOR_FLAG_UPDATE_CULLING_DISABLED)
+ 
+@@ -108,6 +109,14 @@ static s16 D_80B4A1B4 = 1;
+ 
+ SHIP_SAVESTATE_DEFINE(EnZf, EN_ZF_SHIP_SAVESTATE_FIELDS)
+ 
++// #region SOH [Co-op]
++#define EN_ZF_SYNC_FIELDS(F) \
++    F(D_80B4A1B0)            \
++    F(D_80B4A1B4)
++
++KOOP_SYNC_STATICS(EnZf, EN_ZF_SYNC_FIELDS)
++// #endregion
++
+ const ActorInit En_Zf_InitVars = {
+     ACTOR_EN_ZF,
+     ACTORCAT_ENEMY,
