@@ -468,6 +468,14 @@ function fsGbaRom() { // Four-Swords-Spieldatei (.gba) des Hosts
 // und das geht nur, solange es noch als das aktuelle Fenster gilt.
 let gbaOpenQ = Promise.resolve();
 ipcMain.handle("gba-open", (_, o) => { const p = gbaOpenQ.then(() => gbaOpen(o)); gbaOpenQ = p.catch(() => {}); return p; });
+// Räume zurücksetzen: Spiel schließen, auf Wunsch die Spielstände aus dem Raum löschen (roomsaves.js)
+const ROOMS = require("./roomsaves.js");
+ROOMS.init({ file: path.join(DATA, "raum-spiele" + (INSTANCE > 1 ? "-" + INSTANCE : "") + ".json"), trash: p => shell.trashItem(p), log: t => olog("Raum", t),
+  closeGba: async () => { const on = !!(gbaWin && !gbaWin.isDestroyed()); await gbaCloseWait(); return on; },
+  games: () => ZELDA.flatMap(s => s.g).map(g => ({ t: g.t, dir: SAVES.folderName(g.t), online: g.online || "" })) });
+ipcMain.handle("room-reset", (_, o) => { if (raceCur) raceStop(); return ROOMS.reset(o); });
+ipcMain.handle("room-saves", () => ROOMS.list());
+ipcMain.handle("room-saves-del", (_, id) => { if (running > 0 || (gbaWin && !gbaWin.isDestroyed())) throw new Error("Bitte schließ zuerst das laufende Spiel."); return ROOMS.remove(String(id)); });
 function gbaCloseWait() {
   const w = gbaWin; if (!w || w.isDestroyed()) return Promise.resolve();
   w.__reopen = true;
@@ -477,7 +485,7 @@ async function gbaOpen(o) {
   o = o || {};
   if (o.url && !okGbaUrl(o.url)) throw new Error("Ungültiger Einladungs-Link.");
   if (o.host && !fsGbaRom()) throw new Error("Keine Four-Swords-Datei (.gba) gefunden. Leg sie in den Einsortier-Ordner.");
-  await gbaCloseWait();
+  const rr = ROOMS.ref(o.rr); await gbaCloseWait(); ROOMS.check(rr);
   let url = o.url; gbaRomFile = null; gbaIceExtra = cleanTurn(o.turn);
   const nm4 = a => Array.isArray(a) ? a.slice(0, 4).map(n => String(n || "").slice(0, 24)) : [];
   gbaOpts = { names: nm4(o.names), saves: nm4(o.saves), theme: o.theme && typeof o.theme === "object" ? o.theme : null };
@@ -487,6 +495,8 @@ async function gbaOpen(o) {
     url = GBA_BASE + "?" + q.toString();
   }
   if (!okGbaUrl(url)) throw new Error("Ungültiger Einladungs-Link.");
+  if (gbaRomFile) { const own = gbaSaveFile(0), base = path.basename(own); SAVES.onlineCopy(cfg, "Four Swords#" + base, () => [[path.join(path.dirname(own), "..", "..", base), own]]); save(); }
+  ROOMS.track(rr, { title: "Four Swords", gba: true, files: gbaRomFile ? [0, 1, 2, 3].map(gbaSaveFile).filter(Boolean).flatMap(f => [f, f + ".vor-online-sitzung"]) : [] });
   const w = gbaWin = new BrowserWindow({ width: 1100, height: 800, title: "Four Swords – Online", icon: path.join(__dirname, "icon.ico"), autoHideMenuBar: true, backgroundColor: "#000000",
     webPreferences: { preload: path.join(__dirname, "gbahook.js"), contextIsolation: false, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" } });
   gbaWin.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
@@ -528,12 +538,12 @@ ipcMain.on("gba-relay", e => { if (!gbaWin || e.sender !== gbaWin.webContents) {
   const theme = {}; if (gbaOpts.theme) Object.keys(gbaOpts.theme).slice(0, 20).forEach(k => { const v = String(gbaOpts.theme[k]); if (/^[a-z0-9]{1,12}$/i.test(k) && /^[#\w(),.%\s-]{1,40}$/.test(v)) theme[k] = v; });
   e.returnValue = { src, relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null, ice: iceList(gbaIceExtra), policy: process.env.ZL_FORCE_RELAY ? "relay" : null, pad: Object.assign(PADS.defaults("gba"), (cfg.pads && cfg.pads.gba) || {}), names: gbaOpts.names || [], theme, saves: gbaRomFile ? gbaSavesRead() : null, version: VERSION }; });
 // ----- Spielstände für Four Swords online (nur beim Host, dort laufen alle Game Boys) -----
-// Spieler 1 (Host) = derselbe Spielstand wie beim normalen Spielen mit mGBA (Saves\Four Swords\<Spieldatei>.sav),
+// Spieler 1 (Host) = Saves\Four Swords\Online\Host\<Spieldatei>.sav, beim ersten Mal eine Kopie vom normalen Spielstand (Kai: getrennt),
 // Mitspieler = Saves\Four Swords\Online\<Name>.sav, damit jeder beim nächsten Mal seinen Fortschritt wiederhat.
 function gbaSaveFile(seat) {
   const g = ZELDA.flatMap(x => x.g).find(x => x.t === "Four Swords"); if (!g || !gbaRomFile) return null;
   const dir = SAVES.gameDir(g, "normal");
-  if (seat === 0) return path.join(dir, path.basename(gbaRomFile).replace(/\.[^.]+$/, "") + ".sav");
+  if (seat === 0) return path.join(dir, "Online", "Host", path.basename(gbaRomFile).replace(/\.[^.]+$/, "") + ".sav");
   const fn = s => { const n = ((gbaOpts.saves || [])[s]) || (gbaOpts.names || [])[s]; return n ? SAVES.folderName(n) : ""; }, n = fn(seat); if (!n) return null;
   // Zwei Namen können denselben Dateinamen ergeben (z. B. „Link?“ und „Link“): nie zwei Spieler in eine Datei schreiben
   for (let s = 1; s < seat; s++) if (fn(s).toLowerCase() === n.toLowerCase()) return path.join(dir, "Online", n + " (Spieler " + (seat + 1) + ").sav");
@@ -555,19 +565,9 @@ ipcMain.handle("gba-rom", async e => {
   const st = await fsp.stat(gbaRomFile); if (st.size > 64 * 1024 * 1024) return null;
   return new Uint8Array(await fsp.readFile(gbaRomFile));
 });
-// ----- Online-Protokoll: alles, was beim Verbinden passiert, landet in Protokolle\Online-Protokoll <Datum>.txt -----
-let ologFile = null, ologBuf = [], ologT = null;
-function ologPath() { if (!ologFile) { const d = new Date(), p = n => String(n).padStart(2, "0"); ologFile = path.join(DIRS.get("logs"), "Online-Protokoll " + d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + "-" + p(d.getMinutes()) + "-" + p(d.getSeconds()) + (INSTANCE > 1 ? " Fenster " + INSTANCE : "") + ".txt"); } return ologFile; }
-function scrub(t) { return String(t).replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, "x.x.x.x").replace(/\b([0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}\b/gi, "x:x::x").replace(/(credential|password|passwort)["':= ]+[^\s",}]+/gi, "$1=***"); }
-function olog(src, text) {
-  if (!text) return; const d = new Date(), ts = d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0");
-  String(text).split(/\r?\n/).slice(0, 40).forEach(l => ologBuf.push(ts + "  [" + src + "] " + scrub(l).slice(0, 500)));
-  if (!ologT) ologT = setTimeout(() => { ologT = null; const lines = ologBuf.splice(0); try { fs.mkdirSync(DIRS.get("logs"), { recursive: true }); const f = ologPath(), neu = !fs.existsSync(f);
-    fs.appendFileSync(f, (neu ? APP_NAME + " " + SHOW_VERSION + " · Online-Protokoll · " + process.platform + " " + require("os").release() + "\r\n\r\n" : "") + lines.join("\r\n") + "\r\n"); } catch (e) {} }, 400);
-}
-ipcMain.on("olog", (e, src, text) => { const fromGba = gbaWin && e.sender === gbaWin.webContents; olog(fromGba ? "Four-Swords-Fenster" : String(src || "Launcher").slice(0, 40), text); if (fromGba && win && !win.isDestroyed()) win.webContents.send("olog-gba", String(text).slice(0, 500)); });
-ipcMain.handle("olog-open", async () => { fs.mkdirSync(DIRS.get("logs"), { recursive: true }); const f = ologFile && fs.existsSync(ologFile) ? ologFile : null; if (f) shell.showItemInFolder(f); else await shell.openPath(DIRS.get("logs")); return f; });
-ipcMain.handle("olog-new", () => { ologFile = null; return true; });
+// Kein Protokoll mehr auf der Festplatte (Kai, 2026-12-23). Die Meldungen gehen nur noch auf die Konsole, sichtbar beim Entwickeln.
+function olog(src, text) { if (text) console.log("[" + src + "] " + String(text).slice(0, 500)); }
+ipcMain.on("olog", (e, src, text) => olog(gbaWin && e.sender === gbaWin.webContents ? "Four-Swords-Fenster" : String(src || "Launcher").slice(0, 40), text));
 ipcMain.on("gba-status", (e, d) => { if (!gbaWin || e.sender !== gbaWin.webContents || !d || typeof d !== "object") return; if (win && !win.isDestroyed()) win.webContents.send("gba-status", { step: typeof d.step === "string" ? d.step.slice(0, 20) : null, text: typeof d.text === "string" ? d.text.slice(0, 200) : null }); });
 ipcMain.handle("gba-close", () => { if (gbaWin && !gbaWin.isDestroyed()) gbaWin.close(); });
 // ----- UDP-Tunnel für Dolphin-Netplay (Four Swords Adventures) und Azahar-Räume (Tri Force Heroes) -----
@@ -800,6 +800,7 @@ ipcMain.handle("mods-add", async (_, key, folder) => {
 });
 async function launchGame(title, slot, mode, np) {
   const g0 = ZELDA.flatMap(s => s.g).find(x => x.t === title); if (!g0) throw new Error("Unbekanntes Spiel.");
+  const rr = ROOMS.ref(np && np.rr); ROOMS.check(rr); let rrun = rr && { title }; // aus einem Online-Raum gestartet: welcher Spielstand gehört dazu?
   const race = mode === "race" ? (np && typeof np === "object" ? np : {}) : null;
   if (!race) undoOpenRaces();
   const coop = mode === "coop", COOPEMU = { soh: "sohkoop", "2s2h": "2s2hkoop" }; if (coop && (!COOPEMU[g0.emu] || cfg.custom[g0.t])) throw new Error(cfg.custom[g0.t] ? "Koop geht nur mit " + (EMU[g0.emu] || {}).name + ". Für dieses Spiel ist ein eigenes Programm eingestellt." : "Für dieses Spiel gibt es keinen Koop.");
@@ -855,7 +856,7 @@ async function launchGame(title, slot, mode, np) {
   const needsRom = !(EMU[g.emu] && EMU[g.emu].noRom) || cfg.custom[g.t];
   // Tri Force Heroes online: ganz normal mit Spieldatei und Spielständen starten, Azahar-Raumfelder sind vorausgefüllt
   const tfhNet = mode === "netplay" && g.emu === "azahar";
-  if (tfhNet) mode = "normal";
+  if (tfhNet) mode = "online"; // eigener Online-Spielstand
   if (needsRom && !rom && mode !== "netplay") throw new Error("Keine Spieldatei zugeordnet.");
   if (needsRom && mode !== "netplay" && !fs.existsSync(rom)) throw new Error("Die Spieldatei gibt es nicht mehr: " + rom + ". Ist das Laufwerk angeschlossen? Sonst wähle sie beim Spiel neu aus.");
   // .cia ist ein Installationspaket. Hat Azahar es schon installiert, das installierte Spiel starten, sonst fragt Azahar nach dem Installieren.
@@ -867,6 +868,12 @@ async function launchGame(title, slot, mode, np) {
   // Spielstände in den Saves-Ordner umlenken
   let sv = { args: [] };
   if (!cfg.custom[g.t] && mode !== "netplay") { const env = padEnv(); if (g.emu === "dolphin") { try { env.dolphinUser = path.dirname(PADS.dolphinConf(e.exe, env)); } catch (x) {} } sv = SAVES.prepare(g, mode, e.exe, rom, env, cfg); if (sv.note && win) win.webContents.send("game-error", { title, msg: sv.note, info: true }); }
+  if (rrun) {
+    if (cfg.custom[g.t]) rrun.own = true;
+    else if (coop) rrun = coopRando ? { title, dirs: [SAVES.gameDir(g, "coop")] } : { title, slots: SAVES.gameDir(g, "coop") };
+    else if (race) rrun.dirs = [SAVES.gameDir(g, "race")];
+    else if (tfhNet) rrun.dirs = [SAVES.gameDir(g, "online")];
+  }
   if ((mode === "rando" || race) && g.t === "Twilight Princess" && g.emu === "dolphin" && !cfg.custom[g.t]) extra = await RANDO.tpCard(g, slot, sv.gciDir, !!race);
   let args = mode === "netplay" ? [] : langArgs(g).concat(extra, sv.args || [], md ? md.args : [], md && md.full ? md.full : e.args(md ? md.run : start));
   const shipRace = race && (g.emu === "soh" || g.emu === "2s2h") && !cfg.custom[g.t];
@@ -877,7 +884,10 @@ async function launchGame(title, slot, mode, np) {
     np = np && typeof np === "object" ? np : {};
     if (rom && fs.existsSync(rom)) dolphinIsoPath(e.exe, path.dirname(rom));
     const nick = String(np.name || "Spieler").replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 24) || "Spieler";
-    args = ["-C", "Dolphin.NetPlay.Nickname=" + nick];
+    // Host: Tunnel-Host oder (alte Methode) ohne Host-Code gestartet. Nur bei ihm liegt der Spielstand.
+    const host = np.tun ? np.tun === "host" : !np.code, env = padEnv(); try { env.dolphinUser = path.dirname(PADS.dolphinConf(e.exe, env)); } catch (x) {}
+    args = ["-C", "Dolphin.NetPlay.Nickname=" + nick].concat(SAVES.dolphinOnline(g, rom, env, cfg, host));
+    if (rrun && host) rrun.dirs = [SAVES.gameDir(g, "online")];
     const tp = Number(np.tunPort) | 0;
     if (np.tun === "host") args.push("-C", "Dolphin.NetPlay.TraversalChoice=direct", "-C", "Dolphin.NetPlay.HostPort=" + TUN_PORT.dolphin, "-C", "Dolphin.NetPlay.ListenPort=" + TUN_PORT.dolphin, "-C", "Dolphin.NetPlay.UseUPNP=False");
     else if (np.tun === "guest" && tp > 0 && tp < 65536) args.push("-C", "Dolphin.NetPlay.TraversalChoice=direct", "-C", "Dolphin.NetPlay.Address=127.0.0.1", "-C", "Dolphin.NetPlay.ConnectPort=" + tp);
@@ -930,6 +940,8 @@ async function launchGame(title, slot, mode, np) {
       olog("Launcher", EMU[g.emu].name + " startet im Koop (Anchor), Spielstände im Ordner Koop" + (coopRando ? "\\Randomizer " + coopRando.seed : "") + (g.emu === "sohkoop" ? ", Friendly Fire " + (coopOpt.ff ? "an" : "aus") + ", gemeinsamer Tod " + (coopOpt.deathLink ? "an" : "aus") : ""));
     } else { try { COOP.clearStale(g.emu, e.exe); } catch (x) { console.warn("Koop-Rest:", x.message); } }
   }
+  if (rr) try { ROOMS.check(rr); } catch (x) { // zurückgesetzt, während das Spiel vorbereitet wurde
+    if (coopEnd) coopEnd(); if (shipOut) SHIP.cleanup(shipOut); if (rw) [rw.stop, rw.restore].forEach(f => { try { if (f) f(); } catch (y) { console.error(y); } }); if (sv.after) sv.after(); throw x; }
   running++; let ended = false; const end = () => { if (!ended) { ended = true; running = Math.max(0, running - 1); } };
   const t0 = Date.now(); let ch;
   try { ch = spawn(e.exe, args, { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" }); }
@@ -939,6 +951,7 @@ async function launchGame(title, slot, mode, np) {
     if (sv.after) { try { sv.after(); } catch (y) { console.error(y); } }
     throw new Error("Das Programm ließ sich nicht starten: " + x.message);
   }
+  ROOMS.track(rr, rrun, ch, e.exe);
   if (SHIP.ARCHIVES[g.emu]) { shipCh[g.emu] = ch; ch.__coop = coop; }
   if (mods) modCh[g.emu] = ch;
   if (coopEnd) { let done = false; const fin = () => { if (!done) { done = true; coopEnd(); } }; ch.on("exit", fin); ch.on("error", () => { fin(); if (sv.after) sv.after(); }); }

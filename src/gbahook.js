@@ -785,7 +785,7 @@ const { ipcRenderer } = require("electron");
       this.el.screen.style.width = Math.round(240 * k) + "px"; this.el.screen.style.height = Math.round(160 * k) + "px";
     },
     stage(text, sub) { this.msg = text; this.sub = sub || null; if (!this.root) return; const m = this.el.msg; if (!text) { m.hidden = true; return; } m.hidden = false; m.innerHTML = esc(text) + (sub ? "<small>" + esc(sub) + "</small>" : ""); },
-    problem(why) { this.prob = why; this.stage(why, "Tipp: Prüfe im Launcher unter Online → Relais-Server mit „Testen“, ob der Relais-Server klappt. Das Protokoll findest du im Raum unter „Protokoll öffnen“."); this.update(); },
+    problem(why) { this.prob = why; this.stage(why, "Tipp: Prüfe im Launcher unter Online → Relais-Server mit „Testen“, ob der Relais-Server klappt."); this.update(); },
     full() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => {}); },
     help(show) { if (!this.root) return; const h = this.el.help; h.hidden = show === undefined ? !h.hidden : !show; },
     helpHtml() {

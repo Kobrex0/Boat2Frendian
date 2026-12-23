@@ -23,7 +23,13 @@ function setApTag(t) { AP_TAG = folderName(String(t || "")).slice(0, 60); }
 let COOP_TAG = "";
 function setCoopTag(t) { COOP_TAG = t ? folderName(String(t)).slice(0, 60) : ""; }
 const isR = m => m === "mods" || m === "rando" || m === "race" || m === "ap";
-function gameDir(g, mode) { const d = path.join(DIRS.get("saves"), folderName(g.t)); return mode === "rando" ? path.join(d, "Randomizer") : mode === "race" ? path.join(d, "Rennen", RACE_TAG || "Rennen") : mode === "ap" ? path.join(d, "Archipelago", AP_TAG || "Spieler") : mode === "coop" ? path.join(d, "Koop", COOP_TAG) : mode === "mods" ? path.join(d, "Mods") : d; }
+function gameDir(g, mode) { const d = path.join(DIRS.get("saves"), folderName(g.t)); return mode === "rando" ? path.join(d, "Randomizer") : mode === "race" ? path.join(d, "Rennen", RACE_TAG || "Rennen") : mode === "ap" ? path.join(d, "Archipelago", AP_TAG || "Spieler") : mode === "coop" ? path.join(d, "Koop", COOP_TAG) : mode === "mods" ? path.join(d, "Mods") : mode === "online" ? path.join(d, "Online") : d; }
+// Online-Räume (Four Swords, Four Swords Adventures, Tri Force Heroes) haben einen eigenen Spielstand in Saves\<Spiel>\Online. Beim allerersten Mal
+// wird der normale dorthin kopiert, danach nie wieder: Sonst käme er nach dem Löschen zurück. pick() liefert [von, nach]-Paare.
+function onlineCopy(cfg, key, pick) {
+  cfg.onlineOwn = cfg.onlineOwn || {}; if (cfg.onlineOwn[key]) return; cfg.onlineOwn[key] = true;
+  pick().forEach(([a, b]) => { try { if (exists(a) && !exists(b)) fs.cpSync(a, b, { recursive: true }); } catch (e) { console.error(e); } });
+}
 const exists = p => { try { fs.accessSync(p); return true; } catch (e) { return false; } };
 const isEmpty = d => { try { return fs.readdirSync(d).length === 0; } catch (e) { return true; } };
 // Spielstand an seinen richtigen Platz verschieben. Liegt dort schon einer, kommt der gefundene nach "Alte Spielstände" (nichts wird gelöscht).
@@ -138,6 +144,18 @@ function dolphin(g, mode, exe, rom, env) {
   return { args: ["-C", "Dolphin.Core.SlotA=8", "-C", "Dolphin.Core.GCIFolderAPathOverride=" + gc, "-C", "Dolphin.General.NANDRootPath=" + nand], gciDir: gc };
 }
 
+// Four Swords Adventures online: Beim Netplay zählt der Spielstand des Hosts. Dolphin bekommt dafür den Ordner Online, den Unterordner
+// für die Region (EUR, USA, JAP) hängt es selbst an. Der Weg über „…PathOverride“ geht hier nicht, er würde bei Gästen den Abgleich vom Host stören.
+function dolphinOnline(g, rom, env, cfg, host) {
+  const dir = gameDir(g, "online"), id = rom ? ROMID.discId(rom) : null; fs.mkdirSync(dir, { recursive: true });
+  if (host && id) {
+    const reg = { E: "USA", J: "JAP" }[id[3]] || "EUR", old = env.dolphinUser ? path.join(env.dolphinUser, "GC", reg, "Card A") : "", norm = path.join(gameDir(g), "GameCube");
+    const ls = d => { try { return fs.readdirSync(d).filter(n => /\.gci$/i.test(n) && n.includes(id.slice(0, 4))).map(n => path.join(d, n)); } catch (e) { return []; } };
+    onlineCopy(cfg, g.t + "#" + reg, () => { const L = old && ls(old).length ? ls(old) : ls(norm); if (L.length) fs.mkdirSync(path.join(dir, reg), { recursive: true }); return L.map(f => [f, path.join(dir, reg, path.basename(f))]); });
+  }
+  return ["-C", "Dolphin.Core.SlotA=8", "-C", "Dolphin.Core.GCIFolderAPath=" + dir];
+}
+
 // ---- Azahar (3DS) ----
 const CTR0 = "00000000000000000000000000000000";
 function azaharUser(exe, env) {
@@ -155,12 +173,18 @@ function azahar(g, mode, exe, rom, env, cfg) {
   const dir = gameDir(g, mode), user = azaharUser(exe, env);
   cfg.saveIds = cfg.saveIds || {};
   const tid = (rom && ROMID.ctrTitleId(rom)) || cfg.saveIds[g.t];
-  if (tid) { cfg.saveIds[g.t] = tid; linkDir(ctrDataDir(user, tid), path.join(dir, tid)); return { args: [] }; }
+  if (tid) {
+    const place = ctrDataDir(user, tid), normal = path.join(gameDir(g), tid); cfg.saveIds[g.t] = tid;
+    if (mode !== "online") { linkDir(place, path.join(dir, tid)); return { args: [] }; }
+    // Online: erst den normalen Spielstand an seinen Platz bringen, dann auf den eigenen Online-Stand umstellen, nach dem Spiel zurück
+    linkDir(place, normal); onlineCopy(cfg, g.t + "#" + tid, () => [[normal, path.join(dir, tid)]]); linkDir(place, path.join(dir, tid));
+    return { args: [], after: () => { try { linkDir(place, normal); } catch (e) { console.error(e); } } };
+  }
   // Title-ID unbekannt (z. B. verschlüsselte Datei): nach dem Spielen nachsehen, welcher Spielstand sich geändert hat
   const base = path.join(user, "sdmc", "Nintendo 3DS", CTR0, CTR0, "title", "00040000"), t0 = Date.now();
   return { args: [], after: () => {
     let hit = null; try { fs.readdirSync(base).forEach(n => { const d = path.join(base, n, "data"); try { if (fs.statSync(d).mtimeMs >= t0 - 5000 || newest(d) >= t0 - 5000) hit = "00040000" + n; } catch (e) {} }); } catch (e) {}
-    if (hit) { cfg.saveIds[g.t] = hit; try { linkDir(ctrDataDir(user, hit), path.join(dir, hit)); } catch (e) { console.error(e); } return true; }
+    if (hit) { cfg.saveIds[g.t] = hit; try { linkDir(ctrDataDir(user, hit), path.join(mode === "online" ? gameDir(g) : dir, hit)); } catch (e) { console.error(e); } return true; }
     return false;
   } };
 }
@@ -248,4 +272,4 @@ function relinkAll(cfg, env, emuPaths, from, to) {
   } catch (e) { console.error(e); } });
   return n;
 }
-module.exports = { relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, setCoopTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir, ctrInstalled };
+module.exports = { onlineCopy, dolphinOnline, relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, setCoopTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir, ctrInstalled };
