@@ -114,7 +114,7 @@ const items = r => Object.entries(r.eq).map(([k, n]) => k + "=" + Math.max(0, n)
 
 // Wie wird mitgelesen? { how, … } oder null = von Hand
 function reading(title, name, emu) {
-  if (title === "Ocarina of Time" && emu === "soh") return { how: "soh" };
+  if (title === "Ocarina of Time" && (emu === "soh" || emu === "sohmasks")) return { how: "soh" };
   if (title === "Majora’s Mask" && emu === "2s2h") return { how: "2s2h" };
   if (title === "The Minish Cap" && emu === "mgba") return { how: "tmc" };
   if (emu === "mesen" && READ.DBG[name]) return { how: "mesen" };

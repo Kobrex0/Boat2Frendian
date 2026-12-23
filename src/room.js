@@ -368,8 +368,9 @@
   }
   function coopNewRando() { return { seed: newSeed(), settings: coopLive() }; }
   function coopLive() { return cleanCoopRando({ seed: "1", settings: window.randoCurSettings ? window.randoCurSettings(ootKey()) : {} }).settings; }
-  function coopInit() { var o = st.coopOpt || {}, L = coopRuns(); R.coopOpt = { ff: !!o.ff, deathLink: !!o.deathLink, masks: !!o.masks, rando: null }; if (o.rando) R.coopOpt.rando = L.length ? cleanCoopRando(L[0]) : coopNewRando(); }
-  function coopSet(k, v) { if (!R || R.role !== "host" || R.started || !R.coopOpt) return; R.coopOpt[k] = v; st.coopOpt = { ff: R.coopOpt.ff, deathLink: R.coopOpt.deathLink, masks: R.coopOpt.masks, rando: !!R.coopOpt.rando }; save(); sync(); }
+  // Der Randomizer ist in jedem neuen Raum erst einmal aus. Sonst startet er vom letzten Mal mit, obwohl man nur etwas anderes angehakt hat.
+  function coopInit() { var o = st.coopOpt || {}; R.coopOpt = { ff: !!o.ff, deathLink: !!o.deathLink, masks: !!o.masks, rando: null }; }
+  function coopSet(k, v) { if (!R || R.role !== "host" || R.started || !R.coopOpt) return; R.coopOpt[k] = v; st.coopOpt = { ff: R.coopOpt.ff, deathLink: R.coopOpt.deathLink, masks: R.coopOpt.masks }; save(); sync(); }
   // Majora-Masken: Hat dieser Spieler eine passende Majora’s-Mask-Datei? Geprüft wird nur, wenn der Schalter an ist, und neu, sobald sich die Dateien ändern.
   function mmCheck() {
     if (!R || !R.coopOpt || !R.coopOpt.masks || !api.mmMasks) return;
@@ -397,7 +398,7 @@
     if (r && !RGI) loadRaceMeta();
     [["ff", "Friendly Fire", "Mitspieler verletzen sich. Herzen pro Treffer: Kokiri-Schwert 1, Master-Schwert, Stock und Hammer 2, Biggoron-Schwert 3, Bogen 1, Lichtpfeil 3, Schleuder, Krüge und Steine ½. Jump Slash doppelt."],
      ["deathLink", "Stirbt einer, sterben alle", "Wenn ein Spieler stirbt, sterben auch alle anderen."],
-     ["masks", "Majora-Masken", "Der Maskenhändler verkauft zusätzlich alle 24 Masken aus Majora’s Mask, viele mit ihrer Wirkung. Gekaufte Masken bekommt jeder. Dafür braucht jeder Majora’s Mask als eigene Spieldatei (Nintendo 64, amerikanische Fassung)."],
+     ["masks", "Majora-Masken", "Der Maskenhändler verkauft zusätzlich alle 24 Masken aus Majora’s Mask, viele mit ihrer Wirkung. Gekaufte Masken bekommt jeder. Geht im normalen Spiel, der Randomizer ist dafür nicht nötig. Dafür braucht jeder Majora’s Mask als eigene Spieldatei (Nintendo 64, amerikanische Fassung)."],
      ["rando", "Randomizer", "Alle spielen zusammen denselben Randomizer. Gefundene Gegenstände bekommt jeder. Eigene Spielstände, der normale Koop bleibt unverändert."]].forEach(function (x) {
       if (!host) { var p = el("div", "swrow"), pt = el("span", null, x[1]); pt.appendChild(el("small", "pwarn pinfo", x[2])); p.appendChild(el("i", "tagx" + (O[x[0]] ? " me" : ""), O[x[0]] ? "an" : "aus")); p.appendChild(pt); c.appendChild(p); return; }
       var lab = el("label", "chk swrow"), cb = el("input"), t = el("span", null, x[1]); cb.type = "checkbox"; cb.checked = !!O[x[0]]; cb.dataset.k = "coop-" + x[0]; t.appendChild(el("small", "pwarn pinfo", x[2]));

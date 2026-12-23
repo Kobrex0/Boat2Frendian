@@ -15,7 +15,7 @@
 // Alles, was der Launcher für das Rennen umstellt, merkt er sich und stellt es nach dem Rennen wieder her.
 const fs = require("fs"), path = require("path"), net = require("net"), crypto = require("crypto");
 
-const CONF = { soh: "shipofharkinian.json", sohkoop: "shipofharkinian.json", "2s2h": "2ship2harkinian.json", "2s2hkoop": "2ship2harkinian.json" };
+const CONF = { soh: "shipofharkinian.json", sohkoop: "shipofharkinian.json", sohmasks: "shipofharkinian.json", "2s2h": "2ship2harkinian.json", "2s2hkoop": "2ship2harkinian.json" };
 // welche Teile der Einstellungsdatei der Launcher anfasst (und danach zurückstellt)
 const KEYS = { soh: ["CVars.gRandoSettings", "CVars.gRemote.Sail", "CVars.gGeneral.SpoilerLog"], "2s2h": ["CVars.gRando"] };
 // nur Koop als Randomizer: im Spiel ist dann nur „Randomizer“ wählbar
