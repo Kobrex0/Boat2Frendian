@@ -1,6 +1,6 @@
 # Boat2Frendian – working rules
 
-Windows launcher for Zelda games (Electron, plain JS, no framework, no bundler, no test suite in the repo).
+Windows launcher for Zelda games (Electron, plain JS, no framework, no bundler; `npm test` runs the test scripts from the project files).
 Goal of this file: spend as few tokens as possible. Keep it short; fix a line when it becomes wrong.
 
 ## Language
@@ -57,9 +57,9 @@ Outside src/: `tools/koop-soh` = patches for the own OoT co-op program (built by
 
 ## Checking
 1. Always: `node --check src/<file>.js` for each changed file.
-2. Then only the test that fits the change. Test kits are not in the repo but in `/mnt/project-files/zelda-launcher/tests-*`: `grund` (library, start), `mods`, `archipelago`, `randomizer` (also races), `online` (rooms), `tracker`. Setup is described at the top of `tests-grund/alles.sh`; run with `xvfb-run -a node <test>.js > /tmp/log 2>&1; tail -5 /tmp/log`.
-3. The full run (46 tests, about 9 minutes) only before a release.
-4. After a failure repeat only the failed test. Known expected failures are in the memory note `zelda-launcher-release-status.md`.
+2. Then only the area that fits: `npm test <area>` (grund, mods, archipelago, randomizer, online, tracker); a single script: `npm test z1`. Prints one line when all pass, otherwise only the failures (logs in `/tmp/zltest/`). Sets itself up.
+3. `npm test` (all, about 5 minutes) only before a release.
+4. After a failure repeat only the failed test. The test scripts live in `/mnt/project-files/zelda-launcher/tests-*`, the run list in `tests-grund/alles-liste.txt` (add new tests there).
 
 ## Finishing
 - Commit and push the branch, then add it under "Queued" in `zelda-launcher-release-status.md`. No release without Kai's go.
