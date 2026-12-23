@@ -1,9 +1,9 @@
 diff --git a/soh/soh/Network/Anchor/ActorStatics.h b/soh/soh/Network/Anchor/ActorStatics.h
 new file mode 100644
-index 00000000..5d205fbd
+index 00000000..2f20f8b2
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/ActorStatics.h
-@@ -0,0 +1,10 @@
+@@ -0,0 +1,13 @@
 +#pragma once
 +
 +#include "z64.h"
@@ -14,11 +14,14 @@ index 00000000..5d205fbd
 +    void Tag##_SyncStatics(s16 actorId, void (*add)(s16 actorId, void* data, size_t size)) { \
 +        FIELDS(KOOP_SYNC_STATIC)                                                             \
 +    }
++
++// Gives a copy the skeleton that the original has got in the middle of a fight, unless it already has it
++void KoopSync_ChangeSkeleton(SkelAnime* skelAnime, void* skeleton, PlayState* play);
 diff --git a/soh/soh/Network/Anchor/Anchor.cpp b/soh/soh/Network/Anchor/Anchor.cpp
-index 7f80f8ab..d6828311 100644
+index 9e983fce..42720416 100644
 --- a/soh/soh/Network/Anchor/Anchor.cpp
 +++ b/soh/soh/Network/Anchor/Anchor.cpp
-@@ -133,6 +133,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+@@ -142,6 +142,8 @@ void Anchor::ProcessIncomingPacketQueue() {
                  HandlePacket_DamagePlayer(payload);
              else if (packetType == DISABLE_ANCHOR)
                  HandlePacket_DisableAnchor(payload);
@@ -28,10 +31,10 @@ index 7f80f8ab..d6828311 100644
                  HandlePacket_EntranceDiscovered(payload);
              else if (packetType == GAME_COMPLETE)
 diff --git a/soh/soh/Network/Anchor/Anchor.h b/soh/soh/Network/Anchor/Anchor.h
-index ca8a5d25..a9a41701 100644
+index f044631c..2465c8ec 100644
 --- a/soh/soh/Network/Anchor/Anchor.h
 +++ b/soh/soh/Network/Anchor/Anchor.h
-@@ -86,7 +86,9 @@ class Anchor : public Network {
+@@ -88,7 +88,9 @@ class Anchor : public Network {
      nlohmann::json PrepClientState();
      nlohmann::json PrepRoomState();
      void RegisterHooks();
@@ -41,7 +44,7 @@ index ca8a5d25..a9a41701 100644
      void ProcessObjectSync();
      void RegisterWorldSyncHooks();
      void ProcessWorldSync();
-@@ -98,6 +100,7 @@ class Anchor : public Network {
+@@ -100,6 +102,7 @@ class Anchor : public Network {
      void HandlePacket_ConsumeAdultTradeItem(nlohmann::json payload);
      void HandlePacket_DamagePlayer(nlohmann::json payload);
      void HandlePacket_DisableAnchor(nlohmann::json payload);
@@ -49,7 +52,7 @@ index ca8a5d25..a9a41701 100644
      void HandlePacket_EntranceDiscovered(nlohmann::json payload);
      void HandlePacket_GameComplete(nlohmann::json payload);
      void HandlePacket_GiveItem(nlohmann::json payload);
-@@ -128,6 +131,7 @@ class Anchor : public Network {
+@@ -130,6 +133,7 @@ class Anchor : public Network {
      inline static const std::string ALL_CLIENT_STATE = "ALL_CLIENT_STATE";
      inline static const std::string DAMAGE_PLAYER = "DAMAGE_PLAYER";
      inline static const std::string DISABLE_ANCHOR = "DISABLE_ANCHOR";
@@ -59,15 +62,16 @@ index ca8a5d25..a9a41701 100644
      inline static const std::string GIVE_ITEM = "GIVE_ITEM";
 diff --git a/soh/soh/Network/Anchor/EnemySync.cpp b/soh/soh/Network/Anchor/EnemySync.cpp
 new file mode 100644
-index 00000000..6ed08b11
+index 00000000..4bfcd403
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/EnemySync.cpp
-@@ -0,0 +1,1995 @@
+@@ -0,0 +1,2052 @@
 +#include "Anchor.h"
 +#include "ActorMirror.h"
 +#include "JsonConversions.hpp"
 +#include "soh/Enhancements/game-interactor/GameInteractor.h"
 +#include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/ResourceManagerHelpers.h"
 +
 +#include <algorithm>
 +#include <cmath>
@@ -88,6 +92,7 @@ index 00000000..6ed08b11
 +#include "src/overlays/actors/ovl_Boss_Mo/z_boss_mo.h"
 +#include "src/overlays/actors/ovl_Boss_Sst/z_boss_sst.h"
 +#include "src/overlays/actors/ovl_Boss_Tw/z_boss_tw.h"
++#include "src/overlays/actors/ovl_Boss_Va/z_boss_va.h"
 +#include "src/overlays/actors/ovl_En_Bb/z_en_bb.h"
 +#include "src/overlays/actors/ovl_En_Boom/z_en_boom.h"
 +#include "src/overlays/actors/ovl_En_fHG/z_en_fhg.h"
@@ -109,9 +114,12 @@ index 00000000..6ed08b11
 +typedef void (*AddStatic)(s16 actorId, void* data, size_t size);
 +void BossGanon_SpawnMissing(BossGanon* boss, PlayState* play);
 +void BossGanon2_SpawnMissing(BossGanon2* boss, PlayState* play);
++s32 BossGanon2_IsTouched(BossGanon2* boss, PlayState* play);
++void BossGanon2_ReturnSword(BossGanon2* boss, PlayState* play);
 +void BossGanon2_SyncStatics(s16 actorId, AddStatic add);
 +void BossSst_SyncStatics(s16 actorId, AddStatic add);
 +void BossTw_SyncStatics(s16 actorId, AddStatic add);
++void BossVa_ChangeSkeleton(BossVa* boss, PlayState* play);
 +void BossVa_SyncStatics(s16 actorId, AddStatic add);
 +void EnHintnuts_SyncStatics(s16 actorId, AddStatic add);
 +void EnPoSisters_SyncStatics(s16 actorId, AddStatic add);
@@ -431,6 +439,11 @@ index 00000000..6ed08b11
 +
 +bool IsRoomLoaded(s8 room) {
 +    return room < 0 || room == gPlayState->roomCtx.curRoom.num || room == gPlayState->roomCtx.prevRoom.num;
++}
++
++// The previous room stays loaded until the door is closed, but its actors can disappear at any time
++bool IsCurrentRoom(s8 room) {
++    return room < 0 || room == gPlayState->roomCtx.curRoom.num;
 +}
 +
 +bool IsInRoom(uint32_t clientId, s8 room) {
@@ -863,10 +876,15 @@ index 00000000..6ed08b11
 +            BossGanon_SpawnMissing((BossGanon*)actor, play);
 +        } else if (actor->id == ACTOR_BOSS_GANON2) {
 +            BossGanon2_SpawnMissing((BossGanon2*)actor, play);
++        } else if (actor->id == ACTOR_BOSS_VA) {
++            BossVa_ChangeSkeleton((BossVa*)actor, play);
 +        }
 +        actor->update(actor, play);
 +        ActorMirror_Leave();
 +        running = nullptr;
++    }
++    if (actor->id == ACTOR_BOSS_GANON2) {
++        BossGanon2_ReturnSword((BossGanon2*)actor, play);
 +    }
 +    if (IsBreaking(actor)) {
 +        enemy.brokeAt = enemy.frame;
@@ -1056,6 +1074,8 @@ index 00000000..6ed08b11
 +    switch (actor->id) {
 +        case ACTOR_BG_GANON_OTYUKA:
 +            return isShaken && actor->xyzDistToPlayerSq < SQ(70.0f);
++        case ACTOR_BOSS_GANON2:
++            return BossGanon2_IsTouched((BossGanon2*)actor, gPlayState);
 +        case ACTOR_EN_AM:
 +            return ((DynaPolyActor*)actor)->unk_150 != 0.0f; // Pushes the statue
 +        case ACTOR_EN_BW:
@@ -1096,8 +1116,8 @@ index 00000000..6ed08b11
 +
 +bool CanTakeControl(uint32_t clientId, s8 room) {
 +    auto& client = Anchor::Instance->clients[clientId];
-+    return IsInRoom(clientId, room) && !peers[clientId].isBusy && !(client.stateFlags1 & PLAYER_STATE1_DEAD) &&
-+           GetPartner(clientId) != nullptr;
++    return IsInRoom(clientId, room) && (room < 0 || peers[clientId].room == room) && !peers[clientId].isBusy &&
++           !(client.stateFlags1 & PLAYER_STATE1_DEAD) && GetPartner(clientId) != nullptr;
 +}
 +
 +// Passes the enemy on if someone else is closer, or if it doesn't move here
@@ -1148,6 +1168,8 @@ index 00000000..6ed08b11
 +    f32 ownDistance = distanceTo(GET_PLAYER(gPlayState)->actor.world.pos);
 +    bool isCloser = closestDistance < ownDistance * 0.7f && closestDistance + 40.0f < ownDistance;
 +
++    // It would disappear here as soon as the door closes behind us
++    isCloser = isCloser || !IsCurrentRoom(enemy.room);
 +    enemy.othersCloser = isCloser ? enemy.othersCloser + 1 : 0;
 +    if (!isIdle && (enemy.othersCloser < CLOSER_FRAMES || sinceHit < AFTER_HIT_FRAMES)) {
 +        return;
@@ -1183,13 +1205,14 @@ index 00000000..6ed08b11
 +
 +// The one who controls an enemy is gone. Everyone comes to the same result, so nobody has to ask
 +void ReplaceOwner(Actor* actor, Enemy& enemy) {
-+    uint32_t next = OwnId();
++    uint32_t next = IsCurrentRoom(enemy.room) ? OwnId() : UINT32_MAX;
 +    for (uint32_t clientId : GetOthers(enemy.room)) {
-+        if (clientId != enemy.owner && !peers[clientId].isBusy) {
++        const Peer& peer = peers[clientId];
++        if (clientId != enemy.owner && !peer.isBusy && (enemy.room < 0 || peer.room == enemy.room)) {
 +            next = std::min(next, clientId);
 +        }
 +    }
-+    if (next == OwnId()) {
++    if (next == OwnId() || next == UINT32_MAX) {
 +        TakeOver(actor, enemy);
 +    } else {
 +        for (auto& [other, state] : GetGroupMembers(actor, enemy)) {
@@ -1309,14 +1332,40 @@ index 00000000..6ed08b11
 +}
 +
 +// Runs once for every enemy that dies, before its memory is freed
++// It disappears only here, because we leave its room
++void LeaveBehind(const Enemy& enemy) {
++    std::vector<uint32_t> others = GetOthers(enemy.room);
++    uint32_t next = 0;
++    for (uint32_t clientId : others) {
++        if (CanTakeControl(clientId, enemy.room) && (next == 0 || clientId < next)) {
++            next = clientId;
++        }
++    }
++    if (next == 0) {
++        return;
++    }
++    for (uint32_t clientId : others) {
++        nlohmann::json entry;
++        entry["id"] = enemy.id;
++        entry["turn"] = enemy.turn + 1;
++        entry["owner"] = next;
++        outbox[clientId].changes.push_back(entry);
++    }
++}
++
 +void NoteDeath(Actor* actor, Enemy& enemy) {
 +    if (enemy.isGone) {
 +        return;
 +    }
 +    enemy.isGone = true;
 +
-+    if (actor->update != NULL || !IsRoomLoaded(enemy.room)) {
-+        return; // Only removed together with its room
++    // The game also kills everything whose object the next room doesn't use, even before the door is closed
++    bool isUnloaded = enemy.room < 0 && !Object_IsLoaded(&gPlayState->objectCtx, actor->objBankIndex);
++    if (actor->update != NULL || !IsCurrentRoom(enemy.room) || isUnloaded) {
++        if (enemy.owner == OwnId()) {
++            LeaveBehind(enemy);
++        }
++        return;
 +    }
 +    if (enemy.isPlaced) {
 +        dead[enemy.id] = enemy.room;
@@ -1692,7 +1741,7 @@ index 00000000..6ed08b11
 +            continue;
 +        }
 +        // Our copy of the parent might still spawn it
-+        if (enemy == nullptr && (item.wait++ < 3 || !IsRoomLoaded(item.room))) {
++        if (enemy == nullptr && (item.wait++ < 3 || !IsCurrentRoom(item.room))) {
 +            it++;
 +            continue;
 +        }
@@ -1994,6 +2043,17 @@ index 00000000..6ed08b11
 +}
 +
 +} // namespace
++
++extern "C" void KoopSync_ChangeSkeleton(SkelAnime* skelAnime, void* skeleton, PlayState* play) {
++    if ((void*)skelAnime->skeletonHeader == (void*)ResourceMgr_LoadSkeletonByName((const char*)skeleton, NULL)) {
++        return;
++    }
++    SkelAnime before = *skelAnime;
++    SkelAnime_Free(skelAnime, play);
++    SkelAnime_InitFlex(play, skelAnime, (FlexSkeletonHeader*)skeleton, NULL, NULL, NULL, 0);
++    Animation_Change(skelAnime, (AnimationHeader*)before.animation, before.playSpeed, before.curFrame, before.endFrame,
++                     before.mode, 0.0f);
++}
 +
 +void Anchor::HandlePacket_EnemySync(nlohmann::json payload) {
 +    if (!IsSaveLoaded()) {
@@ -2308,7 +2368,7 @@ index 58bd1b01..4aba1448 100644
  
  void BossGanonEff_SpawnWindowShard(PlayState* play, Vec3f* pos, Vec3f* velocity, f32 scale) {
 diff --git a/soh/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c b/soh/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c
-index fee03b75..64615edf 100644
+index fee03b75..7e84124b 100644
 --- a/soh/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c
 +++ b/soh/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c
 @@ -57,6 +57,7 @@ const ActorInit Boss_Ganon2_InitVars = {
@@ -2319,7 +2379,7 @@ index fee03b75..64615edf 100644
  
  static Vec3f D_8090EB20;
  
-@@ -89,6 +90,28 @@ static s8 D_80910638;
+@@ -89,6 +90,56 @@ static s8 D_80910638;
      F(sEffects)
  SHIP_SAVESTATE_DEFINE(BossGanon2, BOSS_GANON2_SHIP_SAVESTATE_FIELDS)
  
@@ -2332,10 +2392,13 @@ index fee03b75..64615edf 100644
 +
 +KOOP_SYNC_STATICS(BossGanon2, BOSS_GANON2_SYNC_FIELDS)
 +
-+// Someone who joins in the middle of the fight has missed where Zelda is spawned
++// Someone who joins in the middle of the fight has missed where Zelda is spawned and Ganondorf turns into Ganon
 +void BossGanon2_SpawnMissing(BossGanon2* this, PlayState* play) {
 +    if (this->actionFunc == func_808FD5F4 && this->csState == 0) {
 +        return;
++    }
++    if (this->unk_337 != 0) {
++        KoopSync_ChangeSkeleton(&this->skelAnime, &gGanonSkel, play);
 +    }
 +    sZelda = (EnZl3*)Actor_Find(&play->actorCtx, ACTOR_EN_ZL3, ACTORCAT_NPC);
 +    if (sZelda == NULL) {
@@ -2343,11 +2406,47 @@ index fee03b75..64615edf 100644
 +                                            0, -0x5000, 0, 1);
 +    }
 +}
++
++// Does the local player pick up the Master Sword or strike the final blow?
++s32 BossGanon2_IsTouched(BossGanon2* this, PlayState* play) {
++    Player* player = GET_PLAYER(play);
++    BossGanon2Effect* sword = &sEffects[0];
++    f32 x = this->unk_1B8.x - player->actor.world.pos.x;
++    f32 z = this->unk_1B8.z - player->actor.world.pos.z;
++    s16 yaw = Math_Atan2S(z, x) - player->actor.shape.rot.y;
++
++    if (this->actionFunc == func_80900890) {
++        return this->csState == 3 && sword->type == 1 && sword->unk_2E != 0 &&
++               SQ(player->actor.world.pos.x - sword->position.x) + SQ(player->actor.world.pos.z - sword->position.z) <
++                   SQ(25.0f);
++    }
++    return this->actionFunc == func_8090120C && this->csState == 6 && player->meleeWeaponState != 0 &&
++           player->heldItemAction == PLAYER_IA_SWORD_MASTER && ABS(yaw) < 0x2000 && SQ(x) + SQ(z) < SQ(70.0f);
++}
++
++// Only one player can pick the Master Sword up, so the one who lost it might not be the one who has it now
++void BossGanon2_ReturnSword(BossGanon2* this, PlayState* play) {
++    if (this->unk_334 != 0 && !CHECK_OWNED_EQUIP(EQUIP_TYPE_SWORD, EQUIP_INV_SWORD_MASTER) &&
++        !(IS_RANDO && Randomizer_GetSettingValue(RSK_SHUFFLE_MASTER_SWORD))) {
++        Item_Give(play, ITEM_SWORD_MASTER);
++    }
++}
 +// #endregion
 +
  void BossGanon2_InitRand(s32 seedInit0, s32 seedInit1, s32 seedInit2) {
      sSeed1 = seedInit0;
      sSeed2 = seedInit1;
+@@ -2931,7 +2982,9 @@ void BossGanon2_UpdateEffects(BossGanon2* this, PlayState* play) {
+                         }
+                         effect->velocity.y = 0.0f;
+                     }
+-                    if ((SQ(player->actor.world.pos.x - effect->position.x) +
++                    // SOH [Co-op] Someone can already be outside of the flames before Ganon is down
++                    if (this->actionFunc == func_80900890 &&
++                        (SQ(player->actor.world.pos.x - effect->position.x) +
+                          SQ(player->actor.world.pos.z - effect->position.z)) < SQ(25.0f)) {
+                         effect->type = 0;
+                         this->csState = 10;
 diff --git a/soh/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.c b/soh/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.c
 index d293b156..6d1ba8d1 100644
 --- a/soh/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.c
@@ -2427,7 +2526,7 @@ index 5ecaaf9b..b4ac93cb 100644
                           s16 countLimit) {
      s16 i;
 diff --git a/soh/src/overlays/actors/ovl_Boss_Va/z_boss_va.c b/soh/src/overlays/actors/ovl_Boss_Va/z_boss_va.c
-index 73337ce6..98343f44 100644
+index 73337ce6..a20757d9 100644
 --- a/soh/src/overlays/actors/ovl_Boss_Va/z_boss_va.c
 +++ b/soh/src/overlays/actors/ovl_Boss_Va/z_boss_va.c
 @@ -17,6 +17,7 @@
@@ -2438,7 +2537,7 @@ index 73337ce6..98343f44 100644
  
  #define FLAGS                                                                                 \
      (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE | ACTOR_FLAG_UPDATE_CULLING_DISABLED | \
-@@ -420,6 +421,22 @@ static s8 sPhase4HP;
+@@ -420,6 +421,29 @@ static s8 sPhase4HP;
  
  SHIP_SAVESTATE_DEFINE(BossVa, BOSS_VA_SHIP_SAVESTATE_FIELDS)
  
@@ -2456,6 +2555,13 @@ index 73337ce6..98343f44 100644
 +    F(sPhase4HP)
 +
 +KOOP_SYNC_STATICS(BossVa, BOSS_VA_SYNC_FIELDS)
++
++// Someone who joins in the middle of the fight has missed where a support gets its other skeleton
++void BossVa_ChangeSkeleton(BossVa* this, PlayState* play) {
++    if (this->actionFunc == BossVa_SupportCut && !this->onCeiling) {
++        KoopSync_ChangeSkeleton(&this->skelAnime, &gBarinadeCutSupportSkel, play);
++    }
++}
 +// #endregion
 +
  void BossVa_SetupAction(BossVa* this, BossVaActionFunc func) {
