@@ -433,10 +433,10 @@ index 000000000..03c194a1e
 +// clang-format on
 diff --git a/soh/soh/Network/Anchor/ActorMirror.cpp b/soh/soh/Network/Anchor/ActorMirror.cpp
 new file mode 100644
-index 000000000..c130bc819
+index 000000000..ba88310b1
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/ActorMirror.cpp
-@@ -0,0 +1,976 @@
+@@ -0,0 +1,983 @@
 +#include "ActorMirror.h"
 +#include "Anchor.h"
 +#include "soh/ActorDB.h"
@@ -750,8 +750,7 @@ index 000000000..c130bc819
 +        if (isPacking) {
 +            WriteNumber(copy + offset, PackPointer(current, self, size));
 +        } else {
-+            WriteNumber(copy + offset,
-+                        (uint64_t)UnpackPointer(ReadNumber(copy + offset), current, self, size, use));
++            WriteNumber(copy + offset, (uint64_t)UnpackPointer(ReadNumber(copy + offset), current, self, size, use));
 +        }
 +    }
 +
@@ -871,8 +870,7 @@ index 000000000..c130bc819
 +}
 +
 +bool IsInside(const Table& table, const Actor* actor, size_t size) {
-+    return (uintptr_t)table.data >= (uintptr_t)actor &&
-+           (uintptr_t)table.data + table.size <= (uintptr_t)actor + size;
++    return (uintptr_t)table.data >= (uintptr_t)actor && (uintptr_t)table.data + table.size <= (uintptr_t)actor + size;
 +}
 +
 +u16* GetCollisionFlags(const Actor* actor, const Layout& layout) {
@@ -1001,11 +999,10 @@ index 000000000..c130bc819
 +
 +    forcedId = id;
 +    forcedParentId = GetId(parent);
-+    Actor* actor = parent != nullptr
-+                       ? Actor_SpawnAsChild(&gPlayState->actorCtx, parent, gPlayState, actorId, pos.x, pos.y, pos.z,
-+                                            rot.x, rot.y, rot.z, params)
-+                       : Actor_Spawn(&gPlayState->actorCtx, gPlayState, actorId, pos.x, pos.y, pos.z, rot.x, rot.y,
-+                                     rot.z, params);
++    Actor* actor = parent != nullptr ? Actor_SpawnAsChild(&gPlayState->actorCtx, parent, gPlayState, actorId, pos.x,
++                                                          pos.y, pos.z, rot.x, rot.y, rot.z, params)
++                                     : Actor_Spawn(&gPlayState->actorCtx, gPlayState, actorId, pos.x, pos.y, pos.z,
++                                                   rot.x, rot.y, rot.z, params);
 +    forcedId = 0;
 +    forcedParentId = 0;
 +    return actor != NULL && actor->update != NULL ? actor : nullptr;
@@ -1072,8 +1069,7 @@ index 000000000..c130bc819
 +                size_t start = out.size();
 +                out.insert(out.end(), range.data, range.data + range.size);
 +                for (size_t i = 0; range.kind == RANGE_POINTERS && i + 8 <= range.size; i += 8) {
-+                    WriteNumber(&out[start + i],
-+                                PackPointer((void*)ReadNumber(range.data + i), actor, layout->size));
++                    WriteNumber(&out[start + i], PackPointer((void*)ReadNumber(range.data + i), actor, layout->size));
 +                }
 +            }
 +        }
@@ -1132,6 +1128,17 @@ index 000000000..c130bc819
 +    parts &= header.parts | PART_LOOK;
 +
 +    const uint8_t* source = state.data() + sizeof(Header);
++
++    // Some actors wait for their object before they set up their skeleton. They can't be drawn like the original yet.
++    for (const Field& field : layout->fields) {
++        for (uint32_t i = 0; (parts & PART_STATE) && field.kind == SKEL && i < field.count; i++) {
++            size_t offset = field.offset + i * field.distance;
++            if (((SkelAnime*)((uint8_t*)actor + offset))->skeleton == NULL &&
++                ReadNumber(source + offset + offsetof(SkelAnime, animation)) != 0) {
++                return false;
++            }
++        }
++    }
 +
 +    if (parts & PART_STATE) {
 +        Bytes copy(source, source + layout->size);
@@ -1520,13 +1527,17 @@ index 000000000..663459765
 +}
 +#endif
 diff --git a/soh/soh/Network/Anchor/Anchor.cpp b/soh/soh/Network/Anchor/Anchor.cpp
-index 76a6e98f0..9e983fceb 100644
+index 76a6e98f0..0278f36ca 100644
 --- a/soh/soh/Network/Anchor/Anchor.cpp
 +++ b/soh/soh/Network/Anchor/Anchor.cpp
-@@ -29,15 +29,25 @@ void Anchor::Disable() {
+@@ -27,17 +27,29 @@ void Anchor::Disable() {
+     RefreshClientActors();
+ }
  
++// OnConnected and OnDisconnected run in the network thread. Registering hooks or reading CVars there, while the game
++// uses the same lists, can damage them and leave the game in an endless loop. So all of that waits for the next frame.
  void Anchor::OnConnected() {
-     SendPacket_Handshake();
+-    SendPacket_Handshake();
 -    RegisterHooks();
 -
 -    if (IsSaveLoaded()) {
@@ -1539,13 +1550,14 @@ index 76a6e98f0..9e983fceb 100644
 +    connectionChanged = true;
 +}
 +
-+// Both functions above run in the network thread. Registering hooks there, while the game is going through the same
-+// lists, can damage them and leave the game in an endless loop.
 +void Anchor::ProcessConnectionChange() {
 +    if (!connectionChanged.exchange(false)) {
 +        return;
 +    }
 +
++    if (isConnected) {
++        SendPacket_Handshake();
++    }
      RegisterHooks();
 +
 +    if (isConnected && IsSaveLoaded()) {
@@ -1554,7 +1566,25 @@ index 76a6e98f0..9e983fceb 100644
  }
  
  void Anchor::ProcessOutgoingPackets() {
-@@ -91,18 +101,6 @@ void Anchor::OnIncomingJson(nlohmann::json payload) {
+@@ -70,13 +82,12 @@ void Anchor::SendJsonToRemote(nlohmann::json payload) {
+         SPDLOG_DEBUG("[Anchor] Queuing payload:\n{}", payload.dump());
+     }
+ 
+-    if (payload["type"] == HANDSHAKE) {
+-        Network::SendJsonToRemote(payload);
+-        return;
+-    }
+-
+     // Queue the packet to be sent on the network thread
+     std::lock_guard<std::mutex> lock(outgoingPacketQueueMutex);
++    if (payload["type"] == HANDSHAKE) {
++        // Always the first packet of a connection, anything older was meant for the last one
++        outgoingPacketQueue = {};
++    }
+     outgoingPacketQueue.push(payload);
+ }
+ 
+@@ -91,18 +102,6 @@ void Anchor::OnIncomingJson(nlohmann::json payload) {
          SPDLOG_DEBUG("[Anchor] Received payload:\n{}", payload.dump());
      }
  
@@ -1573,7 +1603,7 @@ index 76a6e98f0..9e983fceb 100644
      // Queue all packets to be processed on the game thread
      std::lock_guard<std::mutex> lock(incomingPacketQueueMutex);
      incomingPacketQueue.push(payload);
-@@ -126,6 +124,17 @@ void Anchor::ProcessIncomingPacketQueue() {
+@@ -126,6 +125,17 @@ void Anchor::ProcessIncomingPacketQueue() {
          isProcessingIncomingPacket = true;
  
          try {
@@ -1591,7 +1621,7 @@ index 76a6e98f0..9e983fceb 100644
              // packetType here is a string so we can't use a switch statement
              if (packetType == ALL_CLIENT_STATE)
                  HandlePacket_AllClientState(payload);
-@@ -139,6 +148,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+@@ -139,6 +149,8 @@ void Anchor::ProcessIncomingPacketQueue() {
                  HandlePacket_GameComplete(payload);
              else if (packetType == GIVE_ITEM)
                  HandlePacket_GiveItem(payload);
@@ -1600,7 +1630,7 @@ index 76a6e98f0..9e983fceb 100644
              else if (packetType == OCARINA_SFX)
                  HandlePacket_OcarinaSfx(payload);
              else if (packetType == PLAYER_UPDATE)
-@@ -157,6 +168,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+@@ -157,6 +169,8 @@ void Anchor::ProcessIncomingPacketQueue() {
                  HandlePacket_SetCheckStatus(payload);
              else if (packetType == SET_FLAG)
                  HandlePacket_SetFlag(payload);
@@ -1609,7 +1639,7 @@ index 76a6e98f0..9e983fceb 100644
              else if (packetType == TELEPORT_TO)
                  HandlePacket_TeleportTo(payload);
              else if (packetType == UNSET_FLAG)
-@@ -169,6 +182,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+@@ -169,6 +183,8 @@ void Anchor::ProcessIncomingPacketQueue() {
                  HandlePacket_UpdateRoomState(payload);
              else if (packetType == UPDATE_DUNGEON_ITEMS)
                  HandlePacket_UpdateDungeonItems(payload);
