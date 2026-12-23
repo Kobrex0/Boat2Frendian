@@ -280,7 +280,7 @@
     var I = info(g), key = t + "#" + (slot | 0); if (!I) return null;
     var o = { hideSeed: true, onChange: opt.onChange, redraw: opt.redraw };
     if (I.type === "cli" && I.tool !== "ctr" && (!I.installed || I.hasCli)) return I.tool === "zora" ? zoraBox(g, key, o) : settingsBox(g, key, I, o);
-    if (I.type === "builtin" && RI.defs && RI.defs[I.tool]) { var w = el("div"); w.appendChild(el("p", "note", "Diese Einstellungen gibt der Launcher beim Rennstart an " + I.name + " weiter. Seed: der aus dem Raum.")); w.appendChild(settingsBox(g, key, I, o)); return w; }
+    if (I.type === "builtin" && RI.defs && RI.defs[I.tool]) { var w = el("div"); w.appendChild(el("p", "note", opt.note || "Diese Einstellungen gibt der Launcher beim Rennstart an " + I.name + " weiter. Seed: der aus dem Raum.")); w.appendChild(settingsBox(g, key, I, o)); return w; }
     return el("p", "note", I.type === "builtin" ? "Die Einstellungen stellt jeder im Spiel selbst ein (Randomizer-Menü), mit dem Seed aus dem Raum." : "Bei " + I.name + " stellt man die Einstellungen im Randomizer-Programm selbst ein.");
   };
   window.randoCurSettings = function (key) { var x = RI && RI.state && RI.state[key] && RI.state[key].settings; return x ? JSON.parse(JSON.stringify(x)) : {}; };
