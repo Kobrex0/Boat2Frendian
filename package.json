@@ -5,6 +5,9 @@
   "main": "src/main.js",
   "keywords": [],
   "author": "Kai",
+  "scripts": {
+    "test": "node tests/run.js"
+  },
   "license": "ISC",
   "devDependencies": {
     "electron": "^45.8.2",
