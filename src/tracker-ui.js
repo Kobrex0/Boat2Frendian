@@ -14,7 +14,10 @@
   };
   function trackCard(g, I) {
     var c = card("checks", "Item-Tracker"), busy = !!BUSY[g.t]; c.classList.add("trackcard", "rcard");
-    c.appendChild(el("p", null, "PopTracker zeigt dir, welche Items du jetzt holen kannst, wo sie sind und wofür du sie brauchst. Im zweiten Reiter stehen alle Items."));
+    c.appendChild(el("p", null, "PopTracker zeigt dir, welche Items du jetzt holen kannst, wo sie sind und wofür du sie brauchst. Ein weiterer Reiter zeigt alle Items."));
+    if (I.karte) c.appendChild(el("p", null, "Im Reiter „Karte“ siehst du, wo noch etwas liegt: grün ist jetzt erreichbar, rot noch nicht, grau ist erledigt. Ein Klick auf einen Pin hakt auch das passende Item ab."));
+    if (I.karte && !I.quelle) c.appendChild(el("p", "note", "Für dieses Spiel gibt es keine offene Karte im Internet, deshalb ist sie eine selbst gezeichnete Übersicht."));
+    if (I.karte && I.quelle) { var q = el("p", "note", "Karten und Ortsnamen (englisch): " + I.quelle.gh + " auf GitHub"); c.appendChild(q); }
     var l = el("label", "modown"), cb = el("input"); cb.type = "checkbox"; cb.checked = I.on; cb.disabled = busy; cb.onchange = function () { toggle(g, cb.checked); };
     l.appendChild(cb); l.appendChild(el("span", null, "Startet zusammen mit dem Spiel")); c.appendChild(l);
     c.appendChild(el("p", "note", I.how === "save" ? "Was du hast, liest der Launcher aus deinem Spielstand. Der Tracker ist also auf dem Stand vom letzten Speichern im Spiel. Was er nicht erkennt, klickst du an."
@@ -30,7 +33,8 @@
   // PopTracker wird erst geladen, wenn man den Tracker zum ersten Mal will
   async function work(g, fn) {
     if (BUSY[g.t]) return; BUSY[g.t] = 1; drawGame(g);
-    try { if (!INFO[g.t].pop) { say(g.t, "PopTracker wird geladen …", null); await api.trackerInstall(g.t); } await fn(); say(g.t, "", null); }
+    var hinweis = "";
+    try { if (!INFO[g.t].pop || INFO[g.t].fehlt) { say(g.t, INFO[g.t].pop ? "Karten werden geladen …" : "PopTracker wird geladen …", null); hinweis = await api.trackerInstall(g.t) || ""; } await fn(); say(g.t, hinweis, null); }
     catch (e) { say(g.t, "Fehler: " + msg(e), null); toast(msg(e)); }
     delete BUSY[g.t]; await load(g);
   }
@@ -79,7 +83,22 @@
     x.drawImage(img, 5, 5, S - 10, S - 10); return png(c);
   }
   function bar(W, H, text, fill, col, right) { var c = canvas(W, H), x = c.getContext("2d"); box(x, W, H, fill, null, 0); x.font = "600 13px " + FONT; x.fillStyle = col; x.textBaseline = "middle"; x.fillText(lines(x, text, W - 20 - (right || 0), 1)[0], 10, H / 2 + 1); return png(c); }
-  async function drawAll(name, cardSize, S) {
+  // Hintergrund der Karte: entweder Kacheln zusammensetzen oder eine schematische Übersicht zeichnen. Die Pins setzt PopTracker darauf.
+  var LAND = { wasser: "#1f4a63", wiese: "#3f6b3a", wald: "#2b5138", berg: "#6b4a33", wueste: "#8a7340", schnee: "#7f96a3", wolke: "#5d6a8c", sumpf: "#4a5638", feld: "#33463f", dunkel: "#2a2436" };
+  async function kartePng(b) {
+    var W = b.w || b.schema.w, H = b.h || b.schema.h, c = canvas(W, H), x = c.getContext("2d");
+    if (b.kacheln) {
+      var s = W / b.n; for (var i = 0; i < b.kacheln.length; i++) { var im = await createImageBitmap(new Blob([b.kacheln[i]], { type: "image/jpeg" })); x.drawImage(im, (i % b.n) * s, Math.floor(i / b.n) * s, s, s); im.close(); }
+      return png(c);
+    }
+    var K = b.schema; x.fillStyle = LAND[K.grund]; x.fillRect(0, 0, W, H); x.lineCap = "round";
+    K.wege.forEach(function (w) { x.strokeStyle = "rgba(255,255,255,.35)"; x.lineWidth = 6; x.setLineDash([2, 14]); x.beginPath(); x.moveTo(w[0], w[1]); x.lineTo(w[2], w[3]); x.stroke(); }); x.setLineDash([]);
+    K.flaechen.forEach(function (f) { x.beginPath(); x.roundRect(f[1], f[2], f[3], f[4], 26); x.fillStyle = LAND[f[0]]; x.fill(); x.strokeStyle = "rgba(255,255,255,.22)"; x.lineWidth = 2; x.stroke(); x.font = "700 19px " + FONT; x.fillStyle = "rgba(255,255,255,.75)"; x.textAlign = "left"; x.textBaseline = "alphabetic"; x.fillText(f[5], f[1] + 16, f[2] + 28); });
+    x.font = "600 14px " + FONT; x.textAlign = "center"; x.fillStyle = "#fff"; x.shadowColor = "#000"; x.shadowBlur = 4;
+    K.orte.forEach(function (o) { lines(x, o[0], 150, 2).forEach(function (t, i) { x.fillText(t, Math.max(70, Math.min(W - 70, o[1])), o[2] + 34 + i * 16); }); });
+    return png(c);
+  }
+  async function drawAll(name, cardSize, S, bild) {
     var G = TRACKER.all[name], W = cardSize[0], H = cardSize[1], out = {}, sym = {};
     // alle zugleich, das Umwandeln in PNG wartet sonst jedes Mal einzeln
     var jobs = [], put = function (k, p) { jobs.push(p.then(function (b) { out[k] = b; })); };
@@ -88,12 +107,12 @@
       ["x", "j", "n"].forEach(function (l) { put(it.id + "_" + l, iconPng(sym[it.icon], l, S)); });
       for (var n = 0; n < TRACKER.cards(G, it); n++) put("k_" + it.id + "_" + n, cardPng(G, it, n, sym[it.icon], W, H));
     });
-    await Promise.all(jobs);
+    await Promise.all(jobs); if (bild) out.karte = await kartePng(bild);
     out.leer = await png(canvas(W, H)); out.leer2 = await png(canvas(163, 34));
     out.st_an = await bar(330, 34, "Liest dein Spiel mit", "#1d5a45", "#d9ffee", 70); out.st_warten = await bar(330, 34, "Wartet auf deinen Spielstand …", "#5a4a1d", "#fff0c4", 70); out.st_aus = await bar(330, 34, "Zum Abhaken anklicken", "#2f3f4d", "#dcebf7", 70);
-    out.undo = await bar(163, 34, "↶ Rückgängig", "#33403c", "#fff"); out.mehr = await bar(163, 34, "weitere holbar", "#4a3f1c", "#ffe9ae", 40);
+    out.undo = await bar(163, 34, "↶ Rückgängig", "#33403c", "#fff"); out.orte = await bar(163, 34, "Jetzt offen:", "#24493c", "#d9ffee", 44); out.mehr = await bar(163, 34, "weitere holbar", "#4a3f1c", "#ffe9ae", 40);
     return out;
   }
-  api.onTrackerDraw(async function (d) { try { api.trackerDrawn(d.id, { files: await drawAll(d.name, d.card, d.icon) }); } catch (e) { console.error(e); api.trackerDrawn(d.id, { err: "Die Bilder für den Tracker konnten nicht gezeichnet werden: " + msg(e) }); } });
+  api.onTrackerDraw(async function (d) { try { api.trackerDrawn(d.id, { files: await drawAll(d.name, d.card, d.icon, d.bild) }); } catch (e) { console.error(e); api.trackerDrawn(d.id, { err: "Die Bilder für den Tracker konnten nicht gezeichnet werden: " + msg(e) }); } });
   if (view === "game" && curGame) drawGame(curGame);
 })();

@@ -1,0 +1,4 @@
+return { pack = "Br00ty_tloz_brooty", variant = "standard",
+  setup = function(P, put) for i, it in ipairs(P.items) do if it.codes.smallkey then put("smallkey", 45) end end end,
+  skip = function(p) return p:match("Shop") or p:match("Map/") or p:match("Compass/") end,
+  items = { { "sword", { "sword", "sword2", "sword3" } }, { "ring", { "bluering", "redring" } }, { "bracelet", "bracelet" }, { "letter", "letter" }, { "boomerang", { "boomerang", "boomerang2" } }, { "bow", "bow" }, { "arrow", { "arrow", "arrow2" } }, { "candle", { "candle", "candle2" } }, { "bombs", "bomb" }, { "raft", "raft" }, { "ladder", "ladder" }, { "flute", "flute" }, { "wand", "magicrod" }, { "bait", "food" }, { "book", "magicbook" }, { "key", "magickey" }, { "hc", "heart", lv = { 2, 9 } }, { "tri", "triforce", lv = { 8 } } } }

@@ -583,8 +583,8 @@ fairy|Große Fee gefunden|fairy.pink||Verstärkt eines deiner Items für die Sta
 w1|Level 1: Hyrule-See, 3 Stages|temple||Seeschloss, Höhle ohne Wiederkehr, Schloss Hyrule|x3
 w2|Level 2: Ost-Hyrule, 3 Stages|temple|w1:3|Küste, Dorf am See, Ostpalast|x3
 w3|Level 3: Todesberg, 3 Stages|temple|w2:3|Todesberg, Bergpfad, Turm der Flammen|x3
-w4|Level 4: Nahe der Felder, 3 Stages|temple|w3:3|Felder, Kakariko, Schattenwald|x3
-w5|Level 5: Schattenwelt, 3 Stages|temple|w4:3|Verlorene Wälder, Kakariko, Sumpf|x3
+w4|Level 4: Nahe der Felder, 3 Stages|temple|w3:3|Das Feld, Sumpf, Eindringen in Schloss Hyrule|x3
+w5|Level 5: Schattenwelt, 3 Stages|temple|w4:3|Verlorene Wälder, Kakariko, Tempel der Finsternis|x3
 w6|Level 6: Wüste, 3 Stages|temple|w5:3|Wüste, Tempel, Pyramide|x3
 w7|Level 7: Eis-Hyrule, 3 Stages|temple|w6:3|Eisfeld, Eisschloss, Turm der Winde|x3
 w8|Level 8: Himmelreich, 3 Stages|temple|w7:3|Himmel, Palast der Winde, Schloss|x3
@@ -685,7 +685,7 @@ trichart|Triforce-Karten|map|hookshot,sword:4|Acht Karten, Tingle entschlüsselt
 triforce|Triforce-Fragmente|triforce|grapple,trichart|Mit dem Greifhaken bergen|x8
 # Upgrades
 wallet|Geldbörse für 1.000;Geldbörse für 5.000|wallet|bombs;hammer|Große Fee auf der Nord-Feeninsel;Große Fee auf der Außen-Feeninsel
-quiver|Köcher für 60;Köcher für 99|quiver|bow:2;bow:2|Große Fee auf der Dornen-Feeninsel;Große Fee auf der Ost-Feeninsel
+quiver|Köcher für 60;Köcher für 99|quiver|bow:2;bow:2|Große Fee auf der Dornen-Feeninsel;Große Fee auf der West-Feeninsel
 bombbag|Bombentasche für 60;Bombentasche für 99|bombbag|bombs|Große Fee auf der Süd- oder Ost-Feeninsel;Große Fee auf der Süd-Feeninsel
 magic|Magieleiste;Doppelte Magieleiste|magic|leaf;hookshot|Mit dem Deku-Blatt;Oktopus zwischen den Inseln: Große Fee
 spin|Wirbelsturm-Attacke|star.gold|crests:10|Präludien: Orca, 10 Ritterwappen
@@ -1036,7 +1036,7 @@ win|Aus dem Buch entkommen|flag|kakashi,buriki,lion,ladies:5|Letzte Buchseite
   // Für Dateinamen und Paket-Kennung
   const slug = n => "b2f_" + n.normalize("NFD").replace(/[^\w ]/g, "").trim().toLowerCase().replace(/ +/g, "_");
 
-  const TRACKER = { get, name, all: alle, needFor, whereFor, nameFor, usedFor, cards, slug };
+  const TRACKER = { get, name, all: alle, needFor, whereFor, nameFor, usedFor, cards, slug, expr };
   root.TRACKER = TRACKER;
   if (typeof module !== "undefined") module.exports = TRACKER;
 })(typeof window !== "undefined" ? window : globalThis);
