@@ -104,6 +104,7 @@ const uid = () => CUR && POP.alive(CUR.ch) ? CUR.pack + ":" + CUR.variant : "";
 async function open(name, variant) {
   if (!POP.ok()) throw new Error("PopTracker ist noch nicht installiert. Schalte den Item-Tracker auf der Spielseite einmal aus und wieder an.");
   if (uid() === T.slug(name) + ":" + variant) return false;
+  stopReading(); // ein noch laufendes anderes Spiel darf nicht in diesen Tracker schreiben
   const t0 = Date.now(); await build(name); const t1 = Date.now(); await serve(); setVars({ game: name, items: "", live: "aus" });
   socks.forEach(s => s.destroy()); socks.clear(); // vom Tracker davor
   const ch = await POP.start(["--load-pack", T.slug(name), "--pack-variant", variant]); CUR = { pack: T.slug(name), variant, ch };
