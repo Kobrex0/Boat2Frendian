@@ -69,6 +69,7 @@ function fixRomDirs() {
   cfg.romDefault = ROM_DEFAULT;
 }
 fixRomDirs();
+try { require("./steuerung.js").preset(cfg); } catch (e) { console.error("Steuerung:", e); }
 ["saves", "covers", "patches", "mods", "rando", "ap", "inbox"].forEach(k => { try { fs.mkdirSync(DIRS.get(k), { recursive: true }); } catch (e) {} });
 const BIOS = require("./bios.js"); try { BIOS.folder(); } catch (e) { console.error(e); }
 // Alle Fenster teilen sich config.json: vor dem Speichern nichts überschreiben, was ein anderes Fenster gerade geschrieben hat
