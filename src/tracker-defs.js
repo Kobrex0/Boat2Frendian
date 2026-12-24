@@ -172,6 +172,7 @@ spin|Verbesserte Wirbelattacke|star.green|bow|Dämmerwald: 15 Feen zur Großen F
 ddef|Doppelte Verteidigung|heart.blue|icearrow|Schädelbucht: 15 Feen zur Großen Fee bringen
 notebook|Bomber-Notizbuch|book.red|deku|Bomber-Versteck in Unruh-Stadt
 # Sammeln
+townfairy|Verirrte Fee in Unruhstadt|fairy.gold||Tagsüber am Waschplatz, nachts im Osten der Stadt
 fairy1|Feen im Dämmerwald-Tempel|fairy.pink|sonata|Dämmerwald-Tempel|x15
 fairy2|Feen im Schneeberg-Tempel|fairy.green|lullaby|Schneeberg-Tempel|x15
 fairy3|Feen im Schädelbucht-Tempel|fairy.blue|bossanova,hookshot|Schädelbucht-Tempel|x15
@@ -181,6 +182,7 @@ hp|Herzteile|piece||Überall in Termina, Liste in deiner Checkliste|x52
 swampskull|Skulltulas im Sumpf|spider.green|bottle,deku|Skulltula-Haus im Sumpf|x30
 oceanskull|Skulltulas am Ozean|spider.blue|epona,hookshot|Skulltula-Haus an der Schädelküste|x30
 owls|Eulenstatuen|bird.brown|deku|Mit dem Schwert berühren|x10
+frogs|Frösche für den Chor|frog.green|dongero|Mit Don Geros Maske ansprechen|x4
 maps|Tingles Karten|map|deku|Bei Tingle kaufen|x6
 win|Majora besiegt|flag|odolwa,goht,gyorg,twinmold,oath|Auf dem Mond
 @@ Majora’s Mask 3D = Majora’s Mask
@@ -424,6 +426,7 @@ ringbox|Ringkiste L-1;Ringkiste L-2;Ringkiste L-3|chest|;bracelet,bombs;linked|V
 hc|Herzcontainer|heart.red|satchel|Endgegner der acht Dungeons|x8
 hp|Herzteile|piece||Überall in Holodrum, Liste in deiner Checkliste|x12
 rings|Ringe|ring.gold||Gasha-Samen, Truhen und Vasu; viele nur verknüpft|x64
+gasha|Gasha-Stellen (weiche Erde)|seed.green||Gasha-Samen pflanzen, nach 40 Gegnern ernten|x16
 linked|Verknüpftes Spiel begonnen|link|win|Passwort aus dem anderen Spiel eingeben
 win|Onox besiegt|flag|makuseed,feather|Onox’ Schloss
 @@ Oracle of Ages
@@ -489,6 +492,7 @@ ringbox|Ringkiste L-1;Ringkiste L-2;Ringkiste L-3|chest|;bombs;linked|Vasu in Ly
 hc|Herzcontainer|heart.red|bracelet|Endgegner der acht Dungeons|x8
 hp|Herzteile|piece||Überall in Labrynna, Liste in deiner Checkliste|x12
 rings|Ringe|ring.gold||Gasha-Samen, Truhen und Vasu; viele nur verknüpft|x64
+gasha|Gasha-Stellen (weiche Erde)|seed.green||Gasha-Samen pflanzen, nach 40 Gegnern ernten|x16
 linked|Verknüpftes Spiel begonnen|link|win|Passwort aus dem anderen Spiel eingeben
 win|Veran besiegt|flag|makuseed,hook,bombs,mystery|Schwarzer Turm
 @@ The Minish Cap

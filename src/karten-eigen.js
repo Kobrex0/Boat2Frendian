@@ -2,7 +2,7 @@
 // Sieben Spiele bekommen Kartenbilder aus dem Spiel vom Zelda Wiki (WIKI), ohne Internet eine selbst gezeichnete Übersicht (SCHEMA, nicht maßstabsgetreu). Breath of the Wild die offene Weltkarte von zeldadungeon/maps.
 // Ein Fundort ist hier immer ein Item (oder eine Stufe) aus tracker-defs.js, die Bedingung kommt also von dort.
 "use strict";
-const crypto = require("crypto"), T = require("./tracker-defs.js");
+const crypto = require("crypto"), T = require("./tracker-defs.js"), KLEIN = require("./karten-klein.js");
 const kurz = s => crypto.createHash("sha256").update(s).digest("hex").slice(0, 10);
 
 // flaechen: [Art, x, y, Breite, Höhe, Name], orte: [Name, x, y, Items], alles auf 1000 × 640. Items: „id“, „id:Stufe“ oder „id*Anzahl“ (Zähl-Items: bis 4 einzeln, darüber ein Pin mit Zahl)
@@ -31,19 +31,23 @@ const SCHEMA = {
 
 // ---------- Umbau in dasselbe Format wie karten.js ----------
 // orte: [{ name, x, y, items, mehr }], x/y in Bildpunkten. mehr = Bedingung, die zusätzlich gilt
-function bauen(name, titel, bild, orte, groesse) { // id hält den Namen des Orts fest, wenn der Pin woanders liegt
+// klein: statt items die kleinen Sammelsachen, [[Item, Text, Bedingung], …]; karte: Name einer der weiteren Karten, mehrKarten = { t, kinder: [{ t, n, groesse }] }
+function bauen(name, titel, bild, orte, groesse, mehrKarten) { // id hält den Namen des Orts fest, wenn der Pin woanders liegt
   const G = T.all[name], BY = new Map(G.items.map(i => [i.id, i])), map = "b2f_" + kurz(name), regeln = [], O = {}, locations = [];
   const text = alts => alts.map(a => a.map(x => x.id + (x.n > 1 ? ":" + x.n : "")).join(",")).join("/"), regel = (id, n, mehr) => {
     const it = BY.get(id), nd = it.need[Math.min(n - 1, it.need.length - 1)], alts = !mehr ? nd : (nd.length ? nd : [[]]).map(a => a.some(x => x.id === mehr) ? a : a.concat({ id: mehr, n: 1 })), r = text(alts); let i = regeln.indexOf(r); if (i < 0) { i = regeln.length; regeln.push(r); } return i; };
   orte.forEach(o => {
     const L = "L" + kurz(name + "/" + (o.id || o.name + o.x + "," + o.y)), on = o.name.replace(/\//g, "⁄"), sections = [], teil = (t, id, n, stufe, zahl) => { t = t.replace(/\//g, "⁄"); const r = regel(id, stufe, o.mehr); sections.push({ name: t, item_count: zahl || 1, access_rules: ["$b2f|" + r] }); O[L + "/" + on + "/" + t] = zahl ? { r, id, n, m: true } : { r, id, n }; };
-    o.items.split(" ").forEach(x => {
+    (o.klein || []).forEach(([id, t, r]) => { if (!BY.has(id)) throw new Error(name + ": " + id); const x = text(T.expr(r)); let i = regeln.indexOf(x); if (i < 0) i = regeln.push(x) - 1; t = t.replace(/\//g, "⁄"); sections.push({ name: t, item_count: 1, access_rules: ["$b2f|" + i] }); O[L + "/" + on + "/" + t] = { r: i, id, n: 1 }; });
+    if (o.items) o.items.split(" ").forEach(x => {
       const [, id, stufe, zahl] = /^(\w+)(?::(\d+))?(?:\*(\d+))?$/.exec(x), it = BY.get(id); if (!it) throw new Error(name + ": " + id);
       if (+zahl > 4) teil(it.names[0], id, 1, 1, +zahl); else if (zahl) for (let i = 1; i <= +zahl; i++) teil(it.names[0].replace(/, \d+ .*$/, "") + (+zahl > 1 ? " " + i : ""), id, 1, 1); else teil(it.names[(+stufe || 1) - 1] || it.names[0], id, +stufe || 1, +stufe || 1);
     });
-    locations.push({ name: L, children: [{ name: on, map_locations: [{ map, x: Math.round(o.x), y: Math.round(o.y) }], sections }] });
+    locations.push({ name: L, children: [{ name: on, map_locations: [{ map: o.karte ? map + "_" + o.karte : map, x: Math.round(o.x), y: Math.round(o.y) }], sections }] });
   });
-  return { maps: [{ name: map, location_size: groesse, location_border_thickness: 3, img: "images/karte.png" }], bilder: [], dateien: [], zeichnen: bild, locations, reiter: [{ t: titel, m: map }], regeln, orte: O, quelle: null };
+  const M = mehrKarten ? mehrKarten.kinder : [];
+  return { maps: [{ name: map, location_size: groesse, location_border_thickness: 3, img: "images/karte.png" }].concat(M.map(k => ({ name: map + "_" + k.n, location_size: k.groesse, location_border_thickness: 2, img: "images/karte_" + k.n + ".png" }))), bilder: [], dateien: [], zeichnen: bild, locations,
+    reiter: [{ t: titel, m: map }].concat(mehrKarten ? [{ t: mehrKarten.t, kinder: M.map(k => ({ t: k.t, m: map + "_" + k.n })) }] : []), regeln, orte: O, quelle: null };
 }
 // Die Namen stehen mittig unter dem Pin: so weit einrücken, dass sie in ihrer Fläche bleiben (Schrift 14 px, umbrochen bei 150 px)
 const ruecken = (S, [n, x, y, ...rest]) => { const f = S.flaechen.find(([, a, b, w, h]) => x >= a && x <= a + w && y >= b && y <= b + h), halb = Math.min(75, n.length * 4) + 10; return [n, f ? Math.max(f[1] + halb, Math.min(f[1] + f[3] - halb, x)) : x, y, ...rest]; };
@@ -69,21 +73,25 @@ function ausWiki(name) {
   return {
     quelle: { gh: "wiki/" + T.slug(name), stand: kurz(dateien.join("\n")), lizenz: "", text: "Kartenbilder: Zelda Wiki" }, dateien, adresse: wikiAdresse,
     karte() {
-      const S = mitPlatz(name), w = W.w || 1000, h = W.h || 640, orte = S.orte.map(([n, x, y, items], i) => ({ id: n + x + "," + y, name: n, x: W.pins ? W.pins[i][0] : x, y: W.pins ? W.pins[i][1] : y, items }));
+      const S = mitPlatz(name), w = W.w || 1000, h = W.h || 640, L = KLEIN[name] || [], einzeln = new Set(L.flatMap(k => k[3].map(x => x[0]))); // was einzeln auf der Karte liegt, braucht den Sammel-Pin („stamps*20“) nicht
+      const orte = S.orte.map(([n, x, y, items], i) => ({ id: n + x + "," + y, name: n, x: W.pins ? W.pins[i][0] : x, y: W.pins ? W.pins[i][1] : y, items: items.split(" ").filter(t => !(/\*\d+$/.test(t) && einzeln.has(t.split("*")[0]))).join(" ") })).filter(o => o.items);
+      const namen = orte.map(o => [o.name, o.x, o.y]).concat(L.filter(k => k[4]).map(k => k.slice(0, 3)));
+      L.forEach(([n, x, y, klein]) => orte.push({ id: "klein/" + n, name: n, x, y, klein }));
       const felder = W.felder ? S.flaechen.map(([, x, y, b, t, titel]) => [x, y, b, t, titel]) : [[0, 0, w, h, "", W.aus]];
-      return bauen(name, S.t, { kacheln: dateien, felder, grund: S.grund, w, h, namen: orte.map(o => [o.name, o.x, o.y]) }, orte, 26);
+      return bauen(name, S.t, { kacheln: dateien, felder, grund: S.grund, w, h, namen }, orte, 26);
     },
   };
 }
 
 // ---------- Breath of the Wild: Weltkarte und Markierungen von zeldadungeon/maps ----------
-const BOTW = "Breath of the Wild", KACHELN = 4, GROSS = 2400, WELT = 24000;
+const BOTW = "Breath of the Wild", KACHELN = 8, GROSS = 2400, WELT = 24000, TEILE = 3, TEILGROSS = 1200;
+const GEGEND = ["Nordwesten", "Norden", "Nordosten", "Westen", "Mitte", "Osten", "Südwesten", "Süden", "Südosten"]; // Karten der Krog-Samen: neun Ausschnitte, sonst liegen 900 Pins übereinander
 const PLATEAU = { "Ja Baij Shrine": "bombs", "Oman Au Shrine": "magnet", "Owa Daim Shrine": "stasis", "Keh Namut Shrine": "cryo" };
 const STADT = { "Goron City": ["Goronia", "fire daruk"], "Zora's Domain": ["Reich der Zoras", "zora mipha"], "Rito Village": ["Orni-Dorf", "revali"], "Gerudo Town": ["Gerudo-Stadt", "urbosa"], "Kakariko Village": ["Kakariko", "stealth*3"], "Korok Forest": ["Krog-Wald", "msword mswordup"], "Hyrule Castle": ["Schloss Hyrule", "hshield lightbow win"], "Kara Kara Bazaar": ["Kara-Kara-Basar", "gerudo"], "Yiga Clan Hideout": ["Versteck der Yiga-Bande", "helm"], "Hateno Ancient Tech Lab": ["Institut in Hateno", "camera sensor upgrades*3"] };
 const web = {
   [BOTW]: {
-    quelle: { gh: "zeldadungeon/maps", stand: "21d209f2fbe044846fa7c46dfba0972a609d05c7", lizenz: "" },
-    dateien: ["public/botw/markers/pins.json"].concat(Array.from({ length: KACHELN * KACHELN }, (_, i) => "public/botw/tiles/2/" + (i % KACHELN) + "_" + Math.floor(i / KACHELN) + ".jpg")),
+    quelle: { gh: "zeldadungeon/maps", stand: "21d209f2fbe044846fa7c46dfba0972a609d05c7", lizenz: "", fassung: "2" }, // fassung hochzählen, wenn andere Dateien gebraucht werden
+    dateien: ["public/botw/markers/pins.json", "public/botw/markers/seeds.json"].concat(Array.from({ length: KACHELN * KACHELN }, (_, i) => "public/botw/tiles/3/" + (i % KACHELN) + "_" + Math.floor(i / KACHELN) + ".jpg")),
     karte(lies) { // lies(datei) -> Text
       const P = JSON.parse(lies("public/botw/markers/pins.json")), orte = [], px = v => (WELT / 2 + v) * GROSS / WELT;
       const rein = (m, name, items, mehr) => { if (Array.isArray(m.coords) && isFinite(m.coords[0]) && isFinite(m.coords[1])) orte.push({ id: String(m.id), name, x: px(m.coords[1]), y: px(-m.coords[0]), items, mehr }); };
@@ -95,7 +103,14 @@ const web = {
         else if (g.name === "Great Fairy" && /^Great Fairy/.test(n)) rein(m, n.replace("Great Fairy", "Große Fee"), "fairies*1", "glider");
         else if (STADT[id]) rein(m, STADT[id][0], STADT[id][1], "glider");
       })));
-      return bauen(BOTW, "Hyrule", { kacheln: this.dateien.slice(1), n: KACHELN, w: GROSS, h: GROSS }, orte, 26);
+      const stueck = GROSS / TEILE;
+      JSON.parse(lies("public/botw/markers/seeds.json")).forEach(g => (g.layers || []).forEach(l => (l.markers || []).forEach(m => {
+        const c = Array.isArray(m.coords) && Array.isArray(m.coords[0]) ? m.coords[0] : m.coords, x = c && px(c[1]), y = c && px(-c[0]); if (!isFinite(x) || !isFinite(y)) return; // mehrere Punkte: Start und Ziel, der Start zählt
+        const i = Math.max(0, Math.min(TEILE - 1, Math.floor(x / stueck))), j = Math.max(0, Math.min(TEILE - 1, Math.floor(y / stueck))), f = TEILGROSS / stueck, nr = String(m.id).replace(/\D/g, "");
+        orte.push({ id: String(m.id), name: "Krog " + nr + ": " + String(m.loc || g.name), x: (x - i * stueck) * f, y: (y - j * stueck) * f, karte: "k" + (j * TEILE + i + 1), klein: [["korok", "Krog-Samen", g.name === "Great Plateau" ? "" : "glider"]] });
+      })));
+      const teile = GEGEND.map((t, k) => ({ t, n: "k" + (k + 1), groesse: 24 }));
+      return bauen(BOTW, "Hyrule", { kacheln: this.dateien.slice(2), n: KACHELN, w: GROSS, h: GROSS, teile: teile.map((k, i) => [k.n, i % TEILE, Math.floor(i / TEILE)]), je: TEILE, teilgross: TEILGROSS }, orte, 26, { t: "Krog-Samen", kinder: teile });
     },
   },
 };

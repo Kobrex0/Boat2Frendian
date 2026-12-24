@@ -85,7 +85,7 @@
   function bar(W, H, text, fill, col, right) { var c = canvas(W, H), x = c.getContext("2d"); box(x, W, H, fill, null, 0); x.font = "600 13px " + FONT; x.fillStyle = col; x.textBaseline = "middle"; x.fillText(lines(x, text, W - 20 - (right || 0), 1)[0], 10, H / 2 + 1); return png(c); }
   // Hintergrund der Karte: entweder Kacheln zusammensetzen oder eine schematische Übersicht zeichnen. Die Pins setzt PopTracker darauf.
   var LAND = { wasser: "#1f4a63", wiese: "#3f6b3a", wald: "#2b5138", berg: "#6b4a33", wueste: "#8a7340", schnee: "#7f96a3", wolke: "#5d6a8c", sumpf: "#4a5638", feld: "#33463f", dunkel: "#2a2436" };
-  async function kartePng(b) {
+  async function kartePng(b, out) {
     var W = b.w || b.schema.w, H = b.h || b.schema.h, c = canvas(W, H), x = c.getContext("2d");
     // unter jedem Pin sein Name, mit dunklem Rand, damit man ihn auf jedem Untergrund lesen kann
     var beschriften = function (L) {
@@ -105,6 +105,12 @@
     }
     if (b.kacheln) {
       var s = W / b.n; for (var i = 0; i < b.kacheln.length; i++) { var im = await createImageBitmap(new Blob([b.kacheln[i]], { type: "image/jpeg" })); x.drawImage(im, (i % b.n) * s, Math.floor(i / b.n) * s, s, s); im.close(); }
+      // zusätzliche Karten: Ausschnitte in voller Schärfe, je b.teilgross Punkte breit
+      for (var t = 0; t < (b.teile || []).length; t++) {
+        var T = b.teile[t], g = b.teilgross, tc = canvas(g, g), tx = tc.getContext("2d"), ks = g * b.je / b.n; tx.imageSmoothingQuality = "high";
+        for (var q = 0; q < b.kacheln.length; q++) { var kx = (q % b.n) * ks - T[1] * g, ky = Math.floor(q / b.n) * ks - T[2] * g; if (kx >= g || ky >= g || kx + ks <= 0 || ky + ks <= 0) continue; var ki = await createImageBitmap(new Blob([b.kacheln[q]], { type: "image/jpeg" })); tx.drawImage(ki, kx, ky, ks, ks); ki.close(); }
+        out["karte_" + T[0]] = await png(tc);
+      }
       return png(c);
     }
     var K = b.schema; x.fillStyle = LAND[K.grund]; x.fillRect(0, 0, W, H); x.lineCap = "round";
@@ -137,7 +143,7 @@
       it.names.forEach(function (_, k) { ["x", "j", "n"].forEach(function (l) { put(it.id + "_" + l + (k ? "_" + k : ""), iconPng(symbol(it, k), l, S)); }); });
       for (var n = 0; n < TRACKER.cards(G, it); n++) put("k_" + it.id + "_" + n, cardPng(G, it, n, symbol(it, Math.min(n, it.names.length - 1)), W, H));
     });
-    await Promise.all(jobs); if (bild) out.karte = await kartePng(bild);
+    await Promise.all(jobs); if (bild) out.karte = await kartePng(bild, out);
     out.leer = await png(canvas(W, H)); out.leer2 = await png(canvas(163, 34));
     out.st_an = await bar(330, 34, "Liest dein Spiel mit", "#1d5a45", "#d9ffee", 70); out.st_warten = await bar(330, 34, "Wartet auf deinen Spielstand …", "#5a4a1d", "#fff0c4", 70); out.st_aus = await bar(330, 34, "Zum Abhaken anklicken", "#2f3f4d", "#dcebf7", 70);
     out.undo = await bar(163, 34, "↶ Rückgängig", "#33403c", "#fff"); out.orte = await bar(163, 34, "Jetzt offen:", "#24493c", "#d9ffee", 44); out.mehr = await bar(163, 34, "weitere holbar", "#4a3f1c", "#ffe9ae", 40);

@@ -1,4 +1,4 @@
-return { pack = "G4M3RL1F3_Majoras-Mask-AP-PopTracker-Pack", variant = "standard", cap = 6,
+return { zeige = function(p) return p:match(" SF$") or p:match("Frog$") or p:match("Stray Fairy$") end, pack = "G4M3RL1F3_Majoras-Mask-AP-PopTracker-Pack", variant = "standard", cap = 6,
   set = { shuffle_regional_maps_anywhere = 2, sk_wf = 1, sk_sh = 3, sk_gb = 1, sk_st = 4, bk_wf = 1, bk_sh = 1, bk_gb = 1, bk_st = 1, bombers_notebook = 1, moontear = 1, landdeed = 1, swampdeed = 1, mountaindeed = 1, oceandeed = 1, roomkey = 1, fairyct = nil, childswallet = 0, priority_mail = 1, heart_piece = 36, remains_count = 4, easy_logic = 1 },
   setup = function(P, put) put("childswallet", 0) end,
   skip = function(p) return p:match("^Groups/") or p:match("Oath to Order") end,

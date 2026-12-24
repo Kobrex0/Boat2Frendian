@@ -56,6 +56,8 @@
     ["MMRecompRando", "Majora’s Mask", GH + "RecompRando/MMRecompRando"],
     ["TMC-APWorld", "The Minish Cap", GH + "eternalcode0/TMC-APWorld"],
     ["Oracle of Seasons apworld", "Oracle of Seasons", GH + "Ishigh1/Oracle-of-Seasons-apworld"],
+    ["oracles-randomizer-ng", "Fundorte in beiden Oracle-Spielen", GH + "Stewmath/oracles-randomizer-ng"],
+    ["OoT-Randomizer", "Fundorte in Ocarina of Time", GH + "OoTRandomizer/OoT-Randomizer"],
     ["ArchipelagoOoA", "Oracle of Ages", GH + "josephanimate2021/ArchipelagoOoA"],
     ["Wind Waker AP Randomizer", "The Wind Waker", GH + "tanjo3/wwrando"],
     ["Archipelago-zfsa", "Four Swords Adventures", GH + "Drogebot/Archipelago-zfsa"],
@@ -68,7 +70,7 @@
     ["albw-archipelago", "A Link Between Worlds", GH + "randomsalience/albw-archipelago"]
    ]],
    ["PopTracker und Tracker-Pakete (auch für Karten und Symbole im Item-Tracker)", [
-    ["Zelda Wiki", "Original-Symbole der Items und mehrere Karten im Item-Tracker", "https://zeldawiki.wiki"],
+    ["Zelda Wiki", "Original-Symbole der Items, mehrere Karten und Fundorte im Item-Tracker", "https://zeldawiki.wiki"],
     ["PopTracker", "Webseite des Trackers", "https://poptracker.github.io"],
     ["PopTracker, Quellcode", "Tracker für alle Archipelago-Spiele", GH + "black-sliver/PopTracker"],
     ["tloz_brooty", "The Legend of Zelda", GH + "Br00ty/tloz_brooty"],
@@ -89,7 +91,7 @@
     ["albw-ap-poptracker", "A Link Between Worlds", GH + "guigui0246/albw-ap-poptracker"]
    ]],
    ["Item-Tracker für die normalen Spiele", [
-    ["zeldadungeon/maps", "Karte und Schreine für Breath of the Wild", GH + "zeldadungeon/maps"],
+    ["zeldadungeon/maps", "Karte, Schreine und Krog-Samen für Breath of the Wild", GH + "zeldadungeon/maps"],
     ["UAT", "Verbindung zwischen Launcher und PopTracker", GH + "black-sliver/UAT"],
     ["zelda3", "Speicherstellen von A Link to the Past", GH + "snesrev/zelda3"],
     ["LADX-Disassembly", "Speicherstellen von Link’s Awakening", GH + "zladx/LADX-Disassembly"],

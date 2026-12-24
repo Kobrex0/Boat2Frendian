@@ -10,17 +10,37 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const isOn = t => !!(H.cfg().tracker || {})[t];
 
 // ---------- PopTracker-Paket bauen ----------
-const FORMAT = 3; // hochzählen, wenn sich Bilder oder Aufteilung ändern
+const FORMAT = 4; // hochzählen, wenn sich Bilder oder Aufteilung ändern
 const SLOTS = 20, COLS = 2, CARD = [330, 62], ICON = 40, PER_ROW = 7, KLEIN = 31;
 const lua = s => '"' + String(s).replace(/[\\"]/g, "\\$&").replace(/[\r\n]+/g, " ") + '"';
 const luaList = (a, f) => "{" + a.map(f).join(",") + "}";
 const regelLua = text => luaList(T.expr(text), alt => luaList(alt, x => "{" + lua(x.id) + "," + x.n + "}"));
 function daten(name, G, K) {
-  const karte = ["KARTE = " + !!K, "REGELN = {"].concat(K ? K.regeln.map(r => "  " + regelLua(r) + ",") : [], "}", "ORTE, NUMMER = {}, {}",
-    K ? Object.entries(K.orte).map(([p, o], i) => "ORTE[" + lua(p) + "] = { r = " + o.r + (o.id ? ", id = " + lua(o.id) + ", n = " + o.n + (o.m ? ", m = true" : "") : "") + " } NUMMER[" + i + "] = " + lua(p)) : []);
+  const karte = ["KARTE = " + !!K, "FILTER = " + luaList(K && K.filter || [], f => "{ bild = " + lua(f.bild) + ", name = " + lua(f.name) + " }"), "REGELN = {"].concat(K ? K.regeln.map(r => "  " + regelLua(r) + ",") : [], "}", "ORTE, NUMMER = {}, {}",
+    K ? Object.entries(K.orte).map(([p, o], i) => "ORTE[" + lua(p) + "] = { r = " + o.r + (o.id ? ", id = " + lua(o.id) + ", n = " + o.n + (o.m ? ", m = true" : "") + (o.w > 1 ? ", w = " + o.w : "") + (o.f ? ", f = " + o.f : "") : "") + " } NUMMER[" + i + "] = " + lua(p)) : []);
   return ["-- Vom Launcher erzeugt (src/tracker.js)", "GAME = " + lua(name), "SLOTS = " + SLOTS, "ITEMS = {"]
     .concat(G.items.map(i => "  { id = " + lua(i.id) + ", names = " + luaList(i.names, lua) + ", max = " + i.max + ", cards = " + T.cards(G, i) + ", count = " + i.count + ", big = " + (i.count && i.max > 9) +
       ", where = " + luaList(i.where, lua) + ", need = " + luaList(i.need, alts => luaList(alts, alt => luaList(alt, x => "{" + lua(x.id) + "," + x.n + "}"))) + " },"), "}", karte, "").join("\n");
+}
+// Knöpfe über der Karte: je Art kleiner Sammelsachen einer. Alles, was es mindestens viermal gibt und auf der Karte liegt; ähnliche zusammen
+const NICHT = /^(w\d|den|bombs|bombbag|bombup|quiver|bulletbag|bagup|bchubag|wallet|pouchup|songhero|triforce|sage|skychars|mirror|songs|duets|tears|maidens|crystal|medal|trade|hc|mc)$/;
+const ZUSAMMEN = [[/^(townfairy|fairy\d)$/, "Verirrte Feen", "fairy1"], [/^(swamp|ocean)skull$/, "Skulltulas in den Spinnenhäusern", "swampskull"], [/^gem[pwc]$/, "Geistersteine", "gemp"], [/^(tcharts|trichart|charts)$/, "Schätze auf dem Meeresgrund", "tcharts"], [/^(shrines|dlcshrines)$/, "Schreine", "shrines"]];
+const GRUPPEN = new WeakMap();
+function filter(G, K) { // trägt bei den Fundorten ein, zu welchem Knopf sie gehören (o.f), und liefert die Knöpfe
+  if (GRUPPEN.has(K)) return GRUPPEN.get(K); const zahl = {}, F = []; GRUPPEN.set(K, F); K.filter = F;
+  Object.values(K.orte).forEach(o => { if (o.id) zahl[o.id] = (zahl[o.id] || 0) + (o.m ? 4 : 1); });
+  const nr = {}; G.items.forEach(i => {
+    const z = ZUSAMMEN.find(([m]) => m.test(i.id)); if (!zahl[i.id] || !z && (!i.count || i.max < 4 || zahl[i.id] < 3 || NICHT.test(i.id))) return;
+    const key = z ? z[2] : i.id; let k = F.findIndex(f => f.key === key); if (k < 0) k = F.push({ key, bild: i.id, name: z ? z[1] : i.names[0] }) - 1; nr[i.id] = k + 1; if (i.id === key) F[k].bild = i.id;
+  });
+  Object.values(K.orte).forEach(o => { if (nr[o.id]) o.f = nr[o.id]; });
+  // Pins, an denen nur Sammelsachen liegen, werden Rauten; in der Liste eines Pins steht das Bild des Items
+  K.locations.forEach(l => l.children.forEach(c => {
+    const weg = s => s.ref || l.name + "/" + c.name + "/" + s.name;
+    c.sections.forEach(s => { if (s.ref) return; const o = K.orte[weg(s)]; if (!o) return; s.visibility_rules = ["$b2fz|" + (o.f || 0)]; if (o.f) { s.chest_unopened_img = "images/" + o.id + "_j.png"; s.chest_opened_img = "images/" + o.id + "_x.png"; } });
+    if (c.sections.length && c.sections.every(s => (K.orte[weg(s)] || {}).f)) c.map_locations.forEach(m => { m.shape = "diamond"; });
+  }));
+  return F;
 }
 function layout(G, K) {
   const grid = (codes, size, per, margin) => { const rows = []; for (let i = 0; i < codes.length; i += per) rows.push(codes.slice(i, i + per)); return { type: "itemgrid", item_size: size, item_margin: margin, h_alignment: "left", rows }; };
@@ -37,7 +57,7 @@ function layout(G, K) {
   if (K) { // links die Items klein, rechts die Karten; bei mehreren Karten eigene Reiter
     const bild = m => ({ type: "map", maps: [m] }), reiter = L => L.length === 1 && !L[0].kinder ? bild(L[0].m) : { type: "tabbed", tabs: L.map(x => ({ title: x.t, content: x.kinder ? reiter(x.kinder) : bild(x.m) })) };
     const seite = { type: "array", orientation: "vertical", dock: "left", margin: "2,2", content: [grid(["orte"], "163,34", 1, "2,1"), grid(["undo"], "163,34", 1, "2,1"), grid(G.items.map(i => "a_" + i.id), KLEIN + "," + KLEIN, 5, "1,1")] };
-    tabs.splice(1, 0, { title: "Karte", content: { type: "dock", dropshadow: false, content: [seite, reiter(K.reiter)] } });
+    tabs.splice(1, 0, { title: "Karte", content: { type: "dock", dropshadow: false, content: K.filter && K.filter.length ? [seite, { ...grid(K.filter.map((f, i) => "f_" + (i + 1)), "34,34", 14, "3,2"), dock: "top", margin: "4,2" }, reiter(K.reiter)] : [seite, reiter(K.reiter)] } });
   }
   return { tracker_default: { type: "tabbed", tabs } };
 }
@@ -46,7 +66,7 @@ const packDir = name => path.join(POP.dir(), "packs", T.slug(name));
 // Karten sind ein Zusatz: Fehlen sie oder passt etwas nicht, gibt es den Tracker ohne diesen Reiter
 function karte(name) { try { return KARTEN.fuer(name); } catch (e) { if (H) H.log("Item-Tracker: Karte nicht lesbar: " + e.message); return null; } }
 function files(name, K) {
-  const G = T.all[name], mehr = K ? { "maps/maps.json": JSON.stringify(K.maps), "locations/locations.json": JSON.stringify(K.locations) } : {};
+  const G = T.all[name]; if (K) filter(G, K); const mehr = K ? { "maps/maps.json": JSON.stringify(K.maps), "locations/locations.json": JSON.stringify(K.locations) } : {};
   return { ...mehr, "scripts/init.lua": LUA(), "scripts/daten.lua": daten(name, G, K), "layouts/tracker.json": JSON.stringify(layout(G, K), null, 1), "settings.json": JSON.stringify({ smooth_scaling: true, allow_deferred_logic_update: true }),
     "manifest.json": JSON.stringify({ name: name + " (Boat2Frendian)", game_name: name, package_uid: T.slug(name), package_version: "1", platform: "pc", author: "Boat2Frendian", min_poptracker_version: "0.26.2",
       variants: { normal: { display_name: "Normales Spiel", flags: ["uat"] }, mods: { display_name: "Mit Mods", flags: ["uat"] } } }, null, 1) };

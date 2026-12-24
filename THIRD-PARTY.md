@@ -70,4 +70,6 @@ Symbole im Item-Tracker: Die Original-Symbole aus den Spielen (© Nintendo) läd
 
 Woran man im Spielstand erkennt, dass ein Fundort erledigt ist, stammt aus den Listen von [Archipelago](https://github.com/ArchipelagoMW/Archipelago) (MIT, © 2017 LLCoolDave und weitere), [Archipelago-SoH](https://github.com/HarbourMasters/Archipelago-SoH) und [Twilight_Princess_apworld](https://github.com/WritingHusky/Twilight_Princess_apworld) (MIT, © 2024 tanjo3).
 
+Was im normalen Spiel an einem Fundort liegt (Herzteile, Feen, Maiamais und andere Sammelsachen), ist als reine Tatsache nachgeschlagen in: wwrando, Randomizer-Web-Generator (zsrtp), ssrando, oracles-randomizer-ng (Stewmath), OoT-Randomizer, z17-randomizer, LADX-Disassembly, 2ship2harkinian und im Zelda Wiki (`tools/karten/vanilla.js`, `tools/karten/zusatz.js`, `src/karten-klein.js`). Code daraus ist nicht enthalten. Die Lage der Krog-Samen lädt der Launcher mit der Karte von zeldadungeon/maps.
+
 Für Zelda II, Four Swords, Phantom Hourglass, Spirit Tracks, Tri Force Heroes und die beiden Tingle-Spiele zeichnet der Launcher einfache Karten selbst (`src/karten-eigen.js`).
