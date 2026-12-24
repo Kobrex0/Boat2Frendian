@@ -427,35 +427,85 @@ function navEls() {
     var cs = getComputedStyle(e); return cs.visibility !== "hidden" && cs.display !== "none";
   });
 }
-var padCur = null;
+/* Gemerkt wird nicht nur das Element, sondern auch, woran man es wiedererkennt: Seiten werden oft neu gezeichnet (Spiel startet, Cover geladen …).
+   padMem merkt sich die Markierung jeder Seite, damit man beim Zurückgehen dort weitermacht. */
+var padCur = null, padKey = null, padMem = {}, padWas = "", padBack = false, padWait = 0, padQuiet = 0, padEd = null;
+function padOn() { return document.documentElement.classList.contains("padnav"); }
+function padSeen() { return padOn() || [].some.call(navigator.getGamepads ? navigator.getGamepads() : [], Boolean); }
+function padHold() { padQuiet = Date.now() + 600; } // Fensterwechsel melden Mausbewegungen, die keine sind
+function padCtx() { return window.__vdlg ? "dlg:v" : !$("setDlg").classList.contains("hide") ? "dlg:set" : navKey(view, curGame); }
+function padZone(e) { return e.closest("header, #konsbar, #tabs, main") || document.body; }
+function padText(e) { return e.dataset.t || e.getAttribute("aria-label") || e.textContent.trim().slice(0, 80) || e.title || e.placeholder || ""; }
+function keyOf(e) { var r = e.getBoundingClientRect(); return { id: e.id, tag: e.tagName, txt: padText(e), act: !!e.closest(".hact"), zone: padZone(e).id || padZone(e).tagName, x: r.left + r.width / 2, y: r.top + r.height / 2 + window.scrollY }; }
+function padFind(k) {
+  if (!k) return null; var L = navEls(), best = null, bd = 1e9;
+  if (k.id) { var i = L.find(function (e) { return e.id === k.id; }); if (i) return i; }
+  L.forEach(function (e) { var q = keyOf(e); if (q.zone !== k.zone) return; var d = Math.abs(q.x - k.x) + Math.abs(q.y - k.y); if (q.tag !== k.tag || q.txt !== k.txt) d += 1e5; if (d < bd) { bd = d; best = e; } });
+  if (bd >= 1e5 && k.act) return null; // Startknöpfe haben gewechselt (Spiel gestartet oder geschlossen): wieder beim Startknopf anfangen
+  return bd < 1e5 + 400 ? best : null; // sonst das, was jetzt an der Stelle steht
+}
 window.padMark = padMark;
 window.padKeep = function (o, n) { if (padCur !== o) return; padCur = n; n.classList.add("padfocus"); }; // Element wurde beim Neuzeichnen ersetzt: Markierung behalten
-function padMark(e) {
+function padMark(e, quick) {
+  if (padEd && padEd.e !== e) padEdit(false);
   if (padCur && padCur !== e) padCur.classList.remove("padfocus");
   padCur = e; document.documentElement.classList.add("padnav");
-  if (!e) return; e.classList.add("padfocus");
+  if (!e) return; e.classList.add("padfocus"); padWas = padCtx(); padKey = keyOf(e); padMem[padWas] = padKey; if (padWas.slice(0, 4) !== "dlg:") padMem[padWas + "|" + padKey.zone] = padKey;
   try { e.focus({ preventScroll: true }); } catch (x) {}
-  e.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  e.scrollIntoView({ block: "nearest", inline: "nearest", behavior: quick ? "auto" : "smooth" });
 }
-function padStart() { var cs = view === "lib" ? cards() : []; var L = navEls(); var main = L.filter(function (e) { return e.closest("main, .dlg-body"); }); return cs[0] || main[0] || L[0] || null; }
-function moveFocus(dir) {
-  var L = navEls(); if (!L.length) return;
-  var a = padCur && L.indexOf(padCur) >= 0 ? padCur : (L.indexOf(document.activeElement) >= 0 && document.documentElement.classList.contains("padnav") ? document.activeElement : null);
-  if (!a) { padMark(padStart()); return; }
-  var r = a.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  function pick(strict) {
-    var best = null, bd = 1e9;
-    L.forEach(function (c) { if (c === a || c.contains(a) || a.contains(c)) return; var q = c.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2, dx = x - cx, dy = y - cy;
-      var hor = dir === "left" || dir === "right";
-      var ok = dir === "left" ? dx < -5 : dir === "right" ? dx > 5 : dir === "up" ? dy < -5 : dy > 5;
-      if (ok && strict) ok = hor ? (q.bottom > r.top + 2 && q.top < r.bottom - 2) : (q.right > r.left - 40 && q.left < r.right + 40) || Math.abs(dy) > Math.abs(dx);
-      if (!ok) return; var d = hor ? Math.abs(dx) + Math.abs(dy) * 3 : Math.abs(dy) + Math.abs(dx) * 0.6; if (d < bd) { bd = d; best = c; } });
-    return best;
+/* Womit eine Seite beginnt: auf der Spielseite mit „Spielen“ bzw. „Weiterspielen“, damit A dort sofort startet */
+function padStart() {
+  var L = navEls(), S = view === "game" && navScope() === document ? [".konsgo", "#playBtn", ".slotbtns .btn", ".hact .btn"] : window.__vdlg ? [".zlvopt.cur", ".zlvopt"] : navScope() !== document ? [".set-tab.act"] : view === "lib" ? [".gcard"] : [];
+  for (var i = 0; i < S.length; i++) { var h = L.find(function (e) { return e.matches(S[i]) && !e.closest("#konsbar"); }); if (h) return h; }
+  return L.find(function (e) { return e.closest("main, .dlg-body, .zlvdlg") && !e.closest("#konsbar") && !e.classList.contains("gback"); }) || null;
+}
+/* Läuft in jedem Bild mit: Nach Seitenwechsel oder Neuzeichnen steht die Markierung sofort wieder auf etwas Sinnvollem */
+function padSync() {
+  if (!padOn() || $("splash")) return;
+  var c = padCtx();
+  if (c !== padWas) {
+    var back = padBack || padWas.slice(0, 4) === "dlg:" || c === "lib"; padBack = false; padWas = c; padEdit(false); if (padCur) padCur.classList.remove("padfocus"); padCur = null;
+    padKey = back ? padMem[c] : null; padWait = Date.now() + 1500;
   }
-  var n = pick(true) || pick(false); if (n) padMark(n);
+  if (padCur && padCur.isConnected && !padCur.disabled && padCur.offsetParent !== null) { if (!padCur.classList.contains("padfocus")) padCur.classList.add("padfocus"); return; }
+  var e = padFind(padKey) || padStart() || (Date.now() > padWait ? navEls()[0] : null); if (e) padMark(e, true);
 }
-function padClear() { if (padCur) padCur.classList.remove("padfocus"); padCur = null; document.documentElement.classList.remove("padnav"); }
-document.addEventListener("mousemove", function (e) { if (document.documentElement.classList.contains("padnav") && (Math.abs(e.movementX) + Math.abs(e.movementY) > 2)) padClear(); });
+function moveFocus(dir, quick) {
+  var L = navEls(); if (!L.length) return;
+  var a = padCur && L.indexOf(padCur) >= 0 ? padCur : (padOn() && L.indexOf(document.activeElement) >= 0 ? document.activeElement : null);
+  if (!a) { padMark(padStart() || L[0]); return; }
+  var r = a.getBoundingClientRect(), hor = dir === "left" || dir === "right", za = padZone(a), one = navScope() !== document;
+  function seen(e) { var q = e.getBoundingClientRect(); return q.bottom > 60 && q.top < innerHeight; }
+  if (!seen(a) && !one && za.tagName === "MAIN") { var v = L.find(function (e) { return padZone(e) === za && e.getBoundingClientRect().top > 70; }); if (v && seen(v)) { padMark(v, quick); return; } } // mit dem rechten Stick weggescrollt: im sichtbaren Teil weitermachen
+  // Abstand in Laufrichtung (gap) und quer dazu (off, 0 bei Überdeckung)
+  var C = []; L.forEach(function (c) {
+    if (c === a || c.contains(a) || a.contains(c)) return; var q = c.getBoundingClientRect();
+    var mid = hor ? (q.left + q.right - r.left - r.right) / 2 : (q.top + q.bottom - r.top - r.bottom) / 2; if (dir === "left" || dir === "up" ? mid > -5 : mid < 5) return;
+    var gap = dir === "left" ? r.left - q.right : dir === "right" ? q.left - r.right : dir === "up" ? r.top - q.bottom : q.top - r.bottom;
+    var off = hor ? Math.max(0, q.top - r.bottom, r.top - q.bottom) : Math.max(0, q.left - r.right, r.left - q.right);
+    var cen = Math.abs(hor ? (q.top + q.bottom - r.top - r.bottom) / 2 : (q.left + q.right - r.left - r.right) / 2);
+    C.push({ e: c, z: one ? za : padZone(c), gap: Math.max(0, gap), over: gap < -8, off: off, cen: cen });
+  });
+  function best(M, f) { var b = null, bd = 1e9; M.forEach(function (c) { var d = f(c); if (d < bd) { bd = d; b = c; } }); return b && b.e; }
+  function near(c) { return c.gap + c.off * 2 + c.cen * .3; }
+  var same = C.filter(function (c) { return c.z === za && !c.over; }), n = null;
+  if (hor) {
+    n = best(same.filter(function (c) { return c.off === 0; }), near);
+    if (!n && !one) { // Rand erreicht: zwischen Seite und rechter Leiste wechseln, möglichst dorthin, wo man zuletzt war
+      var side = C.filter(function (c) { return c.z !== za && (za.id === "tabs" ? c.z.tagName === "MAIN" : c.z.id === "tabs" && za.tagName !== "HEADER"); });
+      if (side.length) { var m = padFind(padMem[padCtx() + "|" + (side[0].z.id || side[0].z.tagName)]); n = m && padZone(m) !== za && seen(m) ? m : best(side.filter(function (c) { return seen(c.e); }), near) || best(side, near); }
+    }
+    if (!n) n = best(same.filter(function (c) { return c.off < 60 && !a.matches(".gcard"); }), near);
+  } else {
+    if (a.matches(".gcard") && same.length) { var g0 = Math.min.apply(null, same.map(function (c) { return c.gap; })); same = same.filter(function (c) { return c.gap < g0 + 40; }); n = best(same, function (c) { return c.off * 2 + c.cen; }); } // Karten: immer genau eine Reihe weiter
+    else n = best(same, near);
+    if (!n) n = best(C.filter(function (c) { return c.z !== za && !(za.tagName === "MAIN" && c.z.id === "tabs") && !(za.id === "tabs" && c.z.tagName === "MAIN"); }), near);
+  }
+  if (n) padMark(n, quick);
+}
+function padClear() { padEdit(false); if (padCur) padCur.classList.remove("padfocus"); padCur = null; document.documentElement.classList.remove("padnav"); }
+document.addEventListener("mousemove", function (e) { if (padOn() && Date.now() > padQuiet && (Math.abs(e.movementX) + Math.abs(e.movementY) > 2)) padClear(); });
 document.addEventListener("mousedown", padClear);
 document.addEventListener("keydown", function (e) {
   if (!$("setDlg").classList.contains("hide") || window.__vdlg || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
@@ -469,39 +519,74 @@ document.addEventListener("keydown", function (e) {
   else if (e.key === "F11") { e.preventDefault(); api.full(); }
   else if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "b") { e.preventDefault(); if (!e.repeat) toggleNav(); }
 });
-var prev = {}, axT = 0;
-function pad(a) {
-  if ($("splash") && window.splashGo) { if (a === "a" || a === "start") window.splashGo(); return; }
-  if (window.__vdlg) { if (a === "b") window.__vdlg.close(null); else padAct(a); return; }
+/* Auswahllisten, Regler und Zahlen: A öffnet, hoch/runter bzw. links/rechts ändert, A übernimmt, B verwirft */
+function padEdit(e, keep) {
+  if (e) { padEd = { e: e, v: e.value }; e.classList.add("padedit"); if (!st.padEdTip) { st.padEdTip = 1; save(); toast("Mit dem Steuerkreuz ändern, A übernimmt, B bricht ab."); } return; }
+  var x = padEd; if (!x) return; padEd = null; x.e.classList.remove("padedit"); if (!x.e.isConnected || x.e.value === x.v) return;
+  if (keep) { x.e.dispatchEvent(new Event("input", { bubbles: true })); x.e.dispatchEvent(new Event("change", { bubbles: true })); } else { x.e.value = x.v; if (x.e.type === "range") x.e.dispatchEvent(new Event("input", { bubbles: true })); }
+}
+function padStep(a) {
+  var e = padEd.e, up = a === "up" || a === "right";
+  if (e.tagName === "SELECT") { var d = a === "up" || a === "left" ? -1 : 1, i = e.selectedIndex + d; while (e.options[i] && (e.options[i].disabled || e.options[i].hidden)) i += d; if (e.options[i]) e.selectedIndex = i; return; }
+  try { if (up) e.stepUp(); else e.stepDown(); } catch (x) {} if (e.type === "range") e.dispatchEvent(new Event("input", { bubbles: true }));
+}
+var padDir = /^(up|down|left|right)$/;
+function pad(a, rep) {
+  var sp = $("splash"); if (sp && window.splashGo && !sp.classList.contains("out")) { if (a === "a" || a === "start") { window.splashGo(); document.documentElement.classList.add("padnav"); padWas = ""; } return; }
+  if (padEd && padEd.e.isConnected) { if (padDir.test(a)) padStep(a); else if (a === "a" || a === "b") padEdit(false, a === "a"); return; }
+  if (window.__vdlg) { if (a === "b") window.__vdlg.close(null); else if (a !== "lb" && a !== "rb") padAct(a, rep); return; }
   if (!$("setDlg").classList.contains("hide")) {
-    var ct0 = document.querySelector('.set-sec[data-cat="controller"]');
-    if (a !== "b" && !(ct0 && !ct0.classList.contains("cat-off"))) { padAct(a); return; }
     // Im Controller-Test lösen die Tasten nichts aus (nur anzeigen), damit man alles gefahrlos prüfen kann
     var ct = document.querySelector('.set-sec[data-cat="controller"]'); if (ct && !ct.classList.contains("cat-off")) return;
-    if (a === "b") { $("setClose").click(); padCur = null; padMark(padStart()); } return; }
-  if (a === "b" || a === "lb") { if (view !== "lib" || NAV.back.length) { goBack(); padCur = null; setTimeout(function () { padMark(padStart()); }, 60); } return; }
-  if (a === "rb") { if (NAV.fwd.length) { navFwd(); padCur = null; setTimeout(function () { padMark(padStart()); }, 60); } return; }
-  padAct(a);
+    if (a === "b") $("setClose").click();
+    else if (a === "lb" || a === "rb") { // Reiter wechseln, am Controller-Test vorbei: Dort käme man mit dem Controller nicht mehr weg
+      var T = [].filter.call(document.querySelectorAll("#setDlg .set-tab"), function (t) { return t.dataset.cat !== "controller" && t.offsetParent; }), i = T.findIndex(function (t) { return t.classList.contains("act"); }), t = T[(i + (a === "rb" ? 1 : T.length - 1)) % T.length]; if (t) { t.click(); padMark(t); }
+    } else padAct(a, rep);
+    return;
+  }
+  if (a === "b" || a === "lb") { if (view !== "lib" || NAV.back.length) { padBack = true; goBack(); } return; }
+  if (a === "rb") { if (NAV.fwd.length) { padBack = true; navFwd(); } return; }
+  padAct(a, rep);
 }
-function padAct(a) {
-  var on = padCur && document.contains(padCur) && padCur.classList.contains("padfocus");
-  if (a === "a") { if (!on) { padMark(padStart()); return; } var e = padCur; if (/^(INPUT|TEXTAREA)$/.test(e.tagName) && !/checkbox|radio|range/.test(e.type)) e.focus(); else e.click();
-    setTimeout(function () { if (padCur && !document.contains(padCur)) { padCur = null; padMark(padStart()); } else if (padCur && !navEls().includes(padCur)) padMark(padStart()); }, 120); }
-  else if (a === "x") { var g = on && padCur.dataset.t ? padCur : null; if (g) play(ALL.find(function (z) { return z.t === g.dataset.t; })); }
-  else if (a === "start") { if (on) padCur.click(); }
-  else if (a === "up" || a === "down" || a === "left" || a === "right") moveFocus(a);
+function padAct(a, rep) {
+  if (padDir.test(a)) { moveFocus(a, rep); return; }
+  if (!padOn() || !padCur) { document.documentElement.classList.add("padnav"); padSync(); if (a === "a") return; } // erster Druck zeigt nur, wo man ist
+  var e = padCur; if (!e || !e.isConnected) return;
+  if ((a === "x" || a === "start") && navScope() === document) { // sofort starten oder weiterspielen, von der Karte und von überall auf der Spielseite
+    if (e.dataset.t && e.matches(".gcard")) { play(ALL.find(function (z) { return z.t === e.dataset.t; })); return; }
+    if (view === "game") { var s = e.matches(".konsgo, #playBtn, .slotbtns .btn") ? e : padStart(); if (s && s.matches(".konsgo, #playBtn, .slotbtns .btn")) { if (s !== e) padMark(s); if (!s.matches(".slotbtns .btn") || s === e) s.click(); } return; } // zwei Spiele auf einer Seite: erst zeigen, welches
+  }
+  if (a === "x") return;
+  if (e.tagName === "SELECT" || (e.tagName === "INPUT" && /^(range|number)$/.test(e.type))) padEdit(e);
+  else if (e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && !/^(checkbox|radio|button|submit|color|file)$/.test(e.type))) e.focus();
+  else e.click();
 }
+/* Alle Controller zusammen ergeben einen Zustand: Manche melden sich doppelt an (z. B. über Steam oder DS4Windows), ein Druck darf dann nur einmal zählen. */
+var padHeld = {}, padUp = {}, padLive = false, padT = 0, dirNow = "", dirNext = 0;
 (function poll(t) {
-  if (window.__padRec) { requestAnimationFrame(poll); return; }
-  var M = padMap(), P = {}; Object.keys(M).forEach(function (k) { P[M[k]] = k; }); var DZ = (st.dz == null ? 50 : st.dz) / 100;
-  var gs = navigator.getGamepads ? navigator.getGamepads() : [];
-  // Nur reagieren, wenn der Launcher im Vordergrund ist (sonst steuert man z. B. beim Spielen im Emulator den Launcher mit)
-  var fg = document.hasFocus() && !document.hidden && !window.__kons;
-  for (var k = 0; k < gs.length; k++) { var gp = gs[k]; if (!gp) continue; if (st.padOnly && gp.id !== st.padOnly) continue;
-    for (var b in P) { var p = gp.buttons[b] && gp.buttons[b].pressed; if (fg && p && !prev[k + ":" + b]) pad(P[b]); prev[k + ":" + b] = p; }
-    if (!fg) continue;
-    var x = gp.axes[0] || 0, y = gp.axes[1] || 0; if (t - axT > 200 && (Math.abs(x) > DZ || Math.abs(y) > DZ)) { axT = t; pad(Math.abs(x) > Math.abs(y) ? (x > 0 ? "right" : "left") : (y > 0 ? "down" : "up")); } }
   requestAnimationFrame(poll);
+  var M = padMap(), DZ = (st.dz == null ? 50 : st.dz) / 100, now = {}, x = 0, y = 0, ry = 0;
+  var gs = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (var k = 0; k < gs.length; k++) { var gp = gs[k]; if (!gp || !gp.connected || (st.padOnly && gp.id !== st.padOnly)) continue;
+    for (var b in M) if (gp.buttons[M[b]] && gp.buttons[M[b]].pressed) now[b] = 1;
+    if (Math.abs(gp.axes[0] || 0) > Math.abs(x)) x = gp.axes[0]; if (Math.abs(gp.axes[1] || 0) > Math.abs(y)) y = gp.axes[1];
+    if (gp.mapping === "standard" && Math.abs(gp.axes[3] || 0) > Math.abs(ry)) ry = gp.axes[3];
+  }
+  var dir = ["up", "down", "left", "right"].find(function (d) { return now[d]; }) || "";
+  if (!dir) { // Stick: etwas Spiel beim Loslassen und in den Diagonalen, damit die Auswahl nicht zappelt
+    var ax = Math.abs(x), ay = Math.abs(y), h = dirNow === "left" || dirNow === "right", lim = dirNow ? DZ * .75 : DZ;
+    if (Math.max(ax, ay) > lim) dir = (dirNow ? (h ? ax * 1.4 > ay : ax > ay * 1.4) : ax > ay) ? (x > 0 ? "right" : "left") : (y > 0 ? "down" : "up");
+  }
+  // Nur reagieren, wenn der Launcher im Vordergrund ist (sonst steuert man z. B. beim Spielen im Emulator den Launcher mit)
+  var fg = document.hasFocus() && !document.hidden && !window.__padRec, late = t - padT > 700; padT = t;
+  if (!fg || window.__kons) { if (fg && window.konsBack && now.b && !padHeld.b) window.konsBack(); padHeld = now; padLive = false; dirNow = dir; dirNext = Infinity; return; }
+  padSync();
+  // Gerade erst zurück: Was noch vom Spiel her gedrückt ist, zählt erst nach dem Loslassen
+  if (!padLive || late) { padLive = true; padHeld = now; dirNow = dir; dirNext = Infinity; return; }
+  var was = padHeld; padHeld = now;
+  ["a", "b", "x", "lb", "rb", "start"].forEach(function (b) { if (now[b]) { if (!was[b] && t - (padUp[b] || -1e3) > 60) pad(b); } else if (was[b]) padUp[b] = t; });
+  if (dir !== dirNow) { dirNow = dir; dirNext = t + 380; if (dir) pad(dir); } else if (dir && t >= dirNext) { dirNext = t + 110; pad(dir, true); } // gedrückt halten läuft weiter
+  if (Math.abs(ry) > .25) { var s = padCur && padCur.isConnected ? padCur.parentElement : null; while (s && s !== document.body && !(s.scrollHeight > s.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(s).overflowY))) s = s.parentElement; (s && s !== document.body ? s : document.scrollingElement).scrollTop += ry * 22; }
 })(0);
 
 /* ---------- Start ---------- */
