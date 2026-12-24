@@ -1,5 +1,5 @@
 // Item-Tracker: liest beim normalen Spiel mit, welche Items man schon hat. Es wird nur gelesen, nie geschrieben.
-//   Ship of Harkinian, 2 Ship 2 Harkinian, mGBA (Minish Cap): Speicherdatei, also Stand vom letzten Speichern im Spiel
+//   Ship of Harkinian, 2 Ship 2 Harkinian, mGBA (Minish Cap): Speicherdatei, also Stand vom letzten Speichern im Spiel (laufend: trackerlive.js)
 //   Mesen 2 (Zelda 1, Zelda 2, ALttP, Link’s Awakening, Oracles): kleines Lua-Skript schreibt ein paar Speicherbereiche in eine Datei
 //   Dolphin (Wind Waker, Twilight Princess, Skyward Sword): tools/race/memwatch.exe
 // Jeder Leser liefert { eq: {kürzel: anzahl}, min: {kürzel: anzahl} }. eq gilt genau, min nur als Untergrenze
@@ -123,7 +123,9 @@ const DBG = {
     ["shield", "jump", "life", "fairy", "fire", "reflect", "spell", "thunder"].forEach((id, k) => { eq[id] = YES(r(0x77B + k)); });
     ["candle", "glove", "raft", "boots", "flute", "cross", "hammer", "key"].forEach((id, k) => { eq[id] = YES(r(0x785 + k)); });
     return { eq, min: { downstab: B(r(0x796), 4), upstab: B(r(0x796), 2), mirror: YES(r(0x799)), water: YES(r(0x79B)), child: YES(r(0x79C)) } }; } },
-  "A Link to the Past": { mt: "snesDebug", live: "(function() local m = r(0x7E0010) return m == 7 or m == 9 or m == 0x0B end)()", orte: 0x7EF000, rd: [[0x7EF340, 0x40], [0x7EF3C5, 1], [0x7EF000, 0x302], [0x7EF3C6, 4], [0x7EF410, 2]], dec: ([m, p]) => {
+  "A Link to the Past": { mt: "snesDebug", live: "(function() local m = r(0x7E0010) return m == 7 or m == 9 or m == 0x0B end)()", orte: 0x7EF000, rd: [[0x7EF340, 0x40], [0x7EF3C5, 1], [0x7EF000, 0x302], [0x7EF3C6, 4], [0x7EF410, 2], [0x7E0010, 2], [0x7E00A0, 2], [0x7E0402, 2]], dec: ([m, p, S, , , mo, ra, tr]) => {
+    // Truhen und Herzen des Raums, in dem man gerade ist, schreibt das Spiel erst beim Verlassen in den Spielstand (0x7EF000 + Raum * 2)
+    if (tr && mo[0] === 7 && mo[1] === 0 && ra.readUInt16LE(0) < 0x128) { const o = ra.readUInt16LE(0) * 2; S.writeUInt16LE(S.readUInt16LE(o) | tr.readUInt16LE(0) >> 4, o); }
     const r = a => m[a - 0x340], y = a => YES(r(a)), sw = r(0x359) > 4 ? 0 : r(0x359), pe = r(0x374), cr = bits(r(0x37A) & 0x7F), ag = YES(p[0] >= 3);
     const eq = { sword: sw, shield: Math.min(3, r(0x35A)), armor: Math.min(2, r(0x35B)), glove: Math.min(2, r(0x354)), boots: y(0x355), flippers: y(0x356), moonpearl: y(0x357), bow: r(0x340) >= 3 ? 2 : y(0x340), boomerang: Math.min(2, r(0x341)), hookshot: y(0x342), powder: YES(r(0x344) === 2),
       firerod: y(0x345), icerod: y(0x346), bombos: y(0x347), ether: y(0x348), quake: y(0x349), lamp: y(0x34A), hammer: y(0x34B), shovel: Math.min(2, r(0x34C)), net: y(0x34D), book: y(0x34E), somaria: y(0x350), byrna: y(0x351), cape: y(0x352), mirror: YES(r(0x353) >= 2),
@@ -260,4 +262,4 @@ function watchDolphin(exe, pid, title, id, on, log, L) {
   return () => { stop = true; try { ch.kill(); } catch (e) {} };
 }
 
-module.exports = { oot, mm, tmc, DBG, DOL, luaFor, decodeDump, watchShip, watchTmc, watchDump, watchDolphin, _test: { tp, ww, ss, orte } };
+module.exports = { oot, mm, tmc, DBG, DOL, luaFor, decodeDump, watchShip, watchTmc, watchDump, watchDolphin, _test: { tp, ww, ss, orte, tmcSlot } };

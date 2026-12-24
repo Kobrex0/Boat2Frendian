@@ -10,7 +10,7 @@ const die = m => { console.log(m); process.exit(2); };
 const sh = (cmd, cwd) => { try { cp.execSync(cmd, { cwd, stdio: "pipe", maxBuffer: 1 << 26 }); } catch (e) { die("Aufbau fehlgeschlagen: " + cmd + "\n" + String(e.stderr || e.stdout).slice(-600)); } };
 
 const area = (dir, f) => dir === "/tmp/t/a" || f === "orakel.js" ? "grund" : dir === "/tmp/t/m" ? "mods" : dir === "/tmp/ap" ? "archipelago" :
-  dir.startsWith("/tmp/lab") ? "randomizer" : /^(tr|karte|orte|lua)\.js$/.test(f) ? "tracker" : "online";
+  dir.startsWith("/tmp/lab") ? "randomizer" : /^(tr|karte|orte|lua|live)\.js$/.test(f) ? "tracker" : "online";
 
 if (!fs.existsSync(P + "/tests-grund/alles-liste.txt")) die("Testskripte fehlen: " + P + " (ZL_TESTS setzen)");
 const runs = fs.readFileSync(P + "/tests-grund/alles-liste.txt", "utf8").split("\n").map(l => /^(.*?)sh \S+ (\S+) (\S+)(.*)$/.exec(l.trim())).filter(Boolean).map(m => {

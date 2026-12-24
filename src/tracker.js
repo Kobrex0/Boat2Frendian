@@ -3,7 +3,7 @@
 // und schickt über „UAT“ (kleine WebSocket-Verbindung auf diesem PC, PopTracker verbindet sich von selbst) mit, was trackerread.js im Spiel liest.
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), crypto = require("crypto"), fsp = fs.promises, { ipcMain } = require("electron");
-const T = require("./tracker-defs.js"), READ = require("./trackerread.js"), RACEW = require("./racewatch.js"), SAVES = require("./saves.js"), ROMID = require("./romid.js"), { POP, download } = require("./ap.js"), KARTEN = require("./karten.js"), BILDER = require("./tracker-bilder.js");
+const T = require("./tracker-defs.js"), READ = require("./trackerread.js"), LIVE = require("./trackerlive.js"), RACEW = require("./racewatch.js"), SAVES = require("./saves.js"), ROMID = require("./romid.js"), { POP, download } = require("./ap.js"), KARTEN = require("./karten.js"), BILDER = require("./tracker-bilder.js");
 
 let H; // Helfer aus main.js: cfg(), save(), win(), hint(title, msg), log(text), memwatch(), mesenFile(exe), keepRestore(o, fn), dataDir
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -153,7 +153,9 @@ function reading(title, name, emu) {
   if (title === "Majora’s Mask" && emu === "2s2h") return { how: "2s2h" };
   if (title === "The Minish Cap" && emu === "mgba") return { how: "tmc" };
   if (emu === "mesen" && READ.DBG[name]) return { how: "mesen" };
-  if (emu === "dolphin" && READ.DOL[title]) return { how: "dolphin" };
+  if (emu === "dolphin" && (READ.DOL[title] || LIVE.DOL[title])) return { how: "dolphin" };
+  if (emu === "melonds" && LIVE.NDS[title]) return { how: "melonds" };
+  if (emu === "azahar" && LIVE.N3DS[title]) return { how: "azahar" };
   return null;
 }
 // Vor dem Spielstart. Liefert { args, started(ch), failed() } oder null. Darf den Spielstart nie verhindern.
@@ -177,7 +179,7 @@ async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mo
   }
   let fresh; try { fresh = await open(name, o.variant); } catch (e) { H.hint(title, "Item-Tracker: " + e.message); return null; }
   const R = o.custom ? null : reading(title, name, o.g.emu), run = { args: [] }, end = []; let watch = null;
-  const on = r => setVars({ live: "an", items: items(r), orte: r.orte || "" }), dir = path.dirname(o.exe), L = STELLEN[name];
+  const on = r => setVars({ live: "an", items: items(r), orte: r.orte || "" }), dir = path.dirname(o.exe), L = STELLEN[name], ml = H.mitlesen();
   try {
     if (R && R.how === "mesen") {
       const d = path.join(H.dataDir, "tracker"), sf = H.mesenFile(o.exe); fs.mkdirSync(d, { recursive: true });
@@ -185,11 +187,14 @@ async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mo
       const id = Date.now(), out = path.join(d, "stand-" + id + ".txt"), script = path.join(d, "Boat2Frendian-Item-Tracker-" + id + ".lua"), m = RACEW.mesenPrep(sf, "");
       if (!m.ok) H.hint(title, "Mesen wurde noch nie geöffnet. Items hakst du diesmal selbst ab, ab dem nächsten Start liest der Tracker mit.");
       else { fs.writeFileSync(script, READ.luaFor(name, out)); const undo = H.keepRestore({ how: "mesen", file: sf, old: m.old }, null); end.push(() => setTimeout(undo, 1000)); run.args.push(script); watch = () => READ.watchDump(out, name, on, L); }
-    } else if (R && (R.how === "soh" || R.how === "2s2h")) watch = () => READ.watchShip(path.join(dir, R.how === "soh" ? "Save" : "saves"), R.how, on, L);
-    else if (R && R.how === "tmc") { const f = path.join(o.saves, path.basename(o.run).replace(/\.[^.]+$/, "") + ".sav"); watch = () => READ.watchTmc(f, on, L); }
+    } else if (R && (R.how === "soh" || R.how === "2s2h")) { const d = path.join(dir, R.how === "soh" ? "Save" : "saves"); watch = ch => (ml ? LIVE.watchShip(ml, ch.pid, R.how, d, on, H.log, L) : READ.watchShip(d, R.how, on, L)); }
+    else if (R && R.how === "tmc") { const f = path.join(o.saves, path.basename(o.run).replace(/\.[^.]+$/, "") + ".sav"); watch = ch => (ml ? LIVE.watchTmc(ml, ch.pid, f, on, H.log, L) : READ.watchTmc(f, on, L)); }
+    else if (R && R.how === "melonds") { if (ml) watch = ch => LIVE.watchMelon(ml, ch.pid, title, on, H.log, L); }
+    else if (R && R.how === "azahar") { end.push(H.azaharRpc(o.exe)); watch = () => LIVE.watchAzahar(title, on, H.log, L); }
     else if (R && R.how === "dolphin") {
-      const id = ROMID.discId(o.rom), mw = H.memwatch();
-      if (id && READ.DOL[title](id) && mw) watch = ch => { let stop = null; const t = setTimeout(() => { stop = READ.watchDolphin(mw, ch.pid, title, id, on, H.log, L); }, 3000); return () => { clearTimeout(t); if (stop) stop(); }; };
+      const id = ROMID.discId(o.rom), mw = H.memwatch(), live = ml && id && LIVE.DOL[title] && LIVE.DOL[title].id === id.slice(0, 4);
+      if (live) watch = ch => LIVE.watchDolphin(ml, ch.pid, title, id, on, H.log, L);
+      else if (id && READ.DOL[title] && READ.DOL[title](id) && mw) watch = ch => { let stop = null; const t = setTimeout(() => { stop = READ.watchDolphin(mw, ch.pid, title, id, on, H.log, L); }, 3000); return () => { clearTimeout(t); if (stop) stop(); }; };
       else H.log("Item-Tracker: diese Fassung kann nicht mitgelesen werden (" + (id || "keine Kennung") + ")");
     }
   } catch (e) { H.log("Item-Tracker: Mitlesen nicht möglich: " + e.message); watch = null; }
@@ -208,7 +213,7 @@ async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mo
 function stopReading() { const r = READER; READER = null; if (r) { try { if (r.stop) r.stop(); } catch (e) {} setVars({ live: "aus" }); } }
 
 // ---------- Oberfläche ----------
-const HOW = { soh: "save", "2s2h": "save", tmc: "save", mesen: "live", dolphin: "live" };
+const HOW = { soh: "live", "2s2h": "live", tmc: "live", mesen: "live", dolphin: "live", melonds: "live", azahar: "live" };
 const alle = title => [...new Set([0, 1, 2, 3].filter(i => T.get(title, i)).map(i => T.name(title, i)))]; // z. B. beide Oracle-Spiele
 function init(h) {
   H = h; KARTEN.init({ dir: () => path.join(POP.dir(), "b2f-karten"), download }); BILDER.init({ dir: () => path.join(POP.dir(), "b2f-symbole"), download, quelle: KARTEN.quelle });

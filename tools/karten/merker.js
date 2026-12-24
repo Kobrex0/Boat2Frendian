@@ -1,6 +1,7 @@
 // Woran man im Spielstand erkennt, dass ein Fundort erledigt ist. Schreibt je Spiel { Pfad des Fundorts: "Stelle Stelle …" } (alle müssen zutreffen).
 // Quellen: die PopTracker-Pakete (Nummer -> Pfad) und die Listen der Archipelago-Welten (Nummer -> Stelle im Spielstand). Es wird nur Text gelesen, nichts davon ausgeführt.
 //   Ocarina of Time, Majora’s Mask (JSON-Spielstand): c<Szene>.<Bit> Truhe, k… aufgehoben, g<Gebiet>.<Bit> goldene Skulltula, e/i/n<Wort>.<Bit> eventChkInf/itemGetInf/infTable, h<Nr>.<Bit> highScores, p<Punkte> große Poes
+//   A Link Between Worlds, Four Swords Adventures: siehe unten
 //   alle anderen: <Stelle hex>:<Maske hex>, gelesen wie in trackerread.js (ORTE) beschrieben
 "use strict";
 const fs = require("fs"), path = require("path");
@@ -84,5 +85,34 @@ module.exports = function merker(key, P, orte) {
       if (!(o >= 0) || !b) continue; const typ = g("type"); if (typ === "TPLocationType.Region" && r in node) st[Number(g("code"))] = hx(0x1F0 + node[r] * 0x20 + o) + ":" + hx(b); else if (typ === "TPLocationType.Flag") st[Number(g("code"))] = hx(o) + ":" + hx(b); }
     setze(lesen("Kizugaya_TPRAP_poptracker/scripts/location_mapping.lua", s => { const m = s.match(/^BASE \+ (\d+)$/); return m ? +m[1] : null; }), i => st[i] || "");
   }
+  if (key === "ss") { // Stelle ab Beginn der Story-Merker (0x100 Byte), danach die Szenen-Merker. Merker ab 900 benutzt nur der Randomizer
+    const t = rd("Battlecats59_SS_APWorld/Locations.py"), st = {}, szene = {};
+    for (const m of rd("Battlecats59_SS_APWorld/SSClientUtils.py").matchAll(/^    "([^"]+)": (0x80956[0-9A-F]{3}|0x80957[0-9A-F]{3}),/gm)) szene[m[1]] = Number(m[2]) - 0x80956EC8 + 0x100;
+    for (const m of t.matchAll(/SSLocData\(\s*(\d+),([\s\S]*?)^    \),/gm)) {
+      const x = m[2].match(/SSLocCheckedFlag\.(\w+),\s*(0x\w+),\s*(0x\w+),\s*(?:"([^"]+)"|(0x\w+)),?\s*\],?\s*(?:#(.*))?/); if (!x) continue; const nr = Number((/Flag (\d+)/.exec(x[6] || "") || [])[1] || 999);
+      if (x[1] === "SCENE" && x[4] in szene) st[m[1]] = hx(szene[x[4]] + Number(x[2])) + ":" + hx(Number(x[3])); else if (x[1] === "STORY" && nr < 900 && !/Repurposed/.test(x[6])) st[m[1]] = hx(Number(x[5]) + Number(x[2]) - 0x805A9AD8) + ":" + hx(Number(x[3]));
+    }
+    setze(lesen("taarna23_SkywardSword_Germ/scripts/autotracking/location_mapping.lua", zahl), i => st[i - 98000] || "");
+  }
+  if (key === "albw") { // v<Nr> Ereignis, g<Gebiet>.<Nr> Gebiets-Merker
+    const DUNG = { EP: "Eastern Palace", HG: "House of Gales", TH: "Tower of Hera", HC: "Hyrule Castle", PD: "Dark Palace", SP: "Swamp Palace", SW: "Skull Woods", TT: "Thieves' Hideout", TR: "Turtle Rock", DP: "Desert Palace", IR: "Ice Ruins", LC: "Lorule Castle" };
+    const st = {}, map = lesen("guigui0246_albw-ap-poptracker/scripts/autotracking/location_mapping.lua", s => { const m = s.match(/^BASE \+ (\d+)$/); return m ? +m[1] : null; });
+    for (const m of rd("randomsalience_albw-archipelago/Locations.py").matchAll(/LocationData\((\d+), (\d+|None), (\d+), "([^"]+)"/g)) {
+      st[m[1]] = m[2] === "None" ? "v" + m[3] : "g" + m[2] + "." + m[3]; const d = m[4].match(/^\[(\w+)\] (.*)$/); if (!d || !DUNG[d[1]]) continue; // Labyrinthe: über den Namen
+      for (const p in orte) if (p.startsWith(DUNG[d[1]] + "/") && p.split("/").slice(1, -1).some((x, i, a) => a.slice(i).join("/") === d[2])) map[p] = new Set([+m[1]]);
+    }
+    setze(map, i => st[i] || "");
+  }
+  if (key === "fsa") { // s<Bit> Stage geschafft; c/p<Stage>.<Stelle>.<Bit> Truhe bzw. Sockel in der Stage, in der man gerade ist (32-Bit-Wörter der Raum-Merker)
+    const st = {}; let stage = 0;
+    for (const l of rd("Drogebot_Archipelago-zfsa/worlds/zelda_fsa/static_logic.py").split("\n")) {
+      const r = l.match(/ZfsaRegion\("[^"]+", (\d+), BASE_LOCATION_OFFSET\+(\d+)/); if (r) { stage = +r[1]; if (stage < 83) st[r[2]] = "s" + (((Math.floor(stage / 10) - 1) << 2) + stage % 10); }
+      const m = l.match(/^\s*(Chest|Pedestal)\("[^"]+", BASE_LOCATION_OFFSET\+(\d+), LocationFlag\((\d+),(\d+),(\d+),(\d+)\)/); if (!m) continue; const [x, y, e, i] = m.slice(3).map(Number), o = y * 640 + x * 64 + e * 8;
+      st[m[2]] = m[1] === "Chest" ? "c" + stage + "." + hx(o + 4 - 4 * (i >> 5)) + "." + (i & 31) : "p" + stage + "." + hx(o + 4 * (i >> 3)) + "." + (28 - ((i & 7) << 2));
+    }
+    setze(lesen("Drogebot_zfsa-poptracker/scripts/autotracking/location_mapping.lua", zahl), i => st[i - 379000] || "");
+  }
   return out;
 };
+// Nur die Merker neu eintragen, ohne die Karten neu zu bauen: node merker.js <Ordner mit den Klonen> <spiel …>
+if (require.main === module) { const [P, ...keys] = process.argv.slice(2); for (const k of keys) { const f = path.join(__dirname, "../../src/karten", k + ".json"), D = JSON.parse(fs.readFileSync(f, "utf8")), M = module.exports(k, P, D.orte); D.merker = Object.keys(D.orte).map(p => M[p] || ""); fs.writeFileSync(f, require("./format.js")(D)); console.log(k + ": " + D.merker.filter(Boolean).length + " von " + D.merker.length); } }

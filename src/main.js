@@ -1095,7 +1095,9 @@ require("./multi.js").init({ cfg: () => cfg, save, reload: reloadCfg, win: () =>
 const TRACK = require("./tracker.js");
 TRACK.init({ cfg: () => cfg, save, win: () => win, log: t => console.log(t), dataDir: DATA, keepRestore, mesenFile: exe => SAVES.mesenSettings(exe, padEnv()),
   hint: (title, msg) => { if (win && !win.isDestroyed()) win.webContents.send("game-error", { title, info: true, msg }); },
-  memwatch: () => { const f = process.env.ZL_MEMWATCH || path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "race", "memwatch.exe"); return fs.existsSync(f) ? f : null; } });
+  memwatch: () => { const f = process.env.ZL_MEMWATCH || path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "race", "memwatch.exe"); return fs.existsSync(f) ? f : null; },
+  mitlesen: () => { const f = process.env.ZL_MITLESEN || path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "mitlesen", "mitlesen.exe"); return fs.existsSync(f) ? f : null; },
+  azaharRpc: exe => { azaharIni(exe, "Debugging", { enable_rpc_server: "true" }); return keepRestore({ how: "azahar", exe }, null); } });
 
 // ---- Rangliste als eigenes großes Fenster (lässt sich z. B. auf einen zweiten Bildschirm ziehen) ----
 let rankWin = null, rankData = null;
