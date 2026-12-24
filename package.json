@@ -1,6 +1,6 @@
 {
   "name": "zelda-launcher",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "description": "Boat2Frendian – inoffizieller Launcher für Zelda-Spiele (nicht von Nintendo)",
   "main": "src/main.js",
   "keywords": [],
