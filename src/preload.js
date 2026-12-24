@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld("api", {
   state: inv("state"), install: inv("install"), addDir: inv("add-dir"), rmDir: inv("rm-dir"), scan: inv("scan"),
   pickFile: inv("pick-file"), pickCustom: inv("pick-custom"), clearCustom: inv("clear-custom"),
   open: inv("open"), launch: inv("launch"), covers: inv("covers"), openCovers: inv("open-covers"), openDir: inv("open-dir"),
-  quit: inv("quit"), full: inv("full"), gbaOpen: inv("gba-open"), gbaClose: inv("gba-close"), roomReset: inv("room-reset"), roomSaves: inv("room-saves"), mmMasks: inv("mm-masks"), ootMasks: inv("oot-masks"), shipPad: inv("ship-pad"), roomSavesDel: inv("room-saves-del"), clip: inv("clip"), setFile: (k, p) => ipcRenderer.invoke("set-file", k, p), setLang: (t, l) => ipcRenderer.invoke("set-lang", t, l),
+  quit: inv("quit"), full: inv("full"), gbaOpen: inv("gba-open"), gbaClose: inv("gba-close"), roomReset: inv("room-reset"), roomSaves: inv("room-saves"), mmMasks: inv("mm-masks"), ootMasks: inv("oot-masks"), shipPad: inv("ship-pad"), shipTempo: inv("ship-tempo"), roomSavesDel: inv("room-saves-del"), clip: inv("clip"), setFile: (k, p) => ipcRenderer.invoke("set-file", k, p), setLang: (t, l) => ipcRenderer.invoke("set-lang", t, l),
   patchInfo: inv("patch-info"), patchAdd: inv("patch-add"), patchRun: inv("patch-run"), onPatch: cb => ipcRenderer.on("patch-progress", (_, d) => cb(d)),
   randoInfo: () => ipcRenderer.invoke("rando-info"), randoZora: (r) => ipcRenderer.invoke("rando-zora", r),
   randoInstall: t => ipcRenderer.invoke("rando-install", t), randoSettings: (k, s) => ipcRenderer.invoke("rando-settings", k, s),
@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld("api", {
   padsSave: (p, i) => ipcRenderer.invoke("pads-save", p, i),
   emuOpen: inv("emu-open"), dirChange: inv("dir-change"), dirReset: inv("dir-reset"), dirOpen: (k, sub) => ipcRenderer.invoke("dir-open", k, sub),
   onGbaStatus: (fn) => ipcRenderer.on("gba-status", (_, d) => fn(d)), clipRead: () => ipcRenderer.invoke("clip-read"), olog: (src, t) => ipcRenderer.send("olog", src, String(t)), turnGet: () => ipcRenderer.invoke("turn-get"), turnSet: t => ipcRenderer.invoke("turn-set", t), onGbaInvites: (fn) => ipcRenderer.on("gba-invites", (_, d) => fn(d)), onGbaClosed: (fn) => ipcRenderer.on("gba-closed", () => fn()), tunStart: o => ipcRenderer.invoke("tun-start", o), tunStop: () => ipcRenderer.invoke("tun-stop"), onTunStatus: fn => ipcRenderer.on("tun-status", (_, d) => fn(d)),
+  konList: inv("konsole-list"), konHome: inv("konsole-home"), konResume: inv("konsole-resume"), konClose: inv("konsole-close"), konSet: inv("konsole-set"), onKonsole: fn => ipcRenderer.on("konsole", (_, d) => fn(d)),
   onProgress: (fn) => ipcRenderer.on("emu-progress", (_, d) => fn(d)),
   onRun: (fn) => ipcRenderer.on("game-run", (_, d) => fn(d)),
   onError: (fn) => ipcRenderer.on("game-error", (_, d) => fn(d))

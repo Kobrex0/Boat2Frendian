@@ -43,6 +43,9 @@ function setP(o, p, v) {
   for (const k of ks) { if (!a[k] || typeof a[k] !== "object" || Array.isArray(a[k])) { if (v === undefined) return; a[k] = {}; } a = a[k]; }
   if (v === undefined) delete a[last]; else a[last] = v;
 }
+// Kommazahl lesen und schreiben, auch wenn sie gerade ganzzahlig ist (1.0)
+function isF(o, p) { const i = p.lastIndexOf("."), a = getP(o, p.slice(0, i)); return !!(a && (KOMMA.has(a) && KOMMA.get(a).has(p.slice(i + 1)) || typeof a[p.slice(i + 1)] === "number" && !Number.isInteger(a[p.slice(i + 1)]))); }
+function setF(o, p, v) { setP(o, p, v); const i = p.lastIndexOf("."), a = getP(o, p.slice(0, i)); if (!KOMMA.has(a)) KOMMA.set(a, new Set()); KOMMA.get(a).add(p.slice(i + 1)); }
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 
 // Raum-Einstellungen in Zahlenwerte für die Datei umwandeln. Nur Schlüssel aus der Liste werden übernommen.
@@ -178,4 +181,4 @@ function watchSpoiler(id, exe, seed, since, cb, ms) {
   return () => clearInterval(t);
 }
 
-module.exports = { CONF, KEYS, QUESTS, confFile, readConf, writeConf, getP, setP, prepare, restore, sail, spoilerHash, watchSpoiler, toValues, seedNum };
+module.exports = { CONF, KEYS, QUESTS, confFile, readConf, writeConf, getP, setP, isF, setF, prepare, restore, sail, spoilerHash, watchSpoiler, toValues, seedNum };

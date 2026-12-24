@@ -1,0 +1,148 @@
+diff --git a/mm/2s2h/Enhancements/Camera/FreeLook.cpp b/mm/2s2h/Enhancements/Camera/FreeLook.cpp
+index 13ea0c9..cfad3fb 100644
+--- a/mm/2s2h/Enhancements/Camera/FreeLook.cpp
++++ b/mm/2s2h/Enhancements/Camera/FreeLook.cpp
+@@ -2,6 +2,7 @@
+ #include "2s2h/GameInteractor/GameInteractor.h"
+ #include "2s2h/ShipInit.hpp"
+ #include "CameraUtils.h"
++#include "Mouse.h"
+ 
+ extern "C" {
+ #include "macros.h"
+@@ -103,6 +104,12 @@ bool Camera_FreeLook(Camera* camera) {
+     yaw += yawDiff * GameInteractor_InvertControl(GI_INVERT_CAMERA_RIGHT_STICK_X);
+     pitch += pitchDiff * -GameInteractor_InvertControl(GI_INVERT_CAMERA_RIGHT_STICK_Y);
+ 
++    // Mouse: right = look right, forward = look up
++    if (Mouse_IsActive()) {
++        yaw -= Mouse_DeltaX() * 20.0f;
++        pitch += Mouse_DeltaY() * 20.0f;
++    }
++
+     s16 maxPitch = DEG_TO_BINANG(CVarGetFloat("gEnhancements.Camera.FreeLook.MaxPitch", 72.0f));
+     s16 minPitch = DEG_TO_BINANG(CVarGetFloat("gEnhancements.Camera.FreeLook.MinPitch", -49.0f));
+ 
+@@ -156,6 +163,12 @@ bool Camera_CanFreeLook(Camera* camera) {
+     if (!sCanFreeLook && (fabsf(camX) >= 15.0f || fabsf(camY) >= 15.0f)) {
+         sCanFreeLook = true;
+     }
++    // The mouse never stands still, so it must not break the camera of a locked on target
++    if (!sCanFreeLook && Mouse_IsActive() && camera->mode != CAM_MODE_BATTLE && camera->mode != CAM_MODE_TARGET &&
++        camera->mode != CAM_MODE_FOLLOWTARGET && camera->mode != CAM_MODE_TALK &&
++        (Mouse_DeltaX() != 0.0f || Mouse_DeltaY() != 0.0f)) {
++        sCanFreeLook = true;
++    }
+     // Pressing Z will "Reset" Camera
+     if (CHECK_BTN_ALL(sCamPlayState->state.input[0].press.button, BTN_Z)) {
+         sCanFreeLook = false;
+diff --git a/mm/2s2h/Enhancements/Camera/Mouse.cpp b/mm/2s2h/Enhancements/Camera/Mouse.cpp
+new file mode 100644
+index 0000000..961a52b
+--- /dev/null
++++ b/mm/2s2h/Enhancements/Camera/Mouse.cpp
+@@ -0,0 +1,45 @@
++#include <ship/Context.h>
++#include <ship/window/Window.h>
++#include <libultraship/bridge/consolevariablebridge.h>
++#include "2s2h/GameInteractor/GameInteractor.h"
++#include "2s2h/ShipInit.hpp"
++#include "Mouse.h"
++
++static Ship::Coords sDelta = { 0, 0 };
++
++extern "C" bool Mouse_IsActive(void) {
++    if (!CVarGetInteger("gSettings.EnableMouse", 0)) {
++        return false;
++    }
++    auto window = Ship::Context::GetRawInstance()->GetWindow();
++    return window != nullptr && window->IsMouseCaptured();
++}
++
++extern "C" f32 Mouse_DeltaX(void) {
++    return sDelta.x * CVarGetFloat("gSettings.MouseSensitivity", 1.0f);
++}
++
++extern "C" f32 Mouse_DeltaY(void) {
++    return sDelta.y * CVarGetFloat("gSettings.MouseSensitivity", 1.0f);
++}
++
++void RegisterMouse() {
++    sDelta.x = 0;
++    sDelta.y = 0;
++    COND_HOOK(OnGameStateMainStart, CVarGetInteger("gSettings.EnableMouse", 0), []() {
++        // Otherwise the mouse is only captured once the menu was opened and closed
++        static bool sCaptured = false;
++        if (!sCaptured) {
++            sCaptured = true;
++            Ship::Context::GetRawInstance()->GetWindow()->GetMouseStateManager()->UpdateMouseCapture();
++        }
++        if (Mouse_IsActive()) {
++            sDelta = Ship::Context::GetRawInstance()->GetWindow()->GetMouseDelta();
++        } else {
++            sDelta.x = 0;
++            sDelta.y = 0;
++        }
++    });
++}
++
++static RegisterShipInitFunc initFunc(RegisterMouse, { "gSettings.EnableMouse" });
+diff --git a/mm/2s2h/Enhancements/Camera/Mouse.h b/mm/2s2h/Enhancements/Camera/Mouse.h
+new file mode 100644
+index 0000000..dbbb24d
+--- /dev/null
++++ b/mm/2s2h/Enhancements/Camera/Mouse.h
+@@ -0,0 +1,20 @@
++#ifndef MOUSE_H
++#define MOUSE_H
++
++#include <libultraship/libultraship.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++// Mouse look (Boat2Frendian), same idea as Ship of Harkinian's "Enable Mouse Controls"
++bool Mouse_IsActive(void);
++// Movement since the last game frame, scaled by the sensitivity. x: right, y: towards the player
++f32 Mouse_DeltaX(void);
++f32 Mouse_DeltaY(void);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif
+diff --git a/mm/src/overlays/actors/ovl_player_actor/z_player.c b/mm/src/overlays/actors/ovl_player_actor/z_player.c
+index 2e947e0..46da708 100644
+--- a/mm/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/mm/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -13512,6 +13512,7 @@ void Player_Destroy(Actor* thisx, PlayState* play) {
+     func_80831454(this);
+ }
+ 
++#include "2s2h/Enhancements/Camera/Mouse.h"
+ s32 Ship_HandleFirstPersonAiming(PlayState* play, Player* this, s32 arg2) {
+     s16 var_s0;
+     s32 stickX = 0;
+@@ -13542,6 +13543,11 @@ s32 Ship_HandleFirstPersonAiming(PlayState* play, Player* this, s32 arg2) {
+         gyroY *= CVarGetFloat("gEnhancements.Camera.FirstPerson.GyroSensitivityY", 1.0f);
+     }
+ 
++    if (Mouse_IsActive()) {
++        gyroX -= Mouse_DeltaX() * 12.0f;
++        gyroY += Mouse_DeltaY() * 12.0f;
++    }
++
+     if (CVarGetInteger("gEnhancements.Camera.FirstPerson.RightStickEnabled", 0)) {
+         s32 rightStickX = sPlayerControlInput->cur.right_stick_x; // -40 to 40, avg -4 to 4
+         s32 rightStickY = sPlayerControlInput->cur.right_stick_y; // -20 to 20, avg -2 to 2
+@@ -13559,7 +13565,7 @@ s32 Ship_HandleFirstPersonAiming(PlayState* play, Player* this, s32 arg2) {
+     if (!func_800B7128(this) && !func_8082EF20(this) && !arg2) { // First person without weapon
+         var_s0 = stickY * 0xF0;
+         if (CVarGetInteger("gEnhancements.Camera.FirstPerson.DisableFirstPersonAutoCenterView", 0) ||
+-            CVarGetInteger("gEnhancements.Camera.FirstPerson.GyroEnabled", 0)) {
++            CVarGetInteger("gEnhancements.Camera.FirstPerson.GyroEnabled", 0) || Mouse_IsActive()) {
+             this->actor.focus.rot.x += var_s0 * 0.1f;
+         } else {
+             Math_SmoothStepToS(&this->actor.focus.rot.x, var_s0, 0xE, 0xFA0, 0x1E);

@@ -398,21 +398,21 @@ async function start(key) {
   const r = await romState(key); if (r.state !== "ok") throw new Error(romError(r));
   if (alive((RUN[key] || {}).client)) throw new Error("Vom letzten Start ist noch " + (d.client ? "der Archipelago-Client" : "das Spiel") + " offen. Schließ zuerst dieses Fenster.");
   log("Archipelago: " + title + " wird gestartet (" + d.flow + ")"); send(key, "Starte …", null);
-  const R = RUN[key] = RUN[key] || {}, url = "archipelago://" + netloc(c), since = Date.now(); let ch = null;
+  const R = RUN[key] = RUN[key] || {}, url = "archipelago://" + netloc(c), since = Date.now(); let ch = null, biz = null; // biz: BizHawk, wenn wir es selbst öffnen
   if (d.sys) await bizPrep(key);
   if (d.client) await writeHost(key, r.file);
   if (d.flow === "patch" || d.flow === "wait" || d.flow === "albw") {
     const p = await workPatch(key, c); ch = R.client = await client([p, "--", "--connect", url]);
     if (d.flow === "wait") {
       const lua = await luaFor(d); send(key, "Der Client erstellt deine Spieldatei …", null);
-      const rom = await waitNew(path.dirname(p), d.out, d.outNot, since, ch); await run(BIZ(), ["--lua=" + lua, rom]);
+      const rom = await waitNew(path.dirname(p), d.out, d.outNot, since, ch); biz = await run(BIZ(), ["--lua=" + lua, rom]);
     } else if (d.flow === "albw") {
       send(key, "Der Client erstellt den Mod für Azahar …", null); const mod = path.join(albwOut(), d.rom.ctr), t0 = Date.now(); let prev = "";
       for (;;) { let s = ""; try { s = (await walk(mod)).map(f => f + fs.statSync(f).size).join("|"); } catch (e) {} if (s && s === prev) break; prev = s;
         if (Date.now() - t0 > 10 * 60000 || (!s && !alive(ch))) throw new Error("Der Archipelago-Client hat keinen Mod erstellt. Steht im Client-Fenster eine Fehlermeldung?"); await wait(1500); }
       savesDir(key); await H.launch(title, 0, { rom: r.file, tag, mod });
     }
-  } else if (d.flow === "ds") { await run(BIZ(), ["--lua=" + await luaFor(d), r.file]); ch = R.client = await client([d.client, "--", "--connect", url]); }
+  } else if (d.flow === "ds") { biz = await run(BIZ(), ["--lua=" + await luaFor(d), r.file]); ch = R.client = await client([d.client, "--", "--connect", url]); }
   else if (d.flow === "disc") {
     const iso = await isoOf(key); if (!iso) { if (d.prep === "fsa") { await prep(key); return start(key); } throw new Error("Es fehlt noch die fertige ISO für diesen Raum. Klick zuerst auf „" + d.prepLabel + "“."); }
     savesDir(key); await H.launch(title, 0, { rom: iso, tag });
@@ -420,7 +420,7 @@ async function start(key) {
   } else if (d.flow === "soh") ch = R.client = await startSoh(key, c);
   else if (d.flow === "mm") ch = R.client = await startMm(key, c, r.file);
   let popErr = null; try { await track(key); } catch (e) { popErr = e.message; log("PopTracker startet nicht: " + e.message); }
-  if (d.flow !== "disc" && d.flow !== "albw") H.played(title, ch); // Spielzeit bei Dolphin und Azahar misst der normale Start
+  if (d.flow !== "disc" && d.flow !== "albw") H.played(title, biz || ch); // Spielzeit bei Dolphin und Azahar misst der normale Start
   send(key, popErr ? "Das Spiel startet, PopTracker nicht: " + popErr : "Spiel und PopTracker sind gestartet.", 100);
   return { popErr };
 }
@@ -429,11 +429,11 @@ async function startSoh(key, c) {
   const obj = (o, n) => (o[n] = o[n] && typeof o[n] === "object" ? o[n] : {}), ap = obj(obj(obj(j, "CVars"), "gRemote"), "Archipelago");
   Object.assign(ap, { ServerAddress: c.server, SlotName: c.slot, Password: c.pw || "" });
   const dt = obj(j.CVars, "gDeveloperTools"); if (dt.DebugSaveFileMode === undefined) dt.DebugSaveFileMode = 0; // neue Dateien sind auch mit Debug-Modus leer
-  try { STEU.change(j, "soh", (g.shipPad || {}).soh === "neu" ? "neu" : "alt"); } catch (e) { log("Steuerung nicht umgestellt: " + e.message); } // Schalter „Steuerung“ auf der Spielseite
+  try { STEU.change(j, "soh", STEU.wahl(g, "soh"), g.shipTempo); } catch (e) { log("Steuerung nicht umgestellt: " + e.message); } // Schalter „Steuerung“ auf der Spielseite
   SR.writeConf(f, j);
   linkSaves(path.join(dir, "Save"), key, t.exe);
   const s = await SHIP.prepare("soh", t.exe, [g.files[k]].concat(((g.cands || {})[k] || []).map(x => x.p)).filter(Boolean), g, H.save); if (s.info || s.warn) hint(key, s.info || s.warn);
-  const ch = await run(t.exe, s.args); ch.on("exit", () => SHIP.cleanup(s)); return ch;
+  const ch = await run(t.exe, s.args); if (STEU.wahl(g, "soh") === "maus") require("./mausfang.js").fang(ch.pid); ch.on("exit", () => SHIP.cleanup(s)); return ch;
 }
 async function startMm(key, c, rom) {
   const t = A().tools.mmrecomp, dir = path.dirname(t.exe), z = path.join(dir, "mm.n64.us.1.0.z64"); // unter diesem Namen sucht Zelda64Recomp seine Spieldatei

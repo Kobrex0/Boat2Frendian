@@ -21,12 +21,14 @@ end
 P.put = put
 P.batch(function() for c, n in pairs(C.set or {}) do put(c, n) end end)
 P.batch(function() if C.setup then C.setup(P, put) end end); P.frame(3)
+-- „zeige“: kleine Sammelsachen, die das Paket nur bei passender Randomizer-Einstellung zeigt, im normalen Spiel aber immer da sind
+if C.zeige then local vis = P.vis; P.vis = function(o) if o.secs then for _, s in ipairs(o.secs) do if C.zeige(s.path) then return true end end elseif C.zeige(o.path) then return true end return vis(o) end end
 -- Fundorte sammeln
 local L, seen = {}, {}
 for _, l in ipairs(P.locs) do
   for _, s in ipairs(l.secs) do
     local id = s.path
-    if not s.ref and P.vis(s) and not seen[id] and not (C.skip and C.skip(id, s, l)) and (s.n > 0 or C.hosted and s.j.hosted_item and C.hosted(s.j.hosted_item)) then seen[id] = true; L[#L + 1] = s end
+    if not s.ref and P.vis(s) and not seen[id] and not (C.skip and C.skip(id, s, l)) and (s.n > 0 or C.zeige and C.zeige(id) or C.hosted and s.j.hosted_item and C.hosted(s.j.hosted_item)) then seen[id] = true; L[#L + 1] = s end
   end
 end
 -- unsere Items: C.items = { { "id", "code" oder { "code1", "code2" } oder function(n) end, stufen = {2, 9} } }
@@ -57,7 +59,7 @@ if mode == "pins" then
   local f = io.open(OUT .. key .. ".pins", "w")
   for _, l in ipairs(P.locs) do if l.maps then local ix = {}
     if P.vis(l) then for i, m in ipairs(l.maps) do local r = m.restrict_visibility_rules; if not (r and #r > 0 and P.evalRules(r) == 0) and not (m.force_invisibility_rules and #m.force_invisibility_rules > 0 and P.evalRules(m.force_invisibility_rules) ~= 0) then ix[#ix + 1] = i - 1 .. ":" .. tostring(m.map) end end end
-    if #ix > 0 then local ss = {}; for _, x in ipairs(l.secs) do if P.vis(x) and (x.n > 0 or x.ref or C.hosted and x.j.hosted_item and C.hosted(x.j.hosted_item)) then ss[#ss + 1] = x.name .. (x.ref and "@" .. x.ref or "") .. (x.j.hosted_item and "#" .. x.j.hosted_item or "") .. (x.n > 1 and "*" .. x.n or "") end end
+    if #ix > 0 then local ss = {}; for _, x in ipairs(l.secs) do if P.vis(x) and (x.n > 0 or x.ref or C.zeige and C.zeige(x.path) or C.hosted and x.j.hosted_item and C.hosted(x.j.hosted_item)) then ss[#ss + 1] = x.name .. (x.ref and "@" .. x.ref or "") .. (x.j.hosted_item and "#" .. x.j.hosted_item or "") .. (x.n > 1 and "*" .. x.n or "") end end
       if #ss > 0 then f:write(l.path, "\t", table.concat(ix, "|"), "\t", #l.maps, "\t", table.concat(ss, "|"), "\n") end end end end
   f:close() return
 end

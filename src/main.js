@@ -483,7 +483,8 @@ ipcMain.handle("room-reset", (_, o) => { if (raceCur) raceStop(); return ROOMS.r
 const mmRoms = () => { const k = "Majora’s Mask#0"; return [...new Set([cfg.files[k]].concat(((cfg.cands || {})[k] || []).map(c => c.p)).filter(Boolean))]; };
 ipcMain.handle("mm-masks", () => MMM.check(mmRoms()));
 // Schalter „Majora-Masken“ für das normale Ocarina of Time. Ohne Angabe nur nachsehen.
-ipcMain.handle("ship-pad", async (_, id, how) => { if ((id === "soh" || id === "2s2h") && (how === "alt" || how === "neu")) { cfg.shipPad = Object.assign({}, cfg.shipPad, { [id]: how }); await save(); } return cfg.shipPad || {}; });
+ipcMain.handle("ship-tempo", async (_, t) => { cfg.shipTempo = STEU.tempo(t); await save(); return cfg.shipTempo; }); // Tempo der Maus in Ocarina of Time und Majora’s Mask
+ipcMain.handle("ship-pad", async (_, id, how) => { if ((id === "soh" || id === "2s2h") && STEU.ART.includes(how)) { cfg.shipPad = Object.assign({}, cfg.shipPad, { [id]: how }); await save(); } return cfg.shipPad || {}; });
 ipcMain.handle("oot-masks", async (_, on) => { if (typeof on === "boolean") { cfg.ootMasks = on; await save(); } const r = cfg.ootMasks ? MMM.check(mmRoms()) : { ok: true }; return { on: !!cfg.ootMasks, ok: r.ok, why: r.why || "" }; });
 ipcMain.handle("room-saves", () => ROOMS.list());
 ipcMain.handle("room-saves-del", (_, id) => { if (running > 0 || (gbaWin && !gbaWin.isDestroyed())) throw new Error("Bitte schließ zuerst das laufende Spiel."); return ROOMS.remove(String(id)); });
@@ -802,7 +803,10 @@ ipcMain.handle("race-emu-ready", (_, id) => { const e = cfg.emuPaths[id];
 ipcMain.handle("launch", (_, title, slot, mode, np) => launchGame(title, slot, mode === "ap" ? undefined : mode, np));
 // Laufende Spiele. Wird der Launcher vorher geschlossen, zählt die Spielzeit bis dahin.
 const live = new Map();
-app.on("will-quit", () => { if (!live.size) return; reloadCfg(); live.forEach(x => { const p = cfg.play[x.title] = cfg.play[x.title] || { min: 0 }; p.min = (p.min || 0) + (Date.now() - x.t0) / 60000; }); live.clear(); try { fs.writeFileSync(CFG, JSON.stringify(cfg, null, 1)); } catch (e) { console.error(e); } });
+app.on("will-quit", () => { if (!live.size) return; reloadCfg(); live.forEach(x => { const p = cfg.play[x.title] = cfg.play[x.title] || { min: 0 }; p.min = (p.min || 0) + (Date.now() - x.t0 - KONSOLE.paused(x.ch)) / 60000; }); live.clear(); try { fs.writeFileSync(CFG, JSON.stringify(cfg, null, 1)); } catch (e) { console.error(e); } });
+// ----- Konsolen-Modus: Spiel im Launcher-Fenster, Home-Knopf, Schließen (konsole.js) -----
+const KONSOLE = require("./konsole.js"); let quitting = false; app.on("before-quit", () => { quitting = true; });
+KONSOLE.init({ cfg: () => cfg, save, win: () => win, quit: () => quitting || !win, tools: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools") });
 // ----- Mods: jedes Spiel über seinen eigenen Mod-Loader (mods.js) -----
 const MODS = require("./mods.js");
 const modCh = {}; // zuletzt mit Mods gestartete Programme
@@ -833,6 +837,18 @@ function randoTag(g, slot) {
 }
 // Kopie des Programms für ein weiteres Launcher-Fenster. Dateien werden nur verknüpft und brauchen keinen Platz, außer der .exe:
 // Windows sperrt sie, solange sie läuft, und daran erkennt exeRuns, welches der beiden Spiele offen ist.
+// Majora’s Mask mit der Maus: 2 Ship 2 Harkinian kann das nicht selbst. Unsere Fassung (gleicher Stand, nur mit tools/koop-2ship/maus.patch) liegt als
+// zweite exe im selben Ordner, Einstellungen, Spielstände, Mods und Spieldaten sind also dieselben. Passt nur zu genau dieser Version.
+const MAUS = { ver: "5.0.1", stand: "5.0.1 Maus 1", exe: "2ship-maus.exe" };
+async function mausExe(exe, version) {
+  if (String(version).replace(/^v/i, "") !== MAUS.ver) return null;
+  const dir = path.dirname(exe), out = path.join(dir, MAUS.exe), mark = path.join(dir, "2ship-maus.txt"), z = path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "2ship-maus.7z");
+  let is = ""; try { is = fs.readFileSync(mark, "utf8"); } catch (e) {}
+  if (is === MAUS.stand && fs.existsSync(out)) return out;
+  await new Promise((res, rej) => execFile(sevenZip(), ["x", "-y", "-o" + dir, z, MAUS.exe], err => err ? rej(err) : res()));
+  if (!fs.existsSync(out)) return null;
+  await fsp.writeFile(mark, MAUS.stand); return out;
+}
 async function windowExe(id, exe) {
   const from = path.dirname(exe), to = path.join(DIRS.get("emus"), id + "-fenster" + INSTANCE), out = path.join(to, path.basename(exe)), own = /\.(json|ini|log)$/i;
   if (exeRuns(out)) throw new Error(EMU[id].name + " läuft noch. Bitte zuerst schließen.");
@@ -893,6 +909,10 @@ async function launchGame(title, slot, mode, np) {
   if (!fs.existsSync(e.exe)) throw new Error(cfg.custom[g.t] ? "Das gewählte Programm gibt es nicht mehr: " + e.exe : (EMU[g.emu] ? EMU[g.emu].name : "Der Emulator") + " wurde nicht gefunden (" + e.exe + "). Bitte unter „Emulatoren“ neu installieren.");
   // Zweites Launcher-Fenster: eigenes Programm, sonst hätten beide Spiele denselben Spielstand-Ordner
   if (INSTANCE > 1 && (coop || race) && !cfg.custom[g.t] && SHIP.ARCHIVES[g.emu]) e = Object.assign({}, e, { exe: await windowExe(g.emu, e.exe) });
+  if (g.emu === "2s2h" && !cfg.custom[g.t] && STEU.wahl(cfg, "2s2h") === "maus") {
+    let x = null; try { x = await mausExe(e.exe, cfg.emuPaths["2s2h"].version); } catch (y) { console.error("Maus:", y); }
+    if (x) e = Object.assign({}, e, { exe: x }); else hintLater(title, "Umsehen mit der Maus geht nur mit 2 Ship 2 Harkinian " + MAUS.ver + ". Tasten und Klicks gehen trotzdem.");
+  }
   let rom = cfg.files[title + "#" + slot];
   let extra = [], apUndo = null;
   const raceDir = race && (race.tag || new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-"));
@@ -977,6 +997,11 @@ async function launchGame(title, slot, mode, np) {
     if (g.emu === "dolphin") args = ["-C", "Dolphin.Core.OverclockEnable=False", "-C", "Dolphin.Core.RAMOverrideEnable=False"].concat(args);
     if (g.emu === "azahar") { azaharIni(e.exe, "Debugging", { enable_rpc_server: "true" }); apUndo = keepRestore({ how: "azahar", exe: e.exe }, null); }
   }
+  // Konsolen-Modus: ohne Menüleisten starten. Rückfragen beim Schließen abschalten, sonst bliebe „Schließen“ daran hängen.
+  const kons = KONSOLE.wants(g.emu, mode, !!cfg.custom[g.t], tfhNet), voll = !cfg.custom[g.t] && { azahar: () => path.join(SAVES.azaharUserDir(e.exe, padEnv()), "config", "qt-config.ini"), mgba: () => PADS.mgbaFile(e.exe, padEnv()) }[g.emu];
+  if (voll) try { if (kons) KONSOLE.fullKeep(g.emu, voll()); else KONSOLE.fullOff(g.emu); } catch (x) { console.warn("Vollbild:", x.message); }
+  if (kons) args = KONSOLE.args(g.emu, !!cfg.custom[g.t]).concat(args);
+  if (process.platform === "win32" || kons) { if (g.emu === "dolphin" && !cfg.custom[g.t]) args = ["-C", "Dolphin.Interface.ConfirmStop=False"].concat(args); if (g.emu === "azahar" && !cfg.custom[g.t]) azaharIni(e.exe, "UI", { confirmClose: "false" }); }
   if (tfhNet) {
     np = np && typeof np === "object" ? np : {}; const tp = Number(np.tunPort) | 0;
     const mp = np.tun === "host" ? { room_name: "Boat2Frendian " + String(np.room || "").replace(/[^A-Z0-9-]/gi, "").slice(0, 8), room_port: String(TUN_PORT.tfh), host_type: 1, max_player: 3, room_description: "Tri Force Heroes" }
@@ -999,7 +1024,7 @@ async function launchGame(title, slot, mode, np) {
   }
   if (!cfg.custom[g.t]) applyPads(g.emu);
   // Alte oder neue Steuerung (rechter Stick = C-Tasten oder freie Kamera)
-  if (SR.CONF[g.emu] && !cfg.custom[g.t]) try { STEU.apply(g.emu, e.exe, (cfg.shipPad || {})[g0.emu] === "neu" ? "neu" : "alt"); }
+  if (SR.CONF[g.emu] && !cfg.custom[g.t]) try { STEU.apply(g.emu, e.exe, STEU.wahl(cfg, g0.emu), cfg.shipTempo); }
     catch (x) { console.error("Steuerung:", x); if (win) win.webContents.send("game-error", { title, info: true, msg: "Die Steuerung konnte nicht umgestellt werden: " + x.message }); }
   let coopEnd = null;
   if (COOP.KEYS[g.emu] && !cfg.custom[g.t] && mode !== "netplay") {
@@ -1035,7 +1060,10 @@ async function launchGame(title, slot, mode, np) {
     if (sv.after) { try { sv.after(); } catch (y) { console.error(y); } }
     throw new Error("Das Programm ließ sich nicht starten: " + x.message);
   }
+  if (/^soh/.test(g.emu) && !cfg.custom[g.t] && STEU.wahl(cfg, "soh") === "maus") require("./mausfang.js").fang(ch.pid);
   ROOMS.track(rr, rrun, ch, e.exe);
+  KONSOLE.add(ch, { title, embed: kons, online: !!rr || coop || !!race });
+  if (kons && voll) ch.on("exit", () => setTimeout(() => KONSOLE.fullOff(g.emu), 500));
   if (trk) trk.started(ch);
   if (SHIP.ARCHIVES[g.emu]) { shipCh[g.emu] = ch; ch.__coop = coop; }
   if (mods) modCh[g.emu] = ch;
@@ -1050,15 +1078,15 @@ async function launchGame(title, slot, mode, np) {
   if (rw) raceStart(rw, g, e, ch);
   // Den Eintrag beim Beenden frisch holen: Ein anderes Fenster kann die Einstellungen inzwischen neu geladen haben
   const played = () => cfg.play[title] = cfg.play[title] || { min: 0 }; played().last = new Date().toISOString(); save();
-  if (mode !== "netplay") { if (win) win.webContents.send("game-run", { title, on: true }); live.set(ch, { title, t0 }); ch.on("error", () => live.delete(ch));
-    ch.on("exit", () => { live.delete(ch); const p = played(); p.min = (p.min || 0) + (Date.now() - t0) / 60000; if (sv.after) { try { sv.after(); } catch (x) { console.error(x); } } save(); if (win) win.webContents.send("game-run", { title, on: false, play: p }); }); }
+  if (mode !== "netplay") { if (win) win.webContents.send("game-run", { title, on: true }); live.set(ch, { title, t0, ch }); ch.on("error", () => live.delete(ch));
+    ch.on("exit", () => { live.delete(ch); const p = played(); p.min = (p.min || 0) + (Date.now() - t0 - KONSOLE.paused(ch)) / 60000; if (sv.after) { try { sv.after(); } catch (x) { console.error(x); } } save(); if (win) win.webContents.send("game-run", { title, on: false, play: p }); }); }
   ch.unref();
   return true;
 }
 // ---- Archipelago (Multiworld) mit PopTracker ----
 require("./ap.js").init({ cfg: () => cfg, save, reload: reloadCfg, EMU, sevenZip, win: () => win, install, launch: (t, s, o) => launchGame(t, s, "ap", o), runs: exe => exeRuns(exe), backup: d => SICHER.soon(d), log: t => olog("Archipelago", t),
   dotnet: (key, ver) => RANDO.ensureDotnet(key, sevenZip, ver),
-  played: (title, ch) => { const t0 = Date.now(), p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save(); if (ch) ch.on("exit", () => { const q = cfg.play[title] = cfg.play[title] || { min: 0 }; q.min = (q.min || 0) + (Date.now() - t0) / 60000; save(); }); } });
+  played: (title, ch) => { const t0 = Date.now(), p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save(); if (ch) KONSOLE.add(ch, { title, embed: false }); if (ch) ch.on("exit", () => { const q = cfg.play[title] = cfg.play[title] || { min: 0 }; q.min = (q.min || 0) + (Date.now() - t0) / 60000; save(); }); } });
 
 // ---- Multiworld für einen Spieler: mehrere Spiele zu einem Randomizer verbunden ----
 require("./multi.js").init({ cfg: () => cfg, save, reload: reloadCfg, win: () => win, log: t => olog("Multiworld", t) });

@@ -89,7 +89,7 @@ const fsa = FSA.flatMap((w, i) => w.map((n, s) => [new RegExp('^' + n + '/'), [i
 // --- kleine Nachträge zu den errechneten Regeln ---
 const albwLC = 'pend1,pend2,pend3,sword:2,bracelet,sages,bow,hookshot,bombs,lamp';
 const albw = [
-  [/Ghost_|Ravio's Shop|Hint-Glasses/, false], [/Master Sword Pedestal/, 'pend1,pend2,pend3'], [/Rosso's House\/Power/, 'bracelet'], [/Rosso's House/, 'glove'], [/Graveyard\/Ledge Cave/, 'glove,bracelet,lamp'], [/Queen Oren/, 'bracelet,glove'], [/Milk Bar/, 'bottle'], [/Stylish Woman/, 'bracelet'], [/Bee Badge/, 'net:2/net,bottle'], [/Street Merchant\/Right/, ''], [/Shady Guy/, ''], [/Osfala/, 'pend1'],
+  [/Ghost_|Ravio's Shop|Hint-Glasses/, false], [/Master Sword Pedestal/, 'pend1,pend2,pend3'], [/Rosso's House\/Power/, 'bracelet'], [/Rosso's House/, 'glove'], [/Graveyard\/Ledge Cave/, 'glove,bracelet,lamp'], [/Hyrule Graveyard Wall/, 'bracelet'], [/Queen Oren/, 'bracelet,glove'], [/Milk Bar/, 'bottle'], [/Stylish Woman/, 'bracelet'], [/Bee Badge/, 'net:2/net,bottle'], [/Street Merchant\/Right/, ''], [/Shady Guy/, ''], [/Osfala/, 'pend1'],
   [/Haunted Grove Stump/, 'bracelet'], [/Irene the Witch/, 'bracelet'], [/Runaway/, 'bracelet'], [/Blacksmith \(Lorule\)/, 'ore:4,bracelet'], [/Thief Girl/, 'bracelet,sword:2'], [/Misery Mire Ledge/, 'bracelet,sandrod,sword:2'], [/Bouldering Guy/, 'glove,bracelet,bottle'], [/Floating Island/, 'glove,bracelet,sword:2'], [/Hyrule Castle\/Throne/, 'pend3,bracelet'], [/^Lorule Castle/, albwLC], [/Mother Maiamai's Item Upgrades/, 'pouch'],
 ];
 const tloz = [[/Overworld\/.*(White|2nd) Sword|White Sword/i, 'hc:2'], [/Magical Sword|Master Sword/i, 'hc:9'], [/^Secret Rupees/, false]];
@@ -98,7 +98,7 @@ const mmH = [[/Win All Days/, ''], [/King Song/, 'sonata,magic,bow,firearrow,lig
 const oot = [[/Trade Claim Check/, 'claim']];
 const ooa = [[/Crescent Island: Seed Tree/, false]];
 const oos = [[/See Your Companion|Shield the Scrub|Serenade the Scrub|Reach the Rupee Room|Medusa Head|Changing Seasons/, false]];
-const tmc = [[/Crenel - Mines( - Melari|\/Melari)/, 'grip,bombs'], [/Pull the Pedestal|Fuser/, false]];
+const tmc = [[/Crenel - Mines( - Melari|\/Melari)/, 'grip,bombs'], [/Pull the Pedestal/, false]];
 
 const tp = [[/^Exterior/, false]];
 

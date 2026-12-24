@@ -496,7 +496,7 @@ function padAct(a) {
   var M = padMap(), P = {}; Object.keys(M).forEach(function (k) { P[M[k]] = k; }); var DZ = (st.dz == null ? 50 : st.dz) / 100;
   var gs = navigator.getGamepads ? navigator.getGamepads() : [];
   // Nur reagieren, wenn der Launcher im Vordergrund ist (sonst steuert man z. B. beim Spielen im Emulator den Launcher mit)
-  var fg = document.hasFocus() && !document.hidden;
+  var fg = document.hasFocus() && !document.hidden && !window.__kons;
   for (var k = 0; k < gs.length; k++) { var gp = gs[k]; if (!gp) continue; if (st.padOnly && gp.id !== st.padOnly) continue;
     for (var b in P) { var p = gp.buttons[b] && gp.buttons[b].pressed; if (fg && p && !prev[k + ":" + b]) pad(P[b]); prev[k + ":" + b] = p; }
     if (!fg) continue;
@@ -506,12 +506,12 @@ function padAct(a) {
 
 /* ---------- Start ---------- */
 async function loadCovers() { try { var r = await api.covers(); COV = r.games || {}; window._covDir = r.dir; if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); else if (view === "on") drawOnline(); else if (view === "mw") drawMulti(); } catch (e) {} }
-(function () { var lt = 0; window.addEventListener("focus", function () { var n = Date.now(); if (n - lt > 2000) { lt = n; loadCovers(); } }); })();
+(function () { var lt = 0; window.addEventListener("focus", function () { if (window.__kons) return; var n = Date.now(); if (n - lt > 2000) { lt = n; loadCovers(); } }); })();
 (async function () { applyTheme(); D = await api.state(); D.cfg.play = D.cfg.play || {}; buildTabs(); show("lib"); await loadCovers(); setHH(); autoScan(); })();
 // Spiele-Ordner beim Start und beim Zurückkehren ins Fenster (höchstens alle 2 Minuten) neu durchsuchen
 var lastScan = 0;
 async function autoScan() {
-  if (!D || !D.cfg.romDirs.length || Date.now() - lastScan < 120000) return; lastScan = Date.now();
+  if (window.__kons || !D || !D.cfg.romDirs.length || Date.now() - lastScan < 120000) return; lastScan = Date.now();
   try { var n = await api.scan(); var play = D.cfg.play; D = await api.state(); D.cfg.play = D.cfg.play || play || {}; refreshTabs(); if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); if (n) toast(n + (n === 1 ? " Spiel" : " Spiele") + " automatisch erkannt"); } catch (e) {}
 }
 window.addEventListener("focus", autoScan);

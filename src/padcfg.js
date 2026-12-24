@@ -140,4 +140,4 @@ function apply(emuId, exe, cfg, env) {
   if (emuId === "cemu") return writeCemu(exe, cfg, env);
   return false;
 }
-module.exports = { CATS, defaults, apply, dolphinConf, _test: { setSection, getKey, writeDolphin, writeMgba, cemuXml, writeCemu } };
+module.exports = { CATS, defaults, apply, dolphinConf, mgbaFile, _test: { setSection, getKey, writeDolphin, writeMgba, cemuXml, writeCemu } };

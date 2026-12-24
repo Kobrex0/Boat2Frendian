@@ -1,29 +1,33 @@
-# Baut 2 Ship 2 Harkinian mit Koop (Anchor) aus dem offenen Quellcode von Garrett Cox, Zweig "anchor", fester Stand.
-# Läuft nur, wenn sich diese Datei ändert. Das Ergebnis liegt danach als Artefakt "2ship-koop" am Lauf (kein Release).
+# Baut 2 Ship 2 Harkinian zweimal, beide mit Maus-Umsehen (tools/koop-2ship/maus.patch):
+#   koop: mit Koop (Anchor) aus dem offenen Quellcode von Garrett Cox, Zweig "anchor", fester Stand
+#   maus: das normale Programm 5.0.1, davon nimmt der Launcher nur die exe (liegt als 2ship-maus.exe neben dem offiziellen Programm)
+# Läuft nur, wenn sich diese Datei oder der Patch ändert. Das Ergebnis liegt danach als Artefakt "2ship-koop" und "2ship-maus" am Lauf (kein Release).
 # Ablauf wie .github/workflows/main.yml im Quellprojekt. Es sind keine Spieldaten von Nintendo enthalten.
 name: 2Ship mit Koop bauen
 
 on:
   push:
-    paths: [.github/workflows/koop-2ship.yml]
+    paths: [.github/workflows/koop-2ship.yml, "tools/koop-2ship/**"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-env:
-  SRC_REPO: garrettjoecox/2ship2harkinian
-  SRC_REF: bc54b04bd9ee0d496ce7bf82fb0c437683aa7433
-
 jobs:
   otr:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { art: koop, repo: garrettjoecox/2ship2harkinian, ref: bc54b04bd9ee0d496ce7bf82fb0c437683aa7433 }
+          - { art: maus, repo: HarbourMasters/2ship2harkinian, ref: 8a24047fbce8915993804e7819f4df4fa591551f }
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: ${{ env.SRC_REPO }}
-          ref: ${{ env.SRC_REF }}
+          repository: ${{ matrix.repo }}
+          ref: ${{ matrix.ref }}
           submodules: true
           persist-credentials: false
       - name: Abhängigkeiten
@@ -44,28 +48,45 @@ jobs:
           cmake --build build-cmake --config Release --target Generate2ShipOtr -j4
       - uses: actions/upload-artifact@v4
         with:
-          name: 2ship.o2r
+          name: 2ship.o2r-${{ matrix.art }}
           path: 2ship.o2r
           if-no-files-found: error
           retention-days: 3
 
   windows:
     needs: otr
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { art: koop, repo: garrettjoecox/2ship2harkinian, ref: bc54b04bd9ee0d496ce7bf82fb0c437683aa7433 }
+          - { art: maus, repo: HarbourMasters/2ship2harkinian, ref: 8a24047fbce8915993804e7819f4df4fa591551f }
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
       - name: Ninja
-        run: choco install ninja -y
+        run: |
+          choco install ninja -y
+          git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
-          repository: ${{ env.SRC_REPO }}
-          ref: ${{ env.SRC_REF }}
+          repository: ${{ matrix.repo }}
+          ref: ${{ matrix.ref }}
           submodules: true
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: boat2frendian
+          sparse-checkout: tools/koop-2ship
+          persist-credentials: false
+      - name: Maus-Umsehen
+        run: |
+          git apply --verbose boat2frendian/tools/koop-2ship/maus.patch
+          if ($LASTEXITCODE) { exit 1 }
       - uses: ilammy/msvc-dev-cmd@v1
       - uses: actions/download-artifact@v4
         with:
-          name: 2ship.o2r
+          name: 2ship.o2r-${{ matrix.art }}
           path: build-windows/mm
       - name: Bauen
         env:
@@ -78,11 +99,12 @@ jobs:
           cd build-windows; cpack; cd ..
           Expand-Archive -Path (Get-ChildItem _packages/*.zip | Select-Object -First 1).FullName -DestinationPath out
           Copy-Item LICENSE out/LICENSE-2ship.txt
-          Set-Content out/HERKUNFT.txt "2 Ship 2 Harkinian mit Koop (Anchor), gebaut aus https://github.com/$env:SRC_REPO Stand $env:SRC_REF"
+          Copy-Item boat2frendian/tools/koop-2ship/maus.patch out/
+          Set-Content out/HERKUNFT.txt "2 Ship 2 Harkinian (${{ matrix.art }}), gebaut aus https://github.com/${{ matrix.repo }} Stand ${{ matrix.ref }} mit maus.patch (liegt bei)"
           Get-ChildItem out -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
       - uses: actions/upload-artifact@v4
         with:
-          name: 2ship-koop
+          name: 2ship-${{ matrix.art }}
           path: out
           if-no-files-found: error
           retention-days: 30

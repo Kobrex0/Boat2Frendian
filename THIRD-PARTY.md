@@ -24,7 +24,9 @@ Fan-Übersetzung von Tingle’s Balloon Trip of Love: Der Patch stammt von [Team
 
 Mitgeliefert (tools/soh-koop.7z): Ship of Harkinian 9.3.3 mit eigenen Koop-Änderungen, gebaut aus [HarbourMasters/Shipwright](https://github.com/HarbourMasters/Shipwright/tree/9.3.3), Stand f78e25d. Der Launcher benutzt es für den Koop und für Ocarina of Time mit Majora-Masken. Unsere Änderungen liegen in tools/koop-soh (Abgleich beweglicher Objekte und der Haltung zwischen Mitspielern, Tunic-Farbe, Masken aus Majora’s Mask, die jeder aus der eigenen Spieldatei mitbringt, Loslassen von Tasten beim Fensterwechsel). Das Projekt legt dem Quellcode keine Lizenzdatei bei. Bauanleitung: .github/workflows/koop-soh.yml. Enthält keine Spieldaten von Nintendo.
 
-Mitgeliefert (tools/2ship-koop.7z): 2 Ship 2 Harkinian mit Koop „Anchor“, von uns unverändert gebaut aus [garrettjoecox/2ship2harkinian](https://github.com/garrettjoecox/2ship2harkinian/tree/anchor), Stand bc54b04 (CC0 1.0). Bauanleitung: .github/workflows/koop-2ship.yml. Enthält keine Spieldaten von Nintendo.
+Mitgeliefert (tools/2ship-koop.7z): 2 Ship 2 Harkinian mit Koop „Anchor“, von uns um das Umsehen mit der Maus ergänzt (tools/koop-2ship/maus.patch) und gebaut aus [garrettjoecox/2ship2harkinian](https://github.com/garrettjoecox/2ship2harkinian/tree/anchor), Stand bc54b04 (CC0 1.0). Bauanleitung: .github/workflows/koop-2ship.yml. Enthält keine Spieldaten von Nintendo.
+
+Mitgeliefert (tools/2ship-maus.7z): Programmdatei von [2 Ship 2 Harkinian 5.0.1](https://github.com/HarbourMasters/2ship2harkinian/tree/5.0.1) (CC0 1.0) mit derselben Ergänzung, für „Maus & Tastatur“ in Majora’s Mask. Gleiche Bauanleitung, keine Spieldaten von Nintendo.
 
 ### Mods
 
@@ -69,5 +71,7 @@ Karten im Item-Tracker: Kartenbilder, Koordinaten und Ortsnamen lädt der Launch
 Symbole im Item-Tracker: Die Original-Symbole aus den Spielen (© Nintendo) lädt der Launcher beim Einschalten des Trackers vom [Zelda Wiki](https://zeldawiki.wiki) und einige aus den oben genannten Paketen. Sie liegen nur auf dem PC des Benutzers. In `src/tracker-bilder.js` stehen nur die Dateinamen. Genauso kommen die Kartenbilder für Zelda II, Four Swords, Phantom Hourglass, Spirit Tracks, Tri Force Heroes und die beiden Tingle-Spiele vom Zelda Wiki (`WIKI` in `src/karten-eigen.js`).
 
 Woran man im Spielstand erkennt, dass ein Fundort erledigt ist, stammt aus den Listen von [Archipelago](https://github.com/ArchipelagoMW/Archipelago) (MIT, © 2017 LLCoolDave und weitere), [Archipelago-SoH](https://github.com/HarbourMasters/Archipelago-SoH) und [Twilight_Princess_apworld](https://github.com/WritingHusky/Twilight_Princess_apworld) (MIT, © 2024 tanjo3).
+
+Was im normalen Spiel an einem Fundort liegt (Herzteile, Feen, Maiamais und andere Sammelsachen), ist als reine Tatsache nachgeschlagen in: wwrando, Randomizer-Web-Generator (zsrtp), ssrando, oracles-randomizer-ng (Stewmath), OoT-Randomizer, z17-randomizer, LADX-Disassembly, 2ship2harkinian und im Zelda Wiki (`tools/karten/vanilla.js`, `tools/karten/zusatz.js`, `src/karten-klein.js`). Code daraus ist nicht enthalten. Die Lage der Krog-Samen lädt der Launcher mit der Karte von zeldadungeon/maps.
 
 Für Zelda II, Four Swords, Phantom Hourglass, Spirit Tracks, Tri Force Heroes und die beiden Tingle-Spiele zeichnet der Launcher einfache Karten selbst (`src/karten-eigen.js`).

@@ -71,7 +71,7 @@ function umbauen(D, liesDatei) {
   const hat = new Set();
   fertig.forEach(({ o, L, S }) => {
     const zu = zuPin(o, S); locations.push({ name: L, children: [zu] }); hat.add(o);
-    S.forEach(x => { const [r, inhalt, stufe] = [].concat(D.orte[x.s.pfad]); orte[x.full] = { r, id: inhalt || "", n: stufe === undefined ? 1 : stufe, s: merk[x.s.pfad] && merk[x.s.pfad].split(" ").length >= x.s.n ? merk[x.s.pfad] : "" }; }); // n = 0: eine von mehreren, Reihenfolge egal; s: Stellen im Spielstand (trackerread.js)
+    S.forEach(x => { const [r, inhalt, stufe, zahl] = [].concat(D.orte[x.s.pfad]); orte[x.full] = { r, id: inhalt || "", n: stufe === undefined ? 1 : stufe, w: zahl || 1, s: merk[x.s.pfad] && merk[x.s.pfad].split(" ").length >= x.s.n ? merk[x.s.pfad] : "" }; }); // n = 0: eine von mehreren, Reihenfolge egal; s: Stellen im Spielstand (trackerread.js)
   });
   function zuPin(o, S) {
     return { name: ortName(o), map_locations: pin(o), sections: S.map(x => ({ name: x.n, item_count: x.s.n, access_rules: ["$b2f|" + [].concat(D.orte[x.s.pfad])[0]] })).concat(verweise(o, new Set(S.map(x => x.s.pfad)))) };
@@ -85,6 +85,12 @@ function umbauen(D, liesDatei) {
     return out;
   }
   alle.forEach(o => { if (hat.has(o)) return; const M = pin(o); if (!M.length) return; const V = verweise(o, new Set()); if (V.length) locations.push({ name: "V" + kurz(o.pfad + JSON.stringify(M[0])), children: [{ name: ortName(o), map_locations: M, sections: V }] }); });
+  // Kleine Sammelsachen, die im Paket fehlen (tools/karten/zusatz.js): [Name, Karte, x, y, Regel, Item, [Stücke], Anzahl je Stück]
+  (D.zusatz || []).forEach(([name, map, x, y, r, item, teile, w]) => {
+    if (!nutzt.has(map)) return; const L = "L" + kurz("zusatz/" + map + "/" + name), on = sauber(name);
+    teile.forEach(t => { orte[L + "/" + on + "/" + sauber(t)] = { r, id: item, n: 1, w: w || 1, s: "" }; });
+    locations.push({ name: L, children: [{ name: on, map_locations: [{ map: "b2f_" + kurz(map), x, y }], sections: teile.map(t => ({ name: sauber(t), item_count: 1, access_rules: ["$b2f|" + r] })) }] });
+  });
   const maps = [], bilder = [];
   nutzt.forEach((m, n) => { const b = String(m.img), r = { name: "b2f_" + kurz(n), location_size: Number(m.location_size) || 24, location_border_thickness: Number(m.location_border_thickness) || 2, img: "images/karten/" + kurz(b) + path.posix.extname(b).toLowerCase() }; if (m.location_shape) r.location_shape = String(m.location_shape); maps.push(r); bilder.push([b, r.img]); });
   return { maps, bilder, locations, reiter, regeln: D.regeln, orte };
@@ -92,7 +98,7 @@ function umbauen(D, liesDatei) {
 
 // ---------- Paket holen ----------
 let H; // Helfer: dir() -> Ordner für geladene Pakete, download(key, url, datei, titel); key: für die Anzeige des Fortschritts
-const ordner = D => path.join(H.dir(), D.quelle.gh.split("/")[1].replace(/[^\w-]/g, "_") + "-" + D.quelle.stand.slice(0, 10));
+const ordner = D => path.join(H.dir(), D.quelle.gh.split("/")[1].replace(/[^\w-]/g, "_") + "-" + D.quelle.stand.slice(0, 10) + (D.quelle.fassung ? "-" + D.quelle.fassung : ""));
 const da = D => fs.existsSync(path.join(ordner(D), "fertig.txt"));
 const paket = name => daten(name) || EIGEN.web[name] || null; // was aus dem Netz kommen muss
 const braucht = name => !!paket(name) && !da(paket(name));

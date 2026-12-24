@@ -1276,6 +1276,15 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 .ptop{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:var(--sp4)}
 .ptop h2{margin:0;font-size:20px;font-weight:600;color:var(--tx-sp)}
 .ptop p{margin:2px 0 0;color:var(--tx3);font-size:13px}
+.kons{position:fixed;inset:0;z-index:9000;background:#000;overflow:hidden}.kons.konsweg{pointer-events:none}
+.kons img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.45}
+.konsb{position:absolute;left:0;right:0;bottom:12%;display:flex;flex-direction:column;align-items:center;gap:14px;color:#fff;font-size:26px;text-align:center;text-shadow:0 1px 6px rgba(0,0,0,.7)}.konsb b{font-weight:600}
+.konsd{width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:konsd .9s linear infinite}@keyframes konsd{to{transform:rotate(1turn)}}
+html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toast{display:none}body:has(#konsbar) #toast{bottom:96px}
+.konsz{position:absolute;left:16px;top:16px}
+#konsbar{position:sticky;bottom:12px;z-index:40;display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.konsr{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--bd);border-radius:var(--r-l);background:var(--elev);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.konst{flex:1;min-width:0;display:flex;flex-direction:column}.konst b{font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.konst small{font-size:12px;color:var(--tx3)}
 .btn.go{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}
 .btn.go:hover{background:var(--acc-hi);border-color:var(--acc-hi);color:var(--on-acc)}
 .btn.go:disabled{opacity:.5}
@@ -1341,6 +1350,8 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 .romsel{display:flex;max-width:100%;margin:4px 0 8px}
 .romsel select{width:100%;min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .rcard{grid-column:1/-1}
+.ctrlkeys{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 18px;font-size:12.5px;margin:10px 0}.ctrlkeys div{display:flex;justify-content:space-between;gap:10px}.ctrlkeys span{color:var(--tx2)}
+.ctrltempo{display:flex;align-items:center;gap:10px;font-size:12.5px;margin:6px 0}.ctrltempo input{width:180px}
 .rcard .rname{color:var(--tx)}
 .rstat{display:flex;flex-direction:column;gap:2px;padding:10px 12px;margin:8px 0;border:1px solid var(--div);border-radius:10px;background:var(--bg);font-size:13px;color:var(--tx2)}
 .rstat b{color:var(--acc-tx)}
@@ -1559,6 +1570,7 @@ html[data-d-game="alt"] .tned{margin-left:28px}
    <button class="set-tab" type="button" role="tab" data-cat="farbe"><svg class="ic s18" aria-hidden="true"><use href="#i-palette"/></svg><span><b>Farbschema</b><small>Farben der App</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="ordner"><svg class="ic s18" aria-hidden="true"><use href="#i-hdd"/></svg><span><b>Speicherorte</b><small>Spiele, Saves, Cover …</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="controller"><svg class="ic s18" aria-hidden="true"><use href="#i-keyboard"/></svg><span><b>Controller</b><small>Tasten, Test, Emulatoren</small></span></button>
+   <button class="set-tab" type="button" role="tab" data-cat="fenster"><svg class="ic s18" aria-hidden="true"><use href="#i-window"/></svg><span><b>Konsolen-Modus</b><small>Spiele im Launcher-Fenster</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="bilder"><svg class="ic s18" aria-hidden="true"><use href="#i-image"/></svg><span><b>Bilder</b><small>Cover und Artworks</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="quellen"><svg class="ic s18" aria-hidden="true"><use href="#i-book"/></svg><span><b>Quellen / Inspiration</b><small>Webseiten und Projekte</small></span></button>
   </div>
@@ -1566,6 +1578,10 @@ html[data-d-game="alt"] .tned{margin-left:28px}
    <div class="set-sec" data-cat="farbe"><h3>Farbschema</h3><p class="note">Gilt sofort für den ganzen Launcher und den Startbildschirm.</p><div class="schemes" id="schemes" role="radiogroup"></div></div>
    <div class="set-sec" data-cat="ordner"><h3>Speicherorte</h3><p class="note">Hier legt der Launcher seine Sachen ab. Jeden Ordner kannst du ändern. Beim Ändern fragt der Launcher, ob die vorhandenen Dateien mit umziehen sollen.</p><div id="storeList"></div><h3 class="set-h" style="margin-top:18px"><span>Weitere Spiele-Ordner</span><button id="addDir" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-folderplus"/></svg><span>Ordner hinzufügen</span></button></h3><p class="note">Der Launcher durchsucht den Spiele-Ordner und diese Ordner samt Unterordnern und ordnet deine Spieldateien automatisch den Spielen zu.</p><div id="dirList"></div><p style="margin-top:12px"><button id="rescan" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-refresh"/></svg><span>Neu durchsuchen</span></button></p><p class="note" id="verNote" style="margin-top:14px"></p></div>
    <div class="set-sec" data-cat="controller"><h3>Controller</h3><p class="note">Xbox-, PlayStation-, Switch-Pro- und andere Controller werden automatisch erkannt. Drück eine Taste, falls dein Controller noch nicht auftaucht.</p><div id="padBox"></div></div>
+   <div class="set-sec" data-cat="fenster"><h3>Konsolen-Modus</h3><label class="modown"><input type="checkbox" id="konsOn"><span>Spiele im Launcher-Fenster zeigen</span></label>
+    <p class="note">Das Spiel füllt das Launcher-Fenster. Zurück zur Bibliothek kommst du mit dem Home-Knopf am Controller, mit Strg+Pos1 (oder Strg+Umschalt+H), oder indem du Ansicht und Menü eine Sekunde lang hältst. Das Spiel ist dann angehalten, online läuft es weiter. Nochmal drücken führt zurück ins Spiel.</p>
+    <p class="note">Beim Xbox-Controller öffnet Windows mit dem Home-Knopf zusätzlich die Game Bar. Ausschalten kannst du das in den Windows-Einstellungen unter „Spiele“ → „Game Bar“.</p>
+    <p class="note">Ein eigenes Fenster behalten: Dolphin und Azahar im Online-Raum und Spiele mit Archipelago, weil du dort die Menüs und Fenster daneben brauchst.</p></div>
    <div class="set-sec" data-cat="bilder"><h3 class="set-h"><span>Bilder</span><button id="covDirBtn" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-folder"/></svg><span>Cover-Ordner öffnen</span></button></h3><p class="note">Der Launcher nimmt die Cover aus dem Cover-Ordner (änderbar unter „Speicherorte“), ein Unterordner pro Spiel. Neue Bilder erscheinen, sobald du wieder ins Fenster klickst.</p><p class="path" id="covDir"></p></div>
    <div class="set-sec" data-cat="quellen"><h3>Quellen / Inspiration</h3><p class="note">Auf diese Webseiten und Projekte bezieht sich der Launcher. Ein Klick öffnet die Seite im Browser. Danke an alle, die daran arbeiten!</p><div id="srcList"></div></div>
   </div>
@@ -1622,5 +1638,6 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 <script src="masks-ui.js"></script>
 <script src="steuerung-ui.js"></script>
 <script src="slots-ui.js"></script>
+<script src="konsole-ui.js"></script>
 </body>
 </html>
