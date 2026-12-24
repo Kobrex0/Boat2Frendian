@@ -2,7 +2,7 @@
 -- Reiter „Jetzt holbar“: feste Kartenplätze s1..sN, die immer die nächsten holbaren Items zeigen.
 -- Reiter „Alle Items“: ein Symbol je Item (Code a_<kürzel>), dort liegt auch der gespeicherte Stand.
 -- Reiter „Karte“ (nicht bei jedem Spiel): Fundorte als Pins. Ein Pin kann mit einem Item verbunden sein, dann gilt ein Klick für beide.
-ScriptHost:LoadScript("scripts/daten.lua") -- setzt GAME, ITEMS, SLOTS, KARTE, REGELN, ORTE
+ScriptHost:LoadScript("scripts/daten.lua") -- setzt GAME, ITEMS, SLOTS, KARTE, FILTER, REGELN, ORTE
 
 local S, BY, GRID, SLOT = {}, {}, {}, {}
 local undo, dirty, live = {}, true, "aus"
@@ -27,6 +27,7 @@ local function canGet(it) return S[it.id] < it.max and met(at(it.need, S[it.id])
 
 -- ---------- Fundorte auf der Karte ----------
 -- ORTE["L…/Ort/Teil"] = { r = Regel, id = Item, n = Stufe }, n = 0: eine von mehreren gleichen, Reihenfolge egal. z = abgehakt
+-- w = Stück je Pin (ohne w: 1), f = Nummer des Knopfs über der Karte
 -- m = true: ein Pin mit mehreren Stück eines Zähl-Items, k davon sind geholt
 local PINS, stand, erlaubt, pruefen = {}, {}, {}, true
 for p, o in pairs(ORTE) do
@@ -39,11 +40,14 @@ local function regel(n)
 end
 -- Zugangsregel der Pins: "$b2f|<Nummer der Regel>"
 function b2f(n) return regel(math.floor(tonumber(n))) and 1 or 0 end
+-- Sichtbarkeit der Pins: "$b2fz|<Nummer des Knopfs>". Ist ein Knopf über der Karte gedrückt, zeigt die Karte nur diese Sammelsachen
+local nur = 0
+function b2fz(n) return (nur == 0 or math.floor(tonumber(n)) == nur) and 1 or 0 end
 
 local function sammelt(o) return o.n == 0 or BY[o.id].count end
-local function gefunden(id) -- wie viele Pins dieses Items sind abgehakt?
+local function gefunden(id) -- wie viele Stück dieses Items sind auf der Karte abgehakt?
   local c = 0
-  for _, p in ipairs(PINS[id]) do if ORTE[p].z then c = c + 1 end end
+  for _, p in ipairs(PINS[id]) do if ORTE[p].z then c = c + (ORTE[p].w or 1) end end
   return c
 end
 local function haken(p, z)
@@ -153,9 +157,9 @@ local function ortGeklickt(s)
   dirty = true
   if id then
     if sammelt(o) then
-      local c = gefunden(id)
+      local c = math.min(gefunden(id), BY[id].max)
       if z and c > old then set(id, c)
-      elseif not z and old == c + 1 and not seen[id] then set(id, c) end
+      elseif not z and old == math.min(c + (o.w or 1), BY[id].max) and not seen[id] then set(id, c) end
     elseif z and old < o.n then set(id, o.n)
     elseif not z and old >= o.n then set(id, o.n - 1) end
   end
@@ -212,6 +216,15 @@ undoItem.OnLeftClickFunc = function()
 end
 moreItem = lua("more", "")
 mapItem = lua("orte", "")
+local KNOPF = {}
+for i in ipairs(FILTER) do
+  local f = lua("f_" .. i, "")
+  f.OnLeftClickFunc = function() nur = nur == i and 0 or i; dirty = true end
+  f.OnRightClickFunc = function() nur = 0; dirty = true end
+  f:SetOverlayBackground("#c0000000")
+  f:SetOverlayFontSize(11)
+  KNOPF[i] = f
+end
 
 local last = {} -- zuletzt gesetzte Bilder und Texte, damit nur Änderungen neu gezeichnet werden
 local function put(item, key, icon, name, overlay)
@@ -262,12 +275,24 @@ local function draw()
     end
   end
   if KARTE then
-    local frei, offen = 0, 0
-    for _, o in pairs(ORTE) do
-      if not o.z then
+    local frei, offen, je = 0, 0, {}
+    for i in ipairs(FILTER) do je[i] = { 0, 0 } end
+    for p, o in pairs(ORTE) do
+      local n = o.z and 0 or 1
+      if o.m and n > 0 then local s = Tracker:FindObjectForCode("@" .. p); n = s and s.AvailableChestCount or 1 end
+      if n > 0 then
+        local j, w = je[o.f], n * (o.w or 1)
         offen = offen + 1
-        if regel(o.r) then frei = frei + 1 end
+        if j then j[1] = j[1] + w end
+        if regel(o.r) then
+          frei = frei + 1
+          if j then j[2] = j[2] + w end
+        end
       end
+    end
+    for i, f in ipairs(FILTER) do
+      local an = nur == i
+      put(KNOPF[i], "f_" .. i, f.bild .. (an and "_j" or nur == 0 and "_x" or "_n"), (an and "Wieder alles zeigen\n" or "Nur zeigen: " .. f.name .. "\n") .. je[i][1] .. " noch offen, " .. je[i][2] .. " jetzt erreichbar", tostring(je[i][1]))
     end
     put(mapItem, "orte", "orte", frei .. " Fundorte sind jetzt erreichbar,\n" .. offen .. " insgesamt noch offen.", tostring(frei))
   end
