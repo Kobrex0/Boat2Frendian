@@ -25,3 +25,4 @@ jobs:
           '@ | Set-Content w.cs
           & C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo w.cs
           node -e "const c=require('child_process').spawn('./w.exe');require('./src/mausfang.js').fang(c.pid,ok=>setTimeout(()=>{const t=require('fs').readFileSync('keys.txt','utf8');console.log(ok,JSON.stringify(t));c.kill();process.exit(ok&&t==='down 60\nup 60\n'?0:1)},500))"
+# 2

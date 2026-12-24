@@ -19,13 +19,15 @@ public static class B2F {
       if (s.ToString() == "N64GAME" || s.ToString() == "SDL_app") { r = h; return false; } return true; }, IntPtr.Zero);
     return r;
   }
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  public static bool Front(IntPtr h) { return GetForegroundWindow() == h; }
   public static bool F2(IntPtr h) { return PostMessage(h, 0x100, (IntPtr)0x71, (IntPtr)0x003C0001) && PostMessage(h, 0x101, (IntPtr)0x71, (IntPtr)unchecked((int)0xC03C0001)); }
 }
 '@
 $end = (Get-Date).AddMinutes(5)
 while ((Get-Date) -lt $end -and (Get-Process -Id ${pid} -ErrorAction SilentlyContinue)) {
   $h = [B2F]::Find(${pid})
-  if ($h -ne [IntPtr]::Zero) { Start-Sleep -Milliseconds 2500; if ([B2F]::F2($h)) { 'ok' }; exit }
+  if ($h -ne [IntPtr]::Zero) { Start-Sleep -Milliseconds 2500; if ([B2F]::Front($h)) { if ([B2F]::F2($h)) { 'ok' }; exit } } # nur wenn das Spiel vorne ist, sonst säße der Zeiger fest
   Start-Sleep -Milliseconds 400
 }`;
 function fang(pid, done) {
