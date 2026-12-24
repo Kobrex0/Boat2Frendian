@@ -38,7 +38,7 @@ index 000000000..a7d3ee19e
 +{ SCENE_ZORAS_RIVER, { 3869, 863, -1570 } },
 diff --git a/soh/soh/Enhancements/MmForms.cpp b/soh/soh/Enhancements/MmForms.cpp
 new file mode 100644
-index 000000000..84c55333b
+index 000000000..92133a60c
 --- /dev/null
 +++ b/soh/soh/Enhancements/MmForms.cpp
 @@ -0,0 +1,1159 @@
@@ -167,7 +167,7 @@ index 000000000..84c55333b
 +        return false;
 +    }
 +    size_t limbCount = header[4];
-+    const u8* limbs = MmRom::GetData(entry, MmRom::ReadU32(header), limbCount * 4);
++    const u8* limbs = MmRom::GetData(entry, MmRom::ReadU32(header), (u32)(limbCount * 4));
 +    if (limbs == nullptr || limbCount == 0 || limbCount > PLAYER_LIMB_MAX) {
 +        return false;
 +    }
@@ -306,15 +306,15 @@ index 000000000..84c55333b
 +}
 +
 +void RotateX(s16 angle) {
-+    Matrix_RotateX(angle * (M_PI / 0x8000), MTXMODE_APPLY);
++    Matrix_RotateX(angle * (f32)(M_PI / 0x8000), MTXMODE_APPLY);
 +}
 +
 +void RotateY(s16 angle) {
-+    Matrix_RotateY(angle * (M_PI / 0x8000), MTXMODE_APPLY);
++    Matrix_RotateY(angle * (f32)(M_PI / 0x8000), MTXMODE_APPLY);
 +}
 +
 +void RotateZ(s16 angle) {
-+    Matrix_RotateZ(angle * (M_PI / 0x8000), MTXMODE_APPLY);
++    Matrix_RotateZ(angle * (f32)(M_PI / 0x8000), MTXMODE_APPLY);
 +}
 +
 +// For limbs that change their size: The limbs behind them keep theirs, so the matrix is restored in PostLimb
@@ -700,7 +700,7 @@ index 000000000..84c55333b
 +}
 +
 +void DrawPunchGlow(PlayState* play, const MmFormState& state, bool isLeft) {
-+    s32 frame = state.animFrame;
++    s32 frame = (s32)state.animFrame;
 +    u8 alpha = 0;
 +    if (isLeft && state.anim == MM_ANIM_GORON_PUNCH_A && frame < (s32)goronPunchAGlow.size()) {
 +        alpha = goronPunchAGlow[frame];
@@ -849,7 +849,7 @@ index 000000000..84c55333b
 +    }
 +    if (state.spikes < 3 && state.charge >= 5) {
 +        f32 charge = std::min((state.charge - 4) * 0.02f, 1.0f);
-+        u8 alpha = state.spikes != 0 ? 255 - state.spikes * 0x55 : (u8)(200.0f * charge);
++        u8 alpha = state.spikes != 0 ? (u8)(255 - state.spikes * 0x55) : (u8)(200.0f * charge);
 +        f32 scale = state.spikes != 0 ? 0.65f : charge;
 +        Matrix_Scale(1.0f, scale, scale, MTXMODE_APPLY);
 +        constexpr u32 entry = MmRom::ENTRY_BODY + 1;
@@ -884,7 +884,7 @@ index 000000000..84c55333b
 +    s32 frame = CLAMP(state.isDucking - 1, 0, frameCount - 1);
 +    std::array<Vec3s, PLAYER_LIMB_MAX + 1> joints = {};
 +    for (size_t i = 0; i <= body.skeleton.size(); i++) {
-+        const u8* index = MmRom::GetData(entry, indices + i * 6, 6);
++        const u8* index = MmRom::GetData(entry, (u32)(indices + i * 6), 6);
 +        s16 values[3] = {};
 +        for (s32 axis = 0; axis < 3 && index != nullptr; axis++) {
 +            s32 value = MmRom::ReadS16(index + axis * 2);
@@ -1082,14 +1082,14 @@ index 000000000..84c55333b
 +    if (header != nullptr && MmRom::ReadS16(header) > 0) {
 +        frameCount = MmRom::ReadS16(header);
 +        size_t count = frameCount * FRAME_VALUES;
-+        const u8* frames = MmRom::GetData(MmRom::ENTRY_LINK_ANIMATIONS, MmRom::ReadU32(header + 4), count * 2);
++        const u8* frames = MmRom::GetData(MmRom::ENTRY_LINK_ANIMATIONS, MmRom::ReadU32(header + 4), (u32)(count * 2));
 +        for (size_t i = 0; i < count && frames != nullptr; i++) {
 +            anim.frames.push_back(MmRom::ReadS16(frames + i * 2));
 +        }
 +    }
 +    // The launcher only writes the file if everything is there, this is just so that nothing can crash
 +    anim.frames.resize(frameCount * FRAME_VALUES);
-+    anim.header.common.frameCount = frameCount;
++    anim.header.common.frameCount = (s16)frameCount;
 +    anim.header.segment = anim.frames.data();
 +    return &anim.header;
 +}
@@ -1168,7 +1168,7 @@ index 000000000..84c55333b
 +            pos.y -= 3.0f;
 +            pos.z += Math_CosS(player->actor.shape.rot.y) * distance;
 +            Matrix_Push();
-+            DrawBubble(play, pos, 0.15f + bubble * 0.85f, play->gameplayFrames * 0x200);
++            DrawBubble(play, pos, 0.15f + bubble * 0.85f, (s16)(play->gameplayFrames * 0x200));
 +            Matrix_Pop();
 +        }
 +        for (const MmShot& shot : MmForms_GetState(player)->shots) {
@@ -1390,7 +1390,7 @@ index 000000000..712869d4a
 +}
 +#endif
 diff --git a/soh/soh/Enhancements/MmMasks.cpp b/soh/soh/Enhancements/MmMasks.cpp
-index 28adfcbff..117d8eaeb 100644
+index 28adfcbff..29e245341 100644
 --- a/soh/soh/Enhancements/MmMasks.cpp
 +++ b/soh/soh/Enhancements/MmMasks.cpp
 @@ -1,4 +1,6 @@
@@ -1461,7 +1461,7 @@ index 28adfcbff..117d8eaeb 100644
 +    void SetVertexAlpha(u32 start, u32 count, const u8* alphas, u8 factor) {
 +        for (auto& [offset, vertices] : mVertexOffsets) {
 +            for (size_t i = 0; i < vertices->size(); i++) {
-+                u32 index = (offset + i * 16 - start) / 16;
++                u32 index = (u32)((offset + i * 16 - start) / 16);
 +                if (offset + i * 16 >= start && index < count) {
 +                    (*vertices)[i].v.cn[3] = (alphas[index] * factor) >> 8;
 +                }
@@ -1646,7 +1646,7 @@ index 5673ceea3..d06855880 100644
      // Drop client's pointer so packet handlers don't use after free
      uint32_t clientId = Anchor::Instance->GetDummyPlayerClientId(actor);
 diff --git a/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp b/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
-index 6240fdbe7..bcba6de3c 100644
+index 6240fdbe7..e70920c3f 100644
 --- a/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
 +++ b/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
 @@ -198,6 +198,61 @@ static void ApplyCrawlPose(Player* player, LinkPose& pose, u8& movementFlags) {
@@ -1673,7 +1673,7 @@ index 6240fdbe7..bcba6de3c 100644
 +static MmFormState UnpackMmForm(const std::vector<f32>& values) {
 +    MmFormState form = {};
 +    constexpr size_t HEAD = 20, PER_SHOT = 8;
-+    if (values.size() < HEAD || values[0] < 0 || values[0] >= MM_FORM_MAX) {
++    if (values.size() < HEAD || values[0] < 0 || values[0] >= (f32)MM_FORM_MAX) {
 +        return form;
 +    }
 +    auto angle = [&](size_t i) { return (s16)(s32)std::clamp(values[i], -32768.0f, 32767.0f); };
@@ -1682,8 +1682,8 @@ index 6240fdbe7..bcba6de3c 100644
 +    form.isBall = byte(1);
 +    form.isDucking = byte(2);
 +    form.finsThrown = byte(3);
-+    form.spikes = std::clamp(values[4], 0.0f, (f32)MM_FORM_SPIKES_MAX);
-+    form.charge = std::clamp(values[5], 0.0f, 100.0f);
++    form.spikes = (s16)std::clamp(values[4], 0.0f, (f32)MM_FORM_SPIKES_MAX);
++    form.charge = (s16)std::clamp(values[5], 0.0f, 100.0f);
 +    form.ballTilt = angle(6);
 +    form.squash = std::clamp(values[7], -1.0f, 1.0f);
 +    form.heat = std::clamp(values[8], 0.0f, 1.0f);
@@ -1695,8 +1695,8 @@ index 6240fdbe7..bcba6de3c 100644
 +    form.lean = angle(14);
 +    form.bubble = std::clamp(values[15], 0.0f, 1.0f);
 +    form.sink = std::clamp(values[16], 0.0f, 10000.0f);
-+    form.flash = std::clamp(values[17], 0.0f, (f32)MM_FORM_FLASH_FRAMES);
-+    form.anim = std::clamp(values[18], 0.0f, 65535.0f);
++    form.flash = (s16)std::clamp(values[17], 0.0f, (f32)MM_FORM_FLASH_FRAMES);
++    form.anim = (s32)std::clamp(values[18], 0.0f, 65535.0f);
 +    form.animFrame = std::clamp(values[19], 0.0f, 1000.0f);
 +    for (size_t i = 0; i < MM_SHOTS_MAX && values.size() >= HEAD + (i + 1) * PER_SHOT; i++) {
 +        size_t at = HEAD + i * PER_SHOT;
