@@ -483,7 +483,8 @@ ipcMain.handle("room-reset", (_, o) => { if (raceCur) raceStop(); return ROOMS.r
 const mmRoms = () => { const k = "Majora’s Mask#0"; return [...new Set([cfg.files[k]].concat(((cfg.cands || {})[k] || []).map(c => c.p)).filter(Boolean))]; };
 ipcMain.handle("mm-masks", () => MMM.check(mmRoms()));
 // Schalter „Majora-Masken“ für das normale Ocarina of Time. Ohne Angabe nur nachsehen.
-ipcMain.handle("ship-pad", async (_, id, how) => { if ((id === "soh" || id === "2s2h") && (how === "alt" || how === "neu")) { cfg.shipPad = Object.assign({}, cfg.shipPad, { [id]: how }); await save(); } return cfg.shipPad || {}; });
+ipcMain.handle("ship-tempo", async (_, t) => { cfg.shipTempo = STEU.tempo(t); await save(); return cfg.shipTempo; }); // Tempo der Maus in Ocarina of Time und Majora’s Mask
+ipcMain.handle("ship-pad", async (_, id, how) => { if ((id === "soh" || id === "2s2h") && STEU.ART.includes(how)) { cfg.shipPad = Object.assign({}, cfg.shipPad, { [id]: how }); await save(); } return cfg.shipPad || {}; });
 ipcMain.handle("oot-masks", async (_, on) => { if (typeof on === "boolean") { cfg.ootMasks = on; await save(); } const r = cfg.ootMasks ? MMM.check(mmRoms()) : { ok: true }; return { on: !!cfg.ootMasks, ok: r.ok, why: r.why || "" }; });
 ipcMain.handle("room-saves", () => ROOMS.list());
 ipcMain.handle("room-saves-del", (_, id) => { if (running > 0 || (gbaWin && !gbaWin.isDestroyed())) throw new Error("Bitte schließ zuerst das laufende Spiel."); return ROOMS.remove(String(id)); });
@@ -833,6 +834,18 @@ function randoTag(g, slot) {
 }
 // Kopie des Programms für ein weiteres Launcher-Fenster. Dateien werden nur verknüpft und brauchen keinen Platz, außer der .exe:
 // Windows sperrt sie, solange sie läuft, und daran erkennt exeRuns, welches der beiden Spiele offen ist.
+// Majora’s Mask mit der Maus: 2 Ship 2 Harkinian kann das nicht selbst. Unsere Fassung (gleicher Stand, nur mit tools/koop-2ship/maus.patch) liegt als
+// zweite exe im selben Ordner, Einstellungen, Spielstände, Mods und Spieldaten sind also dieselben. Passt nur zu genau dieser Version.
+const MAUS = { ver: "5.0.1", stand: "5.0.1 Maus 1", exe: "2ship-maus.exe" };
+async function mausExe(exe, version) {
+  if (String(version).replace(/^v/i, "") !== MAUS.ver) return null;
+  const dir = path.dirname(exe), out = path.join(dir, MAUS.exe), mark = path.join(dir, "2ship-maus.txt"), z = path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "2ship-maus.7z");
+  let is = ""; try { is = fs.readFileSync(mark, "utf8"); } catch (e) {}
+  if (is === MAUS.stand && fs.existsSync(out)) return out;
+  await new Promise((res, rej) => execFile(sevenZip(), ["x", "-y", "-o" + dir, z, MAUS.exe], err => err ? rej(err) : res()));
+  if (!fs.existsSync(out)) return null;
+  await fsp.writeFile(mark, MAUS.stand); return out;
+}
 async function windowExe(id, exe) {
   const from = path.dirname(exe), to = path.join(DIRS.get("emus"), id + "-fenster" + INSTANCE), out = path.join(to, path.basename(exe)), own = /\.(json|ini|log)$/i;
   if (exeRuns(out)) throw new Error(EMU[id].name + " läuft noch. Bitte zuerst schließen.");
@@ -893,6 +906,10 @@ async function launchGame(title, slot, mode, np) {
   if (!fs.existsSync(e.exe)) throw new Error(cfg.custom[g.t] ? "Das gewählte Programm gibt es nicht mehr: " + e.exe : (EMU[g.emu] ? EMU[g.emu].name : "Der Emulator") + " wurde nicht gefunden (" + e.exe + "). Bitte unter „Emulatoren“ neu installieren.");
   // Zweites Launcher-Fenster: eigenes Programm, sonst hätten beide Spiele denselben Spielstand-Ordner
   if (INSTANCE > 1 && (coop || race) && !cfg.custom[g.t] && SHIP.ARCHIVES[g.emu]) e = Object.assign({}, e, { exe: await windowExe(g.emu, e.exe) });
+  if (g.emu === "2s2h" && !cfg.custom[g.t] && STEU.wahl(cfg, "2s2h") === "maus") {
+    let x = null; try { x = await mausExe(e.exe, cfg.emuPaths["2s2h"].version); } catch (y) { console.error("Maus:", y); }
+    if (x) e = Object.assign({}, e, { exe: x }); else hintLater(title, "Umsehen mit der Maus geht nur mit 2 Ship 2 Harkinian " + MAUS.ver + ". Tasten und Klicks gehen trotzdem.");
+  }
   let rom = cfg.files[title + "#" + slot];
   let extra = [], apUndo = null;
   const raceDir = race && (race.tag || new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-"));
@@ -999,7 +1016,7 @@ async function launchGame(title, slot, mode, np) {
   }
   if (!cfg.custom[g.t]) applyPads(g.emu);
   // Alte oder neue Steuerung (rechter Stick = C-Tasten oder freie Kamera)
-  if (SR.CONF[g.emu] && !cfg.custom[g.t]) try { STEU.apply(g.emu, e.exe, (cfg.shipPad || {})[g0.emu] === "neu" ? "neu" : "alt"); }
+  if (SR.CONF[g.emu] && !cfg.custom[g.t]) try { STEU.apply(g.emu, e.exe, STEU.wahl(cfg, g0.emu), cfg.shipTempo); }
     catch (x) { console.error("Steuerung:", x); if (win) win.webContents.send("game-error", { title, info: true, msg: "Die Steuerung konnte nicht umgestellt werden: " + x.message }); }
   let coopEnd = null;
   if (COOP.KEYS[g.emu] && !cfg.custom[g.t] && mode !== "netplay") {
@@ -1035,6 +1052,7 @@ async function launchGame(title, slot, mode, np) {
     if (sv.after) { try { sv.after(); } catch (y) { console.error(y); } }
     throw new Error("Das Programm ließ sich nicht starten: " + x.message);
   }
+  if (/^soh/.test(g.emu) && !cfg.custom[g.t] && STEU.wahl(cfg, "soh") === "maus") require("./mausfang.js").fang(ch.pid);
   ROOMS.track(rr, rrun, ch, e.exe);
   if (trk) trk.started(ch);
   if (SHIP.ARCHIVES[g.emu]) { shipCh[g.emu] = ch; ch.__coop = coop; }

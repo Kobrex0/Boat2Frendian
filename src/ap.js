@@ -429,11 +429,11 @@ async function startSoh(key, c) {
   const obj = (o, n) => (o[n] = o[n] && typeof o[n] === "object" ? o[n] : {}), ap = obj(obj(obj(j, "CVars"), "gRemote"), "Archipelago");
   Object.assign(ap, { ServerAddress: c.server, SlotName: c.slot, Password: c.pw || "" });
   const dt = obj(j.CVars, "gDeveloperTools"); if (dt.DebugSaveFileMode === undefined) dt.DebugSaveFileMode = 0; // neue Dateien sind auch mit Debug-Modus leer
-  try { STEU.change(j, "soh", (g.shipPad || {}).soh === "neu" ? "neu" : "alt"); } catch (e) { log("Steuerung nicht umgestellt: " + e.message); } // Schalter „Steuerung“ auf der Spielseite
+  try { STEU.change(j, "soh", STEU.wahl(g, "soh"), g.shipTempo); } catch (e) { log("Steuerung nicht umgestellt: " + e.message); } // Schalter „Steuerung“ auf der Spielseite
   SR.writeConf(f, j);
   linkSaves(path.join(dir, "Save"), key, t.exe);
   const s = await SHIP.prepare("soh", t.exe, [g.files[k]].concat(((g.cands || {})[k] || []).map(x => x.p)).filter(Boolean), g, H.save); if (s.info || s.warn) hint(key, s.info || s.warn);
-  const ch = await run(t.exe, s.args); ch.on("exit", () => SHIP.cleanup(s)); return ch;
+  const ch = await run(t.exe, s.args); if (STEU.wahl(g, "soh") === "maus") require("./mausfang.js").fang(ch.pid); ch.on("exit", () => SHIP.cleanup(s)); return ch;
 }
 async function startMm(key, c, rom) {
   const t = A().tools.mmrecomp, dir = path.dirname(t.exe), z = path.join(dir, "mm.n64.us.1.0.z64"); // unter diesem Namen sucht Zelda64Recomp seine Spieldatei

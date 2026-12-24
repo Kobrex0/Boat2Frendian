@@ -38,10 +38,10 @@ index 13ea0c9..cfad3fb 100644
          sCanFreeLook = false;
 diff --git a/mm/2s2h/Enhancements/Camera/Mouse.cpp b/mm/2s2h/Enhancements/Camera/Mouse.cpp
 new file mode 100644
-index 0000000..6e5a71e
+index 0000000..961a52b
 --- /dev/null
 +++ b/mm/2s2h/Enhancements/Camera/Mouse.cpp
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,45 @@
 +#include <ship/Context.h>
 +#include <ship/window/Window.h>
 +#include <libultraship/bridge/consolevariablebridge.h>
@@ -71,6 +71,12 @@ index 0000000..6e5a71e
 +    sDelta.x = 0;
 +    sDelta.y = 0;
 +    COND_HOOK(OnGameStateMainStart, CVarGetInteger("gSettings.EnableMouse", 0), []() {
++        // Otherwise the mouse is only captured once the menu was opened and closed
++        static bool sCaptured = false;
++        if (!sCaptured) {
++            sCaptured = true;
++            Ship::Context::GetRawInstance()->GetWindow()->GetMouseStateManager()->UpdateMouseCapture();
++        }
 +        if (Mouse_IsActive()) {
 +            sDelta = Ship::Context::GetRawInstance()->GetWindow()->GetMouseDelta();
 +        } else {
