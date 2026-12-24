@@ -6,6 +6,10 @@ const path = require("path"), fs = require("fs"), fsp = fs.promises, crypto = re
 const { DEFS, NONE, TOOLS, TP_SITE } = require("./ap-defs.js");
 const ZIP = require("./zip.js"), ROMID = require("./romid.js"), SHIP = require("./ship.js"), DIRS = require("./dirs.js"), SAVES = require("./saves.js"), SR = require("./shiprace.js"), STEU = require("./steuerung.js");
 const WIN = process.platform === "win32";
+// Eigene Multiworld (multi.js): Innerhalb von inWorld() gelten Verbindung, Patch-Datei und Spielstand dieser Welt statt des eingetragenen Raums
+const WORLD = new (require("async_hooks").AsyncLocalStorage)();
+const worldOf = () => { const id = WORLD.getStore(); if (!id) return null; const w = ((cfg().mw || {}).worlds || {})[id]; if (!w) throw new Error("Diese Multiworld gibt es nicht mehr."); return w; };
+const worldDir = id => path.join(ROOT(), "Multiworld", id);
 
 let H; // Helfer aus main.js: cfg(), save, reload, win(), EMU, sevenZip, install(id), launch(title, slot, rom, tag, mod), log(text), dotnet(key, ver)
 const cfg = () => H.cfg();
@@ -138,7 +142,7 @@ function parseServer(s) {
 // Die Clients lesen Name und Passwort aus der Adresse. Der Doppelpunkt muss auch ohne Passwort stehen.
 function netloc(c) { return encodeURIComponent(c.slot) + ":" + encodeURIComponent(c.pw || "") + "@" + c.server; }
 function trackerArgs(c, uid, variant) { return ["--load-pack", uid].concat(variant ? ["--pack-variant", variant] : [], ["--ap-host", c.server, "--ap-slot", c.slot], c.pw ? ["--ap-password", c.pw] : []); }
-const conn = key => (A().conn[key] = A().conn[key] || { server: "", slot: "", pw: "" });
+const conn = key => { const w = worldOf(); if (w) { if (!w.games[key]) throw new Error("Dieses Spiel gehört nicht zur Multiworld."); return w.games[key]; } return (A().conn[key] = A().conn[key] || { server: "", slot: "", pw: "" }); };
 function needConn(key) { const c = conn(key); if (/^https?:\/\//i.test(c.server)) throw new Error("Das ist der Link zur Raum-Seite. Öffne ihn im Browser und trag die Adresse ein, die dort hinter „/connect“ steht, z. B. archipelago.gg:38281."); if (!parseServer(c.server).server) throw new Error("Trag zuerst die Server-Adresse ein, z. B. archipelago.gg:38281."); if (!c.slot) throw new Error("Trag zuerst deinen Slot-Namen ein. Das ist der Name, mit dem du im Raum angemeldet bist."); return c; }
 
 // ---------- Patch-Dateien ----------
@@ -282,14 +286,14 @@ async function installPack(key) {
 function variantOf(key) { const d = def(key), p = A().packs[d.pack.uid], L = p ? p.variants : [], w = A().variant[key]; const has = x => L.some(v => v[0] === x); return has(w) ? w : has(d.pack.variant) ? d.pack.variant : L.length ? L[0][0] : d.pack.variant; }
 let busy = null;
 async function exclusive(key, fn) { if (busy) throw new Error("Gerade wird schon etwas eingerichtet. Bitte kurz warten."); busy = key; try { H.reload(); return await fn(); } finally { busy = null; } }
-async function setup(key, all) {
+async function setup(key, all, strict) {
   const DO = { ap: installAp, world: installWorld, tool: installTool, pop: installPop, pack: installPack };
   // Was nur für eigene Räume nötig ist, kommt zuletzt und hält den Rest nicht auf (z. B. wenn man die Windows-Abfrage ablehnt)
   const L = parts(key); let opt = null;
   for (const p of L.filter(x => !x.opt).concat(L.filter(x => x.opt))) {
     if (p.ok && !all) continue; log("Archipelago einrichten: " + p.name); send(key, p.name + " …", null);
     try { if (p.id.startsWith("emu:")) await H.install(p.id.slice(4)); else await DO[p.id](key); }
-    catch (e) { if (!p.opt) throw e; log(p.name + ": " + e.message); opt = opt || e.message; }
+    catch (e) { if (!p.opt || strict) throw e; log(p.name + ": " + e.message); opt = opt || e.message; }
   }
   if (opt) hint(key, "Zum Spielen ist alles da. Für eigene Räume fehlt noch etwas: " + opt);
   send(key, "Fertig eingerichtet.", 100); return true;
@@ -309,7 +313,8 @@ async function closePop(old) {
   if (WIN) execFile("taskkill", ["/PID", String(old.pid)], { windowsHide: true }, () => {}); else old.kill();
   await Promise.race([gone, wait(4000)]); if (alive(old)) old.kill();
 }
-async function closePops() { for (const r of Object.values(RUN)) await closePop(r.pop); }
+// Spiele derselben Multiworld dürfen ihre Tracker nebeneinander offen haben
+async function closePops(key) { const w = WORLD.getStore(); for (const k in RUN) if (!w || k === key || RUN[k].world !== w) await closePop(RUN[k].pop); }
 // Für den Item-Tracker der normalen Spiele (tracker.js): dasselbe PopTracker, eigene Pakete
 const POP = {
   dir: popDir, ok: () => exists(popExe()), version: () => (A().pop || {}).version || "",
@@ -319,8 +324,8 @@ const POP = {
 async function track(key) {
   const c = needConn(key), d = def(key), p = A().packs[d.pack.uid];
   if (!exists(popExe()) || !p || !exists(packFile(d.pack.uid))) throw new Error("PopTracker oder das Tracker-Paket ist noch nicht eingerichtet.");
-  await closePops(); // der Tracker vom letzten Start zeigt noch auf den alten Raum
-  await popConf(); const ch = await run(popExe(), trackerArgs(c, p.uid, variantOf(key))); (RUN[key] = RUN[key] || {}).pop = ch;
+  await closePops(key); // der Tracker vom letzten Start zeigt noch auf den alten Raum
+  await popConf(); const ch = await run(popExe(), trackerArgs(c, p.uid, variantOf(key))); Object.assign(RUN[key] = RUN[key] || {}, { pop: ch, world: WORLD.getStore() });
   log("PopTracker gestartet (Paket " + p.uid + ", Ansicht " + variantOf(key) + ")"); return true;
 }
 // wartet, bis der Client eine neue Datei fertig geschrieben hat (Größe ändert sich nicht mehr)
@@ -346,6 +351,7 @@ async function bizPrep(key) {
 // Eigener Spielstand pro Raum: Der Slot-Name allein reicht nicht, denselben Namen benutzt man in vielen Räumen. Die Patch-Datei heißt nach dem Seed
 // des Raums (AP_<Seed>_P1_<Name>), ohne Patch-Datei zählt die Adresse.
 function apTag(key) {
+  const w = worldOf(); if (w) return "Multiworld " + w.id + " " + w.games[key].slot;
   const c = conn(key), m = exists(c.patch) && /AP_(\d{6,})_P(\d+)/i.exec(path.basename(c.patch)), more = DEFS[key].label ? " " + DEFS[key].label : /#[1-9]/.test(key) ? " 2" : "";
   const id = m ? "Seed " + m[1].slice(-10) + " P" + m[2] : exists(c.patch) ? path.basename(c.patch).replace(/\.[^.]+$/, "").slice(-24) : String(c.server).replace(/:/g, " ");
   return SAVES.folderName(id + more).slice(0, 38).trim() + " " + SAVES.folderName(c.slot).slice(0, 20);
@@ -354,6 +360,7 @@ const savesRoot = key => path.join(DIRS.get("saves"), SAVES.folderName(titleOf(k
 // Bis 1.18 lagen alle Räume zusammen (BizHawk, Ship of Harkinian, Zelda64Recomp) oder nur nach dem Slot-Namen getrennt (Dolphin, Azahar). Der erste Start
 // danach übernimmt eine Kopie, außer die Patch-Datei ist neuer als der Spielstand: Dann ist es ein neuer Raum.
 function savesDir(key) {
+  if (WORLD.getStore()) { const p = path.join(savesRoot(key), apTag(key)); fs.mkdirSync(p, { recursive: true }); return p; } // neue Welt, nichts zu übernehmen
   const c = conn(key), d = DEFS[key], dir = path.join(savesRoot(key), apTag(key)), old = d.flow === "disc" || d.flow === "albw" ? path.join(savesRoot(key), SAVES.folderName(c.slot).slice(0, 60)) : savesRoot(key);
   let at = 0; try { if (c.patch) at = fs.statSync(c.patch).mtimeMs; } catch (e) {}
   const pick = f => { try { return old !== savesRoot(key) || !fs.statSync(f).isDirectory(); } catch (e) { return false; } }; // die Ordner der Räume nicht mitkopieren
@@ -370,14 +377,14 @@ async function luaFor(d) {
   else f = path.join(dir, "data", "lua", d.lua || "connector_bizhawk_generic.lua");
   if (!f || !exists(f)) throw new Error("Das Verbindungs-Skript für BizHawk fehlt in Archipelago. Klick auf „Alles aktualisieren“."); return f;
 }
-async function writeHost(key, rom) {
+async function writeHost(key, rom, keepMod) {
   const d = def(key), g = {}; if (!d.host && !d.sys) return;
   for (const [n, v] of Object.entries(d.host || {})) { g[n] = {}; if (Array.isArray(v)) v.forEach(k => { g[n][k] = rom; }); else Object.entries(v).forEach(([k, x]) => { g[n][k] = x === 1 ? rom : x; }); }
   // zweite Spieldatei, die nur manche Räume brauchen (Oracle of Seasons mit „Cross Items“ braucht auch Ages)
   if (d.also) { const x = await romState(d.also.key); if (x.file) g[d.also.group][d.also.field] = x.file; }
   if (d.flow === "patch" && !d.ladxStart) g.bizhawkclient_options = { emuhawk_path: BIZ(), rom_start: true };
   if (d.ladxStart) { const s = p => '"' + p.replace(/\\/g, "/") + '"'; g.ladx_options.rom_start = s(BIZ()) + " " + s("--lua=" + path.join(apDir(), "data", "lua", "connector_ladx_bizhawk.lua")); }
-  if (d.flow === "albw") { const m = albwOut(); await fsp.rm(m, { recursive: true, force: true }); await fsp.mkdir(m, { recursive: true }); g.albw_settings.mod_path = m.replace(/\\/g, "/"); }
+  if (d.flow === "albw" && !keepMod) { const m = albwOut(); await fsp.rm(m, { recursive: true, force: true }); await fsp.mkdir(m, { recursive: true }); g.albw_settings.mod_path = m.replace(/\\/g, "/"); }
   await editYaml(path.join(apDir(), "host.yaml"), g);
 }
 const albwOut = () => path.join(gameDir("A Link Between Worlds#0"), "Mod");
@@ -436,7 +443,8 @@ async function startMm(key, c, rom) {
 }
 
 // ---------- ISO für Wind Waker, Twilight Princess, Skyward Sword, Four Swords Adventures ----------
-const isoDir = key => path.join(gameDir(key), "ISO");
+// Die ISO von Four Swords Adventures passt für jeden Raum, alle anderen gehören zu genau einer Welt
+const isoDir = key => { const w = WORLD.getStore(); return w && DEFS[key].prep !== "fsa" ? path.join(worldDir(w), "ISO", SAVES.folderName(titleOf(key))) : path.join(gameDir(key), "ISO"); };
 async function isoOf(key) {
   const c = conn(key), d = def(key); if (exists(c.iso)) return c.iso; let since = 0; if (d.prep !== "fsa") { if (!c.prep) return null; since = c.prep; }
   let best = null; try { for (const p of await walk(isoDir(key))) { if (!/\.(iso|gcm|rvz)$/i.test(p) || (d.prep === "fsa" && !/_modified/i.test(p))) continue; const s = await fsp.stat(p); if (s.mtimeMs >= since - 2000 && Date.now() - s.mtimeMs > 3000 && s.size > 1e6 && (!best || s.mtimeMs > best.t)) best = { p, t: s.mtimeMs }; } } catch (e) {}
@@ -509,4 +517,7 @@ function init(h) {
   on("ap-tool", async n => { if (!Object.prototype.hasOwnProperty.call(AP_TOOLS, n)) return; if (!apDir()) throw new Error("Archipelago ist noch nicht installiert."); await client(AP_TOOLS[n]); return true; });
   on("ap-folder", async (what, key) => { const d = what === "players" ? apDir() && path.join(apDir(), "Players") : what === "output" ? apDir() && path.join(apDir(), "output") : key ? gameDir(def(key) && key) : ROOT(); if (!d) throw new Error("Archipelago ist noch nicht installiert."); await fsp.mkdir(d, { recursive: true }); return shell.openPath(d); });
 }
-module.exports = { init, POP, download, _test: { yamlGroup, parseServer, netloc, trackerArgs, loose, manifest, romCheck, romState, parts, setPatch, workPatch, patchInfo, ghAsset, start, info, A } };
+// Für multi.js. inWorld(id, fn) führt fn mit den Daten dieser Multiworld aus.
+const MW = { inWorld: (id, fn) => WORLD.run(id, fn), worldDir, exclusive, apDir, def, DEFS, titleOf, romState, romError, romCheck, parts, setup, writeHost, start, prep, isoOf, isoDir, track, savesDir, linkSaves, yv, send,
+  running: (key, id) => !!RUN[key] && RUN[key].world === id && alive(RUN[key].client), busy: () => busy };
+module.exports = { init, POP, MW, download, _test: { yamlGroup, parseServer, netloc, trackerArgs, loose, manifest, romCheck, romState, parts, setPatch, workPatch, patchInfo, ghAsset, start, info, A } };

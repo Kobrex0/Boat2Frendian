@@ -1443,6 +1443,23 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 .oncnt{margin-left:auto;font-weight:400;font-size:13px;color:var(--tx3)}
 .onfacts{display:flex;flex-wrap:wrap;gap:6px 24px;margin:12px 0 4px;font-size:13px;color:var(--tx)}.onfacts small{display:block;font-size:11.5px;color:var(--tx3)}.onfacts b{font-weight:600}
 .onchat .chatlog{height:260px}
+/* Multiworld */
+.mwtabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:var(--sp3)}
+.mwprog{margin-top:var(--sp3)}
+.mwgame{display:flex;align-items:center;gap:14px;padding:12px}
+.mwgame .onthumb{width:132px;aspect-ratio:16/9;border-radius:var(--r-m)}
+.mwinfo{flex:1;min-width:0;font-size:14px;color:var(--tx)}.mwinfo>b{font-weight:600}.mwinfo small{font-size:12.5px;color:var(--tx3)}.mwinfo small.good{color:var(--acc-tx)}.mwinfo .eprog{margin:8px 0 5px}
+.mwhow{margin-top:4px;font-size:12.5px;color:var(--tx2)}.mwhow summary{cursor:pointer;color:var(--tx3)}.mwhow ol{margin:6px 0 0;padding-left:18px;line-height:1.5}
+.mwact{display:flex;flex-direction:column;gap:6px;flex:none;width:150px}.mwact .btn{justify-content:center}
+.mwfeed{max-height:420px;overflow:auto;margin-top:6px}.mwfeed>div{padding:7px 0;border-top:1px solid var(--div);font-size:13px;color:var(--tx2)}.mwfeed>div:first-child{border-top:0}
+.mwfeed b{display:block;font-weight:600;color:var(--tx)}.mwfeed .x b{color:var(--acc-tx)}.mwfeed small{display:block;font-size:12px;color:var(--tx3)}
+.ontile.mwoff{cursor:default}.ontile.mwoff .onthumb{opacity:.45}
+.mwsel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:8px 0;border-top:1px solid var(--div);font-size:13.5px;color:var(--tx)}.mwsel b{font-weight:600}.mwsel small{grid-row:2;font-size:12px;color:var(--tx3)}.mwsel .btn{grid-row:1/3;grid-column:2}
+.mwopts{margin-top:var(--sp4);scroll-margin-top:70px}
+.mwopt{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:6px 16px;align-items:start;padding:10px 0;border-top:1px solid var(--div);font-size:13.5px;color:var(--tx)}.mwopt b{font-weight:500}.mwopt.chg b{color:var(--acc-tx)}
+.mwopt small{display:block;margin-top:2px;font-size:12px;line-height:1.45;color:var(--tx3);white-space:pre-line}
+.mwval{display:grid;gap:6px}.mwval select,.mwval input{height:34px;width:100%;box-sizing:border-box;padding:0 8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;font-size:13px}
+@media (max-width:1000px){.mwgame{flex-wrap:wrap}.mwact{flex-direction:row;width:100%}.mwopt{grid-template-columns:minmax(0,1fr)}}
 .onreset .coopset{margin:0 0 4px;font-size:14px;font-weight:600}
 .lcard .swrow{display:flex;align-items:flex-start;gap:12px;margin:0;padding:10px 0;border-top:1px solid var(--div);font-size:13.5px;color:var(--tx)}
 .lcard h3+.swrow{border-top:0;padding-top:4px}
@@ -1583,6 +1600,7 @@ html[data-d-game="alt"] .tned{margin-left:28px}
  <section id="gvsec" class="hide"></section>
  <section id="emusec" class="hide"></section>
  <section id="onsec" class="hide"></section>
+ <section id="mwsec" class="hide"></section>
 </main>
 <nav id="tabs" aria-label="Spiele"></nav>
 </div>
@@ -1596,6 +1614,7 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 <script src="pads.js"></script>
 <script src="rando-ui.js"></script>
 <script src="ap-ui.js"></script>
+<script src="multi-ui.js"></script>
 <script src="mods-ui.js"></script>
 <script src="tracker-defs.js"></script>
 <script src="tracker-icons.js"></script>

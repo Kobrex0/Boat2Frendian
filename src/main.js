@@ -1060,6 +1060,9 @@ require("./ap.js").init({ cfg: () => cfg, save, reload: reloadCfg, EMU, sevenZip
   dotnet: (key, ver) => RANDO.ensureDotnet(key, sevenZip, ver),
   played: (title, ch) => { const t0 = Date.now(), p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save(); if (ch) ch.on("exit", () => { const q = cfg.play[title] = cfg.play[title] || { min: 0 }; q.min = (q.min || 0) + (Date.now() - t0) / 60000; save(); }); } });
 
+// ---- Multiworld für einen Spieler: mehrere Spiele zu einem Randomizer verbunden ----
+require("./multi.js").init({ cfg: () => cfg, save, reload: reloadCfg, win: () => win, log: t => olog("Multiworld", t) });
+
 // ---- Item-Tracker für die normalen Spiele (PopTracker mit eigenen Paketen) ----
 const TRACK = require("./tracker.js");
 TRACK.init({ cfg: () => cfg, save, win: () => win, log: t => console.log(t), dataDir: DATA, keepRestore, mesenFile: exe => SAVES.mesenSettings(exe, padEnv()),

@@ -68,10 +68,10 @@ index 9c459dc2..98c8df68 100644
 +static RegisterShipInitFunc initFunc(RegisterBunnyHood, { "IS_RANDO", CVAR_BUNNY_HOOD_NAME, CVAR_MM_MASKS_NAME });
 diff --git a/soh/soh/Enhancements/MmMasks.cpp b/soh/soh/Enhancements/MmMasks.cpp
 new file mode 100644
-index 00000000..6f6a2554
+index 00000000..28adfcbf
 --- /dev/null
 +++ b/soh/soh/Enhancements/MmMasks.cpp
-@@ -0,0 +1,1410 @@
+@@ -0,0 +1,1444 @@
 +#include "MmMasks.h"
 +
 +#include "soh/Enhancements/custom-message/CustomMessageManager.h"
@@ -303,6 +303,42 @@ index 00000000..6f6a2554
 +      { 0xB90, 0x9B0 },
 +      true },
 +} };
++
++// How a mask sits on the head. The models were made for the Link of Majora's Mask, the heads here have another shape:
++// Without this the round ones float in front of the face, and hair sticks out of others.
++struct Fit {
++    f32 forward;
++    f32 up;
++    Vec3f scale; // forward, up, sideways
++};
++
++const Fit fits[MM_MASK_COUNT][2] = {
++    // child, adult
++    { { 45, 70, { 1.07f, 1.07f, 1.07f } }, { 50, 105, { 1.18f, 1.18f, 1.18f } } },    // Postman's Hat
++    { { 25, 0, { 1.00f, 1.00f, 1.00f } }, { 60, 65, { 1.13f, 1.11f, 1.15f } } },      // All-Night Mask
++    { { 30, 22, { 1.25f, 1.00f, 1.00f } }, { 20, 86, { 1.35f, 1.07f, 1.13f } } },     // Blast Mask
++    { { 27, 13, { 1.10f, 0.98f, 1.00f } }, { 52, 68, { 1.15f, 1.11f, 1.16f } } },     // Stone Mask
++    { { 0, 0, { 1.00f, 1.00f, 1.00f } }, { 40, 65, { 1.13f, 1.11f, 1.15f } } },       // Great Fairy's Mask
++    { { -135, 36, { 0.99f, 0.89f, 0.88f } }, { -182, 76, { 1.12f, 0.98f, 0.99f } } }, // Deku Mask
++    { { 29, 6, { 1.09f, 0.87f, 0.89f } }, { -75, 60, { 1.32f, 0.98f, 1.03f } } },     // Keaton Mask
++    { { 0, 0, { 1.00f, 1.00f, 1.00f } }, { 40, 65, { 1.13f, 1.11f, 1.15f } } },       // Bremen Mask
++    { { 0, 0, { 1.00f, 1.00f, 1.00f } }, { 40, 65, { 1.13f, 1.11f, 1.15f } } },       // Bunny Hood
++    { { 0, 0, { 1.00f, 1.00f, 1.00f } }, { 40, 65, { 1.13f, 1.11f, 1.15f } } },       // Don Gero's Mask
++    { { 0, 0, { 1.00f, 1.00f, 1.00f } }, { 40, 65, { 1.13f, 1.11f, 1.15f } } },       // Mask of Scents
++    { { -169, 28, { 0.97f, 0.98f, 0.92f } }, { -95, 90, { 1.04f, 1.03f, 1.01f } } },  // Goron Mask
++    { { 0, 10, { 1.03f, 1.03f, 1.12f } }, { 20, 75, { 1.20f, 1.15f, 1.34f } } },      // Romani's Mask
++    { { 20, -7, { 1.08f, 0.98f, 1.00f } }, { 20, 61, { 1.10f, 1.00f, 1.06f } } },     // Circus Leader's Mask
++    { { -30, 29, { 1.18f, 0.94f, 0.95f } }, { 18, 108, { 1.27f, 1.04f, 1.03f } } },   // Kafei's Mask
++    { { 55, 12, { 1.11f, 1.00f, 1.00f } }, { 61, 65, { 1.25f, 1.13f, 1.17f } } },     // Couple's Mask
++    { { 70, -10, { 1.20f, 0.92f, 0.94f } }, { 95, 67, { 1.25f, 1.00f, 1.03f } } },    // Mask of Truth
++    { { -70, 47, { 0.96f, 0.87f, 0.85f } }, { -122, 122, { 1.05f, 0.99f, 0.96f } } }, // Zora Mask
++    { { 0, 0, { 1.00f, 1.00f, 1.00f } }, { 40, 65, { 1.13f, 1.11f, 1.15f } } },       // Kamaro's Mask
++    { { 40, 18, { 1.21f, 0.93f, 0.94f } }, { 6, 93, { 1.27f, 1.04f, 1.07f } } },      // Gibdo Mask
++    { { 0, 0, { 1.00f, 1.00f, 1.00f } }, { 40, 65, { 1.13f, 1.11f, 1.15f } } },       // Garo's Mask
++    { { 0, 0, { 1.00f, 1.00f, 1.00f } }, { 40, 65, { 1.13f, 1.11f, 1.15f } } },       // Captain's Hat
++    { { -24, 14, { 1.11f, 0.90f, 0.91f } }, { -11, 105, { 1.08f, 1.05f, 1.03f } } },  // Giant's Mask
++    { { -179, 34, { 1.14f, 0.97f, 0.93f } }, { -175, 87, { 1.03f, 1.05f, 1.05f } } }, // Fierce Deity's Mask
++};
 +
 +// MARK: - Loading
 +
@@ -1253,11 +1289,9 @@ index 00000000..6f6a2554
 +
 +    Matrix_Push();
 +    Matrix_Put(&headMatrix);
-+    if (LINK_IS_ADULT) {
-+        // They were made for a child, otherwise the hair of the adult sticks out
-+        constexpr f32 adultScale = 1.15f;
-+        Matrix_Scale(adultScale, adultScale, adultScale, MTXMODE_APPLY);
-+    }
++    const Fit& fit = fits[mask][LINK_IS_ADULT ? 1 : 0];
++    Matrix_Translate(fit.forward, -fit.up, 0.0f, MTXMODE_APPLY);
++    Matrix_Scale(fit.scale.x, fit.scale.y, fit.scale.z, MTXMODE_APPLY);
 +
 +    const WornState& state = UpdateWornState(play, player, mask);
 +    gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);

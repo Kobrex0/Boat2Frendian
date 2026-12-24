@@ -3,9 +3,10 @@
 // Das Koop-Programm (tools/koop-soh/masks.patch, MmMasks.cpp) rechnet Modelle und Bilder beim Start um.
 // Aufbau: "B2FMASK1", Anzahl (u32 LE), pro Eintrag Nummer, Beginn, Länge, Versatz (je u32 LE), danach die Daten wie in der Spieldatei.
 // Nummer: 0x100 + Maske = getragenes Modell, 0x200 + Maske = Modell in der Hand und im Laden, 0x300 + Maske = Symbol, 0x400 + Maske = englischer Name
+// Für die Verwandlungen (tools/koop-soh/forms.patch, MmForms.cpp): 0x500 bis 0x503 = Körper, 0x510 = gemeinsame Datei KEEP, 0x511 = Bewegungen
 "use strict";
 const fs = require("fs"), path = require("path"), zlib = require("zlib");
-const FILE = "mm-masken.bin", MAGIC = "B2FMASK1";
+const FILE = "mm-masken.bin", MAGIC = "B2FMASK1", CONTENT = 2; // CONTENT erhöhen, wenn mehr hineinkommt: dann wird die Datei neu geschrieben
 const NONE = "Keine Spieldatei von Majora’s Mask gefunden.", GONE = "Die Spieldatei von Majora’s Mask gibt es nicht mehr.";
 // [Name, getragenes Modell, Modell in der Hand, Platz in den Bild-Archiven], Reihenfolge wie im Masken-Menü von Majora’s Mask.
 // Modelle: [entpackte Größe, CRC32]. K = liegt in der gemeinsamen Datei KEEP. Ohne Modell in der Hand nimmt das Koop-Programm das aus Ocarina of Time.
@@ -24,6 +25,7 @@ const MASKS = [
   ["Garos Maske", [4960, 0xd9dc9e50], [5984, 0xfcb3781b], 0x3B], ["Helm des Hauptmanns", [5856, 0x3ae986f0], [6336, 0x1c1e5ff9], 0x44],
   ["Maske des Giganten", [3232, 0x93f4cf3d], [5392, 0x98481eb0], 0x49], ["Gesicht der grimmigen Gottheit", K, [7856, 0x9559474b], 0x35],
 ];
+const FORMS = [["Grimmige Gottheit", [55440, 0x0e1375a5]], ["Gorone", [96912, 0x2c52c6b8]], ["Zora", [76864, 0xd5045d79]], ["Deku", [47664, 0x827a35a2]]], MOVES = [3120544, 0x2dc0ac56];
 const KEEP = [599520, 0x20a1350e], KEEP_FROM = 0x3DD0, KEEP_TO = 0xC830, ICONS = [283344, 0xbc48fad2], NAMES = [56464, 0x77dd2675];
 
 const TAB = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ c >>> 1 : c >>> 1; t[i] = c >>> 0; } return t; })();
@@ -60,12 +62,14 @@ function build(rom) {
   };
   // Bild-Archiv: am Anfang die Adressen der einzeln gepackten Bilder, bezogen auf das Ende der Liste
   const pic = (arc, i, size) => { const h = arc.readUInt32BE(0), d = yaz0(arc, h + (i ? arc.readUInt32BE(i * 4) : 0)); if (d.length !== size) throw new Error("Bild in der Majora’s-Mask-Datei nicht erkannt."); return d; };
-  const icons = find(ICONS, "Symbole"), names = find(NAMES, "Namen"), keep = find(KEEP, "Modelle").subarray(KEEP_FROM, KEEP_TO), out = [], keepAt = { data: keep, base: KEEP_FROM };
+  const icons = find(ICONS, "Symbole"), names = find(NAMES, "Namen"), all = find(KEEP, "Modelle"), out = [], keepAt = { data: all.subarray(KEEP_FROM, KEEP_TO), base: KEEP_FROM };
   MASKS.forEach(([name, worn, held, i], n) => {
     if (worn === K) out.push(Object.assign({ id: 0x100 + n }, keepAt)); else out.push({ id: 0x100 + n, data: find(worn, name) });
     if (held) out.push({ id: 0x200 + n, data: find(held, name) });
     out.push({ id: 0x300 + n, data: pic(icons, i, 4096) }, { id: 0x400 + n, data: pic(names, i, 1024) });
   });
+  FORMS.forEach(([name, body], n) => out.push({ id: 0x500 + n, data: find(body, name) }));
+  out.push({ id: 0x510, data: all }, { id: 0x511, data: find(MOVES, "Bewegungen") });
   const head = Buffer.alloc(12 + out.length * 16), parts = [head]; head.write(MAGIC, 0, "latin1"); head.writeUInt32LE(out.length, 8);
   let p = head.length; const at = new Map();
   out.forEach((e, k) => {
@@ -93,7 +97,7 @@ function prepare(dir, roms) {
   const file = path.join(dir, FILE), mark = file + ".txt"; let why = NONE;
   for (const rom of roms) {
     try {
-      const st = fs.statSync(rom), key = MAGIC + "|" + rom + "|" + st.size + "|" + Math.round(st.mtimeMs);
+      const st = fs.statSync(rom), key = MAGIC + "|" + CONTENT + "|" + rom + "|" + st.size + "|" + Math.round(st.mtimeMs);
       let was = ""; try { if (fs.statSync(file).size > 0) was = fs.readFileSync(mark, "utf8"); } catch (e) {}
       if (was === key) return { ok: true };
       const b = build(romBytes(rom)); fs.writeFileSync(file + ".neu", b); fs.renameSync(file + ".neu", file); fs.writeFileSync(mark, key);

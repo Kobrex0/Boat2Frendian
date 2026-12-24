@@ -92,7 +92,7 @@ function cover(g) { var c = COV[g.t]; return c && c[0]; }
 var tabs = $("tabs"), tabEls = {}, secs = [];
 function buildTabs() {
   tabs.innerHTML = "";
-  [["lib", "grid", "Bibliothek", "Alle Spiele"], ["emu", "hdd", "Emulatoren", "Installieren & Updates"], ["on", "sword", "Online-Räume", "Zusammen spielen · Rennen"]].forEach(function (x) {
+  [["lib", "grid", "Bibliothek", "Alle Spiele"], ["emu", "hdd", "Emulatoren", "Installieren & Updates"], ["on", "sword", "Online-Räume", "Zusammen spielen · Rennen"], ["mw", "layers", "Multiworld", "Allein · Spiele verbinden"]].forEach(function (x) {
     var b = el("button", "tab"); b.innerHTML = ic(x[1], "s18") + '<span class="tlab">' + x[2] + "<small>" + x[3] + "</small></span>";
     b.onclick = function () { show(x[0]); }; tabs.appendChild(b); tabEls[x[0]] = b;
   });
@@ -125,7 +125,7 @@ function navCur() { return view ? { v: view, t: view === "game" && curGame ? cur
 function navGo(e) { var g = e.t ? ALL.find(function (z) { return z.t === e.t; }) : null; if (e.v === "game" && !g) return false; show(e.v, g, { nav: true }); return true; }
 function navBack() { while (NAV.back.length) { var e = NAV.back.pop(), c = navCur(); if (c) NAV.fwd.push(c); if (navGo(e)) return true; NAV.fwd.pop(); } navBtns(); return false; }
 function navFwd() { while (NAV.fwd.length) { var e = NAV.fwd.pop(), c = navCur(); if (c) NAV.back.push(c); if (navGo(e)) return true; NAV.back.pop(); } navBtns(); return false; }
-function navName(e) { return e ? (e.v === "game" ? e.t : { lib: "Bibliothek", emu: "Emulatoren", on: "Online-Räume" }[e.v]) : ""; }
+function navName(e) { return e ? (e.v === "game" ? e.t : { lib: "Bibliothek", emu: "Emulatoren", on: "Online-Räume", mw: "Multiworld" }[e.v]) : ""; }
 function navBtns() {
   var b = $("navBack"), f = $("navFwd"); if (!b || !f) return;
   var lb = NAV.back[NAV.back.length - 1], lf = NAV.fwd[NAV.fwd.length - 1];
@@ -146,9 +146,9 @@ function show(v, g, o) {
   o = o || {};
   if (!o.nav && view && navKey(view, curGame) !== navKey(v, g)) { NAV.back.push(navCur()); if (NAV.back.length > NAV.max) NAV.back.shift(); NAV.fwd = []; }
   view = v; curGame = g || null; navBtns();
-  ["libsec", "gvsec", "emusec", "onsec"].forEach(function (id) { $(id).classList.add("hide"); });
-  var sec = { lib: "libsec", game: "gvsec", emu: "emusec", on: "onsec" }[v]; $(sec).classList.remove("hide");
-  if (v === "lib") drawLib(); else if (v === "game") drawGame(g); else if (v === "emu") drawEmu(); else drawOnline();
+  ["libsec", "gvsec", "emusec", "onsec", "mwsec"].forEach(function (id) { $(id).classList.add("hide"); });
+  var sec = { lib: "libsec", game: "gvsec", emu: "emusec", on: "onsec", mw: "mwsec" }[v]; $(sec).classList.remove("hide");
+  if (v === "lib") drawLib(); else if (v === "game") drawGame(g); else if (v === "emu") drawEmu(); else if (v === "mw") { if (window.drawMulti) drawMulti(); } else drawOnline();
   refreshTabs(); window.scrollTo(0, 0);
 }
 
@@ -505,7 +505,7 @@ function padAct(a) {
 })(0);
 
 /* ---------- Start ---------- */
-async function loadCovers() { try { var r = await api.covers(); COV = r.games || {}; window._covDir = r.dir; if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); else if (view === "on") drawOnline(); } catch (e) {} }
+async function loadCovers() { try { var r = await api.covers(); COV = r.games || {}; window._covDir = r.dir; if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); else if (view === "on") drawOnline(); else if (view === "mw") drawMulti(); } catch (e) {} }
 (function () { var lt = 0; window.addEventListener("focus", function () { var n = Date.now(); if (n - lt > 2000) { lt = n; loadCovers(); } }); })();
 (async function () { applyTheme(); D = await api.state(); D.cfg.play = D.cfg.play || {}; buildTabs(); show("lib"); await loadCovers(); setHH(); autoScan(); })();
 // Spiele-Ordner beim Start und beim Zurückkehren ins Fenster (höchstens alle 2 Minuten) neu durchsuchen
