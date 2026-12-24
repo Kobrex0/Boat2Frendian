@@ -38,10 +38,10 @@ index 13ea0c9..cfad3fb 100644
          sCanFreeLook = false;
 diff --git a/mm/2s2h/Enhancements/Camera/Mouse.cpp b/mm/2s2h/Enhancements/Camera/Mouse.cpp
 new file mode 100644
-index 0000000..c229dce
+index 0000000..6e5a71e
 --- /dev/null
 +++ b/mm/2s2h/Enhancements/Camera/Mouse.cpp
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,39 @@
 +#include <ship/Context.h>
 +#include <ship/window/Window.h>
 +#include <libultraship/bridge/consolevariablebridge.h>
@@ -68,12 +68,14 @@ index 0000000..c229dce
 +}
 +
 +void RegisterMouse() {
-+    sDelta = { 0, 0 };
++    sDelta.x = 0;
++    sDelta.y = 0;
 +    COND_HOOK(OnGameStateMainStart, CVarGetInteger("gSettings.EnableMouse", 0), []() {
 +        if (Mouse_IsActive()) {
 +            sDelta = Ship::Context::GetRawInstance()->GetWindow()->GetMouseDelta();
 +        } else {
-+            sDelta = { 0, 0 };
++            sDelta.x = 0;
++            sDelta.y = 0;
 +        }
 +    });
 +}
