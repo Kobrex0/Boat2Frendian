@@ -38,6 +38,7 @@ Goal of this file: spend as few tokens as possible. Keep it short; fix a line wh
 | SoH and 2S2H first start / co-op | ship.js / coop.js |
 | Majora masks: co-op / their sounds / normal OoT / switch | mmmasken.js / mmtoene.js / ootmasken.js / masks-ui.js |
 | OoT/MM old or new controls (C buttons / free look): logic / UI | steuerung.js / steuerung-ui.js |
+| Console mode (game inside the launcher window, Home button, close/resume): logic / UI / Windows helper | konsole.js / konsole-ui.js / tools/konsole (C source in quelle/) |
 | Mods logic / UI | mods.js / mods-ui.js |
 | Patches: fan translations / ROM hacks / xdelta | patcher.js / rompatch.js / vcdiff.js |
 | Archipelago logic / games / UI | ap.js / ap-defs.js / ap-ui.js |
