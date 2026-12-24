@@ -38,7 +38,7 @@ index 000000000..bb4c633ac
 +{ SCENE_ZORAS_RIVER, { 3869, 863, -1570 }, true },
 diff --git a/soh/soh/Enhancements/MmForms.cpp b/soh/soh/Enhancements/MmForms.cpp
 new file mode 100644
-index 000000000..9c32a9ded
+index 000000000..75f8e7eba
 --- /dev/null
 +++ b/soh/soh/Enhancements/MmForms.cpp
 @@ -0,0 +1,1966 @@
@@ -424,7 +424,7 @@ index 000000000..9c32a9ded
 +    if (local.trails[index] == TOTAL_EFFECT_COUNT) {
 +        // Yellow behind the fins of a Zora, otherwise white
 +        u8 blue = index >= TRAIL_FIN_LEFT ? 100 : 255;
-+        s32 duration = MmForms_Get(player) == MM_FORM_ZORA && index < TRAIL_FIN_LEFT ? 4 : 8;
++        u8 duration = MmForms_Get(player) == MM_FORM_ZORA && index < TRAIL_FIN_LEFT ? 4 : 8;
 +        EffectBlureInit2 init = {
 +            0, 8, 0, { 255, 255, blue, 255 }, { 255, 255, blue, 64 }, { 255, 255, blue, 0 }, { 255, 255, blue, 0 },
 +            duration, 0, 0, 0, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, TRAIL_TYPE_REST,
@@ -1364,7 +1364,7 @@ index 000000000..9c32a9ded
 +    if (lastFrames[isOpa] != gGameState->frames) {
 +        lastFrames[isOpa] = gGameState->frames;
 +        FB_WriteFramebufferSliceToCPU(&gfx, MmRom::gScreen, true);
-+        gSPInvalidateTexCache(gfx++, MmRom::gScreen);
++        gSPInvalidateTexCache(gfx++, reinterpret_cast<uintptr_t>(MmRom::gScreen));
 +    }
 +    return gfx;
 +}
