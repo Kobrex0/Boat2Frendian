@@ -3,10 +3,11 @@
 // Das Koop-Programm (tools/koop-soh/masks.patch, MmMasks.cpp) rechnet Modelle und Bilder beim Start um.
 // Aufbau: "B2FMASK1", Anzahl (u32 LE), pro Eintrag Nummer, Beginn, Länge, Versatz (je u32 LE), danach die Daten wie in der Spieldatei.
 // Nummer: 0x100 + Maske = getragenes Modell, 0x200 + Maske = Modell in der Hand und im Laden, 0x300 + Maske = Symbol, 0x400 + Maske = englischer Name
-// Für die Verwandlungen (tools/koop-soh/forms.patch, MmForms.cpp): 0x500 bis 0x503 = Körper, 0x510 = gemeinsame Datei KEEP, 0x511 = Bewegungen
+// Für die Verwandlungen (tools/koop-soh/forms.patch, MmForms.cpp): 0x500 bis 0x503 = Körper, 0x510 = gemeinsame Datei KEEP, 0x511 = Bewegungen,
+// 0x520 bis 0x523 = Masken, die während der Verwandlung schreien (Reihenfolge wie die Körper)
 "use strict";
 const fs = require("fs"), path = require("path"), zlib = require("zlib");
-const FILE = "mm-masken.bin", MAGIC = "B2FMASK1", CONTENT = 2; // CONTENT erhöhen, wenn mehr hineinkommt: dann wird die Datei neu geschrieben
+const FILE = "mm-masken.bin", MAGIC = "B2FMASK1", CONTENT = 4; // CONTENT erhöhen, wenn mehr hineinkommt: dann wird die Datei neu geschrieben
 const NONE = "Keine Spieldatei von Majora’s Mask gefunden.", GONE = "Die Spieldatei von Majora’s Mask gibt es nicht mehr.";
 // [Name, getragenes Modell, Modell in der Hand, Platz in den Bild-Archiven], Reihenfolge wie im Masken-Menü von Majora’s Mask.
 // Modelle: [entpackte Größe, CRC32]. K = liegt in der gemeinsamen Datei KEEP. Ohne Modell in der Hand nimmt das Koop-Programm das aus Ocarina of Time.
@@ -26,6 +27,8 @@ const MASKS = [
   ["Maske des Giganten", [3232, 0x93f4cf3d], [5392, 0x98481eb0], 0x49], ["Gesicht der grimmigen Gottheit", K, [7856, 0x9559474b], 0x35],
 ];
 const FORMS = [["Grimmige Gottheit", [55440, 0x0e1375a5]], ["Gorone", [96912, 0x2c52c6b8]], ["Zora", [76864, 0xd5045d79]], ["Deku", [47664, 0x827a35a2]]], MOVES = [3120544, 0x2dc0ac56];
+const CODE = 1303776; // Größe des Programmteils mit den Klangtabellen
+const SCREAMS = [[8400, 0xc0b519db], [6064, 0x0c3cd419], [4240, 0xd7eeb35b], [8416, 0x9300d4e7]];
 const KEEP = [599520, 0x20a1350e], KEEP_FROM = 0x3DD0, KEEP_TO = 0xC830, ICONS = [283344, 0xbc48fad2], NAMES = [56464, 0x77dd2675];
 
 const TAB = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ c >>> 1 : c >>> 1; t[i] = c >>> 0; } return t; })();
@@ -52,8 +55,14 @@ function romBytes(file) {
 // Verzeichnis aller Teile der Spieldatei, erkennbar am ersten Eintrag
 function table(rom) {
   const at = rom.indexOf(Buffer.from("00000000000010600000000000000000", "hex")); if (at < 0) throw new Error("Diese Majora’s-Mask-Version wird nicht unterstützt.");
-  const t = []; for (let p = at; p + 16 <= rom.length; p += 16) { const [a, z, r, q] = [0, 4, 8, 12].map(k => rom.readUInt32BE(p + k)); if (!z) break; if (r !== 0xFFFFFFFF) t.push({ size: z - a, r, q }); }
+  const t = []; t.at = at; for (let p = at; p + 16 <= rom.length; p += 16) { const [a, z, r, q] = [0, 4, 8, 12].map(k => rom.readUInt32BE(p + k)); if (!z) break; if (r !== 0xFFFFFFFF) t.push({ size: z - a, r, q }); }
   return t;
+}
+// Die Töne der Verwandlungen, fertig ausgerechnet. Ohne sie spielt das Spiel seine eigenen
+function sounds(rom, t) {
+  const file = i => { const [a, z, r, q] = [0, 4, 8, 12].map(k => rom.readUInt32BE(t.at + i * 16 + k)); return q ? yaz0(rom, r) : rom.subarray(r, r + z - a); };
+  const e = t.find(e => e.size === CODE); if (!e) return [];
+  try { return require("./mmtoene.js").all(e.q ? yaz0(rom, e.r) : rom.subarray(e.r, e.r + e.size), file); } catch { return []; }
 }
 function build(rom) {
   const t = table(rom), find = ([size, sum], what) => {
@@ -70,6 +79,8 @@ function build(rom) {
   });
   FORMS.forEach(([name, body], n) => out.push({ id: 0x500 + n, data: find(body, name) }));
   out.push({ id: 0x510, data: all }, { id: 0x511, data: find(MOVES, "Bewegungen") });
+  SCREAMS.forEach((mask, n) => out.push({ id: 0x520 + n, data: find(mask, FORMS[n][0]) }));
+  out.push(...sounds(rom, t));
   const head = Buffer.alloc(12 + out.length * 16), parts = [head]; head.write(MAGIC, 0, "latin1"); head.writeUInt32LE(out.length, 8);
   let p = head.length; const at = new Map();
   out.forEach((e, k) => {
