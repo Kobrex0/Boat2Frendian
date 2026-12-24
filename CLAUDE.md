@@ -36,7 +36,7 @@ Goal of this file: spend as few tokens as possible. Keep it short; fix a line wh
 | Randomizer logic / UI / options | rando.js / rando-ui.js / rando-defs.json |
 | Race goal / progress / SoH and 2S2H / ranking window | racewatch.js / raceprogress.js / shiprace.js / ranking.html |
 | SoH and 2S2H first start / co-op | ship.js / coop.js |
-| Majora masks: co-op / normal OoT / switch | mmmasken.js / ootmasken.js / masks-ui.js |
+| Majora masks: co-op / their sounds / normal OoT / switch | mmmasken.js / mmtoene.js / ootmasken.js / masks-ui.js |
 | OoT/MM old or new controls (C buttons / free look): logic / UI | steuerung.js / steuerung-ui.js |
 | Mods logic / UI | mods.js / mods-ui.js |
 | Patches: fan translations / ROM hacks / xdelta | patcher.js / rompatch.js / vcdiff.js |
