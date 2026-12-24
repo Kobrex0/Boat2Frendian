@@ -112,12 +112,16 @@ function tmcSlot(s) {
 
 // ---------- Mesen 2: Speicherbereiche [Adresse, Länge] und ihre Auswertung ----------
 // live: Lua-Bedingung „Spielstand ist geladen“
+// pr, ort: Speicherbereiche und Auswertung für die Position der Figur (trackerlage.js). Räume wie bei den Merkern gezählt
+// Oracles: Gruppe 0 (Ages auch 1) ist die Oberwelt, 160 x 128 je Raum; Gruppe 2/3 (innen) benutzt die Merker von 0/1, 6/7 die von 4/5
+const orakel = welten => ([[g], [r], [y], [x]]) => (g > 7 ? null : g < welten ? { k: "g" + g, x: (r & 15) * 160 + x, y: (r >> 4) * 128 + y } : { k: "r" + ((g < 4 ? 0x100 : 0x300) + (g & 1) * 0x100 + r).toString(16), x, y });
 const DBG = {
   "The Legend of Zelda": { mt: "nesDebug", live: "r(0x0012) == 5", orte: 0x67F, rd: [[0x0657, 0x26], [0x067F, 0x180]], dec: ([m]) => {
     const r = a => m[a - 0x657], eq = { sword: r(0x657), ring: r(0x662), shield: r(0x676), bracelet: r(0x665), letter: YES(r(0x666)), boomerang: r(0x675) ? 2 : YES(r(0x674)), bow: r(0x65A), arrow: r(0x659), candle: r(0x65B), raft: r(0x660), ladder: r(0x663), flute: r(0x65C),
       wand: r(0x65F), book: r(0x661), key: r(0x664), bombup: r(0x67C) >= 16 ? 2 : YES(r(0x67C) >= 12), hc: (r(0x66F) >> 4) - 2 };
     for (let i = 0; i < 8; i++) eq["t" + (i + 1)] = B(r(0x671), i);
-    return { eq, min: { bombs: YES(r(0x658)), bait: YES(r(0x65D)), l9: YES(r(0x671) === 255) } }; } },
+    return { eq, min: { bombs: YES(r(0x658)), bait: YES(r(0x65D)), l9: YES(r(0x671) === 255) } }; },
+    pr: [[0x10, 1], [0xEB, 1], [0x70, 1], [0x84, 1]], ort: ([[l], [r], [x], [y]]) => (l > 9 ? null : { k: l ? "L" + l : "o", x: (r & 15) * 256 + x + 8, y: (r >> 4 & 7) * 176 + y - 56 }) },
   "Zelda II: The Adventure of Link": { mt: "nesDebug", live: "r(0x0784) >= 1 and r(0x0784) <= 8 and r(0x0783) >= 1 and r(0x0783) <= 8 and r(0x0777) >= 1 and r(0x0777) <= 8", rd: [[0x0777, 0x26]], dec: ([m]) => {
     const r = a => m[a - 0x777], eq = { atk: r(0x777), mag: r(0x778), lif: r(0x779), mc: r(0x783) - 4, hc: r(0x784) - 4 };
     ["shield", "jump", "life", "fairy", "fire", "reflect", "spell", "thunder"].forEach((id, k) => { eq[id] = YES(r(0x77B + k)); });
@@ -131,7 +135,8 @@ const DBG = {
       firerod: y(0x345), icerod: y(0x346), bombos: y(0x347), ether: y(0x348), quake: y(0x349), lamp: y(0x34A), hammer: y(0x34B), shovel: Math.min(2, r(0x34C)), net: y(0x34D), book: y(0x34E), somaria: y(0x350), byrna: y(0x351), cape: y(0x352), mirror: YES(r(0x353) >= 2),
       flute2: YES(r(0x34C) === 3), bottle: [0x35C, 0x35D, 0x35E, 0x35F].filter(a => r(a)).length, halfmagic: y(0x37B), pendant1: B(pe, 2), pendant2: B(pe, 1), pendant3: B(pe, 0), agahnim: ag, crystal: cr, bombcap: Math.min(7, r(0x370)), arrowcap: Math.min(7, r(0x371)) };
     Object.assign(eq, hearts(r(0x36C) / 8 - 3, r(0x36B) & 3, bits(pe & 7) + cr + YES(p[0] >= 2), 4));
-    return { eq, min: { bombs: y(0x343), mushroom: YES(r(0x344) > 0) } }; } },
+    return { eq, min: { bombs: y(0x343), mushroom: YES(r(0x344) > 0) } }; },
+    pr: [[0x7E0020, 4], [0x7E001B, 1], [0x7E008A, 1], [0x7E00A0, 2]], ort: ([p, [innen], [ow], ra]) => { const s = { x: p.readUInt16LE(2) + 8, y: p.readUInt16LE(0) + 12 }; return innen ? { k: "r" + ra.readUInt16LE(0), ...s } : ow < 0x80 ? { k: ow & 0x40 ? "dunkel" : "hell", ...s } : null; } },
   "Link’s Awakening": { mt: "gameboyDebug", live: "r(0xDB95) == 0x0B", orte: 0xD800, rd: [[0xDB00, 0x79], [0xDC0C, 4], [0xD800, 0x300], [0xDDE0, 0x16]], dec: ([m, f]) => {
     const r = a => m[a - 0xDB00], inv = [...m.subarray(0, 12)], has = n => YES(inv.includes(n)), song = r(0xDB49), leaf = r(0xDB15), eq = { sword: has(1) ? Math.min(2, Math.max(1, r(0xDB4E))) : 0, shield: has(4) ? Math.min(2, Math.max(1, r(0xDB44))) : 0, bracelet: has(3) ? Math.min(2, Math.max(1, r(0xDB43))) : 0,
       feather: has(10), boots: has(8), flippers: YES(r(0xDB0C)), hookshot: has(6), rod: has(7), ocarina: has(9), bow: has(5), ballad: B(song, 2), mambo: B(song, 1), frogsong: B(song, 0), tailkey: YES(r(0xDB11)), anglerkey: YES(r(0xDB12)), facekey: YES(r(0xDB13)), birdkey: YES(r(0xDB14)),
@@ -139,7 +144,8 @@ const DBG = {
     let n = 0; for (let k = 0; k < 8; k++) n += eq["i" + (k + 1)] = B(r(0xDB65 + k), 1);
     Object.assign(eq, hearts(r(0xDB5B) - 3, r(0xDB5C) & 3, n, 4));
     // Bumerang und Schaufel tauscht man gegeneinander, das Pulver geht aus: nie wieder zurücknehmen
-    return { eq, min: { powder: has(12), bombs: has(2), shovel: has(11), boomerang: has(13), mushroom: YES(r(0xDB4B)), bowwow: YES(r(0xDB56)), tunic: YES(f[3]), shell: Number(r(0xDB0F).toString(16)) || 0 } }; } },
+    return { eq, min: { powder: has(12), bombs: has(2), shovel: has(11), boomerang: has(13), mushroom: YES(r(0xDB4B)), bowwow: YES(r(0xDB56)), tunic: YES(f[3]), shell: Number(r(0xDB0F).toString(16)) || 0 } }; },
+    pr: [[0xFFF6, 2], [0xFF98, 2], [0xDBA5, 1]], ort: ([[raum, karte], [x, y], [innen]]) => (!innen ? { k: "o", x: (raum & 15) * 160 + x, y: (raum >> 4) * 128 + y - 8 } : { k: "r" + ((karte === 0xFF ? 0x2E0 : karte >= 6 && karte < 0x1A ? 0x200 : 0x100) + raum).toString(16), x, y: y - 8 }) },
   "Oracle of Seasons": { mt: "gameboyDebug", live: "r(0xC2EE) == 2", orte: 0xC600, rd: [[0xC616, 8], [0xC692, 0x35], [0xC63F, 4], [0xC700, 0x400]], dec: ([ri, m]) => {
     const r = a => m[a - 0xC692], T = t => B(r(0xC692 + (t >> 3)), t & 7), lv = (t, a, x) => (T(t) ? Math.min(x, Math.max(1, r(a))) : 0), es = r(0xC6BB), se = r(0xC6B0);
     const eq = { sword: lv(5, 0xC6AC, 2), shield: lv(1, 0xC6A9, 3), bracelet: T(0x16), flippers: T(0x2E), feather: lv(0x17, 0xC6B4, 2), satchel: T(0x19), rod: T(7), shovel: T(0x15), boomerang: lv(6, 0xC6B1, 2), slingshot: lv(0x13, 0xC6B3, 2), magnet: T(8), flute: T(0x0E),
@@ -149,7 +155,8 @@ const DBG = {
     const min = { bombs: T(3), ember: T(0x20), scent: T(0x21), pegasus: T(0x22), gale: T(0x23), mystery: T(0x24), gnarledkey: T(0x42), floodkey: T(0x43), dragonkey: T(0x44), starore: T(0x45), ribbon: T(0x46), banana: T(0x47), gloves: T(0x48), jmap: T(0x4B), jewel1: T(0x4C), jewel2: T(0x4D), jewel3: T(0x4E), jewel4: T(0x4F),
       redore: T(0x50), blueore: T(0x51), hardore: T(0x52), card: T(0x53), plaque: T(0x54), rustybell: T(0x4A), makuseed: T(0x36) };
     if (eq.flippers) min.plaque = 1; if (eq.boomerang === 2) ["jewel1", "jewel2", "jewel3", "jewel4", "jewels"].forEach(k => { min[k] = 1; }); if (eq.feather === 2) min.rustybell = min.piratebell = 1;
-    return { eq, min }; } },
+    return { eq, min }; },
+    pr: [[0xCC49, 1], [0xCC4C, 1], [0xD00B, 1], [0xD00D, 1]], ort: orakel(1) },
   "Oracle of Ages": { mt: "gameboyDebug", live: "r(0xC2EE) == 2", orte: 0xC600, rd: [[0xC616, 8], [0xC69A, 0x33], [0xC615, 1], [0xC63F, 5], [0xC6D0, 0x10], [0xC700, 0x400]], dec: ([ri, m]) => {
     const r = a => m[a - 0xC69A], T = t => B(r(0xC69A + (t >> 3)), t & 7), lv = (t, a, x) => (T(t) ? Math.min(x, Math.max(1, r(a))) : 0), es = r(0xC6BF);
     const eq = { sword: lv(5, 0xC6B2, 2), shield: lv(1, 0xC6AF, 3), bracelet: lv(0x16, 0xC6B8, 2), feather: T(0x17), flippers: T(0x4A) ? 2 : T(0x2E), shovel: T(0x15), satchel: T(0x19), harp: T(0x27) ? 3 : T(0x26) ? 2 : T(0x25), shooter: T(0x0F), hook: lv(0x0A, 0xC6B6, 2), somaria: T(4), boomerang: T(6), flute: T(0x0E),
@@ -159,25 +166,30 @@ const DBG = {
     const nut = T(0x4C), min = { bombs: T(3), ember: T(0x20), scent: T(0x21), pegasus: T(0x22), gale: T(0x23), mystery: T(0x24), gravekey: T(0x42), crownkey: T(0x43), mermaidkey: T(0x44), oldmermaid: T(0x45), libkey: T(0x46), rickyglove: T(0x48), bombflower: T(0x49), crackednut: nut, tuninut: YES(nut && r(0xC6C2) === 2),
       seedling: T(0x4D), zorascale: T(0x4E), eyeball: T(0x4F), fairypowder: T(0x51), rope: T(0x52), islandchart: T(0x54), bookseals: T(0x55), lavajuice: T(0x5A), emblem: T(0x5B), goronade: T(0x5D), potion: T(0x2F), slate: Math.min(4, r(0xC6C3)), makuseed: T(0x36) };
     if (eq.shooter) min.raft = min.rope = min.islandchart = 1; if (eq.hook) min.tuninut = min.crackednut = 1; if (eq.hook === 2) min.zoraking = 1; if (eq.bracelet === 2) min.eyeball = min.zorascale = 1;
-    return { eq, min }; } }
+    return { eq, min }; },
+    pr: [[0xCC2D, 1], [0xCC30, 1], [0xD00B, 1], [0xD00D, 1]], ort: orakel(2) }
 };
 function luaFor(key, out) {
   const d = DBG[key], q = s => "[==[" + String(s).replace(/\]==\]/g, "") + "]==]";
   return ["-- Boat2Frendian: Item-Tracker (" + key.replace(/[\r\n]/g, " ") + "). Liest nur den Spielspeicher.",
-    "local out = " + q(out), "local mt = emu.memType." + d.mt, "local function r(a) return emu.read(a, mt, false) end", "local n, seen, sent = 0, nil, nil",
+    "local out = " + q(out), "local mt = emu.memType." + d.mt, "local function r(a) return emu.read(a, mt, false) end", "local n, seen, sent, fest = 0, nil, nil, nil",
     "if not io then emu.displayMessage('Boat2Frendian', 'Item-Tracker: kein Dateizugriff') end",
     "local rd = {" + d.rd.map(([a, l]) => "{" + a + "," + l + "}").join(",") + "}",
-    "local function snap()", "  if not (" + d.live + ") then return nil end", "  local t = {}",
+    "local pr = {" + (d.pr || []).map(([a, l]) => "{" + a + "," + l + "}").join(",") + "}",
+    "local function snap(rd)", "  if not (" + d.live + ") then return nil end", "  local t = {}",
     "  for k, x in ipairs(rd) do local h = {} for i = 0, x[2] - 1 do h[#h + 1] = string.format('%02X', r(x[1] + i)) end t[k] = table.concat(h) end",
     "  return table.concat(t, '|')", "end",
     // erst melden, wenn zweimal hintereinander dasselbe gelesen wurde (kein halb geladener Spielstand)
-    "emu.addEventCallback(function()", "  n = n + 1", "  if n < 120 or n % 30 ~= 0 then return end", "  local ok, v = pcall(snap)", "  if not ok or not v then seen = nil return end",
-    "  if v == seen and v ~= sent and io then local f = io.open(out, 'w') if f then f:write(v .. '\\n') f:close() sent = v end end", "  seen = v", "end, emu.eventType.endFrame)", ""].join("\n");
+    "emu.addEventCallback(function()", "  n = n + 1", "  if n < 120 or n % 30 ~= 0 then return end", "  local ok, v = pcall(snap, rd)", "  if not ok or not v then seen = nil return end",
+    // hinter # steht die Position; sie kommt immer frisch dazu
+    "  if v == seen then fest = v end", "  seen = v", "  local ok2, p = pcall(snap, pr)", "  if not fest or not io then return end", "  local w = fest .. '#' .. (ok2 and p or '')",
+    "  if w ~= sent then local f = io.open(out, 'w') if f then f:write(w .. '\\n') f:close() sent = w end end", "end, emu.eventType.endFrame)", ""].join("\n");
 }
 function decodeDump(key, text) {
   const d = DBG[key]; if (!/\n$/.test(text)) return null; // noch nicht fertig geschrieben
-  const p = text.trim().split("|").map(h => Buffer.from(h, "hex")); if (p.length !== d.rd.length || p.some((b, i) => b.length !== d.rd[i][1])) return null;
-  const r = d.dec(p); if (r && d.orte) r.hat = teile(d.rd, p, d.orte); return r;
+  const [haupt, lage] = text.trim().split("#"), p = haupt.split("|").map(h => Buffer.from(h, "hex")); if (p.length !== d.rd.length || p.some((b, i) => b.length !== d.rd[i][1])) return null;
+  const r = d.dec(p); if (r && d.orte) r.hat = teile(d.rd, p, d.orte);
+  const q = (lage || "").split("|").map(h => Buffer.from(h, "hex")); if (r && d.ort && q.length === d.pr.length && q.every((b, i) => b.length === d.pr[i][1])) r.ort = d.ort(q); return r;
 }
 
 // ---------- Dolphin ----------
@@ -262,4 +274,4 @@ function watchDolphin(exe, pid, title, id, on, log, L) {
   return () => { stop = true; try { ch.kill(); } catch (e) {} };
 }
 
-module.exports = { oot, mm, tmc, DBG, DOL, luaFor, decodeDump, watchShip, watchTmc, watchDump, watchDolphin, _test: { tp, ww, ss, orte, tmcSlot } };
+module.exports = { TP, WW, oot, mm, tmc, DBG, DOL, luaFor, decodeDump, watchShip, watchTmc, watchDump, watchDolphin, _test: { tp, ww, ss, orte, tmcSlot } };

@@ -6,7 +6,7 @@
 // Findet sich der Spielstand im Speicher nicht (z. B. nach einem Update des Spiels), bleibt es beim Stand der Speicherdatei.
 // Quellen der Speicherstellen: Shipwright, 2ship2harkinian, zeldaret/tmc, zeldaret/ss, SS_APWorld, Archipelago-zfsa, albw-archipelago, OoT3D_Randomizer, DayKat/spirit-tracks, carrotinator/Archipelago
 "use strict";
-const fs = require("fs"), path = require("path"), { spawn } = require("child_process"), READ = require("./trackerread.js"), { rpcClient } = require("./racewatch.js");
+const fs = require("fs"), path = require("path"), { spawn } = require("child_process"), READ = require("./trackerread.js"), { rpcClient } = require("./racewatch.js"), { MM_SZENE } = require("./trackerlage.js");
 const sleep = ms => new Promise(r => setTimeout(r, ms)), B = (v, i) => (v >>> i) & 1, YES = x => (x ? 1 : 0), hx = n => n.toString(16);
 const bits = n => { let c = 0; for (n = n >>> 0; n; n >>>= 1) c += n & 1; return c; };
 const { orte } = READ._test;
@@ -22,10 +22,12 @@ function helfer(exe, pid, log) { // ein Befehl nach dem anderen, je Befehl eine 
     // [[Adresse, Länge], …] -> Puffer oder null, wo nichts zu lesen war
     read: async L => { const l = await cmd("R " + L.map(([a, n]) => hx(a) + ":" + hx(n)).join(" ")), p = l ? l.slice(2).split("|") : []; return L.map(([, n], i) => { const b = p[i] && p[i] !== "-" ? Buffer.from(p[i], "hex") : null; return b && b.length === n ? b : null; }); } };
 }
-// fn() liefert { eq, min, hat } oder null. Gemeldet wird nur, was zweimal hintereinander gleich gelesen wurde (nichts halb Geladenes)
+// fn() liefert { eq, min, hat, ort } oder null. Gemeldet wird nur, was zweimal hintereinander gleich gelesen wurde (nichts halb Geladenes).
+// ort (wo die Figur steht, siehe trackerlage.js) ändert sich dauernd und wird immer sofort gemeldet, zusammen mit dem letzten sicheren Stand
 function runde(ms, fn, on, L, zu) {
-  let stop = false, seen = "", sent = "";
-  (async () => { while (!stop) { let r = null; try { r = orte(await fn(), L); } catch (e) {} if (stop) break; const k = r ? JSON.stringify(r) : ""; if (k && k === seen && k !== sent) { sent = k; on(r); } seen = k; await sleep(ms); } if (zu) zu(); })();
+  let stop = false, seen = "", sent = "", ort = "", letzt = null;
+  (async () => { while (!stop) { let r = null, o; try { r = orte(await fn(), L); } catch (e) {} if (stop) break; if (r) { o = r.ort; delete r.ort; } const k = r ? JSON.stringify(r) : "", ko = JSON.stringify(o) || "", neu = k && k === seen && k !== sent;
+    if (neu) { sent = k; letzt = r; } if (neu || r && letzt && ko !== ort) { ort = ko; on({ ...letzt, ort: o || null }); } seen = k; await sleep(ms); } if (zu) zu(); })();
   return () => { stop = true; if (zu) zu(); };
 }
 // Suchen dauert: nach einem Fehlschlag erst nach und nach wieder versuchen
@@ -34,6 +36,7 @@ function geduld() { let t = 0, w = 1000; return { dran: () => Date.now() >= t, n
 // ---------- Ship of Harkinian, 2 Ship 2 Harkinian ----------
 // Abstände im Spielstand (SaveContext) und im Spielzustand (PlayState) der 64-Bit-Fassungen. figur: Zeiger auf die Spielfigur
 const w16 = (b, o, n) => Array.from({ length: n }, (_, i) => b.readUInt16LE(o + i * 2)), w32 = (b, o, n) => Array.from({ length: n }, (_, i) => b.readUInt32LE(o + i * 4));
+const stelle = (x, y) => (Math.abs(x) < 1e6 && Math.abs(y) < 1e6 ? { x: Math.round(x), y: Math.round(y) } : {}); // NaN und Unsinn fallen weg
 const herzen = n => n >= 48 && n <= 320 && n % 16 === 0, gueltig = a => a.every(x => x === 255 || x <= 0xA5);
 const SHIP = {
   soh: { len: 4992, name: 36, figur: 8696, play: [[436, 16], [9040, 16]], lies: b => {
@@ -73,12 +76,12 @@ function watchShip(exe, pid, kind, dir, on, log, L) {
       if (!d) { g1.nichts(); return null; } g1.gut(); log("Item-Tracker: Spielstand im Speicher gefunden (" + kind + ")");
     }
     // Truhen und Aufgehobenes des Gebiets, in dem man gerade ist, stehen bis zum Verlassen nur im Spielzustand
-    let da = false;
+    let da = false, ort = null;
     for (const z of zeiger) { const [p] = await h.read([[z, 8]]), a = p && Number(p.readBigUInt64LE(0)); if (!a) continue;
-      const [f, k, m] = await h.read([[a + D.figur, 8], ...D.play.map(([o, n]) => [a + o, n])]), sp = f && Number(f.readBigUInt64LE(0)), [x] = sp ? await h.read([[sp, 4]]) : [null];
-      if (!x || !k || !m || x[0] || x[1] || x[2] !== 2) continue; da = true; if (k.readUInt32LE(0) >= 10) D.szene(d, k.readUInt16LE(12), m); break; }
+      const [f, k, m] = await h.read([[a + D.figur, 8], ...D.play.map(([o, n]) => [a + o, n])]), sp = f && Number(f.readBigUInt64LE(0)), [x] = sp ? await h.read([[sp, 48]]) : [null];
+      if (!x || !k || !m || x[0] || x[1] || x[2] !== 2) continue; da = true; if (k.readUInt32LE(0) >= 10) { const s = k.readUInt16LE(12); D.szene(d, s, m); ort = { k: kind === "2s2h" && s in MM_SZENE ? MM_SZENE[s] : s, u: s, ...stelle(x.readFloatLE(0x24), x.readFloatLE(0x2C)), raum: x.readInt8(3) }; } break; }
     if (!da && g2.dran()) { zeiger = await h.liste("P " + hx(D.figur)); if (zeiger.length) g2.gut(); else g2.nichts(); }
-    return D.fertig(d);
+    const r = D.fertig(d); if (r) r.ort = ort; return r;
   }, r => { live = true; on(r); }, L, h.stop);
   return () => { datei(); stop(); };
 }
@@ -91,7 +94,8 @@ function watchTmc(exe, pid, file, on, log, L) {
   const stop = runde(400, async () => {
     let s = base ? await stand(base) : null;
     if (!s) { if (!g.dran()) return null; for (const a of await h.liste("G 48000")) if (!s && (s = await stand(a))) base = a; if (!s) { g.nichts(); return null; } g.gut(); }
-    return READ._test.tmcSlot(s);
+    // Gebiet und Raum bei 0x0BF4, Figur bei 0x1160 im zweiten Arbeitsspeicher; ihre Koordinaten gelten im ganzen Gebiet
+    const r = READ._test.tmcSlot(s), [a, f] = await h.read([[base + 0x40BF4, 2], [base + 0x41160, 0x34]]); r.ort = a && f ? { k: a[0], ...stelle(f.readInt16LE(0x2E), f.readInt16LE(0x32)), raum: a[1] } : null; return r;
   }, r => { live = true; on(r); }, L, h.stop);
   return () => { datei(); stop(); };
 }
@@ -104,18 +108,32 @@ const DOL = {
     const fm = await R32(0x80574FFC), sm = await R32(0x805753E0), [it, tab, st, sc, jetzt, wo] = await R([[0x805A9BD8, 0x80], [0x805116F4, 0x3FC], [0x805A9AD8, 0x100], [fm + 0x1A6C, 0x1A0], [0x805A78D0, 16], [sm + 0x26, 2]]);
     if (!it || !tab || !st) return null; const r = READ._test.ss(it, tab); if (!r) return null;
     const b = Buffer.concat([st, sc || Buffer.alloc(0x1A0)]), a = wo ? wo.readUInt16BE(0) : 0xFFFF; if (sc && jetzt && a < 26) for (let i = 0; i < 16; i++) b[0x100 + a * 16 + i] |= jetzt[i];
-    r.hat = t => { const [o, m] = t.split(":").map(x => parseInt(x, 16)); return o < b.length && (b[o] & m) === m; }; return r; } },
+    r.hat = t => { const [o, m] = t.split(":").map(x => parseInt(x, 16)); return o < b.length && (b[o] & m) === m; };
+    if (a < 26) { const [p] = await R([[(await R32(0x8057578C)) + 0xC0, 12]]); r.ort = { k: a, ...(p ? stelle(p.readFloatBE(0), p.readFloatBE(8)) : {}) }; } return r; } },
   "Four Swords Adventures": { id: "G4SE", lies: async (R, R32) => {
     const nr = await R32(0x8050EC90); if (nr > 2) return null; const zustand = await R32(0x80958784); if (![6, 7, 9].includes(zustand)) return null; // nur in der Auswahl und im Spiel
     const s = await R32(0x8050ECA0 + nr * 0xC8 + 8), eq = {}; for (let l = 0; l < 8; l++) eq["w" + (l + 1)] = Math.min(3, bits((s >>> (l * 4)) & 15));
     let stage = 0, F = null;
     if (zustand === 7) { const p = await R32(0x8053AAF8), q = p && await R32(p + 4), a = q && await R32(q + 12);
       if (a) { const [k, f] = await R([[a + 4, 8], [a + 0x1048, 9600]]); if (k && f) { const l = k.readUInt32BE(0), n = k.readUInt32BE(4); if (l < 9 && n < 4) { stage = l * 10 + 10 + n; F = f; } } } }
-    return { eq, min: { win: B(s, 31) }, hat: t => { if (t[0] === "s") return !!B(s, +t.slice(1)); const [n, o, b] = t.slice(1).split("."), a = parseInt(o, 16); if (+n !== stage || !F || a + 4 > F.length) return false;
+    return { eq, min: { win: B(s, 31) }, ort: stage ? { k: stage } : null, hat: t => { if (t[0] === "s") return !!B(s, +t.slice(1)); const [n, o, b] = t.slice(1).split("."), a = parseInt(o, 16); if (+n !== stage || !F || a + 4 > F.length) return false;
       const w = F.readUInt32BE(a) >>> +b; return t[0] === "c" ? !!(w & 1) : (w & 15) === 1; } }; } }
 };
-function watchDolphin(exe, pid, title, id, on, log, L) {
-  const d = DOL[title]; if (!d || id.slice(0, 4) !== d.id) return null; const h = helfer(exe, pid, log), g = geduld(); let base = 0;
+// The Wind Waker und Twilight Princess: Items liest memwatch (trackerread.js), von hier kommt nur die Position. Alles hängt am selben Bereich (dComIfG_gameInfo)
+const ORT = {
+  "The Wind Waker": { basis: READ.WW, name: 0x5134, zeiger: [0x5B4C], pos: 0x1F8, nr: 0x79C },
+  "Twilight Princess": { basis: READ.TP, name: 0x4E00, zeiger: [0x5DB4, 0x5DBC], pos: 0x4D0, nr: 0x978 } // zweiter Zeiger: Wii
+};
+const ortLeser = (d, id) => async (R, R32) => {
+  let b = d.basis[id.slice(0, 4)]; if (id.startsWith("RZDE")) { const [v] = await R([[0x80000007, 1]]); b = d.basis["RZDE" + (v ? v[0] : "")]; } if (!b) return null;
+  const [n, nr] = await R([[b + d.name, 8], [b + d.nr, 1]]), name = n && n.toString("latin1").replace(/\0[^]*$/, ""); if (!/^[A-Za-z][\w-]{2,7}$/.test(name || "")) return null;
+  for (const z of d.zeiger) { const a = await R32(b + z), [p, k] = await R([[a + d.pos, 12], [a + d.pos - 0x28, 12]]); if (!p || !k) continue; const s = stelle(p.readFloatBE(0), p.readFloatBE(8)); if (s.x === undefined || Math.abs(p.readFloatBE(0)) < 1e-6 && p.readFloatBE(0) !== 0) continue;
+    return { eq: {}, min: {}, ort: { k: name === "sea" ? name : nr[0], u: name, ...s } }; }
+  return null;
+};
+function watchOrt(exe, pid, title, id, on, log) { return ORT[title] ? watchDolphin(exe, pid, title, id, r => on(r.ort), log, null, { id: id.slice(0, 4), lies: ortLeser(ORT[title], id) }) : null; }
+function watchDolphin(exe, pid, title, id, on, log, L, statt) {
+  const d = statt || DOL[title]; if (!d || id.slice(0, 4) !== d.id) return null; const h = helfer(exe, pid, log), g = geduld(); let base = 0;
   const drin = (a, n) => a >= 0x80000000 && a + n <= 0x81800000, R = async W => { const da = W.filter(([a, n]) => drin(a, n)), p = da.length ? await h.read(da.map(([a, n]) => [base + a - 0x80000000, n])) : []; return W.map(([a, n]) => (drin(a, n) ? p.shift() : null)); };
   const R32 = async a => { const [b] = await R([[a, 4]]); return b ? b.readUInt32BE(0) : 0; }, da = async a => { const [b] = await h.read([[a, 4]]); return !!b && b.toString("latin1") === d.id; };
   return runde(500, async () => {
@@ -189,4 +207,4 @@ function watchAzahar(title, on, log, L, port) {
   }, on, L, c.close);
 }
 
-module.exports = { watchShip, watchTmc, watchDolphin, watchMelon, watchAzahar, DOL, NDS, N3DS, SHIP };
+module.exports = { watchOrt, watchShip, watchTmc, watchDolphin, watchMelon, watchAzahar, DOL, NDS, N3DS, SHIP };

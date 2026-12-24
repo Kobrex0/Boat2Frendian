@@ -3,20 +3,20 @@
 // und schickt über „UAT“ (kleine WebSocket-Verbindung auf diesem PC, PopTracker verbindet sich von selbst) mit, was trackerread.js im Spiel liest.
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), crypto = require("crypto"), fsp = fs.promises, { ipcMain } = require("electron");
-const T = require("./tracker-defs.js"), READ = require("./trackerread.js"), LIVE = require("./trackerlive.js"), RACEW = require("./racewatch.js"), SAVES = require("./saves.js"), ROMID = require("./romid.js"), { POP, download } = require("./ap.js"), KARTEN = require("./karten.js"), BILDER = require("./tracker-bilder.js");
+const T = require("./tracker-defs.js"), READ = require("./trackerread.js"), LIVE = require("./trackerlive.js"), LAGE = require("./trackerlage.js"), RACEW = require("./racewatch.js"), SAVES = require("./saves.js"), ROMID = require("./romid.js"), { POP, download } = require("./ap.js"), KARTEN = require("./karten.js"), BILDER = require("./tracker-bilder.js");
 
 let H; // Helfer aus main.js: cfg(), save(), win(), hint(title, msg), log(text), memwatch(), mesenFile(exe), keepRestore(o, fn), dataDir
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const isOn = t => !!(H.cfg().tracker || {})[t];
 
 // ---------- PopTracker-Paket bauen ----------
-const FORMAT = 4; // hochzählen, wenn sich Bilder oder Aufteilung ändern
+const FORMAT = 5; // hochzählen, wenn sich Bilder oder Aufteilung ändern
 const SLOTS = 20, COLS = 2, CARD = [330, 62], ICON = 40, PER_ROW = 7, KLEIN = 31;
 const lua = s => '"' + String(s).replace(/[\\"]/g, "\\$&").replace(/[\r\n]+/g, " ") + '"';
 const luaList = (a, f) => "{" + a.map(f).join(",") + "}";
 const regelLua = text => luaList(T.expr(text), alt => luaList(alt, x => "{" + lua(x.id) + "," + x.n + "}"));
 function daten(name, G, K) {
-  const karte = ["KARTE = " + !!K, "FILTER = " + luaList(K && K.filter || [], f => "{ bild = " + lua(f.bild) + ", name = " + lua(f.name) + " }"), "REGELN = {"].concat(K ? K.regeln.map(r => "  " + regelLua(r) + ",") : [], "}", "ORTE, NUMMER = {}, {}",
+  const karte = ["KARTE = " + !!K, "FILTER = " + luaList(K && K.filter || [], f => "{ bild = " + lua(f.bild) + ", name = " + lua(f.name) + " }"), "REGELN = {"].concat(K ? K.regeln.map(r => "  " + regelLua(r) + ",") : [], "}", "REITER = " + (K && LAGEN[name] ? "{" + LAGEN[name].karten.map(k => "[" + k.nr + "] = " + luaList(k.reiter, lua)).join(", ") + "}" : "nil"), "ORTE, NUMMER = {}, {}",
     K ? Object.entries(K.orte).map(([p, o], i) => "ORTE[" + lua(p) + "] = { r = " + o.r + (o.id ? ", id = " + lua(o.id) + ", n = " + o.n + (o.m ? ", m = true" : "") + (o.w > 1 ? ", w = " + o.w : "") + (o.f ? ", f = " + o.f : "") : "") + " } NUMMER[" + i + "] = " + lua(p)) : []);
   return ["-- Vom Launcher erzeugt (src/tracker.js)", "GAME = " + lua(name), "SLOTS = " + SLOTS, "ITEMS = {"]
     .concat(G.items.map(i => "  { id = " + lua(i.id) + ", names = " + luaList(i.names, lua) + ", max = " + i.max + ", cards = " + T.cards(G, i) + ", count = " + i.count + ", big = " + (i.count && i.max > 9) +
@@ -77,9 +77,11 @@ function askImages(name, bild, symbole) { // zeichnen kann nur die Oberfläche
   return new Promise((res, rej) => { const id = ++drawId, t = setTimeout(() => { draws.delete(id); rej(new Error("Die Bilder für den Tracker konnten nicht gezeichnet werden.")); }, 30000);
     draws.set(id, r => { clearTimeout(t); draws.delete(id); r && r.files ? res(r.files) : rej(new Error(r && r.err || "Die Bilder für den Tracker konnten nicht gezeichnet werden.")); }); w.webContents.send("tracker-draw", { id, name, card: CARD, icon: ICON, bild, symbole }); });
 }
+const LAGEN = {}; // je Spiel: Karten und Bezugspunkte für die Position der Figur
 const STELLEN = {}; // je Spiel: woran der Launcher erledigte Fundorte erkennt, [[Nummer im Paket, Stellen], …]
 async function build(name) {
   const K = karte(name); STELLEN[name] = K ? Object.values(K.orte).map((o, i) => [i, o.s]).filter(x => x[1]) : [];
+  LAGEN[name] = null; try { LAGEN[name] = LAGE.fuer(name, K); } catch (e) { H.log("Item-Tracker: keine Position auf der Karte: " + e.message); } if (LAGEN[name]) K.locations.push(...LAGEN[name].locations);
   const SY = await BILDER.fuer(name), F = files(name, K), dir = packDir(name), stamp = path.join(dir, "stand.txt");
   const hash = crypto.createHash("sha256").update(FORMAT + JSON.stringify(F) + JSON.stringify(K && K.zeichnen || "") + JSON.stringify([SY.liste, Object.entries(SY.bilder).map(([n, b]) => [n, b.length]).sort()]) + fs.readFileSync(path.join(__dirname, "tracker-icons.js")) + fs.readFileSync(path.join(__dirname, "tracker-ui.js"))).digest("hex");
   try { if (fs.readFileSync(stamp, "utf8") === hash) return dir; } catch (e) {}
@@ -94,7 +96,7 @@ async function build(name) {
 }
 
 // ---------- UAT-Server: PopTracker holt sich hier den Stand ab ----------
-const VARS = { game: "", items: "", live: "aus", orte: "" }; let srv = null; const socks = new Set();
+const VARS = { game: "", items: "", live: "aus", orte: "", pos: "" }; let srv = null; const socks = new Set();
 const PORTS = process.env.ZL_UAT_PORT ? [Number(process.env.ZL_UAT_PORT)] : [65399, 44444]; // von PopTracker vorgegeben
 function frame(text) {
   const b = Buffer.from(text), n = b.length, h = n < 126 ? Buffer.from([0x81, n]) : n < 65536 ? Buffer.from([0x81, 126, n >> 8, n & 255]) : null;
@@ -140,7 +142,7 @@ async function open(name, variant) {
   if (!POP.ok()) throw new Error("PopTracker ist noch nicht installiert. Schalte den Item-Tracker auf der Spielseite einmal aus und wieder an.");
   if (uid() === T.slug(name) + ":" + variant) return false;
   stopReading(); // ein noch laufendes anderes Spiel darf nicht in diesen Tracker schreiben
-  const t0 = Date.now(); await build(name); const t1 = Date.now(); await serve(); setVars({ game: name, items: "", live: "aus", orte: "" });
+  const t0 = Date.now(); await build(name); const t1 = Date.now(); await serve(); setVars({ game: name, items: "", live: "aus", orte: "", pos: "" });
   socks.forEach(s => s.destroy()); socks.clear(); // vom Tracker davor
   const ch = await POP.start(["--load-pack", T.slug(name), "--pack-variant", variant]); CUR = { pack: T.slug(name), variant, ch };
   H.log("Item-Tracker: PopTracker gestartet (" + name + ", " + variant + "), Paket " + (t1 - t0) + " ms, Start " + (Date.now() - t1) + " ms"); return true;
@@ -179,7 +181,8 @@ async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mo
   }
   let fresh; try { fresh = await open(name, o.variant); } catch (e) { H.hint(title, "Item-Tracker: " + e.message); return null; }
   const R = o.custom ? null : reading(title, name, o.g.emu), run = { args: [] }, end = []; let watch = null;
-  const on = r => setVars({ live: "an", items: items(r), orte: r.orte || "" }), dir = path.dirname(o.exe), L = STELLEN[name], ml = H.mitlesen();
+  const lage = LAGEN[name] && LAGE.lauf(LAGEN[name], path.join(H.dataDir, "tracker", "lage-" + T.slug(name) + ".json")), wo = (orte, ort) => { try { return lage ? lage(orte, ort) : ""; } catch (e) { return ""; } };
+  const on = r => setVars({ live: "an", items: items(r), orte: r.orte || "", pos: wo(r.orte || "", r.ort) }), dir = path.dirname(o.exe), L = STELLEN[name], ml = H.mitlesen();
   try {
     if (R && R.how === "mesen") {
       const d = path.join(H.dataDir, "tracker"), sf = H.mesenFile(o.exe); fs.mkdirSync(d, { recursive: true });
@@ -194,11 +197,11 @@ async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mo
     else if (R && R.how === "dolphin") {
       const id = ROMID.discId(o.rom), mw = H.memwatch(), live = ml && id && LIVE.DOL[title] && LIVE.DOL[title].id === id.slice(0, 4);
       if (live) watch = ch => LIVE.watchDolphin(ml, ch.pid, title, id, on, H.log, L);
-      else if (id && READ.DOL[title] && READ.DOL[title](id) && mw) watch = ch => { let stop = null; const t = setTimeout(() => { stop = READ.watchDolphin(mw, ch.pid, title, id, on, H.log, L); }, 3000); return () => { clearTimeout(t); if (stop) stop(); }; };
+      else if (id && READ.DOL[title] && READ.DOL[title](id) && mw) watch = ch => { let stop = null; const t = setTimeout(() => { stop = READ.watchDolphin(mw, ch.pid, title, id, on, H.log, L); }, 3000), stop2 = ml && lage && LIVE.watchOrt(ml, ch.pid, title, id, ort => setVars({ pos: wo(undefined, ort) }), H.log); return () => { clearTimeout(t); if (stop) stop(); if (stop2) stop2(); }; };
       else H.log("Item-Tracker: diese Fassung kann nicht mitgelesen werden (" + (id || "keine Kennung") + ")");
     }
   } catch (e) { H.log("Item-Tracker: Mitlesen nicht möglich: " + e.message); watch = null; }
-  setVars({ live: watch ? "warten" : "aus", items: "", orte: "" });
+  setVars({ live: watch ? "warten" : "aus", items: "", orte: "", pos: "" });
   if (fresh) { // erst PopTracker, dann das Spiel: So liegt am Ende das Spiel vorn und bekommt den Controller
     const t0 = Date.now(); while (!socks.size && Date.now() - t0 < 5000 && POP.alive(CUR && CUR.ch)) await wait(100);
     H.log("Item-Tracker: " + (socks.size ? "PopTracker verbunden nach " : "PopTracker nicht verbunden, gewartet ") + (Date.now() - t0) + " ms");
@@ -210,7 +213,7 @@ async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mo
   run.started = ch => { READER = { run, stop: watch ? watch(ch) : null }; ch.once("exit", () => setTimeout(finish, 1200)); ch.once("error", finish); }; // kurz warten: der letzte Spielstand soll noch ankommen
   return run;
 }
-function stopReading() { const r = READER; READER = null; if (r) { try { if (r.stop) r.stop(); } catch (e) {} setVars({ live: "aus" }); } }
+function stopReading() { const r = READER; READER = null; if (r) { try { if (r.stop) r.stop(); } catch (e) {} setVars({ live: "aus", pos: "" }); } }
 
 // ---------- Oberfläche ----------
 const HOW = { soh: "live", "2s2h": "live", tmc: "live", mesen: "live", dolphin: "live", melonds: "live", azahar: "live" };
