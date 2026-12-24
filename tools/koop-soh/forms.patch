@@ -1,0 +1,4563 @@
+diff --git a/soh/soh/Enhancements/MmFlowers.inc b/soh/soh/Enhancements/MmFlowers.inc
+new file mode 100644
+index 000000000..a7d3ee19e
+--- /dev/null
++++ b/soh/soh/Enhancements/MmFlowers.inc
+@@ -0,0 +1,32 @@
++// { scene, { x, y, z } }: where Deku Flowers grow in Hyrule
++{ SCENE_KOKIRI_FOREST, { 174, 0, 281 } },
++{ SCENE_KOKIRI_FOREST, { -352, 120, 690 } },
++{ SCENE_KOKIRI_FOREST, { -177, 192, -922 } },
++{ SCENE_LOST_WOODS, { 170, 0, 131 } },
++{ SCENE_SACRED_FOREST_MEADOW, { -98, 0, 1898 } },
++{ SCENE_SACRED_FOREST_MEADOW, { -259, 480, -2874 } },
++{ SCENE_HYRULE_FIELD, { 297, 0, 1791 } },
++{ SCENE_HYRULE_FIELD, { 5464, -20, 3366 } },
++{ SCENE_HYRULE_FIELD, { 4946, -160, 8338 } },
++{ SCENE_HYRULE_FIELD, { -5781, -821, 15343 } },
++{ SCENE_HYRULE_FIELD, { -9514, -204, 7075 } },
++{ SCENE_HYRULE_FIELD, { -1713, 73, 5580 } },
++{ SCENE_HYRULE_CASTLE, { -413, 1084, 3674 } },
++{ SCENE_KAKARIKO_VILLAGE, { -2525, 138, 994 } },
++{ SCENE_KAKARIKO_VILLAGE, { -251, 0, 353 } },
++{ SCENE_KAKARIKO_VILLAGE, { 763, 80, 661 } },
++{ SCENE_KAKARIKO_VILLAGE, { -608, 240, 1633 } },
++{ SCENE_GRAVEYARD, { -1252, 0, 201 } },
++{ SCENE_GRAVEYARD, { -445, 61, 497 } },
++{ SCENE_GRAVEYARD, { 834, 180, 342 } },
++{ SCENE_DEATH_MOUNTAIN_TRAIL, { -1568, 681, -639 } },
++{ SCENE_DEATH_MOUNTAIN_TRAIL, { -1432, 1058, 1310 } },
++{ SCENE_DEATH_MOUNTAIN_TRAIL, { -31, 3320, -4517 } },
++{ SCENE_GERUDO_VALLEY, { 2664, -246, 478 } },
++{ SCENE_GERUDO_VALLEY, { -774, 9, -272 } },
++{ SCENE_GERUDO_VALLEY, { -3087, 215, -659 } },
++{ SCENE_LAKE_HYLIA, { -1920, -1024, 811 } },
++{ SCENE_LAKE_HYLIA, { -3142, -1033, 2933 } },
++{ SCENE_LAKE_HYLIA, { -612, -1243, 7207 } },
++{ SCENE_ZORAS_RIVER, { -1498, -20, 1307 } },
++{ SCENE_ZORAS_RIVER, { 3869, 863, -1570 } },
+diff --git a/soh/soh/Enhancements/MmForms.cpp b/soh/soh/Enhancements/MmForms.cpp
+new file mode 100644
+index 000000000..84c55333b
+--- /dev/null
++++ b/soh/soh/Enhancements/MmForms.cpp
+@@ -0,0 +1,1159 @@
++#include "MmForms.h"
++#include "MmMasks.h"
++#include "MmRom.h"
++
++#include <array>
++#include <cmath>
++#include <cstring>
++#include <deque>
++#include <unordered_map>
++#include <vector>
++
++#include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/frame_interpolation.h"
++#include "soh/ShipInit.hpp"
++
++extern "C" {
++#include "macros.h"
++#include "functions.h"
++#include "objects/gameplay_keep/gameplay_keep.h"
++#include "variables.h"
++
++extern PlayState* gPlayState;
++
++// z_player_lib.c
++extern Vec3f* D_80160000;
++void func_8008F87C(PlayState* play, Player* player, SkelAnime* skelAnime, Vec3f* pos, Vec3s* rot, s32 thighLimbIndex,
++                   s32 shinLimbIndex, s32 footLimbIndex);
++void MmForms_UpdateMeleeQuads(PlayState* play, Player* player, Vec3f* newTipPos, Vec3f* newBasePos);
++void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, void* thisx);
++}
++
++/**
++ * Bodies, animations and effects of the transformations.
++ *
++ * All offsets are those in the ROM: in object_link_boy, object_link_goron, object_link_zora and object_link_nuts for
++ * the bodies, in gameplay_keep for the animations. Numbers in the drawing functions come from Majora's Mask as well,
++ * otherwise the parts wouldn't fit together.
++ */
++namespace {
++
++// OPEN_DISPS and CLOSE_DISPS look for them in the namespace they are used in
++void FrameInterpolation_RecordOpenChild(const void* a, int b) {
++    ::FrameInterpolation_RecordOpenChild(a, b);
++}
++
++void FrameInterpolation_RecordCloseChild() {
++    ::FrameInterpolation_RecordCloseChild();
++}
++
++// MARK: - Bodies
++
++constexpr size_t EYES = 8;
++constexpr size_t MOUTHS = 4;
++
++struct Hand {
++    u32 open, closed, bottle;
++};
++
++struct BodyInfo {
++    u32 entry;
++    u32 skeleton;
++    f32 rootScale; // How much of the movement in the animations it makes
++    std::array<u32, EYES> eyes;
++    std::array<u32, MOUTHS> mouths;
++    Hand left, right;
++    u32 waist, sheath;
++};
++
++const std::array<BodyInfo, MM_FORM_MAX> bodyInfos = { {
++    {},
++    { MmRom::ENTRY_BODY,
++      0xD878,
++      1.0f,
++      { 0x9708, 0x9708, 0x9708, 0x9708, 0x9708, 0x9708, 0x9708, 0x9708 },
++      { 0xA908, 0xA908, 0xA908, 0xA908 },
++      { 0x6EB8, 0x6EB8, 0x6EB8 },
++      { 0x67D8, 0x67D8, 0x67D8 },
++      0x49E0,
++      0 },
++    { MmRom::ENTRY_BODY + 1,
++      0x17A84,
++      0.74f,
++      { 0, 0x800, 0x1000, 0, 0, 0, 0, 0x1800 },
++      { 0, 0, 0, 0 },
++      { 0xA500, 0xDE68, 0x11468 },
++      { 0x9EF8, 0xE7E8, 0xE7E8 },
++      0x8C00,
++      0 },
++    { MmRom::ENTRY_BODY + 2,
++      0x12C34,
++      1.0f,
++      { 0, 0x800, 0x1000, 0x1800, 0x2000, 0x2800, 0x3000, 0x3800 },
++      { 0x4000, 0x4400, 0x4800, 0x4C00 },
++      { 0xFDF0, 0xC270, 0x10D08 },
++      { 0xFBB8, 0xBBE0, 0xBBE0 },
++      0xAB40,
++      0 },
++    { MmRom::ENTRY_BODY + 3,
++      0xBA24,
++      0.3f,
++      { 0, 0, 0, 0, 0, 0, 0, 0 },
++      { 0, 0, 0, 0 },
++      { 0x3BC0, 0x3BC0, 0x3BC0 },
++      { 0x38C0, 0x38C0, 0x38C0 },
++      0x2C20,
++      0x35F0 },
++} };
++
++constexpr u32 FIERCE_DEITY_SWORD_HAND = 0x80F0;
++
++constexpr u32 GORON_GUARD_SKELETON = 0x177B8;
++constexpr u32 GORON_GUARD_ANIM = 0x178D0;
++
++struct Body {
++    std::vector<LodLimb> limbs;
++    std::vector<void*> skeleton;
++    s32 dListCount;
++};
++
++bool LoadBody(Body& body, u32 entry, u32 offset) {
++    const u8* header = MmRom::GetData(entry, offset, 0xC);
++    if (header == nullptr) {
++        return false;
++    }
++    size_t limbCount = header[4];
++    const u8* limbs = MmRom::GetData(entry, MmRom::ReadU32(header), limbCount * 4);
++    if (limbs == nullptr || limbCount == 0 || limbCount > PLAYER_LIMB_MAX) {
++        return false;
++    }
++    body.dListCount = header[8];
++    for (size_t i = 0; i < limbCount; i++) {
++        const u8* data = MmRom::GetData(entry, MmRom::ReadU32(limbs + i * 4), 0x10);
++        if (data == nullptr) {
++            return false;
++        }
++        LodLimb limb = {};
++        limb.jointPos = { MmRom::ReadS16(data), MmRom::ReadS16(data + 2), MmRom::ReadS16(data + 4) };
++        limb.child = data[6];
++        limb.sibling = data[7];
++        u32 dl = MmRom::ReadU32(data + 8);
++        if (dl != 0) {
++            limb.dLists[0] = limb.dLists[1] = MmRom::GetDL(entry, dl);
++            if (limb.dLists[0] == nullptr) {
++                return false;
++            }
++        }
++        body.limbs.push_back(limb);
++    }
++    for (LodLimb& limb : body.limbs) {
++        body.skeleton.push_back(&limb);
++    }
++    return true;
++}
++
++// nullptr if it couldn't be loaded, there is only one attempt
++Body* GetBody(s32 form) {
++    static std::array<Body, MM_FORM_MAX> bodies;
++    static std::array<bool, MM_FORM_MAX> isLoaded;
++
++    if (form <= MM_FORM_NONE || form >= MM_FORM_MAX || !MmMasks_IsActive()) {
++        return nullptr;
++    }
++    Body& body = bodies[form];
++    if (!isLoaded[form]) {
++        isLoaded[form] = true;
++        if (!LoadBody(body, bodyInfos[form].entry, bodyInfos[form].skeleton)) {
++            body.skeleton.clear();
++        }
++    }
++    return body.skeleton.empty() ? nullptr : &body;
++}
++
++Gfx* GetPart(s32 form, u32 offset) {
++    return offset != 0 ? MmRom::GetDL(bodyInfos[form].entry, offset) : nullptr;
++}
++
++// MARK: - Animations
++
++constexpr size_t FRAME_VALUES = PLAYER_LIMB_MAX * 3 + 1;
++
++struct Anim {
++    // Where the game keeps the header matters: An odd address would mean something else
++    alignas(16) LinkAnimationHeader header;
++    std::vector<s16> frames;
++};
++
++std::unordered_map<s32, Anim>& GetAnims() {
++    static std::unordered_map<s32, Anim> anims;
++    return anims;
++}
++
++// MARK: - Growing and shrinking parts
++
++struct Key {
++    s16 frame;
++    s16 x, y, z; // Percent
++};
++using Keys = std::vector<Key>;
++
++Vec3f GetScale(const Keys& keys, f32 frame) {
++    size_t next = 1;
++    while (next + 1 < keys.size() && keys[next].frame < frame) {
++        next++;
++    }
++    const Key& a = keys[next - 1];
++    const Key& b = keys[next];
++    f32 progress = CLAMP((frame - a.frame) / (b.frame - a.frame), 0.0f, 1.0f);
++    return { LERP(a.x, b.x, progress) * 0.01f, LERP(a.y, b.y, progress) * 0.01f, LERP(a.z, b.z, progress) * 0.01f };
++}
++
++const Keys goronWaitKeys = { { 0, 100, 100, 100 },  { 5, 100, 100, 100 },  { 15, 100, 100, 105 }, { 25, 100, 100, 105 },
++                             { 34, 100, 100, 100 }, { 46, 100, 100, 100 }, { 57, 100, 100, 105 }, { 67, 100, 100, 105 },
++                             { 76, 100, 100, 100 }, { 78, 100, 100, 100 } };
++const Keys goronPlayStartKeys = { { 0, 100, 100, 100 }, { 5, 100, 100, 100 }, { 7, 100, 74, 80 },
++                                  { 8, 100, 180, 130 }, { 10, 100, 80, 80 },  { 13, 100, 100, 100 } };
++const Keys goronPunchAKeys = {
++    { 0, 100, 100, 100 }, { 5, 100, 100, 100 }, { 6, 200, 200, 200 }, { 10, 200, 200, 200 }, { 11, 100, 100, 100 }
++};
++const Keys goronPunchBKeys = {
++    { 0, 100, 100, 100 }, { 14, 100, 100, 100 }, { 15, 200, 200, 200 }, { 16, 200, 200, 200 }, { 18, 100, 100, 100 }
++};
++const Keys goronPunchCKeys = { { 0, 100, 100, 100 },  { 10, 100, 100, 100 }, { 11, 100, 120, 120 },
++                               { 12, 100, 120, 120 }, { 14, 100, 100, 100 }, { 19, 100, 100, 100 } };
++const std::array<u8, 12> goronPunchAGlow = { 0, 0, 0, 0, 0, 100, 200, 255, 255, 255, 200, 100 };
++const std::array<u8, 20> goronPunchBGlow = { 0, 0, 0,   0,   0,   0,   0,   0,   0,   0,
++                                             0, 0, 100, 200, 255, 255, 255, 200, 100, 0 };
++
++const Keys zoraWaitKeys = { { 0, 100, 100, 100 }, { 10, 100, 100, 100 }, { 32, 100, 115, 105 }, { 58, 100, 101, 100 } };
++const Keys zoraRollFinKeys = { { 0, 100, 100, 100 }, { 6, 100, 100, 100 }, { 7, 0, 0, 0 }, { 17, 0, 0, 0 } };
++const Keys zoraRollWingKeys = { { 0, 0, 0, 0 }, { 17, 50, 50, 50 } };
++const Keys zoraSwimEndFinKeys = { { 0, 0, 0, 0 }, { 5, 0, 0, 0 }, { 9, 100, 100, 100 } };
++const Keys zoraSwimEndWingKeys = { { 0, 50, 50, 50 }, { 5, 50, 50, 50 }, { 9, 0, 0, 0 } };
++const Keys zoraKickFinKeys = { { 0, 100, 100, 100 }, { 7, 100, 100, 100 }, { 12, 40, 60, 70 } };
++const Keys zoraKickEndFinKeys = { { 0, 40, 60, 70 }, { 7, 40, 60, 70 }, { 12, 100, 100, 100 } };
++
++const Keys dekuGuardKeys = { { 0, 0, 0, 0 }, { 2, 80, 110, 80 }, { 3, 100, 100, 100 } };
++const Keys dekuShootKeys = { { 0, 200, 100, 110 }, { 2, 90, 100, 100 }, { 3, 100, 100, 100 }, { 7, 100, 100, 100 } };
++
++struct Blades {
++    MmAnim anim;
++    Keys stalk, flower;
++};
++const std::array<Blades, 4> dekuBlades = { {
++    { MM_ANIM_DEKU_FLY,
++      { { 0, 0, 0, 0 }, { 6, 0, 0, 0 }, { 8, 100, 100, 100 }, { 11, 100, 100, 100 } },
++      { { 0, 0, 0, 0 }, { 7, 1120, 112, 112 }, { 8, 140, 168, 168 }, { 11, 140, 140, 140 } } },
++    { MM_ANIM_DEKU_FLY_END,
++      { { 0, 100, 100, 100 }, { 7, 100, 100, 100 }, { 8, 70, 30, 70 }, { 10, 0, 0, 0 }, { 14, 0, 0, 0 } },
++      { { 0, 140, 140, 140 }, { 1, 0, 0, 0 }, { 14, 0, 0, 0 } } },
++    { MM_ANIM_DEKU_FLUTTER,
++      { { 0, 100, 100, 100 }, { 13, 100, 100, 100 } },
++      { { 0, 140, 140, 140 }, { 13, 140, 140, 140 } } },
++    { MM_ANIM_DEKU_FALL,
++      { { 0, 100, 100, 100 }, { 5, 100, 100, 100 }, { 6, 0, 0, 0 }, { 10, 0, 0, 0 } },
++      { { 0, 140, 140, 140 }, { 1, 0, 0, 0 }, { 10, 0, 0, 0 } } },
++} };
++
++// MARK: - Drawing
++
++void Scale(const Vec3f& scale) {
++    Matrix_Scale(scale.x, scale.y, scale.z, MTXMODE_APPLY);
++}
++
++void RotateX(s16 angle) {
++    Matrix_RotateX(angle * (M_PI / 0x8000), MTXMODE_APPLY);
++}
++
++void RotateY(s16 angle) {
++    Matrix_RotateY(angle * (M_PI / 0x8000), MTXMODE_APPLY);
++}
++
++void RotateZ(s16 angle) {
++    Matrix_RotateZ(angle * (M_PI / 0x8000), MTXMODE_APPLY);
++}
++
++// For limbs that change their size: The limbs behind them keep theirs, so the matrix is restored in PostLimb
++void MoveToLimb(Vec3f* pos, Vec3s* rot) {
++    Matrix_TranslateRotateZYX(pos, rot);
++    Matrix_Push();
++    *pos = { 0.0f, 0.0f, 0.0f };
++    *rot = { 0, 0, 0 };
++}
++
++void DrawOpa(PlayState* play, Gfx* dl) {
++    if (dl == nullptr) {
++        return;
++    }
++    OPEN_DISPS(play->state.gfxCtx);
++    gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
++    gSPDisplayList(POLY_OPA_DISP++, dl);
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++void DrawXlu(PlayState* play, Gfx* dl, const Color_RGBA8& color) {
++    if (dl == nullptr) {
++        return;
++    }
++    OPEN_DISPS(play->state.gfxCtx);
++    gSPMatrix(POLY_XLU_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
++    gDPSetEnvColor(POLY_XLU_DISP++, color.r, color.g, color.b, color.a);
++    gSPDisplayList(POLY_XLU_DISP++, dl);
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++// The scrolling textures of a translucent model, other kinds of animated materials aren't needed
++void SetScrolling(PlayState* play, u32 entry, u32 offset) {
++    OPEN_DISPS(play->state.gfxCtx);
++    for (s32 i = 0; i < 8; i++) {
++        const u8* material = MmRom::GetData(entry, offset + i * 8, 8);
++        if (material == nullptr) {
++            break;
++        }
++        s8 segment = (s8)material[0];
++        s16 type = MmRom::ReadS16(material + 2);
++        const u8* params = MmRom::GetData(entry, MmRom::ReadU32(material + 4), type == 1 ? 8 : 4);
++        if (segment == 0 || type < 0 || type > 1 || params == nullptr) {
++            break;
++        }
++        s32 frames = play->gameplayFrames;
++        s32 x1 = (s8)params[0] * frames;
++        s32 y1 = -(s8)params[1] * frames;
++        Gfx* scroll;
++        if (type == 0) {
++            scroll = Gfx_TexScroll(play->state.gfxCtx, x1, y1, params[2], params[3]);
++        } else {
++            s32 x2 = (s8)params[4] * frames;
++            s32 y2 = -(s8)params[5] * frames;
++            scroll = Gfx_TwoTexScrollEx(play->state.gfxCtx, 0, x1, y1, params[2], params[3], 1, x2, y2, params[6],
++                                        params[7], (s8)params[0], -(s8)params[1], (s8)params[4], -(s8)params[5]);
++        }
++        gSPSegment(POLY_XLU_DISP++, ABS(segment) + 7, (uintptr_t)scroll);
++        if (segment < 0) {
++            break;
++        }
++    }
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++void DrawBarrier(PlayState* play, const MmFormState& state) {
++    constexpr u32 VERTICES = 0x11210;
++    constexpr u32 VERTEX_COUNT = 80;
++    constexpr u32 ALPHAS = 0x11710;
++    constexpr u32 entry = MmRom::ENTRY_BODY + 2;
++
++    const u8* alphas = MmRom::GetData(entry, ALPHAS, VERTEX_COUNT);
++    Gfx* dl = MmRom::GetDL(entry, 0x11760);
++    if (alphas == nullptr || dl == nullptr) {
++        return;
++    }
++    MmRom::SetVertexAlpha(entry, VERTICES, VERTEX_COUNT, alphas, state.barrier);
++    SetScrolling(play, entry, 0x12A80);
++    f32 scale = state.barrier * (10.0f / 51.0f);
++    Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
++    DrawXlu(play, dl, { 255, 255, 255, 255 });
++}
++
++// Parts at the body that are not limbs, drawn once the limb's matrix is known
++void DrawZoraFin(PlayState* play, Player* player, const MmFormState& state, s32 side) {
++    static const std::array<u32, 2> fins = { 0xCC38, 0xCDA0 };
++    static const std::array<u32, 2> wings = { 0x10868, 0x10978 };
++
++    if (side != 0 && (player->stateFlags1 & PLAYER_STATE1_SHIELDING)) {
++        DrawOpa(play, GetPart(MM_FORM_ZORA, 0x110A8));
++        return;
++    }
++    if (state.finsThrown & (1 << side)) {
++        return;
++    }
++
++    f32 frame = state.animFrame;
++    Vec3f finScale = { 0.4f, 0.6f, 0.7f };
++    Vec3f wingScale = { 0.0f, 0.0f, 0.0f };
++    switch (state.anim) {
++        case MM_ANIM_ZORA_FISH_SWIM: {
++            f32 scale = ABS((s32)state.finSpread) * 0.00003f + 0.5f;
++            finScale = { 0.0f, 0.0f, 0.0f };
++            wingScale = { scale, scale, scale };
++            break;
++        }
++        case MM_ANIM_ZORA_WATER_ROLL:
++            finScale = GetScale(zoraRollFinKeys, frame);
++            wingScale = GetScale(zoraRollWingKeys, frame);
++            break;
++        case MM_ANIM_ZORA_SWIM_TO_WAIT:
++            finScale = GetScale(zoraSwimEndFinKeys, frame);
++            wingScale = GetScale(zoraSwimEndWingKeys, frame);
++            break;
++        case MM_ANIM_ZORA_JUMP_KICK:
++            finScale = GetScale(zoraKickFinKeys, frame);
++            break;
++        case MM_ANIM_ZORA_JUMP_KICK_END:
++            finScale = GetScale(zoraKickEndFinKeys, frame);
++            break;
++        case MM_ANIM_ZORA_FIN_AIM:
++        case MM_ANIM_ZORA_FIN_WAIT:
++        case MM_ANIM_ZORA_FIN_THROW:
++        case MM_ANIM_ZORA_FIN_CATCH:
++            finScale = { 1.0f, 1.0f, 1.0f };
++            break;
++        case MM_ANIM_ZORA_PLAY:
++            finScale = { 0.0f, 0.0f, 0.0f };
++            break;
++    }
++    for (const auto& [scale, dl] : { std::pair(finScale, fins[side]), std::pair(wingScale, wings[side]) }) {
++        if (scale.x > 0.0f) {
++            Matrix_Push();
++            Scale(scale);
++            DrawOpa(play, GetPart(MM_FORM_ZORA, dl));
++            Matrix_Pop();
++        }
++    }
++}
++
++void DrawDekuBlade(PlayState* play, Player* player, const MmFormState& state, s32 side) {
++    static const std::array<u32, 2> stalks = { 0x8760, 0x8660 };
++
++    for (const Blades& blades : dekuBlades) {
++        if (blades.anim != state.anim) {
++            continue;
++        }
++        Vec3f stalk = GetScale(blades.stalk, state.animFrame);
++        Vec3f flower = GetScale(blades.flower, state.animFrame);
++        if (stalk.x <= 0.0f) {
++            return;
++        }
++        Matrix_Push();
++        Matrix_Translate(0.0f, 150.0f, 0.0f, MTXMODE_APPLY);
++        Scale(stalk);
++        DrawOpa(play, GetPart(MM_FORM_DEKU, stalks[side]));
++        if (flower.x > 0.0f) {
++            Matrix_Translate(2150.0f, 0.0f, 0.0f, MTXMODE_APPLY);
++            RotateX(state.bladeSpin);
++            Scale(flower);
++            // It closes when falling
++            DrawOpa(play, GetPart(MM_FORM_DEKU, player->actor.velocity.y < -6.0f ? 0x8AA0 : 0x8C50));
++        }
++        Matrix_Pop();
++        return;
++    }
++}
++
++struct DrawArgs {
++    Player* player;
++    const BodyInfo* info;
++    MmFormState* state;
++    s32 form;
++    bool isVisible;
++    bool isLimbScaled; // See MoveToLimb
++};
++
++struct Hits {
++    std::array<Vec3f, 3> tips, bases;
++};
++
++// Where the blows of a form hit, relative to the limb
++const Hits zoraPunchHits = { { { { -2500, 1400, 1100 }, { -2900, 1000, 1500 }, { -2100, 1800, 700 } } },
++                             { { { 900, 300, 100 }, { 1300, 700, -300 }, { 500, -100, 500 } } } };
++const Hits zoraKickHits = { { { { 2000, 0, 0 }, { 2800, -800, -800 }, { 2800, 800, 800 } } },
++                            { { { 0, 0, 0 }, { -800, 800, 800 }, { -800, -800, -800 } } } };
++const Hits goronPunchHits = { { { { 0, 750, 750 }, { 1500, 1500, 1500 }, { -2500, -2000, -3000 } } },
++                              { { { 0, 400, 0 }, { 0, 1400, -1000 }, { 0, -400, 1000 } } } };
++const Hits goronButtHits = { { { { -400, 1800, 0 }, { 5000, 8000, 4000 }, { 5000, -500, -4000 } } },
++                             { { { -400, 800, 0 }, { -5000, -500, -4000 }, { -5000, 8000, 4000 } } } };
++
++struct Blow {
++    MmAnim anim;
++    s32 limb;
++    const Hits* hits;
++};
++const std::array<Blow, 8> blows = { {
++    { MM_ANIM_GORON_PUNCH_A, PLAYER_LIMB_L_HAND, &goronPunchHits },
++    { MM_ANIM_GORON_PUNCH_B, PLAYER_LIMB_R_HAND, &goronPunchHits },
++    { MM_ANIM_GORON_PUNCH_C, PLAYER_LIMB_WAIST, &goronButtHits },
++    { MM_ANIM_ZORA_ATTACK_A, PLAYER_LIMB_L_FOREARM, &zoraPunchHits },
++    { MM_ANIM_ZORA_ATTACK_B, PLAYER_LIMB_R_FOREARM, &zoraPunchHits },
++    { MM_ANIM_ZORA_ATTACK_C, PLAYER_LIMB_R_SHIN, &zoraKickHits },
++    { MM_ANIM_ZORA_JUMP_KICK, PLAYER_LIMB_R_SHIN, &zoraKickHits },
++    { MM_ANIM_ZORA_JUMP_KICK_END, PLAYER_LIMB_R_SHIN, &zoraKickHits },
++} };
++
++s32 GetBodyPart(s32 limb) {
++    switch (limb) {
++        case PLAYER_LIMB_WAIST:
++            return PLAYER_BODYPART_WAIST;
++        case PLAYER_LIMB_R_THIGH:
++        case PLAYER_LIMB_R_SHIN:
++        case PLAYER_LIMB_R_FOOT:
++        case PLAYER_LIMB_L_THIGH:
++        case PLAYER_LIMB_L_SHIN:
++        case PLAYER_LIMB_L_FOOT:
++            return PLAYER_BODYPART_R_THIGH + limb - PLAYER_LIMB_R_THIGH;
++        default:
++            // Without the upper body itself, which is only a joint
++            return limb >= PLAYER_LIMB_HEAD && limb < PLAYER_LIMB_MAX ? PLAYER_BODYPART_HEAD + limb - PLAYER_LIMB_HEAD
++                                                                      : -1;
++    }
++}
++
++void OverrideRoot(PlayState* play, DrawArgs& args, Vec3f* pos, Vec3s* rot) {
++    Player* player = args.player;
++    MmFormState& state = *args.state;
++    s32 flags = player->skelAnime.movementFlags;
++
++    if (!(flags & 4) || (flags & 1)) {
++        pos->x *= args.info->rootScale;
++        pos->z *= args.info->rootScale;
++    }
++    if (!(flags & 4) || (flags & 2)) {
++        pos->y *= args.info->rootScale;
++    }
++    pos->y -= player->unk_6C4;
++    pos->y -= state.sink;
++
++    bool isSwimming = args.form == MM_FORM_ZORA && state.anim == MM_ANIM_ZORA_FISH_SWIM;
++    if (player->unk_6C2 != 0 || isSwimming || state.lean != 0) {
++        Matrix_Translate(pos->x, ((Math_CosS(player->unk_6C2) - 1.0f) * 200.0f) + pos->y, pos->z, MTXMODE_APPLY);
++        RotateX(player->unk_6C2);
++        if (state.lean != 0) {
++            RotateZ(state.lean);
++        }
++        if (isSwimming) {
++            if (state.barrier != 0 && args.isVisible) {
++                Matrix_Push();
++                Matrix_RotateZYX(rot->x, rot->y, rot->z, MTXMODE_APPLY);
++                RotateX(-0x8000);
++                Matrix_Translate(0.0f, 0.0f, -4000.0f, MTXMODE_APPLY);
++                DrawBarrier(play, state);
++                Matrix_Pop();
++            }
++            RotateZ(state.roll);
++        }
++        Matrix_RotateZYX(rot->x, rot->y, rot->z, MTXMODE_APPLY);
++        *pos = { 0.0f, 0.0f, 0.0f };
++        *rot = { 0, 0, 0 };
++    }
++}
++
++// Returns the display list for a hand, animations can ask for one of them
++u32 GetHand(const DrawArgs& args, const Hand& hand, bool isLeft) {
++    Player* player = args.player;
++    s32 anim = args.state->anim;
++
++    if (args.form == MM_FORM_FIERCE_DEITY) {
++        bool isSwordOut = player->heldItemAction == PLAYER_IA_SWORD_BIGGORON;
++        return isLeft && isSwordOut ? FIERCE_DEITY_SWORD_HAND : hand.open;
++    }
++    if (isLeft && player->leftHandType == PLAYER_MODELTYPE_LH_BOTTLE) {
++        return hand.bottle;
++    }
++    if (args.form == MM_FORM_ZORA && (player->stateFlags1 & PLAYER_STATE1_IN_WATER)) {
++        return hand.open;
++    }
++    if (args.form == MM_FORM_GORON && anim == (isLeft ? MM_ANIM_GORON_PUNCH_A : MM_ANIM_GORON_PUNCH_B)) {
++        return hand.closed;
++    }
++    s32 index = isLeft ? (player->skelAnime.jointTable[22].x >> 12) & 0xF : (player->skelAnime.jointTable[22].x >> 8) & 0xF;
++    if (index != 0) {
++        return index == 2 ? hand.closed : hand.open;
++    }
++    return player->linearVelocity > 2.0f ? hand.closed : hand.open;
++}
++
++s32 OverrideLimb(PlayState* play, s32 limb, Gfx** dl, Vec3f* pos, Vec3s* rot, void* arg) {
++    DrawArgs& args = *(DrawArgs*)arg;
++    Player* player = args.player;
++    const MmFormState& state = *args.state;
++
++    args.isLimbScaled = false;
++    switch (limb) {
++        case PLAYER_LIMB_ROOT:
++            OverrideRoot(play, args, pos, rot);
++            break;
++        case PLAYER_LIMB_HEAD:
++            rot->x += player->headLimbRot.z;
++            rot->y -= player->headLimbRot.y;
++            rot->z += player->headLimbRot.x;
++            if (args.form == MM_FORM_DEKU && (state.bubble > 0.0f || state.anim == MM_ANIM_DEKU_SHOOT)) {
++                args.isLimbScaled = true;
++                MoveToLimb(pos, rot);
++                if (state.bubble > 0.0f) {
++                    // The cheeks take the air
++                    Matrix_Scale(1.0f - state.bubble * 0.3f, 1.0f - state.bubble * 0.1f, 1.0f - state.bubble * 0.4f,
++                                 MTXMODE_APPLY);
++                } else {
++                    Scale(GetScale(dekuShootKeys, state.animFrame));
++                }
++            }
++            break;
++        case PLAYER_LIMB_UPPER:
++            if (player->upperLimbYawSecondary != 0) {
++                RotateZ(0x44C);
++                RotateY(player->upperLimbYawSecondary);
++            }
++            RotateY(player->upperLimbRot.y);
++            RotateX(player->upperLimbRot.x);
++            RotateZ(player->upperLimbRot.z);
++            break;
++        case PLAYER_LIMB_TORSO: {
++            const Keys* keys = state.anim == MM_ANIM_GORON_WAIT         ? &goronWaitKeys
++                               : state.anim == MM_ANIM_GORON_PLAY_START ? &goronPlayStartKeys
++                               : state.anim == MM_ANIM_GORON_PUNCH_C    ? &goronPunchCKeys
++                               : state.anim == MM_ANIM_ZORA_WAIT        ? &zoraWaitKeys
++                                                                        : nullptr;
++            if (keys != nullptr) {
++                args.isLimbScaled = true;
++                MoveToLimb(pos, rot);
++                Scale(GetScale(*keys, state.animFrame));
++            }
++            break;
++        }
++        case PLAYER_LIMB_L_THIGH:
++            func_8008F87C(play, player, &player->skelAnime, pos, rot, PLAYER_LIMB_L_THIGH, PLAYER_LIMB_L_SHIN,
++                          PLAYER_LIMB_L_FOOT);
++            break;
++        case PLAYER_LIMB_R_THIGH:
++            func_8008F87C(play, player, &player->skelAnime, pos, rot, PLAYER_LIMB_R_THIGH, PLAYER_LIMB_R_SHIN,
++                          PLAYER_LIMB_R_FOOT);
++            break;
++        case PLAYER_LIMB_L_HAND:
++            *dl = GetPart(args.form, GetHand(args, args.info->left, true));
++            if (state.anim == MM_ANIM_GORON_PUNCH_A) {
++                args.isLimbScaled = true;
++                MoveToLimb(pos, rot);
++                Scale(GetScale(goronPunchAKeys, state.animFrame));
++            }
++            break;
++        case PLAYER_LIMB_R_HAND:
++            *dl = GetPart(args.form, GetHand(args, args.info->right, false));
++            if (state.anim == MM_ANIM_GORON_PUNCH_B) {
++                args.isLimbScaled = true;
++                MoveToLimb(pos, rot);
++                Scale(GetScale(goronPunchBKeys, state.animFrame));
++            }
++            break;
++        case PLAYER_LIMB_WAIST:
++            *dl = GetPart(args.form, args.info->waist);
++            break;
++        case PLAYER_LIMB_SHEATH:
++            *dl = GetPart(args.form, args.info->sheath);
++            break;
++    }
++    if (!args.isVisible) {
++        *dl = nullptr;
++    }
++    return false;
++}
++
++void HitWith(PlayState* play, Player* player, const Hits& hits) {
++    std::array<Vec3f, 3> tips, bases;
++    for (size_t i = 0; i < 3; i++) {
++        Vec3f tip = hits.tips[i], base = hits.bases[i];
++        Matrix_MultVec3f(&tip, &tips[i]);
++        Matrix_MultVec3f(&base, &bases[i]);
++    }
++    MmForms_UpdateMeleeQuads(play, player, tips.data(), bases.data());
++}
++
++void DrawPunchGlow(PlayState* play, const MmFormState& state, bool isLeft) {
++    s32 frame = state.animFrame;
++    u8 alpha = 0;
++    if (isLeft && state.anim == MM_ANIM_GORON_PUNCH_A && frame < (s32)goronPunchAGlow.size()) {
++        alpha = goronPunchAGlow[frame];
++    } else if (!isLeft && state.anim == MM_ANIM_GORON_PUNCH_B && frame < (s32)goronPunchBGlow.size()) {
++        alpha = goronPunchBGlow[frame];
++    }
++    if (alpha != 0) {
++        DrawXlu(play, GetPart(MM_FORM_GORON, 0x11AB8), { 255, 0, 0, alpha });
++    }
++}
++
++void PostLimb(PlayState* play, s32 limb, Gfx** dl, Vec3s* rot, void* arg) {
++    DrawArgs& args = *(DrawArgs*)arg;
++    Player* player = args.player;
++    const MmFormState& state = *args.state;
++
++    s32 bodyPart = GetBodyPart(limb);
++    if (bodyPart >= 0) {
++        D_80160000 = &player->bodyPartsPos[bodyPart];
++    }
++
++    // Only the sword of the Fierce Deity hits like the ones of Link
++    s8 weaponState = player->meleeWeaponState;
++    if (args.form != MM_FORM_FIERCE_DEITY) {
++        player->meleeWeaponState = 0;
++    }
++    Gfx* marker = bodyPart >= 0 ? (Gfx*)&args : nullptr;
++    Matrix_Push();
++    Player_PostLimbDrawGameplay(play, limb, &marker, rot, player);
++    Matrix_Pop();
++    player->meleeWeaponState = weaponState;
++
++    if (player->actor.scale.y >= 0.0f && weaponState != 0) {
++        for (const Blow& blow : blows) {
++            if (blow.anim == state.anim && blow.limb == limb) {
++                HitWith(play, player, *blow.hits);
++            }
++        }
++    }
++
++    if (args.isVisible) {
++        switch (limb) {
++            case PLAYER_LIMB_L_FOREARM:
++            case PLAYER_LIMB_R_FOREARM: {
++                s32 side = limb == PLAYER_LIMB_L_FOREARM ? 0 : 1;
++                if (args.form == MM_FORM_ZORA) {
++                    DrawZoraFin(play, player, state, side);
++                }
++                break;
++            }
++            case PLAYER_LIMB_L_HAND:
++            case PLAYER_LIMB_R_HAND: {
++                bool isLeft = limb == PLAYER_LIMB_L_HAND;
++                if (args.form == MM_FORM_GORON) {
++                    DrawPunchGlow(play, state, isLeft);
++                } else if (args.form == MM_FORM_DEKU) {
++                    DrawDekuBlade(play, player, state, isLeft ? 0 : 1);
++                }
++                break;
++            }
++            case PLAYER_LIMB_HEAD:
++                if (state.anim == MM_ANIM_DEKU_GUARD) {
++                    Matrix_Push();
++                    Scale(GetScale(dekuGuardKeys, state.animFrame));
++                    DrawOpa(play, GetPart(MM_FORM_DEKU, 0xA348));
++                    Matrix_Pop();
++                }
++                break;
++        }
++    }
++    if (args.isLimbScaled) {
++        args.isLimbScaled = false;
++        Matrix_Pop();
++    }
++}
++
++void SetFace(PlayState* play, Player* player, const BodyInfo& info) {
++    OPEN_DISPS(play->state.gfxCtx);
++    s32 face = player->skelAnime.jointTable[22].x;
++    s32 eyes = (face & 0xF) - 1;
++    s32 mouth = ((face >> 4) & 0xF) - 1;
++    if (eyes < 0) {
++        eyes = player->actor.shape.face & 7;
++        // The blinking of Link, his other faces have an own order
++        eyes = eyes < 3 ? eyes : 0;
++    }
++    if (mouth < 0 || mouth >= (s32)MOUTHS) {
++        mouth = 0;
++    }
++    const u8* eyeTexture = MmRom::GetData(info.entry, info.eyes[eyes & 7], 0x800);
++    const u8* mouthTexture = MmRom::GetData(info.entry, info.mouths[mouth], 0x400);
++    gSPSegment(POLY_OPA_DISP++, 0x08, (uintptr_t)eyeTexture);
++    gSPSegment(POLY_OPA_DISP++, 0x09, (uintptr_t)mouthTexture);
++    gDPSetEnvColor(POLY_OPA_DISP++, 255, 255, 255, 0);
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++// Without limbs everything is where the player is
++void MoveBodyPartsTo(Player* player) {
++    Vec3f& pos = player->actor.world.pos;
++    for (Vec3f& part : player->bodyPartsPos) {
++        part = pos;
++    }
++    player->actor.focus.pos = { pos.x, pos.y + 24.0f, pos.z };
++    player->bodyPartsPos[PLAYER_BODYPART_HEAD].y = pos.y + 24.0f;
++    player->bodyPartsPos[PLAYER_BODYPART_WAIST].y = pos.y + 60.0f;
++    player->leftHandPos = player->bodyPartsPos[PLAYER_BODYPART_WAIST];
++    player->actor.shape.feetPos[0] = pos;
++    player->actor.shape.feetPos[1] = pos;
++}
++
++void DrawBall(PlayState* play, Player* player, const MmFormState& state) {
++    constexpr f32 SIZE = 1.15f;
++    Actor& actor = player->actor;
++
++    MoveBodyPartsTo(player);
++
++    f32 height = state.squash + 1.0f;
++    f32 width = 1.0f - state.squash * 0.5f;
++    Matrix_Push();
++    Matrix_Translate(actor.world.pos.x, actor.world.pos.y + 1200.0f * fabsf(actor.scale.y) * height,
++                     actor.world.pos.z, MTXMODE_NEW);
++    if (state.ballTilt != 0) {
++        RotateY(state.ballTiltYaw);
++        RotateX(state.ballTilt);
++        RotateY(-state.ballTiltYaw);
++    }
++    RotateY(actor.shape.rot.y);
++    RotateZ(actor.shape.rot.z);
++    Matrix_Scale(actor.scale.x * width * SIZE, actor.scale.y * height * SIZE,
++                 actor.scale.z * std::max(width, height) * SIZE, MTXMODE_APPLY);
++    RotateX(actor.shape.rot.x);
++
++    OPEN_DISPS(play->state.gfxCtx);
++    gDPSetEnvColor(POLY_OPA_DISP++, (u8)LERP(255, 80, state.heat), (u8)LERP(255, 80, state.heat),
++                   (u8)LERP(255, 200, state.heat), 255);
++    CLOSE_DISPS(play->state.gfxCtx);
++    DrawOpa(play, GetPart(MM_FORM_GORON, 0xBDD8));
++
++    if (state.spikes != 0) {
++        Matrix_Push();
++        f32 scale = std::min(state.spikes * 0.5f, 1.0f);
++        Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
++        DrawOpa(play, GetPart(MM_FORM_GORON, 0xC540));
++        Matrix_Pop();
++    }
++    if (state.spikes < 3 && state.charge >= 5) {
++        f32 charge = std::min((state.charge - 4) * 0.02f, 1.0f);
++        u8 alpha = state.spikes != 0 ? 255 - state.spikes * 0x55 : (u8)(200.0f * charge);
++        f32 scale = state.spikes != 0 ? 0.65f : charge;
++        Matrix_Scale(1.0f, scale, scale, MTXMODE_APPLY);
++        constexpr u32 entry = MmRom::ENTRY_BODY + 1;
++        SetScrolling(play, entry, 0x13138);
++        DrawXlu(play, GetPart(MM_FORM_GORON, 0x127B0), { 155, 0, 0, alpha });
++        SetScrolling(play, entry, 0x14684);
++        DrawXlu(play, GetPart(MM_FORM_GORON, 0x134D0), { 155, 0, 0, alpha });
++    }
++    Matrix_Pop();
++}
++
++// The Goron behind his back plates has an own skeleton with a usual animation
++void DrawGoronGuard(PlayState* play, Player* player, const MmFormState& state) {
++    static Body body;
++    static bool isLoaded = false;
++    constexpr u32 entry = MmRom::ENTRY_BODY + 1;
++
++    if (!isLoaded) {
++        isLoaded = true;
++        if (!LoadBody(body, entry, GORON_GUARD_SKELETON)) {
++            body.skeleton.clear();
++        }
++    }
++    const u8* anim = MmRom::GetData(entry, GORON_GUARD_ANIM, 0x10);
++    if (body.skeleton.empty() || anim == nullptr) {
++        return;
++    }
++    s32 frameCount = MmRom::ReadS16(anim);
++    s32 staticMax = MmRom::ReadS16(anim + 0xC);
++    u32 frameData = MmRom::ReadU32(anim + 4);
++    u32 indices = MmRom::ReadU32(anim + 8);
++    s32 frame = CLAMP(state.isDucking - 1, 0, frameCount - 1);
++    std::array<Vec3s, PLAYER_LIMB_MAX + 1> joints = {};
++    for (size_t i = 0; i <= body.skeleton.size(); i++) {
++        const u8* index = MmRom::GetData(entry, indices + i * 6, 6);
++        s16 values[3] = {};
++        for (s32 axis = 0; axis < 3 && index != nullptr; axis++) {
++            s32 value = MmRom::ReadS16(index + axis * 2);
++            const u8* data = MmRom::GetData(entry, frameData + (value + (value >= staticMax ? frame : 0)) * 2, 2);
++            values[axis] = data != nullptr ? MmRom::ReadS16(data) : 0;
++        }
++        joints[i] = { values[0], values[1], values[2] };
++    }
++    MoveBodyPartsTo(player);
++    SkelAnime_DrawFlexOpa(play, body.skeleton.data(), joints.data(), body.dListCount, nullptr, nullptr, nullptr);
++}
++
++// MARK: - Shots and flowers
++
++// The ball of the bubble effect, not the one with the texture blending of the arrows
++void DrawBubble(PlayState* play, const Vec3f& pos, f32 scale, s16 spin) {
++    OPEN_DISPS(play->state.gfxCtx);
++    Gfx_SetupDL_25Xlu(play->state.gfxCtx);
++    Matrix_Translate(pos.x, pos.y, pos.z, MTXMODE_NEW);
++    Matrix_ReplaceRotation(&play->billboardMtxF);
++    RotateZ(spin);
++    Matrix_Scale(scale * 1.2f, scale * 1.2f, 1.0f, MTXMODE_APPLY);
++    gSPSegment(POLY_XLU_DISP++, 0x08, (uintptr_t)gEffBubble1Tex);
++    gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 255, 255, 235, 255);
++    gDPSetEnvColor(POLY_XLU_DISP++, 230, 225, 150, 0);
++    gSPMatrix(POLY_XLU_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
++    gSPDisplayList(POLY_XLU_DISP++, (Gfx*)gEffBubbleDL);
++    CLOSE_DISPS(play->state.gfxCtx);
++}
++
++void DrawShot(PlayState* play, const MmShot& shot) {
++    constexpr u32 entry = MmRom::ENTRY_KEEP;
++
++    Matrix_Push();
++    Matrix_Translate(shot.pos.x, shot.pos.y, shot.pos.z, MTXMODE_NEW);
++    RotateY(shot.rot.y);
++    OPEN_DISPS(play->state.gfxCtx);
++    switch (shot.type) {
++        case MM_SHOT_FIN_LEFT:
++        case MM_SHOT_FIN_RIGHT:
++            Gfx_SetupDL_25Opa(play->state.gfxCtx);
++            RotateZ(shot.type == MM_SHOT_FIN_RIGHT ? 0x1F40 : -0x1F40);
++            RotateX(shot.rot.x);
++            RotateY(shot.rot.z);
++            Matrix_Scale(0.01f, 0.01f, 0.01f, MTXMODE_APPLY);
++            DrawOpa(play, MmRom::GetDL(entry, shot.type == MM_SHOT_FIN_LEFT ? 0x6FE20 : 0x6FF68));
++            break;
++        case MM_SHOT_BUBBLE:
++            DrawBubble(play, shot.pos, shot.scale, shot.rot.z);
++            break;
++        case MM_SHOT_BEAM: {
++            Gfx* dl = MmRom::GetDL(entry, 0x27CA0);
++            if (dl == nullptr) {
++                break;
++            }
++            Gfx_SetupDL_25Xlu(play->state.gfxCtx);
++            // The model flies backwards
++            RotateY(-0x8000);
++            RotateX(shot.rot.x);
++            Matrix_Scale(shot.scale * 0.02f, shot.scale * 0.02f, shot.scale * 0.02f, MTXMODE_APPLY);
++            gSPSegment(POLY_XLU_DISP++, 0x08,
++                       (uintptr_t)Gfx_TwoTexScroll(play->state.gfxCtx, 0, 0, 0, 16, 64, 1, 0,
++                                                   0x1FF - ((play->gameplayFrames * 6) & 0x1FF), 32, 128));
++            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0x80, 170, 255, 255, (u8)shot.rot.z);
++            gSPMatrix(POLY_XLU_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
++            gDPSetEnvColor(POLY_XLU_DISP++, 0, 100, 255, 128);
++            gSPDisplayList(POLY_XLU_DISP++, dl);
++            break;
++        }
++    }
++    CLOSE_DISPS(play->state.gfxCtx);
++    Matrix_Pop();
++}
++
++struct Flower {
++    s16 scene;
++    Vec3f pos; // The height is only roughly right, the flower stands on the ground below
++};
++
++const std::vector<Flower> flowers = {
++#include "MmFlowers.inc"
++};
++
++struct PlacedFlower {
++    Vec3f pos;
++    f32 open; // 1 = there, 0 = the player is inside
++};
++std::vector<PlacedFlower> placedFlowers;
++
++bool AreFlowersVisible() {
++    return MmMasks_IsActive() && MmMasks_IsOwned(MM_MASK_DEKU);
++}
++
++// The ground can only be found once the scene is there
++void UpdateFlowers(PlayState* play) {
++    static PlayState* lastPlay = nullptr;
++    static s16 lastScene = -1;
++    static u32 lastFrames = 0;
++
++    bool isNew = play != lastPlay || play->sceneNum != lastScene || play->gameplayFrames < lastFrames;
++    lastPlay = play;
++    lastScene = play->sceneNum;
++    lastFrames = play->gameplayFrames;
++    if (isNew) {
++        placedFlowers.clear();
++        for (const Flower& flower : flowers) {
++            if (flower.scene != play->sceneNum) {
++                continue;
++            }
++            CollisionPoly poly;
++            Vec3f start = { flower.pos.x, flower.pos.y + 60.0f, flower.pos.z };
++            f32 height = BgCheck_AnyRaycastFloor1(&play->colCtx, &poly, &start);
++            if (height > BGCHECK_Y_MIN) {
++                placedFlowers.push_back({ { flower.pos.x, height, flower.pos.z }, 1.0f });
++            }
++        }
++    }
++    for (PlacedFlower& flower : placedFlowers) {
++        Math_StepToF(&flower.open, 1.0f, 0.1f);
++    }
++}
++
++void DrawFlowers(PlayState* play) {
++    Gfx* dl = MmRom::GetDL(MmRom::ENTRY_KEEP, 0x11BD0);
++    if (dl == nullptr || !AreFlowersVisible()) {
++        return;
++    }
++    OPEN_DISPS(play->state.gfxCtx);
++    Gfx_SetupDL_25Opa(play->state.gfxCtx);
++    CLOSE_DISPS(play->state.gfxCtx);
++    s32 index = 0;
++    for (const PlacedFlower& flower : placedFlowers) {
++        FrameInterpolation_RecordOpenChild(&flower, index++);
++        Matrix_Push();
++        Matrix_Translate(flower.pos.x, flower.pos.y, flower.pos.z, MTXMODE_NEW);
++        Matrix_Scale(0.01f, 0.01f * flower.open, 0.01f, MTXMODE_APPLY);
++        if (flower.open > 0.0f) {
++            DrawOpa(play, dl);
++        }
++        Matrix_Pop();
++        FrameInterpolation_RecordCloseChild();
++    }
++}
++
++std::unordered_map<const Player*, MmFormState> states;
++
++} // namespace
++
++// MARK: - Interface
++
++MmForm MmForms_GetOfMask(u8 currentMask) {
++    s32 form = MM_FORM_NONE;
++    if (IS_MM_MASK_WORN(currentMask)) {
++        switch (currentMask - PLAYER_MASK_MM_FIRST) {
++            case MM_MASK_FIERCE_DEITY:
++                form = MM_FORM_FIERCE_DEITY;
++                break;
++            case MM_MASK_GORON:
++                form = MM_FORM_GORON;
++                break;
++            case MM_MASK_ZORA:
++                form = MM_FORM_ZORA;
++                break;
++            case MM_MASK_DEKU:
++                form = MM_FORM_DEKU;
++                break;
++        }
++    }
++    return GetBody(form) != nullptr ? (MmForm)form : MM_FORM_NONE;
++}
++
++MmForm MmForms_Get(const Player* player) {
++    auto it = states.find(player);
++    return it != states.end() ? (MmForm)it->second.form : MM_FORM_NONE;
++}
++
++MmFormState* MmForms_GetState(const Player* player) {
++    return &states[player];
++}
++
++void MmForms_Forget(const Player* player) {
++    states.erase(player);
++}
++
++LinkAnimationHeader* MmForms_GetAnim(MmAnim id) {
++    auto& anims = GetAnims();
++    auto it = anims.find(id);
++    if (it != anims.end()) {
++        return &it->second.header;
++    }
++
++    Anim& anim = anims[id];
++    s32 frameCount = 1;
++    const u8* header = MmRom::GetData(MmRom::ENTRY_KEEP, id, 8);
++    if (header != nullptr && MmRom::ReadS16(header) > 0) {
++        frameCount = MmRom::ReadS16(header);
++        size_t count = frameCount * FRAME_VALUES;
++        const u8* frames = MmRom::GetData(MmRom::ENTRY_LINK_ANIMATIONS, MmRom::ReadU32(header + 4), count * 2);
++        for (size_t i = 0; i < count && frames != nullptr; i++) {
++            anim.frames.push_back(MmRom::ReadS16(frames + i * 2));
++        }
++    }
++    // The launcher only writes the file if everything is there, this is just so that nothing can crash
++    anim.frames.resize(frameCount * FRAME_VALUES);
++    anim.header.common.frameCount = frameCount;
++    anim.header.segment = anim.frames.data();
++    return &anim.header;
++}
++
++MmAnim MmForms_FindAnim(const void* pointer) {
++    for (const auto& [id, anim] : GetAnims()) {
++        if (&anim.header == pointer) {
++            return (MmAnim)id;
++        }
++    }
++    return MM_ANIM_NONE;
++}
++
++bool MmForms_Draw(PlayState* play, Player* player, bool isVisible) {
++    MmFormState* state = MmForms_GetState(player);
++    Body* body = GetBody(state->form);
++    if (body == nullptr) {
++        return false;
++    }
++
++    OPEN_DISPS(play->state.gfxCtx);
++
++    if (state->flash > 0) {
++        s32 near = 1000 - 1000 * std::min<s32>(state->flash, 8) / 8;
++        POLY_OPA_DISP = Gfx_SetFog2(POLY_OPA_DISP, 255, 255, 255, 0, near - 1000, near + 200);
++    }
++
++    if (state->isBall) {
++        DrawBall(play, player, *state);
++    } else if (state->isDucking) {
++        DrawGoronGuard(play, player, *state);
++    } else {
++        const BodyInfo& info = bodyInfos[state->form];
++        if (state->form == MM_FORM_ZORA && state->barrier != 0 && state->anim != MM_ANIM_ZORA_FISH_SWIM && isVisible) {
++            Matrix_Push();
++            RotateX(-0x4000);
++            Matrix_Translate(0.0f, 0.0f, -1800.0f, MTXMODE_APPLY);
++            DrawBarrier(play, *state);
++            Matrix_Pop();
++        }
++        SetFace(play, player, info);
++        DrawArgs args = { player, &info, state, state->form, isVisible, false };
++        SkelAnime_DrawFlexLod(play, body->skeleton.data(), player->skelAnime.jointTable, body->dListCount, OverrideLimb,
++                              PostLimb, &args, 0);
++    }
++
++    if (state->flash > 0) {
++        POLY_OPA_DISP = Play_SetFog(play, POLY_OPA_DISP);
++    }
++
++    CLOSE_DISPS(play->state.gfxCtx);
++    return true;
++}
++
++// The Fierce Deity is larger than everyone else
++void MmForms_ApplyScale(Player* player) {
++    if (MmForms_Get(player) == MM_FORM_FIERCE_DEITY && GetBody(MM_FORM_FIERCE_DEITY) != nullptr) {
++        player->actor.scale = { 0.015f, 0.015f, 0.015f };
++    }
++}
++
++void MmForms_DrawEffects(PlayState* play, Player* player) {
++    if (!MmMasks_IsActive()) {
++        return;
++    }
++    if (player == GET_PLAYER(play)) {
++        UpdateFlowers(play);
++        DrawFlowers(play);
++    }
++    if (MmForms_Get(player) != MM_FORM_NONE) {
++        if (f32 bubble = MmForms_GetState(player)->bubble; bubble > 0.0f) {
++            // Grows in front of the mouth
++            f32 distance = 1.0f + bubble * 9.0f;
++            Vec3f pos = player->actor.focus.pos;
++            pos.x += Math_SinS(player->actor.shape.rot.y) * distance;
++            pos.y -= 3.0f;
++            pos.z += Math_CosS(player->actor.shape.rot.y) * distance;
++            Matrix_Push();
++            DrawBubble(play, pos, 0.15f + bubble * 0.85f, play->gameplayFrames * 0x200);
++            Matrix_Pop();
++        }
++        for (const MmShot& shot : MmForms_GetState(player)->shots) {
++            if (shot.type != MM_SHOT_NONE) {
++                DrawShot(play, shot);
++            }
++        }
++    }
++}
++
++bool MmForms_FindFlower(PlayState* play, const Vec3f* pos, Vec3f* flowerPos) {
++    constexpr f32 RADIUS = 25.0f;
++    if (!AreFlowersVisible()) {
++        return false;
++    }
++    for (const PlacedFlower& flower : placedFlowers) {
++        f32 x = flower.pos.x - pos->x, y = flower.pos.y - pos->y, z = flower.pos.z - pos->z;
++        if (SQ(x) + SQ(z) < SQ(RADIUS) && fabsf(y) < 20.0f) {
++            *flowerPos = flower.pos;
++            return true;
++        }
++    }
++    return false;
++}
++
++void MmForms_EnterFlower(const Vec3f* flowerPos) {
++    for (PlacedFlower& flower : placedFlowers) {
++        if (flower.pos.x == flowerPos->x && flower.pos.z == flowerPos->z) {
++            flower.open = 0.0f;
++        }
++    }
++}
+diff --git a/soh/soh/Enhancements/MmForms.h b/soh/soh/Enhancements/MmForms.h
+new file mode 100644
+index 000000000..712869d4a
+--- /dev/null
++++ b/soh/soh/Enhancements/MmForms.h
+@@ -0,0 +1,182 @@
++#pragma once
++
++#include <stdbool.h>
++
++#include "z64.h"
++
++/**
++ * The transformations of Majora's Mask: With the Deku, Goron or Zora Mask or the Fierce Deity's Mask on, Link gets the
++ * body and the abilities that belong to it.
++ *
++ * MmForms.cpp contains everything about bodies, animations and effects, z_player_forms.inc.c what the player does.
++ * Bodies and animations are read from mm-masken.bin like the masks themselves, see MmMasks.h.
++ */
++
++typedef enum MmForm {
++    MM_FORM_NONE,
++    MM_FORM_FIERCE_DEITY,
++    MM_FORM_GORON,
++    MM_FORM_ZORA,
++    MM_FORM_DEKU,
++    MM_FORM_MAX,
++} MmForm;
++
++// Animations of Majora's Mask, where their headers are in gameplay_keep
++typedef enum MmAnim {
++    MM_ANIM_NONE = 0,
++    MM_ANIM_MASK_OFF = 0xD0A8,
++    MM_ANIM_SET_MASK = 0xD0C8,
++    MM_ANIM_SET_MASK_END = 0xD0D0,
++
++    MM_ANIM_GORON_CHEST = 0xE170,
++    MM_ANIM_GORON_CLIMB_END_AL = 0xE178,
++    MM_ANIM_GORON_CLIMB_END_AR = 0xE180,
++    MM_ANIM_GORON_CLIMB_END_BL = 0xE188,
++    MM_ANIM_GORON_CLIMB_END_BR = 0xE190,
++    MM_ANIM_GORON_CLIMB_START_A = 0xE198,
++    MM_ANIM_GORON_CLIMB_START_B = 0xE1A0,
++    MM_ANIM_GORON_CLIMB_UP_L = 0xE1A8,
++    MM_ANIM_GORON_CLIMB_UP_R = 0xE1B0,
++    MM_ANIM_GORON_DOOR_A = 0xE1B8,
++    MM_ANIM_GORON_DOOR_B = 0xE1C0,
++    MM_ANIM_GORON_PLAY = 0xE1F0,
++    MM_ANIM_GORON_PLAY_START = 0xE1F8,
++    MM_ANIM_GORON_PLAY_WAIT = 0xE200,
++    MM_ANIM_GORON_CURL = 0xE208,
++    MM_ANIM_GORON_MASK_OFF = 0xE210,
++    MM_ANIM_GORON_PUNCH_A = 0xE218,
++    MM_ANIM_GORON_PUNCH_A_END_R = 0xE220,
++    MM_ANIM_GORON_PUNCH_A_END = 0xE228,
++    MM_ANIM_GORON_PUNCH_B = 0xE230,
++    MM_ANIM_GORON_PUNCH_B_END_R = 0xE238,
++    MM_ANIM_GORON_PUNCH_B_END = 0xE240,
++    MM_ANIM_GORON_PUNCH_C = 0xE248,
++    MM_ANIM_GORON_PUNCH_C_END_R = 0xE250,
++    MM_ANIM_GORON_PUNCH_C_END = 0xE258,
++    MM_ANIM_GORON_WAIT = 0xE260,
++
++    MM_ANIM_DEKU_CHEST = 0xE268,
++    MM_ANIM_DEKU_ATTACK = 0xE270,
++    MM_ANIM_DEKU_FLUTTER = 0xE278,
++    MM_ANIM_DEKU_DOOR_A = 0xE280,
++    MM_ANIM_DEKU_DOOR_B = 0xE288,
++    MM_ANIM_DEKU_PLAY = 0xE2A8,
++    MM_ANIM_DEKU_PLAY_START = 0xE2B0,
++    MM_ANIM_DEKU_GUARD = 0xE2C8,
++    MM_ANIM_DEKU_FLY = 0xE2D0,
++    MM_ANIM_DEKU_FLY_END = 0xE2D8,
++    MM_ANIM_DEKU_MASK_OFF = 0xE2E0,
++    MM_ANIM_DEKU_FALL = 0xE2E8,
++    MM_ANIM_DEKU_SHOOT = 0xE2F0,
++    MM_ANIM_DEKU_AIM = 0xE2F8,
++
++    MM_ANIM_ZORA_CHEST = 0xE300,
++    MM_ANIM_ZORA_ATTACK_A = 0xE308,
++    MM_ANIM_ZORA_ATTACK_A_END_R = 0xE310,
++    MM_ANIM_ZORA_ATTACK_A_END = 0xE318,
++    MM_ANIM_ZORA_ATTACK_B = 0xE320,
++    MM_ANIM_ZORA_ATTACK_B_END_R = 0xE328,
++    MM_ANIM_ZORA_ATTACK_B_END = 0xE330,
++    MM_ANIM_ZORA_ATTACK_C = 0xE338,
++    MM_ANIM_ZORA_ATTACK_C_END_R = 0xE340,
++    MM_ANIM_ZORA_ATTACK_C_END = 0xE348,
++    MM_ANIM_ZORA_CLIMB_END_AL = 0xE358,
++    MM_ANIM_ZORA_CLIMB_END_AR = 0xE360,
++    MM_ANIM_ZORA_CLIMB_END_BL = 0xE368,
++    MM_ANIM_ZORA_CLIMB_END_BR = 0xE370,
++    MM_ANIM_ZORA_CLIMB_START_A = 0xE378,
++    MM_ANIM_ZORA_CLIMB_START_B = 0xE380,
++    MM_ANIM_ZORA_CLIMB_UP_L = 0xE388,
++    MM_ANIM_ZORA_CLIMB_UP_R = 0xE390,
++    MM_ANIM_ZORA_FIN_THROW = 0xE398,
++    MM_ANIM_ZORA_FIN_CATCH = 0xE3A0,
++    MM_ANIM_ZORA_FIN_WAIT = 0xE3A8,
++    MM_ANIM_ZORA_FIN_AIM = 0xE3C0,
++    MM_ANIM_ZORA_DOOR_A = 0xE3C8,
++    MM_ANIM_ZORA_DOOR_B = 0xE3D0,
++    MM_ANIM_ZORA_FISH_SWIM = 0xE3D8,
++    MM_ANIM_ZORA_PLAY = 0xE3E0,
++    MM_ANIM_ZORA_PLAY_START = 0xE3E8,
++    MM_ANIM_ZORA_JUMP_KICK = 0xE3F0,
++    MM_ANIM_ZORA_JUMP_KICK_END = 0xE3F8,
++    MM_ANIM_ZORA_MASK_OFF = 0xE400,
++    MM_ANIM_ZORA_SWIM_TO_WAIT = 0xE408,
++    MM_ANIM_ZORA_WAIT = 0xE410,
++    MM_ANIM_ZORA_WATER_ROLL = 0xE418,
++} MmAnim;
++
++typedef enum MmShotType {
++    MM_SHOT_NONE,
++    MM_SHOT_FIN_LEFT, // Zora
++    MM_SHOT_FIN_RIGHT,
++    MM_SHOT_BUBBLE, // Deku
++    MM_SHOT_BEAM,   // Fierce Deity
++} MmShotType;
++
++// Something that flies through the air
++typedef struct MmShot {
++    u8 type;
++    Vec3f pos;
++    Vec3s rot;
++    f32 scale;
++} MmShot;
++
++#define MM_SHOTS_MAX 4
++
++#define MM_FORM_SPIKES_MAX 7
++
++// What has to be known about a transformed player to draw them. The others in a room get all of it, see PlayerUpdate.cpp.
++typedef struct MmFormState {
++    u8 form;
++    u8 isBall;      // Goron: rolled up
++    u8 isDucking;   // Goron: curled up behind the back plates
++    u8 finsThrown;  // Zora: bit 0 left, bit 1 right
++    s16 spikes;     // Goron: 0 = none, up to MM_FORM_SPIKES_MAX
++    s16 charge;     // Goron: glow before the spikes come out, 0 to 50
++    s16 ballTilt;   // Goron: rocking on the spot...
++    s16 ballTiltYaw; // ...and in which direction
++    f32 squash;     // Goron: the ball is flattened (below 0) or stretched
++    f32 heat;       // Goron: colour while pounding the ground, 0 to 1
++    u8 barrier;     // Zora: electric barrier, 0 to 255
++    s16 finSpread;  // Zora: how far the fins stand out while swimming
++    s16 roll;       // Zora: around the own axis while swimming
++    s16 bladeSpin;  // Deku: flowers in the hands
++    s16 lean;       // Deku: sideways while flying
++    f32 bubble;     // Deku: size of the bubble at the mouth, 0 to 1
++    f32 sink;       // Deku: below the ground in a flower, in units of the model
++    s16 flash;      // Transforming, counts down from MM_FORM_FLASH_FRAMES
++    s32 anim;       // MmAnim that is playing, or MM_ANIM_NONE
++    f32 animFrame;
++    MmShot shots[MM_SHOTS_MAX];
++} MmFormState;
++
++#define MM_FORM_FLASH_FRAMES 16
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++// The body that belongs to the worn mask, no matter if the player can have it right now
++MmForm MmForms_GetOfMask(u8 currentMask);
++// The body that the player has
++MmForm MmForms_Get(const Player* player);
++// Belongs to the player as long as they exist
++MmFormState* MmForms_GetState(const Player* player);
++void MmForms_Forget(const Player* player);
++
++// Can be used wherever the game expects one of its own animations. Never NULL while a player is transformed.
++LinkAnimationHeader* MmForms_GetAnim(MmAnim anim);
++MmAnim MmForms_FindAnim(const void* anim);
++
++// isVisible is false in first person: Then only the positions of the body parts are updated
++bool MmForms_Draw(PlayState* play, Player* player, bool isVisible);
++void MmForms_DrawEffects(PlayState* play, Player* player);
++void MmForms_ApplyScale(Player* player);
++
++// Deku flowers don't exist in Hyrule, they are only there for those who know what they are for
++bool MmForms_FindFlower(PlayState* play, const Vec3f* pos, Vec3f* flowerPos);
++void MmForms_EnterFlower(const Vec3f* flowerPos);
++
++#ifdef __cplusplus
++}
++#endif
+diff --git a/soh/soh/Enhancements/MmMasks.cpp b/soh/soh/Enhancements/MmMasks.cpp
+index 28adfcbff..117d8eaeb 100644
+--- a/soh/soh/Enhancements/MmMasks.cpp
++++ b/soh/soh/Enhancements/MmMasks.cpp
+@@ -1,4 +1,6 @@
+ #include "MmMasks.h"
++#include "MmForms.h"
++#include "MmRom.h"
+ 
+ #include "soh/Enhancements/custom-message/CustomMessageManager.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor.h"
+@@ -95,7 +97,8 @@ const std::array<MaskInfo, MM_MASK_COUNT> masks = { {
+       { 0x1000, 0xED0 },
+       false },
+     { { "Deku Mask", "Deku-Schale", "Masque Mojo" },
+-      { "The sad face of a Deku Scrub.", "Das traurige Gesicht eines Deku.", "Le triste visage d'un Mojo." },
++      { "It turns you into a small Deku Scrub.", "Verwandelt dich in einen kleinen Deku.",
++        "Vous transforme en petit Mojo." },
+       50,
+       0x56C0,
+       { 0xF20, 0xB50 },
+@@ -138,8 +141,8 @@ const std::array<MaskInfo, MM_MASK_COUNT> masks = { {
+       { 0x918, 0x880 },
+       true },
+     { { "Goron Mask", "Goronen-Haut", "Masque Goron" },
+-      { "With it even the greatest heat can't harm you.", "Mit ihr macht dir selbst große Hitze nichts aus.",
+-        "Grâce à lui, même la pire chaleur ne vous gêne pas." },
++      { "It turns you into a Goron. Heat can't harm you.", "Macht dich zum Goronen, den keine Hitze stört.",
++        "Vous transforme en Goron. Il ne craint pas la chaleur." },
+       80,
+       0x5A10,
+       { 0x10D0, 0xBA0 },
+@@ -179,8 +182,8 @@ const std::array<MaskInfo, MM_MASK_COUNT> masks = { {
+       false,
+       GID_MASK_TRUTH },
+     { { "Zora Mask", "Zora-Schuppen", "Masque Zora" },
+-      { "With it you can breathe under water.", "Mit ihnen atmest du unter Wasser.",
+-        "Grâce à lui, vous respirez sous l'eau." },
++      { "It turns you into a Zora, a fast swimmer.", "Verwandelt dich in einen Zora, der schnell schwimmt.",
++        "Vous transforme en Zora, un nageur rapide." },
+       80,
+       0x5360,
+       { 0xC10, 0x7D0 },
+@@ -222,8 +225,8 @@ const std::array<MaskInfo, MM_MASK_COUNT> masks = { {
+       { 0xC00, 0x8C0 },
+       true },
+     { { "Fierce Deity's Mask", "Gesicht der grimmigen Gottheit", "Masque de la Fierce Deity" },
+-      { "Could it be darker than Majora itself?", "Ist es etwa finsterer als Majora selbst?",
+-        "Serait-il plus sombre que Majora?" },
++      { "It turns you into the Fierce Deity.", "Verwandelt dich in die grimmige Gottheit.",
++        "Vous transforme en Fierce Deity." },
+       99,
+       0xB260,
+       { 0xB90, 0x9B0 },
+@@ -381,7 +384,9 @@ constexpr u32 HEAD_MATRIX = 6;
+  */
+ class Model {
+   public:
+-    explicit Model(const RomData& rom) : mRom(rom) {
++    // The bodies of the transformations use more segments than the masks, and models from gameplay_keep
++    explicit Model(const RomData& rom, Model* keep = nullptr, bool isBody = false)
++        : mRom(rom), mKeep(keep), mIsBody(isBody) {
+     }
+ 
+     // Returns nullptr if there is something in it that doesn't belong there
+@@ -438,6 +443,17 @@ class Model {
+         return GetDL((SEGMENT_ANY << 24) | offset);
+     }
+ 
++    void SetVertexAlpha(u32 start, u32 count, const u8* alphas, u8 factor) {
++        for (auto& [offset, vertices] : mVertexOffsets) {
++            for (size_t i = 0; i < vertices->size(); i++) {
++                u32 index = (offset + i * 16 - start) / 16;
++                if (offset + i * 16 >= start && index < count) {
++                    (*vertices)[i].v.cn[3] = (alphas[index] * factor) >> 8;
++                }
++            }
++        }
++    }
++
+   private:
+     static constexpr u8 OPCODE_VTX = 0x01;
+     static constexpr u8 OPCODE_MTX = 0xDA;
+@@ -446,11 +462,16 @@ class Model {
+     static constexpr u8 OPCODE_SETTIMG = 0xFD;
+     static constexpr u32 SEGMENT_ANY = 0x0A; // Every segment that isn't set before drawing is the file itself
+ 
++    static constexpr u32 SEGMENT_KEEP = 0x04;
++
+     RomData mRom;
++    Model* mKeep;
++    bool mIsBody;
+     std::unordered_map<u32, Gfx*> mDLs;
+     // The renderer keeps pointers into these, a deque never moves what it contains
+     std::deque<std::vector<Gfx>> mGfx;
+     std::deque<std::vector<Vtx>> mVertices;
++    std::vector<std::pair<u32, std::vector<Vtx>*>> mVertexOffsets;
+ 
+     const u8* GetData(u32 address, u32 size) {
+         u32 offset = (address & 0xFFFFFF) - mRom.base;
+@@ -459,6 +480,16 @@ class Model {
+ 
+     uintptr_t GetPointer(u32 address, bool isDL) {
+         u32 segment = address >> 24;
++        if (mIsBody) {
++            // Face, scrolling textures, render mode and limbs
++            if (segment == 0x08 || segment == 0x09 || segment == 0x0C || segment == 0x0D) {
++                return address | 1;
++            }
++            if (segment == SEGMENT_KEEP && mKeep != nullptr) {
++                return mKeep->GetPointer(address, isDL);
++            }
++            return isDL ? (uintptr_t)GetDL(address) : (uintptr_t)GetData(address, 8);
++        }
+         // The lowest bit tells the renderer that this is a segmented address
+         if (segment == SEGMENT_PLAYER_MATRICES) {
+             return ((SEGMENT_MATRICES << 24) | (HEAD_MATRIX * sizeof(Mtx))) | 1;
+@@ -491,6 +522,7 @@ class Model {
+             data += 4;
+         }
+         mVertices.push_back(std::move(vertices));
++        mVertexOffsets.push_back({ address & 0xFFFFFF, &mVertices.back() });
+         return mVertices.back().data();
+     }
+ };
+@@ -1442,3 +1474,55 @@ void* MmMasks_GetNameTexture(s32 item, bool* isIA8) {
+     *isIA8 = translated != nullptr;
+     return translated != nullptr ? translated : (void*)GetEntry(ENTRY_NAME + mask)->data;
+ }
++
++// MARK: - For the transformations
++
++namespace MmRom {
++
++u32 ReadU32(const u8* data) {
++    return ReadBE(data);
++}
++
++s16 ReadS16(const u8* data) {
++    return (s16)((data[0] << 8) | data[1]);
++}
++
++const u8* GetData(u32 entry, u32 offset, u32 size) {
++    const RomData* rom = Load() ? GetEntry(entry) : nullptr;
++    offset &= 0xFFFFFF;
++    return rom != nullptr && offset <= rom->size && size <= rom->size - offset ? rom->data + offset : nullptr;
++}
++
++u32 GetSize(u32 entry) {
++    const RomData* rom = Load() ? GetEntry(entry) : nullptr;
++    return rom != nullptr ? rom->size : 0;
++}
++
++static Model* GetBody(u32 entry) {
++    static std::unordered_map<u32, Model> bodies;
++
++    auto it = bodies.find(entry);
++    if (it == bodies.end()) {
++        const RomData* rom = Load() ? GetEntry(entry) : nullptr;
++        if (rom == nullptr) {
++            return nullptr;
++        }
++        Model* keep = entry == ENTRY_KEEP ? nullptr : GetBody(ENTRY_KEEP);
++        it = bodies.try_emplace(entry, *rom, keep, true).first;
++    }
++    return &it->second;
++}
++
++Gfx* GetDL(u32 entry, u32 offset) {
++    Model* body = GetBody(entry);
++    return body != nullptr ? body->GetDL(offset & 0xFFFFFF) : nullptr;
++}
++
++void SetVertexAlpha(u32 entry, u32 offset, u32 count, const u8* alphas, u8 factor) {
++    Model* body = GetBody(entry);
++    if (body != nullptr) {
++        body->SetVertexAlpha(offset & 0xFFFFFF, count, alphas, factor);
++    }
++}
++
++} // namespace MmRom
+diff --git a/soh/soh/Enhancements/MmRom.h b/soh/soh/Enhancements/MmRom.h
+new file mode 100644
+index 000000000..6c0fc042d
+--- /dev/null
++++ b/soh/soh/Enhancements/MmRom.h
+@@ -0,0 +1,26 @@
++#pragma once
++
++#include "z64.h"
++
++/**
++ * What mm-masken.bin contains besides the masks: the bodies of the transformations and the animations of
++ * Majora's Mask, all of them as they are in the ROM. Implemented in MmMasks.cpp, which also loads the file.
++ */
++namespace MmRom {
++
++constexpr u32 ENTRY_BODY = 0x500; // Fierce Deity, Goron, Zora, Deku
++constexpr u32 ENTRY_KEEP = 0x510; // gameplay_keep
++constexpr u32 ENTRY_LINK_ANIMATIONS = 0x511;
++constexpr u32 ENTRY_SOUND = 0x600; // See MmSounds.h
++
++u32 ReadU32(const u8* data);
++s16 ReadS16(const u8* data);
++
++// The offsets are those in the file from the ROM, or segmented addresses. nullptr if the data isn't there.
++const u8* GetData(u32 entry, u32 offset, u32 size);
++u32 GetSize(u32 entry);
++Gfx* GetDL(u32 entry, u32 offset);
++// Changes vertices that a display list from GetDL uses, factor is 0 to 255
++void SetVertexAlpha(u32 entry, u32 offset, u32 count, const u8* alphas, u8 factor);
++
++} // namespace MmRom
+diff --git a/soh/soh/Network/Anchor/Anchor.h b/soh/soh/Network/Anchor/Anchor.h
+index f3a2251ea..c5ed2863d 100644
+--- a/soh/soh/Network/Anchor/Anchor.h
++++ b/soh/soh/Network/Anchor/Anchor.h
+@@ -2,6 +2,7 @@
+ 
+ #ifdef __cplusplus
+ 
++#include "soh/Enhancements/MmForms.h"
+ #include "soh/Network/Network.h"
+ #include <libultraship/bridge/consolevariablebridge.h>
+ #include <ship/window/gui/GuiWindow.h>
+@@ -46,6 +47,7 @@ typedef struct {
+     s8 currentTunic;
+     u8 currentMask;
+     s16 blastTimer;
++    MmFormState mmForm;
+     u32 stateFlags1;
+     u32 stateFlags2;
+     u8 buttonItem0;
+diff --git a/soh/soh/Network/Anchor/DummyPlayer.cpp b/soh/soh/Network/Anchor/DummyPlayer.cpp
+index 5673ceea3..d06855880 100644
+--- a/soh/soh/Network/Anchor/DummyPlayer.cpp
++++ b/soh/soh/Network/Anchor/DummyPlayer.cpp
+@@ -240,6 +240,10 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
+     player->currentTunic = client.currentTunic;
+     player->currentMask = client.currentMask;
+     MmMasks_SetBlastTimerOfDummy(player, client.blastTimer);
++    *MmForms_GetState(player) = client.mmForm;
++    Actor_SetScale(actor, 0.01f);
++    MmForms_ApplyScale(player);
++    actor->shape.shadowDraw = client.mmForm.isBall ? ActorShadow_DrawCircle : ActorShadow_DrawFeet;
+     player->stateFlags1 = client.stateFlags1;
+     player->stateFlags2 = client.stateFlags2;
+     player->itemAction = client.itemAction;
+@@ -345,6 +349,7 @@ void DummyPlayer_Destroy(Actor* actor, PlayState* play) {
+     // asserts. Set the id back to ACTOR_PLAYER so that `numLoaded` will be decremented
+     // correctly.
+     actor->id = ACTOR_PLAYER;
++    MmForms_Forget((Player*)actor);
+ 
+     // Drop client's pointer so packet handlers don't use after free
+     uint32_t clientId = Anchor::Instance->GetDummyPlayerClientId(actor);
+diff --git a/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp b/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
+index 6240fdbe7..bcba6de3c 100644
+--- a/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
++++ b/soh/soh/Network/Anchor/Packets/PlayerUpdate.cpp
+@@ -198,6 +198,61 @@ static void ApplyCrawlPose(Player* player, LinkPose& pose, u8& movementFlags) {
+ 
+ // #endregion
+ 
++// The state of a transformed player as a plain list. The part for the shots is only as long as necessary.
++static std::vector<f32> PackMmForm(const MmFormState& form) {
++    std::vector<f32> values = {
++        (f32)form.form,      (f32)form.isBall,      (f32)form.isDucking, (f32)form.finsThrown, (f32)form.spikes,
++        (f32)form.charge,    (f32)form.ballTilt,    form.squash,         form.heat,            (f32)form.barrier,
++        (f32)form.finSpread, (f32)form.ballTiltYaw, (f32)form.roll,      (f32)form.bladeSpin,  (f32)form.lean,
++        form.bubble,         form.sink,             (f32)form.flash,     (f32)form.anim,       form.animFrame,
++    };
++    for (const MmShot& shot : form.shots) {
++        if (shot.type != MM_SHOT_NONE) {
++            values.insert(values.end(), { (f32)shot.type, shot.pos.x, shot.pos.y, shot.pos.z, (f32)shot.rot.x,
++                                          (f32)shot.rot.y, (f32)shot.rot.z, shot.scale });
++        }
++    }
++    return values;
++}
++
++static MmFormState UnpackMmForm(const std::vector<f32>& values) {
++    MmFormState form = {};
++    constexpr size_t HEAD = 20, PER_SHOT = 8;
++    if (values.size() < HEAD || values[0] < 0 || values[0] >= MM_FORM_MAX) {
++        return form;
++    }
++    auto angle = [&](size_t i) { return (s16)(s32)std::clamp(values[i], -32768.0f, 32767.0f); };
++    auto byte = [&](size_t i) { return (u8)std::clamp(values[i], 0.0f, 255.0f); };
++    form.form = byte(0);
++    form.isBall = byte(1);
++    form.isDucking = byte(2);
++    form.finsThrown = byte(3);
++    form.spikes = std::clamp(values[4], 0.0f, (f32)MM_FORM_SPIKES_MAX);
++    form.charge = std::clamp(values[5], 0.0f, 100.0f);
++    form.ballTilt = angle(6);
++    form.squash = std::clamp(values[7], -1.0f, 1.0f);
++    form.heat = std::clamp(values[8], 0.0f, 1.0f);
++    form.barrier = byte(9);
++    form.finSpread = angle(10);
++    form.ballTiltYaw = angle(11);
++    form.roll = angle(12);
++    form.bladeSpin = angle(13);
++    form.lean = angle(14);
++    form.bubble = std::clamp(values[15], 0.0f, 1.0f);
++    form.sink = std::clamp(values[16], 0.0f, 10000.0f);
++    form.flash = std::clamp(values[17], 0.0f, (f32)MM_FORM_FLASH_FRAMES);
++    form.anim = std::clamp(values[18], 0.0f, 65535.0f);
++    form.animFrame = std::clamp(values[19], 0.0f, 1000.0f);
++    for (size_t i = 0; i < MM_SHOTS_MAX && values.size() >= HEAD + (i + 1) * PER_SHOT; i++) {
++        size_t at = HEAD + i * PER_SHOT;
++        form.shots[i] = { byte(at),
++                          { values[at + 1], values[at + 2], values[at + 3] },
++                          { angle(at + 4), angle(at + 5), angle(at + 6) },
++                          std::clamp(values[at + 7], 0.0f, 10.0f) };
++    }
++    return form;
++}
++
+ void Anchor::SendPacket_PlayerUpdate() {
+     if (!IsSaveLoaded()) {
+         return;
+@@ -249,6 +304,9 @@ void Anchor::SendPacket_PlayerUpdate() {
+             payload["blastTimer"] = MmMasks_GetBlastTimer();
+         }
+     }
++    if (const MmFormState* form = MmForms_GetState(player); form->form != MM_FORM_NONE || form->flash > 0) {
++        payload["mmForm"] = PackMmForm(*form);
++    }
+     payload["stateFlags1"] = player->stateFlags1;
+     payload["stateFlags2"] = player->stateFlags2 & ~PLAYER_STATE2_DISABLE_DRAW;
+     payload["buttonItem0"] = gSaveContext.equips.buttonItems[0];
+@@ -298,6 +356,7 @@ void Anchor::HandlePacket_PlayerUpdate(nlohmann::json payload) {
+         client.currentTunic = payload.value("currentTunic", (s8)0);
+         client.currentMask = payload.value("currentMask", (u8)PLAYER_MASK_NONE);
+         client.blastTimer = payload.value("blastTimer", (s16)0);
++        client.mmForm = UnpackMmForm(payload.value("mmForm", std::vector<f32>{}));
+         client.stateFlags1 = payload.value("stateFlags1", (u32)0);
+         client.stateFlags2 = payload.value("stateFlags2", (u32)0);
+         client.buttonItem0 = payload.value("buttonItem0", (u8)0);
+diff --git a/soh/src/code/z_actor.c b/soh/src/code/z_actor.c
+index 44b63877b..bf31efba6 100644
+--- a/soh/src/code/z_actor.c
++++ b/soh/src/code/z_actor.c
+@@ -5,6 +5,7 @@
+ #include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
+ #include "overlays/actors/ovl_En_Part/z_en_part.h"
+ #include "objects/gameplay_keep/gameplay_keep.h"
++#include "soh/Enhancements/MmForms.h"
+ #include "objects/gameplay_dangeon_keep/gameplay_dangeon_keep.h"
+ #include "objects/object_bdoor/object_bdoor.h"
+ #include "soh/ObjectExtension/ObjectExtension.h"
+@@ -1411,6 +1412,19 @@ f32 Actor_HeightDiff(Actor* actorA, Actor* actorB) {
+ f32 Player_GetHeight(Player* player) {
+     f32 offset = (player->stateFlags1 & PLAYER_STATE1_ON_HORSE) ? 32.0f : 0.0f;
+ 
++    switch (MmForms_Get(player)) {
++        case MM_FORM_FIERCE_DEITY:
++            return offset + 124.0f;
++        case MM_FORM_GORON:
++            return offset + (MmForms_GetState(player)->isBall ? 34.0f : 80.0f);
++        case MM_FORM_ZORA:
++            return offset + 68.0f;
++        case MM_FORM_DEKU:
++            return offset + 36.0f;
++        default:
++            break;
++    }
++
+     if (LINK_IS_ADULT) {
+         return offset + 68.0f;
+     } else {
+diff --git a/soh/src/code/z_player_lib.c b/soh/src/code/z_player_lib.c
+index 634b63a1b..faf60f5b9 100644
+--- a/soh/src/code/z_player_lib.c
++++ b/soh/src/code/z_player_lib.c
+@@ -8,6 +8,7 @@
+ #include <libultraship/bridge/resourcebridge.h>
+ #include "soh/Enhancements/game-interactor/GameInteractor.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Enhancements/MmForms.h"
+ #include "soh/Enhancements/MmMasks.h"
+ #include "soh/Enhancements/randomizer/draw.h"
+ #include "soh/ResourceManagerHelpers.h"
+@@ -36,6 +37,16 @@ s16 sBootData[PLAYER_BOOTS_MAX][17] = {
+     { 200, 1000, 300, 800, 500, 400, 800, 400, 800, 550, -100, 600, 540, 750, 125, 400, 200 },
+ };
+ 
++// For the transformations of Majora's Mask, by MmForm. The last one is for the Zora on the ground of the water.
++s16 sMmFormBootData[MM_FORM_MAX + 1][17] = {
++    { 0 },
++    { 200, 666, 200, 700, 366, 200, 600, 175, 800, 1000, -100, 600, 590, 800, 125, 300, 65 },
++    { 200, 1000, 300, 700, 550, 270, 700, 200, 800, 600, -140, 600, 590, 750, 125, 200, 130 },
++    { 200, 1000, 300, 700, 550, 270, 700, 300, 800, 600, -100, 600, 590, 750, 125, 200, 130 },
++    { 200, 1000, 300, 700, 550, 270, 600, 1000, 800, 600, -100, 600, 590, 750, 125, 200, 130 },
++    { 80, 800, 150, 700, 480, 270, 600, 50, 800, 300, -40, 400, 540, 270, 25, 0, 80 },
++};
++
+ // Used to map action params to model groups
+ u8 sActionModelGroups[] = {
+     PLAYER_MODELGROUP_DEFAULT,          // PLAYER_IA_NONE
+@@ -474,6 +485,16 @@ void Player_SetBootData(PlayState* play, Player* this) {
+     }
+ 
+     bootRegs = sBootData[currentBoots];
++    if (MmForms_Get(this) != MM_FORM_NONE) {
++        MmForm form = MmForms_Get(this);
++
++        REG(27) = (form == MM_FORM_FIERCE_DEITY) ? 1200 : 2000;
++        REG(48) = (form == MM_FORM_GORON) ? 200 : 370;
++        bootRegs = sMmFormBootData[form];
++        if ((form == MM_FORM_ZORA) && (this->stateFlags1 & PLAYER_STATE1_IN_WATER)) {
++            bootRegs = sMmFormBootData[MM_FORM_MAX];
++        }
++    }
+     REG(19) = bootRegs[0];
+     REG(30) = bootRegs[1];
+     REG(32) = bootRegs[2];
+@@ -883,7 +904,9 @@ s32 Player_HoldsTwoHandedWeapon(Player* this) {
+ }
+ 
+ s32 Player_HoldsBrokenKnife(Player* this) {
+-    return (this->heldItemAction == PLAYER_IA_SWORD_BIGGORON) && (gSaveContext.swordHealth <= 0.0f);
++    // The sword of the Fierce Deity can't break
++    return (this->heldItemAction == PLAYER_IA_SWORD_BIGGORON) && (gSaveContext.swordHealth <= 0.0f) &&
++           (MmForms_Get(this) == MM_FORM_NONE);
+ }
+ 
+ s32 Player_ActionToBottle(Player* this, s32 itemAction) {
+@@ -1157,12 +1180,23 @@ Vec3f sZeroVec = { 0.0f, 0.0f, 0.0f };
+ Vec3f D_80126038[] = {
+     { 1304.0f, 0.0f, 0.0f },
+     { 695.0f, 0.0f, 0.0f },
++    // The transformations of Majora's Mask, see Player_GetBodyIndex
++    { 1304.0f, 0.0f, 0.0f },
++    { 1156.0f, 0.0f, 0.0f },
++    { 1406.0f, 0.0f, 0.0f },
++    { 408.0f, 0.0f, 0.0f },
+ };
+ 
+-f32 D_80126050[] = { 1265.0f, 826.0f };
+-f32 D_80126058[] = { SQ(13.04f), SQ(6.95f) };
+-f32 D_80126060[] = { 10.019104f, -19.925102f };
+-f32 D_80126068[] = { 5.0f, 3.0f };
++f32 D_80126050[] = { 1265.0f, 826.0f, 1265.0f, 1056.0f, 1506.0f, 359.0f };
++f32 D_80126058[] = { SQ(13.04f), SQ(6.95f), 170.0416f, 133.63359f, 197.68358f, 16.646399f };
++f32 D_80126060[] = { 10.019104f, -19.925102f, 10.019104f, 22.120003f, -29.12001f, 3.7582989f };
++f32 D_80126068[] = { 5.0f, 3.0f, 5.0f, 4.0f, 1.0f, 1.0f };
++
++s32 Player_GetBodyIndex(Player* this) {
++    MmForm form = MmForms_Get(this);
++
++    return (form != MM_FORM_NONE) ? (1 + form) : gSaveContext.linkAge;
++}
+ 
+ Vec3f D_80126070 = { 0.0f, -300.0f, 0.0f };
+ 
+@@ -1189,20 +1223,21 @@ void func_8008F87C(PlayState* play, Player* this, SkelAnime* skelAnime, Vec3f* p
+     s16 temp1;
+     s16 temp2;
+     s32 temp3;
++    s32 body = Player_GetBodyIndex(this);
+ 
+     if ((this->actor.scale.y >= 0.0f) && !(this->stateFlags1 & PLAYER_STATE1_DEAD) &&
+         (Player_ActionToMagicSpell(this, this->itemAction) < 0)) {
+         s32 pad;
+ 
+-        sp7C = D_80126058[gSaveContext.linkAge];
+-        sp78 = D_80126060[gSaveContext.linkAge];
+-        sp74 = D_80126068[gSaveContext.linkAge] - this->unk_6C4;
++        sp7C = D_80126058[body];
++        sp78 = D_80126060[body];
++        sp74 = D_80126068[body] - this->unk_6C4;
+ 
+         Matrix_Push();
+         Matrix_TranslateRotateZYX(pos, rot);
+         Matrix_MultVec3f(&sZeroVec, &spA4);
+-        Matrix_TranslateRotateZYX(&D_80126038[gSaveContext.linkAge], &skelAnime->jointTable[shinLimbIndex]);
+-        Matrix_Translate(D_80126050[gSaveContext.linkAge], 0.0f, 0.0f, MTXMODE_APPLY);
++        Matrix_TranslateRotateZYX(&D_80126038[body], &skelAnime->jointTable[shinLimbIndex]);
++        Matrix_Translate(D_80126050[body], 0.0f, 0.0f, MTXMODE_APPLY);
+         Matrix_MultVec3f(&sZeroVec, &sp98);
+         Matrix_MultVec3f(&D_80126070, &footprintPos);
+         Matrix_Pop();
+@@ -1597,6 +1632,16 @@ void func_800906D4(PlayState* play, Player* this, Vec3f* newTipPos) {
+     }
+ }
+ 
++// Fists, fins and the like, which aren't held like a sword
++void MmForms_UpdateMeleeQuads(PlayState* play, Player* this, Vec3f* newTipPos, Vec3f* newBasePos) {
++    func_80090480(play, NULL, &this->meleeWeaponInfo[0], &newTipPos[0], &newBasePos[0]);
++
++    if (this->meleeWeaponState > 0) {
++        func_80090480(play, &this->meleeWeaponQuads[0], &this->meleeWeaponInfo[1], &newTipPos[1], &newBasePos[1]);
++        func_80090480(play, &this->meleeWeaponQuads[1], &this->meleeWeaponInfo[2], &newTipPos[2], &newBasePos[2]);
++    }
++}
++
+ void Player_DrawGetItemIceTrap(PlayState* play, Player* this, Vec3f* refPos, s32 drawIdPlusOne, f32 height) {
+     OPEN_DISPS(play->state.gfxCtx);
+ 
+@@ -1790,8 +1835,9 @@ Vec3f sSheathLimbModelShieldOnBackPos = { 630.0f, 100.0f, -30.0f };
+ Vec3s sSheathLimbModelShieldOnBackZyxRot = { 0, 0, 0x7FFF };
+ 
+ Vec3f sLeftRightFootLimbModelFootPos[] = {
+-    { 200.0f, 300.0f, 0.0f },
+-    { 200.0f, 200.0f, 0.0f },
++    { 200.0f, 300.0f, 0.0f }, { 200.0f, 200.0f, 0.0f },
++    // The transformations of Majora's Mask, see Player_GetBodyIndex
++    { 200.0f, 300.0f, 0.0f }, { 200.0f, 200.0f, 0.0f }, { 200.0f, 300.0f, 0.0f }, { 200.0f, 150.0f, 0.0f },
+ };
+ 
+ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, void* thisx) {
+@@ -1999,7 +2045,7 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
+         } else if (limbIndex == PLAYER_LIMB_HEAD) {
+             Matrix_MultVec3f(&sPlayerFocusOffsetFromHead, &this->actor.focus.pos);
+         } else {
+-            Vec3f* vec = &sLeftRightFootLimbModelFootPos[(gSaveContext.linkAge)];
++            Vec3f* vec = &sLeftRightFootLimbModelFootPos[Player_GetBodyIndex(this)];
+ 
+             Actor_SetFeetPos(&this->actor, limbIndex, PLAYER_LIMB_L_FOOT, vec, PLAYER_LIMB_R_FOOT, vec);
+         }
+diff --git a/soh/src/overlays/actors/ovl_player_actor/z_player.c b/soh/src/overlays/actors/ovl_player_actor/z_player.c
+index d93c5a13c..a7b63a4a0 100644
+--- a/soh/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/soh/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -28,6 +28,7 @@
+ #include "soh/Enhancements/enhancementTypes.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor.h"
+ #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
++#include "soh/Enhancements/MmForms.h"
+ #include "soh/Enhancements/MmMasks.h"
+ #include "soh/Enhancements/randomizer/randomizer_entrance.h"
+ #include "soh/Enhancements/randomizer/randomizer_grotto.h"
+@@ -346,6 +347,16 @@ void Player_Action_80850C68(Player* this, PlayState* play);
+ void Player_Action_80850E84(Player* this, PlayState* play);
+ void Player_Action_CsAction(Player* this, PlayState* play);
+ 
++// z_player_forms.inc
++void MmForms_InitPlayer(PlayState* play, Player* this);
++static void MmForms_BeginUpdate(PlayState* play, Player* this);
++static void MmForms_EndUpdate(PlayState* play, Player* this);
++static s32 MmForms_HandleAction(Player* this, PlayState* play, s32 index);
++static s32 MmForms_HandleAirAttack(Player* this, PlayState* play);
++static s32 MmForms_CanUseItem(Player* this, s32 item);
++static s32 MmForms_UpdateWater(PlayState* play, Player* this);
++static s32 MmForms_GetDoAction(PlayState* play, Player* this, s32 doAction);
++
+ #pragma region[SoH]
+ u8 gWalkSpeedToggle;
+ 
+@@ -2099,6 +2110,12 @@ void func_808332F4(Player* this, PlayState* play) {
+  * see `sFidgetAnimations`.
+  */
+ LinkAnimationHeader* Player_GetIdleAnim(Player* this) {
++    MmForm form = MmForms_Get(this);
++
++    if (((form == MM_FORM_GORON) || (form == MM_FORM_ZORA)) && !(this->stateFlags1 & PLAYER_STATE1_CARRYING_ACTOR)) {
++        return MmForms_GetAnim((form == MM_FORM_GORON) ? MM_ANIM_GORON_WAIT : MM_ANIM_ZORA_WAIT);
++    }
++
+     return GET_PLAYER_ANIM(PLAYER_ANIMGROUP_wait, this->modelAnimType);
+ }
+ 
+@@ -2468,6 +2485,8 @@ s32 Player_GetItemOnButton(PlayState* play, s32 index) {
+         return ITEM_NONE;
+     } else if (play->bombchuBowlingStatus != 0) {
+         return (play->bombchuBowlingStatus > 0) ? ITEM_BOMBCHU : ITEM_NONE;
++    } else if ((index == 0) && (MmForms_Get(GET_PLAYER(play)) != MM_FORM_NONE)) {
++        return (MmForms_Get(GET_PLAYER(play)) == MM_FORM_FIERCE_DEITY) ? ITEM_SWORD_BGS : ITEM_NONE;
+     } else if (index == 0) {
+         return B_BTN_ITEM;
+     } else if (index == 1) {
+@@ -2518,7 +2537,7 @@ void Player_ProcessItemButtons(Player* this, PlayState* play) {
+     }
+ 
+     if (!(this->stateFlags1 & (PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_IN_CUTSCENE)) && !func_8008F128(this)) {
+-        if (this->itemAction >= PLAYER_IA_FISHING_POLE) {
++        if ((this->itemAction >= PLAYER_IA_FISHING_POLE) && (MmForms_Get(this) != MM_FORM_FIERCE_DEITY)) {
+             bool hasOnDpad = false;
+             if (CVarGetInteger(CVAR_ENHANCEMENT("DpadEquips"), 0) != 0) {
+                 for (int buttonIndex = 0; buttonIndex < 4; buttonIndex++) {
+@@ -2542,6 +2561,9 @@ void Player_ProcessItemButtons(Player* this, PlayState* play) {
+ 
+         item = Player_GetItemOnButton(play, i);
+         GameInteractor_Should(VB_OVERRIDE_BUTTON_ITEM_USED, true, &i, this, &item);
++        if (!MmForms_CanUseItem(this, item)) {
++            return;
++        }
+ 
+         if (item >= ITEM_NONE_FE) {
+             for (i = 0; i < ARRAY_COUNT(sItemButtons); i++) {
+@@ -2748,7 +2770,7 @@ s32 func_80834758(PlayState* play, Player* this) {
+ 
+     if (!(this->stateFlags1 & (PLAYER_STATE1_SHIELDING | PLAYER_STATE1_ON_HORSE | PLAYER_STATE1_IN_CUTSCENE)) &&
+         (play->shootingGalleryStatus == 0) && (this->heldItemAction == this->itemAction) &&
+-        (this->currentShield != PLAYER_SHIELD_NONE) && !Player_IsChildWithHylianShield(this) &&
++        (MmForms_Get(this) == MM_FORM_NONE) && (this->currentShield != PLAYER_SHIELD_NONE) && !Player_IsChildWithHylianShield(this) &&
+         Player_IsZTargeting(this) && CHECK_BTN_ALL(sControlInput->cur.button, BTN_R)) {
+ 
+         anim = func_808346C4(play, this);
+@@ -4173,6 +4195,12 @@ static s32 (*sActionHandlerFuncs[])(Player* this, PlayState* play) = {
+  * @return true if a new action has been chosen
+  *
+  */
++static s32 Player_TryActionHandler(PlayState* play, Player* this, s32 index) {
++    s32 result = MmForms_HandleAction(this, play, index);
++
++    return (result >= 0) ? result : sActionHandlerFuncs[index](this, play);
++}
++
+ s32 Player_TryActionHandlerList(PlayState* play, Player* this, s8* actionHandlerList, s32 updateUpperBody) {
+     s32 i;
+ 
+@@ -4194,14 +4222,14 @@ s32 Player_TryActionHandlerList(PlayState* play, Player* this, s8* actionHandler
+             (Player_UpperAction_ChangeHeldItem != this->upperActionFunc)) {
+             // Process all entries in the Action Handler List with a positive index
+             while (*actionHandlerList >= 0) {
+-                if (sActionHandlerFuncs[*actionHandlerList](this, play)) {
++                if (Player_TryActionHandler(play, this, *actionHandlerList)) {
+                     return true;
+                 }
+                 actionHandlerList++;
+             }
+ 
+             // Try the last entry in the list. Negate the index to make it positive again.
+-            if (sActionHandlerFuncs[-(*actionHandlerList)](this, play)) {
++            if (Player_TryActionHandler(play, this, -(*actionHandlerList))) {
+                 return true;
+             }
+         }
+@@ -6294,6 +6322,10 @@ s32 func_8083BB20(Player* this) {
+ }
+ 
+ s32 func_8083BBA0(Player* this, PlayState* play) {
++    if (MmForms_HandleAirAttack(this, play)) {
++        return 1;
++    }
++
+     if (func_8083BB20(this) && (sFloorType != 7)) {
+         func_8083BA90(play, this, PLAYER_MWA_JUMPSLASH_START, 3.0f, 4.5f);
+         return 1;
+@@ -6922,6 +6954,10 @@ void func_8083D36C(PlayState* play, Player* this) {
+ }
+ 
+ void func_8083D53C(PlayState* play, Player* this) {
++    if (MmForms_UpdateWater(play, this)) {
++        return;
++    }
++
+     if (this->actor.yDistToWater < this->ageProperties->unk_2C) {
+         Audio_SetBaseFilter(0);
+         this->underwaterTimer = 0;
+@@ -8258,7 +8294,7 @@ void Player_ChooseNextIdleAnim(PlayState* play, Player* this) {
+     s32 fidgetType;
+     s32 commonType;
+ 
+-    if ((this->focusActor != NULL) ||
++    if ((this->focusActor != NULL) || (MmForms_Get(this) != MM_FORM_NONE) ||
+         (!(heathIsCritical = HealthMeter_IsCritical()) && ((this->idleType = (this->idleType + 1) & 1) != 0))) {
+         this->stateFlags2 &= ~PLAYER_STATE2_IDLE_FIDGET;
+         anim = Player_GetIdleAnim(this);
+@@ -9098,7 +9134,7 @@ s32 func_80842AC4(PlayState* play, Player* this) {
+ 
+ s32 func_80842B7C(PlayState* play, Player* this) {
+     if (this->heldItemAction == PLAYER_IA_SWORD_BIGGORON) {
+-        if (!gSaveContext.bgsFlag && (gSaveContext.swordHealth > 0.0f)) {
++        if (!gSaveContext.bgsFlag && (gSaveContext.swordHealth > 0.0f) && (MmForms_Get(this) == MM_FORM_NONE)) {
+             if ((gSaveContext.swordHealth -= 1.0f) <= 0.0f) {
+                 EffectSsStick_Spawn(play, &this->bodyPartsPos[PLAYER_BODYPART_R_HAND],
+                                     this->actor.shape.rot.y + 0x8000);
+@@ -10815,6 +10851,7 @@ void Player_Init(Actor* thisx, PlayState* play2) {
+     Player_UseItem(play, this, ITEM_NONE);
+     Player_SetEquipmentData(play, this);
+     this->prevBoots = this->currentBoots;
++    MmForms_InitPlayer(play, this);
+     Player_InitCommon(this, play, gPlayerSkelHeaders[((void)0, gSaveContext.linkAge)]);
+     // `giObjectSegment` is used for both "get item" objects and title cards. The maximum size for
+     // get item objects is 0x2000 (see the assert in func_8083AE40), and the maximum size for
+@@ -11077,6 +11114,8 @@ void Player_UpdateInterface(PlayState* play, Player* this) {
+             }
+         }
+ 
++        doAction = MmForms_GetDoAction(play, this, doAction);
++
+         if (doAction != DO_ACTION_PUTAWAY) {
+             this->putAwayCooldownTimer = 20;
+         } else if (this->putAwayCooldownTimer != 0) {
+@@ -11779,6 +11818,7 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
+     s32 pad;
+ 
+     sControlInput = input;
++    MmForms_BeginUpdate(play, this);
+ 
+     if (this->unk_A86 < 0) {
+         this->unk_A86++;
+@@ -12167,13 +12207,17 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
+         AnimationContext_SetNextQueue(play);
+     }
+ 
++    MmForms_EndUpdate(play, this);
++
+     Math_Vec3f_Copy(&this->actor.home.pos, &this->actor.world.pos);
+     Math_Vec3f_Copy(&this->unk_A88, &this->bodyPartsPos[PLAYER_BODYPART_WAIST]);
+ 
+     if (this->stateFlags1 & (PLAYER_STATE1_DEAD | PLAYER_STATE1_IN_ITEM_CS | PLAYER_STATE1_IN_CUTSCENE)) {
+         this->actor.colChkInfo.mass = MASS_IMMOVABLE;
+     } else {
+-        this->actor.colChkInfo.mass = 50;
++        static u8 sMasses[MM_FORM_MAX] = { 50, 100, 200, 80, 20 };
++
++        this->actor.colChkInfo.mass = sMasses[MmForms_Get(this)];
+     }
+ 
+     this->stateFlags3 &= ~PLAYER_STATE3_PAUSE_ACTION_FUNC;
+@@ -12321,6 +12365,8 @@ void Player_Update(Actor* thisx, PlayState* play) {
+         // Actor_PlaySfx_Flagged(&player->actor, NA_SE_EV_WIND_TRAP - SFX_FLAG);
+     }
+ 
++    MmForms_ApplyScale(this);
++
+     GameInteractor_ExecuteOnPlayerUpdate();
+ }
+ 
+@@ -12346,11 +12392,17 @@ void Player_DrawGameplay(PlayState* play, Player* this, s32 lod, Gfx* cullDList,
+     gSPSegment(POLY_OPA_DISP++, 0x0C, cullDList);
+     gSPSegment(POLY_XLU_DISP++, 0x0C, cullDList);
+ 
+-    Player_DrawImpl(play, this->skelAnime.skeleton, this->skelAnime.jointTable, this->skelAnime.dListCount, lod,
+-                    this->currentTunic, this->currentBoots, this->actor.shape.face, overrideLimbDraw,
+-                    Player_PostLimbDrawGameplay, this);
++    s32 isForm = MmForms_Draw(play, this, overrideLimbDraw == Player_OverrideLimbDrawGameplayDefault);
++
++    if (!isForm) {
++        Player_DrawImpl(play, this->skelAnime.skeleton, this->skelAnime.jointTable, this->skelAnime.dListCount, lod,
++                        this->currentTunic, this->currentBoots, this->actor.shape.face, overrideLimbDraw,
++                        Player_PostLimbDrawGameplay, this);
++    }
+ 
+-    if ((overrideLimbDraw == Player_OverrideLimbDrawGameplayDefault) && IS_MM_MASK_WORN(this->currentMask)) {
++    if (isForm) {
++        // The body itself is the mask
++    } else if ((overrideLimbDraw == Player_OverrideLimbDrawGameplayDefault) && IS_MM_MASK_WORN(this->currentMask)) {
+         MmMasks_DrawWorn(play, this);
+     } else if ((overrideLimbDraw == Player_OverrideLimbDrawGameplayDefault) &&
+                (this->currentMask != PLAYER_MASK_NONE)) {
+@@ -12551,12 +12603,16 @@ void Player_Draw(Actor* thisx, PlayState* play2) {
+         }
+     }
+ 
++    MmForms_DrawEffects(play, this);
++
+     CLOSE_DISPS(play->state.gfxCtx);
+ }
+ 
+ void Player_Destroy(Actor* thisx, PlayState* play) {
+     Player* this = (Player*)thisx;
+ 
++    MmForms_Forget(this);
++
+     Effect_Delete(play, this->meleeWeaponEffectIndex);
+ 
+     Collider_DestroyCylinder(play, &this->cylinder);
+@@ -13202,6 +13258,7 @@ void Player_Action_8084BF1C(Player* this, PlayState* play) {
+ 
+                 if (sp84 > 0) {
+                     D_8085488C.y = this->ageProperties->unk_40;
++                    D_8085488C.z = (MmForms_Get(this) != MM_FORM_NONE) ? (this->ageProperties->unk_3C + 10.0f) : 26.0f;
+                     temp_f0 = func_8083973C(play, this, &D_8085488C, &sp5C);
+ 
+                     if (this->actor.world.pos.y < temp_f0) {
+@@ -16613,3 +16670,5 @@ void Player_StartTalking(PlayState* play, Actor* actor) {
+     F(sHeldItemButtonIsHeldDown)
+ 
+ SHIP_SAVESTATE_DEFINE(Player, PLAYER_SHIP_SAVESTATE_FIELDS)
++
++#include "z_player_forms.inc"
+diff --git a/soh/src/overlays/actors/ovl_player_actor/z_player_forms.inc b/soh/src/overlays/actors/ovl_player_actor/z_player_forms.inc
+new file mode 100644
+index 000000000..64a96a6bd
+--- /dev/null
++++ b/soh/src/overlays/actors/ovl_player_actor/z_player_forms.inc
+@@ -0,0 +1,2389 @@
++/**
++ * What Link can do in the bodies of Majora's Mask, see MmForms.h. This is part of z_player.c, because nearly everything
++ * the player does uses its static functions.
++ *
++ * Rolling, swimming and flying work like in Majora's Mask: its speeds and angles are kept, even where they are odd.
++ */
++
++// MARK: - Data
++
++// Same order as in PlayerAgeProperties, the animations are added by MmForms_GetAgeProperties
++static PlayerAgeProperties sMmFormAgeProperties[MM_FORM_MAX] = {
++    [MM_FORM_FIERCE_DEITY] = { 84.0f,
++                               90.0f,
++                               1.5f,
++                               166.5f,
++                               105.0f,
++                               119.1f,
++                               88.5f,
++                               61.5f,
++                               28.5f,
++                               54.0f,
++                               75.0f,
++                               84.0f,
++                               102.0f,
++                               70.0f,
++                               27.0f,
++                               24.75f,
++                               105.0f,
++                               { 9, 4671, 359 },
++                               { { 8, 4694, 380 }, { 9, 6122, 359 }, { 8, 4694, 380 }, { 9, 6122, 359 } },
++                               { { 9, 6122, 359 }, { 9, 7693, 380 }, { 9, 6122, 359 }, { 9, 7693, 380 } },
++                               { { 8, 4694, 380 }, { 9, 6122, 359 } },
++                               { { -1592, 4694, 380 }, { -1591, 6122, 359 } },
++                               0,
++                               0x80 },
++    [MM_FORM_GORON] = { 70.0f,
++                        90.0f,
++                        0.74f,
++                        111.0f,
++                        70.0f,
++                        79.4f,
++                        59.0f,
++                        41.0f,
++                        19.0f,
++                        36.0f,
++                        50.0f,
++                        56.0f,
++                        68.0f,
++                        70.0f,
++                        19.5f,
++                        18.2f,
++                        80.0f,
++                        { 23, 3899, 223 },
++                        { { 24, 3899, 223 }, { 23, 5327, 223 }, { 24, 3899, 223 }, { 23, 5327, 223 } },
++                        { { 23, 5327, 223 }, { 24, 6898, 223 }, { 23, 5327, 223 }, { 24, 6898, 223 } },
++                        { { 8, 4694, 380 }, { 9, 6122, 359 } },
++                        { { -1592, 4694, 380 }, { -1591, 6122, 359 } },
++                        0,
++                        0x80 },
++    [MM_FORM_ZORA] = { 56.0f,
++                       90.0f,
++                       1.0f,
++                       111.0f,
++                       70.0f,
++                       79.4f,
++                       59.0f,
++                       41.0f,
++                       19.0f,
++                       36.0f,
++                       50.0f,
++                       56.0f,
++                       68.0f,
++                       70.0f,
++                       18.0f,
++                       23.0f,
++                       70.0f,
++                       { 23, 4899, -109 },
++                       { { 23, 4899, -88 }, { 23, 6327, -109 }, { 23, 4899, -88 }, { 23, 6327, -109 } },
++                       { { 23, 6327, -109 }, { 24, 7898, -88 }, { 23, 6327, -109 }, { 24, 7898, -88 } },
++                       { { 8, 4694, 380 }, { 9, 6122, 359 } },
++                       { { -1592, 4694, 380 }, { -1591, 6122, 359 } },
++                       0,
++                       0x80 },
++    [MM_FORM_DEKU] = { 35.0f,
++                       50.0f,
++                       0.3f,
++                       71.0f,
++                       50.0f,
++                       49.0f,
++                       39.0f,
++                       27.0f,
++                       19.0f,
++                       8.0f,
++                       13.6f,
++                       24.0f,
++                       24.0f,
++                       70.0f,
++                       14.0f,
++                       12.0f,
++                       55.0f,
++                       { -24, 3565, 876 },
++                       { { -24, 3474, 862 }, { -24, 4977, 937 }, { 8, 4694, 380 }, { 9, 6122, 359 } },
++                       { { -24, 4977, 937 }, { -24, 6495, 937 }, { 9, 6122, 359 }, { 9, 7693, 380 } },
++                       { { 8, 4694, 380 }, { 9, 6122, 359 } },
++                       { { -1592, 4694, 380 }, { -1591, 6122, 359 } },
++                       0x20,
++                       0 },
++};
++
++typedef struct MmAttackInfo {
++    /* 0x00 */ s32 anim;
++    /* 0x04 */ s32 endAnim;
++    /* 0x08 */ s32 endAnimTargeting;
++    /* 0x0C */ u8 firstFrame;
++    /* 0x0D */ u8 lastFrame;
++    /* 0x10 */ u32 dmgFlags;
++} MmAttackInfo;
++
++// The fists of a Goron break what a hammer breaks
++#define MM_DMG_GORON 0x00000040
++#define MM_DMG_ZORA 0x00000100
++#define MM_DMG_ZORA_LAST 0x00000200
++#define MM_DMG_DEKU 0x00000100
++#define MM_DMG_FIN 0x00000020
++#define MM_DMG_BUBBLE 0x00000004
++#define MM_DMG_BEAM 0x00000400
++
++static MmAttackInfo sMmGoronAttacks[] = {
++    { MM_ANIM_GORON_PUNCH_A, MM_ANIM_GORON_PUNCH_A_END, MM_ANIM_GORON_PUNCH_A_END_R, 6, 8, MM_DMG_GORON },
++    { MM_ANIM_GORON_PUNCH_B, MM_ANIM_GORON_PUNCH_B_END, MM_ANIM_GORON_PUNCH_B_END_R, 12, 18, MM_DMG_GORON },
++    { MM_ANIM_GORON_PUNCH_C, MM_ANIM_GORON_PUNCH_C_END, MM_ANIM_GORON_PUNCH_C_END_R, 8, 14, MM_DMG_GORON },
++};
++
++static MmAttackInfo sMmZoraAttacks[] = {
++    { MM_ANIM_ZORA_ATTACK_A, MM_ANIM_ZORA_ATTACK_A_END, MM_ANIM_ZORA_ATTACK_A_END_R, 2, 5, MM_DMG_ZORA },
++    { MM_ANIM_ZORA_ATTACK_B, MM_ANIM_ZORA_ATTACK_B_END, MM_ANIM_ZORA_ATTACK_B_END_R, 3, 8, MM_DMG_ZORA },
++    { MM_ANIM_ZORA_ATTACK_C, MM_ANIM_ZORA_ATTACK_C_END, MM_ANIM_ZORA_ATTACK_C_END_R, 3, 10, MM_DMG_ZORA_LAST },
++};
++
++typedef struct MmShotState {
++    /* 0x00 */ s16 timer;
++    /* 0x04 */ Vec3f prevPos;
++    /* 0x10 */ f32 speed;
++    /* 0x14 */ u8 isReturning;
++    /* 0x18 */ ColliderCylinder collider;
++} MmShotState;
++
++// Only for the player at this computer, the others are only drawn
++static struct {
++    ColliderCylinder body; // Hits everything around, for example while rolling
++    u8 isBodyActive;
++    MmShotState shots[MM_SHOTS_MAX];
++
++    s16 magicTimer;
++    u8 protectTimer; // Blows don't hurt
++    s16 transformTarget; // MmForm
++    u8 weaponState;      // Of the last frame
++    u8 isAttackQueued;
++    u8 nextAttack, comboTimer; // Pressing B again soon goes on with the next blow
++    u8 isFirstUpdate;
++
++    // Goron
++    f32 speed;        // Along the ground, `linearVelocity` is only a part of it while drifting
++    f32 slip;         // 0 to 1
++    f32 squashSpeed;
++    s16 heading;      // Where the ball looks, `yaw` is where it moves
++    s16 poundTimer;   // After landing on the ground
++    s16 bounceTimer;  // After a wall
++    s16 lockTimer;    // No control for a moment
++
++    // Zora
++    u8 isSinking; // Walks on the ground of the water instead of swimming
++    s16 rollSpeed, rollAngle, floorTimer;
++    u8 swimTimer; // The A button was pressed a moment ago
++    f32 swimSpeed;
++
++    // Deku
++    s16 hops;
++    f32 spinSpeed, spinLeft;
++    f32 sinkSpeed;
++    f32 flightHeight;
++    Vec3f flightStart;
++    s16 flightTimer, bladeSpeed, flightPitch, flightRoll;
++    u8 isLaunching, isGliding;
++} sMm;
++
++static ColliderCylinderInit sMmHitCylinderInit = {
++    {
++        COLTYPE_NONE,
++        AT_ON | AT_TYPE_PLAYER,
++        AC_NONE,
++        OC1_NONE,
++        OC2_TYPE_PLAYER,
++        COLSHAPE_CYLINDER,
++    },
++    {
++        ELEMTYPE_UNK2,
++        { 0x00000100, 0x00, 0x01 },
++        { 0xFFCFFFFF, 0x00, 0x00 },
++        TOUCH_ON | TOUCH_SFX_NORMAL,
++        BUMP_NONE,
++        OCELEM_NONE,
++    },
++    { 30, 50, 0, { 0, 0, 0 } },
++};
++
++void Player_Action_MmTransform(Player* this, PlayState* play);
++void Player_Action_MmAttack(Player* this, PlayState* play);
++void Player_Action_MmGuard(Player* this, PlayState* play);
++void Player_Action_MmBall(Player* this, PlayState* play);
++void Player_Action_MmJumpKick(Player* this, PlayState* play);
++void Player_Action_MmFins(Player* this, PlayState* play);
++void Player_Action_MmSwim(Player* this, PlayState* play);
++void Player_Action_MmLeap(Player* this, PlayState* play);
++void Player_Action_MmSpin(Player* this, PlayState* play);
++void Player_Action_MmBubble(Player* this, PlayState* play);
++void Player_Action_MmFlower(Player* this, PlayState* play);
++void Player_Action_MmFly(Player* this, PlayState* play);
++
++static PlayerActionFunc sMmActions[] = {
++    Player_Action_MmAttack, Player_Action_MmGuard, Player_Action_MmBall, Player_Action_MmJumpKick,
++    Player_Action_MmFins,   Player_Action_MmSwim,  Player_Action_MmLeap, Player_Action_MmSpin,
++    Player_Action_MmBubble, Player_Action_MmFlower, Player_Action_MmFly,
++};
++
++// MARK: - Helpers
++
++static PlayerAgeProperties* MmForms_GetAgeProperties(MmForm form) {
++    static u8 isDone = false;
++
++    if (!isDone) {
++        s32 i;
++
++        isDone = true;
++        for (i = MM_FORM_FIERCE_DEITY; i < MM_FORM_MAX; i++) {
++            // The Deku climbs like a child, everyone else like an adult
++            PlayerAgeProperties* source = &sAgeProperties[(i == MM_FORM_DEKU) ? LINK_AGE_CHILD : LINK_AGE_ADULT];
++            PlayerAgeProperties* dest = &sMmFormAgeProperties[i];
++
++            dest->unk_98 = source->unk_98;
++            dest->unk_9C = source->unk_9C;
++            dest->unk_A0 = source->unk_A0;
++            dest->unk_A4 = source->unk_A4;
++            dest->unk_A8 = source->unk_A8;
++            memcpy(dest->unk_AC, source->unk_AC, sizeof(dest->unk_AC));
++            memcpy(dest->unk_BC, source->unk_BC, sizeof(dest->unk_BC));
++            memcpy(dest->unk_C4, source->unk_C4, sizeof(dest->unk_C4));
++            memcpy(dest->unk_CC, source->unk_CC, sizeof(dest->unk_CC));
++        }
++
++        sMmFormAgeProperties[MM_FORM_GORON].unk_98 = MmForms_GetAnim(MM_ANIM_GORON_CHEST);
++        sMmFormAgeProperties[MM_FORM_GORON].unk_A4 = MmForms_GetAnim(MM_ANIM_GORON_CLIMB_START_A);
++        sMmFormAgeProperties[MM_FORM_GORON].unk_A8 = MmForms_GetAnim(MM_ANIM_GORON_CLIMB_START_B);
++        sMmFormAgeProperties[MM_FORM_GORON].unk_AC[0] = MmForms_GetAnim(MM_ANIM_GORON_CLIMB_UP_L);
++        sMmFormAgeProperties[MM_FORM_GORON].unk_AC[1] = MmForms_GetAnim(MM_ANIM_GORON_CLIMB_UP_R);
++        sMmFormAgeProperties[MM_FORM_GORON].unk_AC[2] = MmForms_GetAnim(MM_ANIM_GORON_CLIMB_UP_L);
++        sMmFormAgeProperties[MM_FORM_GORON].unk_AC[3] = MmForms_GetAnim(MM_ANIM_GORON_CLIMB_UP_R);
++        sMmFormAgeProperties[MM_FORM_GORON].unk_C4[0] = MmForms_GetAnim(MM_ANIM_GORON_CLIMB_END_AL);
++        sMmFormAgeProperties[MM_FORM_GORON].unk_C4[1] = MmForms_GetAnim(MM_ANIM_GORON_CLIMB_END_AR);
++        sMmFormAgeProperties[MM_FORM_GORON].unk_CC[0] = MmForms_GetAnim(MM_ANIM_GORON_CLIMB_END_BR);
++        sMmFormAgeProperties[MM_FORM_GORON].unk_CC[1] = MmForms_GetAnim(MM_ANIM_GORON_CLIMB_END_BL);
++
++        sMmFormAgeProperties[MM_FORM_ZORA].unk_98 = MmForms_GetAnim(MM_ANIM_ZORA_CHEST);
++        sMmFormAgeProperties[MM_FORM_ZORA].unk_A4 = MmForms_GetAnim(MM_ANIM_ZORA_CLIMB_START_A);
++        sMmFormAgeProperties[MM_FORM_ZORA].unk_A8 = MmForms_GetAnim(MM_ANIM_ZORA_CLIMB_START_B);
++        sMmFormAgeProperties[MM_FORM_ZORA].unk_AC[0] = MmForms_GetAnim(MM_ANIM_ZORA_CLIMB_UP_L);
++        sMmFormAgeProperties[MM_FORM_ZORA].unk_AC[1] = MmForms_GetAnim(MM_ANIM_ZORA_CLIMB_UP_R);
++        sMmFormAgeProperties[MM_FORM_ZORA].unk_C4[0] = MmForms_GetAnim(MM_ANIM_ZORA_CLIMB_END_AL);
++        sMmFormAgeProperties[MM_FORM_ZORA].unk_C4[1] = MmForms_GetAnim(MM_ANIM_ZORA_CLIMB_END_AR);
++        sMmFormAgeProperties[MM_FORM_ZORA].unk_CC[0] = MmForms_GetAnim(MM_ANIM_ZORA_CLIMB_END_BR);
++        sMmFormAgeProperties[MM_FORM_ZORA].unk_CC[1] = MmForms_GetAnim(MM_ANIM_ZORA_CLIMB_END_BL);
++
++        sMmFormAgeProperties[MM_FORM_DEKU].unk_98 = MmForms_GetAnim(MM_ANIM_DEKU_CHEST);
++    }
++
++    return &sMmFormAgeProperties[form];
++}
++
++static s32 MmForms_IsLocal(Player* this) {
++    return this->actor.category == ACTORCAT_PLAYER;
++}
++
++static s32 MmForms_IsActionOf(Player* this) {
++    s32 i;
++
++    for (i = 0; i < ARRAY_COUNT(sMmActions); i++) {
++        if (this->actionFunc == sMmActions[i]) {
++            return true;
++        }
++    }
++
++    return false;
++}
++
++static s32 MmForms_IsMagicAcquired(void) {
++    return gSaveContext.magicCapacity != 0;
++}
++
++static s32 MmForms_CanUseMagic(s32 amount) {
++    return MmForms_IsMagicAcquired() && (gSaveContext.magicState == MAGIC_STATE_IDLE) && (gSaveContext.magic >= amount);
++}
++
++// For everything that costs magic as long as it goes on, returns false once there is none left
++static s32 MmForms_DrainMagic(void) {
++    if (!MmForms_IsMagicAcquired() || (gSaveContext.magic <= 0)) {
++        return false;
++    }
++    if (DECR(sMm.magicTimer) == 0) {
++        sMm.magicTimer = 10;
++        if (gSaveContext.magicState == MAGIC_STATE_IDLE) {
++            gSaveContext.magic--;
++        }
++    }
++
++    return gSaveContext.magic > 0;
++}
++
++// Hits everything around the player in this frame
++static void MmForms_HitAround(Player* this, u32 dmgFlags, s32 radius, s32 height) {
++    sMm.body.info.toucher.dmgFlags = dmgFlags;
++    sMm.body.dim.radius = radius;
++    sMm.body.dim.height = height;
++    sMm.isBodyActive = true;
++}
++
++static s32 MmForms_GetEmptyShot(MmFormState* state) {
++    s32 i;
++
++    for (i = 0; i < MM_SHOTS_MAX; i++) {
++        if (state->shots[i].type == MM_SHOT_NONE) {
++            return i;
++        }
++    }
++
++    return -1;
++}
++
++static void MmForms_Shoot(Player* this, MmShotType type, Vec3f* pos, s16 pitch, s16 yaw, f32 scale) {
++    MmFormState* state = MmForms_GetState(this);
++    s32 i = MmForms_GetEmptyShot(state);
++    MmShotState* shotState;
++    MmShot* shot;
++
++    if (i < 0) {
++        return;
++    }
++
++    shot = &state->shots[i];
++    shotState = &sMm.shots[i];
++    shot->type = type;
++    shot->pos = shotState->prevPos = *pos;
++    shot->rot.x = pitch;
++    shot->rot.y = yaw;
++    shot->rot.z = 0;
++    shot->scale = scale;
++    shotState->isReturning = false;
++
++    switch (type) {
++        case MM_SHOT_FIN_LEFT:
++        case MM_SHOT_FIN_RIGHT:
++            shotState->speed = 24.0f;
++            shotState->timer = 20;
++            shotState->collider.info.toucher.dmgFlags = MM_DMG_FIN;
++            shotState->collider.info.toucher.damage = 1;
++            shotState->collider.dim.radius = 15;
++            shotState->collider.dim.height = 16;
++            shotState->collider.dim.yShift = -8;
++            break;
++        case MM_SHOT_BUBBLE:
++            shotState->speed = 16.0f;
++            shotState->timer = 20 + (s32)(scale * 20.0f);
++            shotState->collider.info.toucher.dmgFlags = MM_DMG_BUBBLE;
++            shotState->collider.info.toucher.damage = (scale > 0.7f) ? 2 : 1;
++            shotState->collider.dim.radius = 6 + (s32)(scale * 14.0f);
++            shotState->collider.dim.height = shotState->collider.dim.radius * 2;
++            shotState->collider.dim.yShift = -shotState->collider.dim.radius;
++            break;
++        case MM_SHOT_BEAM:
++            shotState->speed = 60.0f;
++            shotState->timer = 18;
++            shot->rot.z = 255;
++            shotState->collider.info.toucher.dmgFlags = MM_DMG_BEAM;
++            shotState->collider.info.toucher.damage = 4;
++            shotState->collider.dim.radius = 25;
++            shotState->collider.dim.height = 60;
++            shotState->collider.dim.yShift = -30;
++            break;
++        default:
++            break;
++    }
++}
++
++static void MmForms_EndShot(PlayState* play, Player* this, s32 i) {
++    MmFormState* state = MmForms_GetState(this);
++    MmShot* shot = &state->shots[i];
++
++    if ((shot->type == MM_SHOT_FIN_LEFT) || (shot->type == MM_SHOT_FIN_RIGHT)) {
++        state->finsThrown &= ~((shot->type == MM_SHOT_FIN_LEFT) ? 1 : 2);
++    } else if (shot->type == MM_SHOT_BUBBLE) {
++        static Vec3f sVelocity = { 0.0f, 1.0f, 0.0f };
++        static Vec3f sAccel = { 0.0f, -0.1f, 0.0f };
++
++        EffectSsDtBubble_SpawnColorProfile(play, &shot->pos, &sVelocity, &sAccel, 60, 12, 3, 0);
++        Sfx_PlaySfxAtPos(&this->actor.projectedPos, NA_SE_EN_AWA_BREAK);
++    }
++    shot->type = MM_SHOT_NONE;
++}
++
++static void MmForms_UpdateShots(PlayState* play, Player* this) {
++    MmFormState* state = MmForms_GetState(this);
++    s32 i;
++
++    for (i = 0; i < MM_SHOTS_MAX; i++) {
++        MmShot* shot = &state->shots[i];
++        MmShotState* shotState = &sMm.shots[i];
++        s32 isFin = (shot->type == MM_SHOT_FIN_LEFT) || (shot->type == MM_SHOT_FIN_RIGHT);
++        CollisionPoly* poly;
++        s32 bgId;
++        Vec3f hitPos;
++        f32 xzSpeed;
++
++        if (shot->type == MM_SHOT_NONE) {
++            continue;
++        }
++
++        if ((shotState->collider.base.atFlags & AT_HIT) && !isFin && (shot->type != MM_SHOT_BEAM)) {
++            MmForms_EndShot(play, this, i);
++            Collider_ResetCylinderAT(play, &shotState->collider.base);
++            continue;
++        }
++
++        shotState->prevPos = shot->pos;
++
++        if (isFin) {
++            Vec3f* targetPos = NULL;
++
++            shot->rot.z += 0x2EE0;
++            if (shotState->isReturning) {
++                targetPos = &this->bodyPartsPos[PLAYER_BODYPART_WAIST];
++            } else if ((this->focusActor != NULL) && (this->focusActor->update != NULL)) {
++                targetPos = &this->focusActor->focus.pos;
++            }
++
++            if (targetPos != NULL) {
++                s16 yaw = Math_Vec3f_Yaw(&shot->pos, targetPos);
++                s16 pitch = Math_Vec3f_Pitch(&shot->pos, targetPos);
++
++                if (shotState->isReturning) {
++                    shot->rot.y = yaw;
++                    shot->rot.x = pitch;
++                    if (Math_Vec3f_DistXYZ(&shot->pos, targetPos) < 45.0f) {
++                        MmForms_EndShot(play, this, i);
++                        if (state->finsThrown == 0) {
++                            Player_PlaySfx(this, NA_SE_PL_CATCH_BOOMERANG);
++                        }
++                        continue;
++                    }
++                } else {
++                    Math_ScaledStepToS(&shot->rot.y, yaw, 0x600);
++                    Math_ScaledStepToS(&shot->rot.x, pitch, 0x600);
++                }
++            } else {
++                // They fly in a curve and meet in front of the player
++                shot->rot.y += (shot->type == MM_SHOT_FIN_LEFT) ? -0x140 : 0x140;
++            }
++            Actor_PlaySfx_Flagged(&this->actor, NA_SE_IT_BOOMERANG_FLY - SFX_FLAG);
++        } else if (shot->type == MM_SHOT_BUBBLE) {
++            shotState->speed *= 0.97f;
++            shot->rot.z += 0x200;
++        } else if (shot->type == MM_SHOT_BEAM) {
++            Math_StepToF(&shot->scale, 6.0f, 1.0f);
++            if (shotState->timer < 5) {
++                shot->rot.z = shotState->timer * 50;
++            }
++        }
++
++        xzSpeed = Math_CosS(shot->rot.x) * shotState->speed;
++        shot->pos.x += Math_SinS(shot->rot.y) * xzSpeed;
++        shot->pos.y -= Math_SinS(shot->rot.x) * shotState->speed;
++        shot->pos.z += Math_CosS(shot->rot.y) * xzSpeed;
++
++        if (!shotState->isReturning) {
++            s32 isWallHit = BgCheck_EntityLineTest1(&play->colCtx, &shotState->prevPos, &shot->pos, &hitPos, &poly, true,
++                                                    true, true, true, &bgId);
++
++            shotState->timer--;
++            if (isWallHit || (shotState->timer <= 0) || (isFin && (shotState->collider.base.atFlags & AT_HIT))) {
++                if (isWallHit) {
++                    shot->pos = hitPos;
++                    if (isFin) {
++                        CollisionCheck_SpawnShieldParticlesMetal(play, &hitPos);
++                    }
++                }
++                if (isFin) {
++                    shotState->isReturning = true;
++                    shotState->timer = 100;
++                } else {
++                    MmForms_EndShot(play, this, i);
++                    continue;
++                }
++            }
++        } else if (--shotState->timer <= 0) {
++            MmForms_EndShot(play, this, i);
++            continue;
++        }
++
++        Collider_ResetCylinderAT(play, &shotState->collider.base);
++        shotState->collider.dim.pos.x = shot->pos.x;
++        shotState->collider.dim.pos.y = shot->pos.y;
++        shotState->collider.dim.pos.z = shot->pos.z;
++        CollisionCheck_SetAT(play, &play->colChkCtx, &shotState->collider.base);
++    }
++}
++
++static void MmForms_EndShots(Player* this) {
++    MmFormState* state = MmForms_GetState(this);
++    s32 i;
++
++    for (i = 0; i < MM_SHOTS_MAX; i++) {
++        state->shots[i].type = MM_SHOT_NONE;
++    }
++    state->finsThrown = 0;
++}
++
++// What blows and shields of the enemies bounce off, in front of the player
++static void MmForms_SetShieldQuad(PlayState* play, Player* this, s32 colType) {
++    static Vec3f sCorners[4] = {
++        { -30.0f, 60.0f, 22.0f }, { 30.0f, 60.0f, 22.0f }, { -30.0f, 0.0f, 22.0f }, { 30.0f, 0.0f, 22.0f }
++    };
++    Vec3f quad[4];
++    s32 i;
++
++    for (i = 0; i < 4; i++) {
++        Player_GetRelativePosition(this, &this->actor.world.pos, &sCorners[i], &quad[i]);
++    }
++    this->shieldQuad.base.colType = colType;
++    Collider_SetQuadVertices(&this->shieldQuad, &quad[0], &quad[1], &quad[2], &quad[3]);
++    CollisionCheck_SetAC(play, &play->colChkCtx, &this->shieldQuad.base);
++    CollisionCheck_SetAT(play, &play->colChkCtx, &this->shieldQuad.base);
++}
++
++static void MmForms_SpawnSparkles(PlayState* play, Player* this, s32 bodyPart, f32 speed, s32 count) {
++    static Color_RGBA8 sPrimColor = { 255, 200, 200, 0 };
++    static Color_RGBA8 sEnvColor = { 255, 255, 0, 0 };
++
++    while (count-- > 0) {
++        Vec3f velocity = { Rand_CenteredFloat(speed * 2.0f), 0.3f, Rand_CenteredFloat(speed * 2.0f) };
++        Vec3f accel = { 0.0f, -0.025f, 0.0f };
++        Vec3f pos = this->bodyPartsPos[bodyPart];
++
++        pos.y += Rand_ZeroFloat(15.0f);
++        EffectSsKiraKira_SpawnDispersed(play, &pos, &velocity, &accel, &sPrimColor, &sEnvColor,
++                                        (Rand_ZeroOne() < 0.5f) ? 2000 : -150, 20);
++    }
++}
++
++// MARK: - Changing the body
++
++static MmForm MmForms_GetWanted(Player* this, PlayState* play) {
++    MmForm form = MmForms_GetOfMask(this->currentMask);
++
++    if (form == MM_FORM_NONE) {
++        return MM_FORM_NONE;
++    }
++    // Hyrule needs Link himself for some things. He turns back into the other body afterwards.
++    if ((this->stateFlags1 & PLAYER_STATE1_ON_HORSE) || (this->stateFlags2 & PLAYER_STATE2_CRAWLING) ||
++        (play->shootingGalleryStatus != 0) || (play->bombchuBowlingStatus != 0) ||
++        (this->heldItemAction == PLAYER_IA_FISHING_POLE)) {
++        return MM_FORM_NONE;
++    }
++    if ((play->csCtx.state != CS_STATE_IDLE) && (play->csCtx.linkAction != NULL)) {
++        return MM_FORM_NONE;
++    }
++
++    return form;
++}
++
++static void MmForms_ResetState(Player* this) {
++    MmFormState* state = MmForms_GetState(this);
++    s16 flash = state->flash;
++    s32 form = state->form;
++
++    memset(state, 0, sizeof(*state));
++    state->form = form;
++    state->flash = flash;
++    this->actor.shape.rot.x = this->actor.shape.rot.z = 0;
++}
++
++static void MmForms_SetForm(PlayState* play, Player* this, MmForm form) {
++    MmFormState* state = MmForms_GetState(this);
++
++    MmForms_EndShots(this);
++    MmForms_ResetState(this);
++    state->form = form;
++    sMm.isSinking = false;
++    sMm.hops = 5;
++    sMm.magicTimer = 0;
++
++    this->ageProperties =
++        (form != MM_FORM_NONE) ? MmForms_GetAgeProperties(form) : &sAgeProperties[gSaveContext.linkAge];
++    this->actor.shape.shadowScale = this->ageProperties->unk_04;
++    this->actor.shape.shadowDraw = ActorShadow_DrawFeet;
++    Actor_SetScale(&this->actor, 0.01f);
++
++    // Only the Fierce Deity has something in his hands
++    if ((this->heldItemAction != PLAYER_IA_NONE) && (this->heldItemAction != PLAYER_IA_FISHING_POLE) &&
++        !(this->stateFlags1 & PLAYER_STATE1_CARRYING_ACTOR)) {
++        Player_DestroyHookshot(this);
++        Player_DetachHeldActor(play, this);
++        this->heldItemId = ITEM_NONE;
++        this->stateFlags1 &= ~PLAYER_STATE1_START_CHANGING_HELD_ITEM;
++        this->nextModelGroup = Player_ActionToModelGroup(this, PLAYER_IA_NONE);
++        Player_InitItemActionWithAnim(play, this, PLAYER_IA_NONE);
++        this->itemAction = this->heldItemAction;
++    }
++
++    Player_SetEquipmentData(play, this);
++    if (form != MM_FORM_NONE) {
++        this->currentBoots = this->prevBoots = PLAYER_BOOTS_KOKIRI;
++    } else {
++        this->prevBoots = this->currentBoots;
++    }
++    Player_SetBootData(play, this);
++
++    if (MmForms_IsActionOf(this)) {
++        if (this->stateFlags1 & PLAYER_STATE1_IN_WATER) {
++            func_80838F18(play, this);
++        } else if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
++            func_80839F90(this, play);
++        } else {
++            func_80837B9C(this, play);
++        }
++    } else if (Player_Action_Idle == this->actionFunc) {
++        Player_AnimPlayLoop(play, this, Player_GetIdleAnim(this));
++    }
++}
++
++static void MmForms_Flash(Player* this) {
++    MmForms_GetState(this)->flash = MM_FORM_FLASH_FRAMES;
++    Player_PlaySfx(this, NA_SE_PL_MAGIC_SOUL_FLASH);
++}
++
++static s32 MmForms_CanTransformSlowly(Player* this, PlayState* play) {
++    return (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !Player_InBlockingCsMode(play, this) &&
++           !(this->stateFlags1 &
++             (PLAYER_STATE1_IN_WATER | PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_CLIMBING_LADDER |
++              PLAYER_STATE1_HANGING_OFF_LEDGE | PLAYER_STATE1_CLIMBING_LEDGE | PLAYER_STATE1_GETTING_ITEM)) &&
++           (this->unk_6AD == 0) &&
++           ((Player_Action_Idle == this->actionFunc) || (Player_Action_80842180 == this->actionFunc) ||
++            (Player_Action_8084227C == this->actionFunc) || (Player_Action_80840450 == this->actionFunc) ||
++            (Player_Action_80840DE4 == this->actionFunc) || (Player_Action_808407CC == this->actionFunc) ||
++            (Player_Action_TurnInPlace == this->actionFunc));
++}
++
++/**
++ * Link puts the mask on and holds his head, or takes it off. The body changes in the middle.
++ */
++void Player_Action_MmTransform(Player* this, PlayState* play) {
++    s32 isDone = LinkAnimation_Update(play, &this->skelAnime);
++
++    this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET;
++    Player_DecelerateToZero(this);
++    this->av2.actionVar2++;
++
++    if (Player_ActionHandler_13(this, play)) {
++        return;
++    }
++
++    if (this->av1.actionVar1 == 0) {
++        if (isDone) {
++            MmForms_Flash(this);
++            MmForms_SetForm(play, this, sMm.transformTarget);
++            Player_RequestRumble(this, 180, 20, 100, 0);
++            this->av1.actionVar1 = 1;
++            Player_AnimPlayLoop(play, this, Player_GetIdleAnim(this));
++        }
++    } else if (this->av2.actionVar2 > 26) {
++        func_80839F90(this, play);
++    }
++}
++
++static void MmForms_StartTransform(PlayState* play, Player* this, MmForm form) {
++    MmForm current = MmForms_Get(this);
++    LinkAnimationHeader* anim;
++    f32 lastFrame;
++
++    if (form != MM_FORM_NONE) {
++        anim = MmForms_GetAnim(MM_ANIM_SET_MASK);
++        Player_PlayVoiceSfx(this, NA_SE_VO_LI_DAMAGE_S);
++    } else {
++        anim = MmForms_GetAnim((current == MM_FORM_GORON)  ? MM_ANIM_GORON_MASK_OFF
++                               : (current == MM_FORM_ZORA) ? MM_ANIM_ZORA_MASK_OFF
++                               : (current == MM_FORM_DEKU) ? MM_ANIM_DEKU_MASK_OFF
++                                                           : MM_ANIM_MASK_OFF);
++    }
++
++    Player_SetupAction(play, this, Player_Action_MmTransform, 0);
++    sMm.transformTarget = form;
++    lastFrame = Animation_GetLastFrame(anim);
++    LinkAnimation_Change(play, &this->skelAnime, anim, lastFrame / ((form != MM_FORM_NONE) ? 16.0f : 9.0f), 0.0f,
++                         lastFrame, ANIMMODE_ONCE, -4.0f);
++}
++
++static void MmForms_TakeOffMask(Player* this) {
++    this->currentMask = PLAYER_MASK_NONE;
++    gSaveContext.ship.maskMemory = PLAYER_MASK_NONE;
++    Sfx_PlaySfxCentered(NA_SE_SY_ERROR);
++}
++
++static void MmForms_UpdateForm(PlayState* play, Player* this) {
++    MmForm current = MmForms_Get(this);
++    MmForm wanted = MmForms_GetWanted(this, play);
++    s32 isFirst = sMm.isFirstUpdate;
++
++    sMm.isFirstUpdate = false;
++
++    if ((Player_Action_MmTransform == this->actionFunc) || (current == wanted)) {
++        return;
++    }
++
++    if (isFirst) {
++        MmForms_SetForm(play, this, wanted);
++        return;
++    }
++
++    // Both of them can't swim
++    if ((this->stateFlags1 & PLAYER_STATE1_IN_WATER) && ((wanted == MM_FORM_GORON) || (wanted == MM_FORM_DEKU))) {
++        MmForms_TakeOffMask(this);
++        return;
++    }
++
++    if ((MmForms_GetOfMask(this->currentMask) == wanted) && MmForms_CanTransformSlowly(this, play)) {
++        MmForms_StartTransform(play, this, wanted);
++    } else {
++        MmForms_Flash(this);
++        MmForms_SetForm(play, this, wanted);
++    }
++}
++
++// MARK: - Punches and kicks
++
++static void MmForms_StartAttack(PlayState* play, Player* this, s32 combo) {
++    MmForm form = MmForms_Get(this);
++    MmAttackInfo* info = (form == MM_FORM_GORON) ? &sMmGoronAttacks[combo] : &sMmZoraAttacks[combo];
++
++    Player_SetupAction(play, this, Player_Action_MmAttack, 0);
++    func_80832318(this);
++    this->av1.actionVar1 = combo;
++    sMm.nextAttack = (combo + 1) % 3;
++    sMm.comboTimer = 0;
++    this->meleeWeaponAnimation = PLAYER_MWA_RIGHT_SLASH_1H;
++    sMm.isAttackQueued = false;
++
++    Player_AnimPlayOnceAdjusted(play, this, MmForms_GetAnim(info->anim));
++    Player_StartAnimMovement(play, this, 0x209);
++    this->yaw = this->actor.shape.rot.y;
++    func_80837918(this, 0, info->dmgFlags);
++    func_80837918(this, 1, info->dmgFlags);
++}
++
++void Player_Action_MmAttack(Player* this, PlayState* play) {
++    MmForm form = MmForms_Get(this);
++    s32 combo = this->av1.actionVar1;
++    MmAttackInfo* info = (form == MM_FORM_GORON) ? &sMmGoronAttacks[combo] : &sMmZoraAttacks[combo];
++    f32 frame;
++
++    this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET;
++
++    if (this->meleeWeaponState > 0) {
++        s32 isHit = (this->meleeWeaponQuads[0].base.atFlags | this->meleeWeaponQuads[1].base.atFlags) & AT_HIT;
++        s32 isBounced = (this->meleeWeaponQuads[0].base.atFlags | this->meleeWeaponQuads[1].base.atFlags) & AT_BOUNCED;
++
++        if (isBounced) {
++            Player_PlaySfx(this, NA_SE_IT_SHIELD_BOUND);
++            this->linearVelocity = -12.0f;
++            func_80832318(this);
++            this->av2.actionVar2 = 2;
++        } else if (isHit && (this->av2.actionVar2 == 0)) {
++            func_80832630(play);
++            Player_RequestRumble(this, 120, 20, 10, 0);
++            this->av2.actionVar2 = 1;
++        }
++    }
++
++    Math_StepToF(&this->linearVelocity, 0.0f, 5.0f);
++
++    if (CHECK_BTN_ALL(sControlInput->press.button, BTN_B) && (this->skelAnime.curFrame > 2.0f)) {
++        sMm.isAttackQueued = true;
++    }
++
++    if (LinkAnimation_Update(play, &this->skelAnime)) {
++        func_80832318(this);
++        sMm.comboTimer = 12;
++
++        if (sMm.isAttackQueued && (combo < 2)) {
++            MmForms_StartAttack(play, this, combo + 1);
++        } else if ((form == MM_FORM_ZORA) && (combo == 0) && !sMm.isAttackQueued &&
++                   CHECK_BTN_ALL(sControlInput->cur.button, BTN_B) && (MmForms_GetState(this)->finsThrown == 0)) {
++            Player_SetupAction(play, this, Player_Action_MmFins, 0);
++            Player_AnimPlayOnce(play, this, MmForms_GetAnim(MM_ANIM_ZORA_FIN_WAIT));
++        } else {
++            u8 movementFlags = this->skelAnime.movementFlags;
++
++            this->skelAnime.movementFlags = 0;
++            func_8083A098(
++                this, MmForms_GetAnim(Player_CheckHostileLockOn(this) ? info->endAnimTargeting : info->endAnim), play);
++            this->skelAnime.movementFlags = movementFlags;
++        }
++        return;
++    }
++
++    frame = this->skelAnime.curFrame;
++    if ((frame >= info->firstFrame) && (frame <= info->lastFrame) && (this->av2.actionVar2 != 2)) {
++        if (this->meleeWeaponState == 0) {
++            Player_PlaySfx(this, (form == MM_FORM_GORON) ? NA_SE_IT_HAMMER_SWING : NA_SE_IT_SWORD_SWING);
++            Player_PlayVoiceSfx(this, (combo == 2) ? NA_SE_VO_LI_SWORD_L : NA_SE_VO_LI_SWORD_N);
++        }
++        this->meleeWeaponState = 1;
++    } else if (this->meleeWeaponState != 0) {
++        func_80832318(this);
++        if ((form == MM_FORM_GORON) && (combo == 2)) {
++            // He lands on his backside
++            Player_RequestRumble(this, 200, 15, 60, 0);
++            Player_PlaySfx(this, NA_SE_PL_BODY_HIT);
++        }
++    }
++}
++
++static void MmForms_StartJumpKick(PlayState* play, Player* this, f32 speed, f32 velocityY) {
++    Player_SetupAction(play, this, Player_Action_MmJumpKick, 0);
++    func_80832318(this);
++    this->stateFlags3 |= PLAYER_STATE3_MIDAIR;
++    this->meleeWeaponAnimation = PLAYER_MWA_JUMPSLASH_START;
++    Player_AnimPlayOnceAdjusted(play, this, MmForms_GetAnim(MM_ANIM_ZORA_JUMP_KICK));
++    this->yaw = this->actor.shape.rot.y;
++    this->linearVelocity = speed;
++    this->actor.velocity.y = velocityY;
++    this->actor.bgCheckFlags &= ~BGCHECKFLAG_GROUND;
++    this->hoverBootsTimer = 0;
++    func_80837918(this, 0, MM_DMG_ZORA_LAST);
++    func_80837918(this, 1, MM_DMG_ZORA_LAST);
++    Player_PlayJumpingSfx(this);
++    Player_PlayVoiceSfx(this, NA_SE_VO_LI_SWORD_L);
++}
++
++void Player_Action_MmJumpKick(Player* this, PlayState* play) {
++    s32 isDone = LinkAnimation_Update(play, &this->skelAnime);
++
++    this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET;
++
++    if (this->av1.actionVar1 == 0) {
++        this->stateFlags3 |= PLAYER_STATE3_MIDAIR;
++        this->actor.gravity = -0.8f;
++        if (this->skelAnime.curFrame >= 8.0f) {
++            if (this->meleeWeaponState == 0) {
++                Player_PlaySfx(this, NA_SE_IT_SWORD_SWING_HARD);
++            }
++            this->meleeWeaponState = 1;
++        }
++        if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
++            func_80832318(this);
++            if (func_80843E64(play, this) >= 0) {
++                this->av1.actionVar1 = 1;
++                this->stateFlags3 &= ~PLAYER_STATE3_MIDAIR;
++                Player_AnimPlayOnceAdjusted(play, this, MmForms_GetAnim(MM_ANIM_ZORA_JUMP_KICK_END));
++            }
++        }
++    } else {
++        Player_DecelerateToZero(this);
++        if (isDone) {
++            func_80839F90(this, play);
++        }
++    }
++}
++
++// MARK: - Protecting
++
++static s32 MmForms_StartGuard(PlayState* play, Player* this) {
++    MmForm form = MmForms_Get(this);
++
++    if (play->shootingGalleryStatus != 0) {
++        return false;
++    }
++
++    func_80832318(this);
++    Player_DetachHeldActor(play, this);
++    Player_SetupAction(play, this, Player_Action_MmGuard, 0);
++    this->stateFlags1 |= PLAYER_STATE1_SHIELDING;
++    this->upperLimbRot.x = this->upperLimbRot.y = this->upperLimbRot.z = 0;
++
++    switch (form) {
++        case MM_FORM_GORON:
++            LinkAnimation_Change(play, &this->skelAnime, MmForms_GetAnim(MM_ANIM_GORON_CURL), 2.0f, 0.0f, 7.0f,
++                                 ANIMMODE_ONCE, 0.0f);
++            Player_PlaySfx(this, NA_SE_PL_ROLL);
++            break;
++        case MM_FORM_DEKU:
++            Player_AnimPlayOnceAdjusted(play, this, MmForms_GetAnim(MM_ANIM_DEKU_GUARD));
++            Player_PlaySfx(this, NA_SE_IT_SHIELD_POSTURE);
++            break;
++        default:
++            Player_AnimPlayOnce(play, this, GET_PLAYER_ANIM(PLAYER_ANIMGROUP_defense, this->modelAnimType));
++            Player_PlaySfx(this, NA_SE_IT_SHIELD_POSTURE);
++            break;
++    }
++
++    return true;
++}
++
++// The electric barrier of the Zora, on land together with the B button
++static void MmForms_UpdateBarrier(PlayState* play, Player* this, s32 isPressed) {
++    MmFormState* state = MmForms_GetState(this);
++    s32 barrier = state->barrier;
++
++    if (isPressed && MmForms_DrainMagic()) {
++        if (barrier == 0) {
++            Player_PlaySfx(this, NA_SE_IT_SHIELD_REFLECT_MG);
++        }
++        barrier += 50;
++        Actor_PlaySfx_Flagged(&this->actor, NA_SE_PL_MAGIC_FIRE - SFX_FLAG);
++        MmForms_HitAround(this, MM_DMG_ZORA_LAST, 40, 70);
++        sMm.protectTimer = 2;
++    } else {
++        barrier -= 40;
++    }
++    state->barrier = CLAMP(barrier, 0, 255);
++}
++
++void Player_Action_MmGuard(Player* this, PlayState* play) {
++    MmForm form = MmForms_Get(this);
++    MmFormState* state = MmForms_GetState(this);
++    s32 isDone = LinkAnimation_Update(play, &this->skelAnime);
++
++    Player_DecelerateToZero(this);
++
++    if (isDone) {
++        if (form == MM_FORM_GORON) {
++            if (state->isDucking < 200) {
++                state->isDucking++;
++            }
++        } else if ((form != MM_FORM_DEKU) && (this->av2.actionVar2 == 0)) {
++            this->av2.actionVar2 = 1;
++            Player_AnimPlayLoop(play, this, GET_PLAYER_ANIM(PLAYER_ANIMGROUP_defense_wait, this->modelAnimType));
++        }
++    }
++
++    if (Player_ActionHandler_13(this, play)) {
++        state->isDucking = 0;
++        return;
++    }
++
++    if (!CHECK_BTN_ALL(sControlInput->cur.button, BTN_R)) {
++        this->stateFlags1 &= ~PLAYER_STATE1_SHIELDING;
++        state->isDucking = 0;
++        if (form == MM_FORM_GORON) {
++            func_80839F90(this, play);
++            LinkAnimation_Change(play, &this->skelAnime, MmForms_GetAnim(MM_ANIM_GORON_CURL), -1.0f, 7.0f, 0.0f,
++                                 ANIMMODE_ONCE, 0.0f);
++        } else if (form == MM_FORM_DEKU) {
++            func_80839F90(this, play);
++        } else {
++            func_8083A098(this, GET_PLAYER_ANIM(PLAYER_ANIMGROUP_defense_end, this->modelAnimType), play);
++        }
++        Player_PlaySfx(this, NA_SE_IT_SHIELD_REMOVE);
++        return;
++    }
++
++    this->stateFlags1 |= PLAYER_STATE1_SHIELDING;
++    if (form == MM_FORM_ZORA) {
++        MmForms_UpdateBarrier(play, this, CHECK_BTN_ALL(sControlInput->cur.button, BTN_B));
++    } else if (form == MM_FORM_GORON) {
++        // Nothing gets through the plates, no matter from where
++        sMm.protectTimer = 2;
++    }
++    MmForms_SetShieldQuad(play, this, (form == MM_FORM_DEKU) ? COLTYPE_WOOD : COLTYPE_METAL);
++}
++
++// MARK: - Goron: rolling
++
++#define MM_BALL_GROUND 4 // Values of actionVar1 above it charge the spikes
++#define MM_BALL_CHARGED 0x36
++
++static s32 MmForms_StartBall(PlayState* play, Player* this) {
++    if (this->stateFlags1 & PLAYER_STATE1_IN_WATER) {
++        return false;
++    }
++    Player_SetupAction(play, this, Player_Action_MmBall, 0);
++    LinkAnimation_Change(play, &this->skelAnime, MmForms_GetAnim(MM_ANIM_GORON_CURL), PLAYER_ANIM_ADJUSTED_SPEED * 1.5f,
++                         0.0f, 7.0f, ANIMMODE_ONCE, 0.0f);
++    Player_PlaySfx(this, NA_SE_PL_ROLL);
++    return true;
++}
++
++static void MmForms_StopSpikes(Player* this, MmFormState* state) {
++    if (state->spikes != 0) {
++        state->spikes = 0;
++        Player_PlaySfx(this, NA_SE_PL_MAGIC_WIND_VANISH);
++    }
++}
++
++static void MmForms_EndBall(PlayState* play, Player* this) {
++    MmForms_ResetState(this);
++    this->actor.shape.shadowDraw = ActorShadow_DrawFeet;
++    this->actor.shape.shadowScale = this->ageProperties->unk_04;
++    this->actor.shape.rot.y = sMm.heading;
++    this->yaw = sMm.heading;
++    if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
++        func_80839F90(this, play);
++        LinkAnimation_Change(play, &this->skelAnime, MmForms_GetAnim(MM_ANIM_GORON_CURL), -PLAYER_ANIM_ADJUSTED_SPEED,
++                             7.0f, 0.0f, ANIMMODE_ONCE, 0.0f);
++    } else {
++        func_80837B9C(this, play);
++    }
++}
++
++static void MmForms_BounceUp(Player* this, f32 velocityY, s32 spinSpeed) {
++    this->actor.velocity.y = velocityY;
++    this->actor.bgCheckFlags &= ~BGCHECKFLAG_GROUND;
++    this->fallStartHeight = this->actor.world.pos.y;
++    Player_ZeroSpeedXZ(this);
++    if (this->av2.actionVar2 < spinSpeed) {
++        this->av2.actionVar2 = spinSpeed;
++    }
++    this->av1.actionVar1 = 1;
++    sMm.squashSpeed = 1.0f;
++    Player_PlaySfx(this, NA_SE_PL_SKIP);
++    Player_PlayVoiceSfx(this, NA_SE_VO_LI_SWORD_N);
++}
++
++static void MmForms_UpdateSquash(Player* this, MmFormState* state) {
++    f32 target = ABS(this->av2.actionVar2) * 0.00004f;
++
++    sMm.squashSpeed += (state->squash < target) ? 0.08f : -0.07f;
++    sMm.squashSpeed = CLAMP(sMm.squashSpeed, -0.2f, 0.14f);
++
++    if (fabsf(sMm.squashSpeed) < 0.12f) {
++        f32 before = state->squash;
++
++        state->squash += sMm.squashSpeed;
++        if (((before - target) * (state->squash - target)) <= 0.0f) {
++            state->squash = target;
++            sMm.squashSpeed = 0.0f;
++        }
++    } else {
++        state->squash = CLAMP(state->squash + sMm.squashSpeed, -0.7f, 0.3f);
++    }
++}
++
++// Against a tree, a crate or straight into a wall
++static s32 MmForms_BonkBall(PlayState* play, Player* this, MmFormState* state) {
++    Actor* tree = NULL;
++
++    if (sMm.speed < 12.0f) {
++        return false;
++    }
++    if (!((this->actor.bgCheckFlags & BGCHECKFLAG_PLAYER_WALL_INTERACT) && (sWorldYawToTouchedWall < 0x1C00)) &&
++        !((this->cylinder.base.ocFlags1 & OC1_HIT) &&
++          (tree = this->cylinder.base.oc, (tree != NULL) && (tree->id == ACTOR_EN_WOOD02) &&
++                                              (ABS((s16)(this->actor.world.rot.y - tree->yawTowardsPlayer)) > 0x6000)))) {
++        return false;
++    }
++
++    if (tree != NULL) {
++        tree->home.rot.y = 1;
++    } else if (this->actor.wallBgId != BGCHECK_SCENE) {
++        DynaPolyActor* wall = DynaPoly_GetActor(&play->colCtx, this->actor.wallBgId);
++
++        if ((wall != NULL) && (wall->actor.id == ACTOR_OBJ_KIBAKO2)) {
++            wall->actor.home.rot.z = 1;
++        }
++    }
++
++    sMm.speed = -sMm.speed;
++    Player_RequestQuake(play, 33267, 3, 12);
++    Player_RequestRumble(this, 255, 20, 150, 0);
++    Player_PlaySfx(this, NA_SE_PL_BODY_HIT);
++    this->linearVelocity = -this->linearVelocity * 0.3f;
++    this->actor.velocity.y = 10.0f;
++    this->actor.bgCheckFlags &= ~BGCHECKFLAG_GROUND;
++    if (state->spikes != 0) {
++        MmForms_StopSpikes(this, state);
++    }
++    this->av1.actionVar1 = 3;
++    return true;
++}
++
++static void MmForms_LandBall(PlayState* play, Player* this, MmFormState* state) {
++    if (!(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND_TOUCH)) {
++        return;
++    }
++    sMm.slip += sMm.speed * 0.05f;
++
++    if (state->spikes == 0) {
++        if (this->av1.actionVar1 == 1) {
++            static Vec3f sZero = { 0.0f, 0.0f, 0.0f };
++
++            this->av1.actionVar1 = 2;
++            func_80842A28(play, this);
++            EffectSsBlast_SpawnWhiteShockwave(play, &this->actor.world.pos, &sZero, &sZero);
++            this->av2.actionVar2 = 0;
++            sMm.speed = 0.0f;
++        } else {
++            this->av1.actionVar1 = MM_BALL_GROUND;
++        }
++    }
++    Player_PlayLandingSfx(this);
++}
++
++static void MmForms_MoveBall(PlayState* play, Player* this, MmFormState* state, f32 speedTarget, s16 yawTarget,
++                             s32* spinTarget) {
++    s16 moveYaw = this->yaw;
++    s16 drift = this->yaw - sMm.heading;
++    f32 driftCos = Math_CosS(drift);
++    f32 forward;
++    f32 forwardX;
++    f32 forwardZ;
++    f32 sideX;
++    f32 sideZ;
++    f32 sideSpeed;
++    s32 minSpin;
++    s32 burnout;
++    f32 steerSpeed = speedTarget;
++    s16 steerYaw = yawTarget;
++    CollisionPoly* poly;
++    s32 bgId;
++    Vec3f hitPos;
++
++    if (state->spikes == 0) {
++        sMm.slip = 0.0f;
++        if (this->av1.actionVar1 >= MM_BALL_CHARGED) {
++            gSaveContext.magic = CLAMP_MIN(gSaveContext.magic - 2, 0);
++            sMm.magicTimer = 10;
++            sMm.speed = 18.0f;
++            state->spikes = 1;
++            Player_PlaySfx(this, NA_SE_IT_SWORD_CHARGE);
++            Player_PlayVoiceSfx(this, NA_SE_VO_LI_SWORD_L);
++        }
++    } else {
++        sMm.slip = CLAMP(sMm.slip, 0.0f, 0.9f);
++    }
++
++    forward = (1.0f - sMm.slip) * sMm.speed * driftCos;
++    if ((forward < 0.0f) || ((speedTarget == 0.0f) && (ABS(drift) > 0xFA0))) {
++        forward = 0.0f;
++    }
++
++    Math_StepToF(&sMm.slip, 0.0f, fabsf(driftCos) * 20.0f);
++    minSpin = CLAMP_MIN((s32)(forward * 500.0f), 0);
++    burnout = CLAMP_MIN((s32)(speedTarget * 400.0f) - minSpin, 0);
++    *spinTarget = CLAMP_MIN(*spinTarget, minSpin);
++
++    forwardX = forward * Math_SinS(sMm.heading);
++    forwardZ = forward * Math_CosS(sMm.heading);
++    sideX = sMm.speed * Math_SinS(this->yaw) - forwardX;
++    sideZ = sMm.speed * Math_CosS(this->yaw) - forwardZ;
++
++    this->linearVelocity = forward;
++    this->yaw = sMm.heading;
++
++    // The stick points backwards: brake first
++    if (func_8083C484(this, &steerSpeed, &steerYaw)) {
++        if (state->spikes == 0) {
++            this->av1.actionVar1 = MM_BALL_GROUND;
++        }
++        if (this->av1.actionVar1 == MM_BALL_GROUND) {
++            *spinTarget = -0xFA0;
++        }
++    } else {
++        static Vec3f sLeft = { -30.0f, 60.0f, 0.0f };
++        static Vec3f sRight = { 30.0f, 60.0f, 0.0f };
++        f32 accel = ((sFloorType == 5) && (burnout >= 0x7D0)) ? 0.08f : this->av2.actionVar2 * 0.0003f;
++        f32 decel = (Math_SinS(this->floorPitch) * 8.0f) + 0.6f;
++        s16 turnSpeed;
++        s16 lean;
++        s16 tilt;
++        f32 left;
++        f32 heightDiff;
++
++        if (state->spikes == 0) {
++            if (MmForms_CanUseMagic(2) && (this->av2.actionVar2 >= 0x36B0)) {
++                this->av1.actionVar1++;
++                Actor_PlaySfx_Flagged(&this->actor, NA_SE_PL_ROLL_DUST - SFX_FLAG);
++            } else {
++                this->av1.actionVar1 = MM_BALL_GROUND;
++            }
++        }
++        if (speedTarget != steerSpeed) {
++            this->yaw = yawTarget;
++        }
++
++        Math_AsymStepToF(&this->linearVelocity, speedTarget, CLAMP_MIN(accel, 0.0f), CLAMP_MIN(decel, 0.0f));
++        turnSpeed = CLAMP_MIN((s16)(fabsf(this->actor.speedXZ) * 20.0f) + 300, 100);
++        lean = (s16)(yawTarget - this->yaw) * -0.5f;
++        sMm.slip += (f32)SQ(lean) * 8e-9f;
++        Math_ScaledStepToS(&this->yaw, yawTarget, turnSpeed);
++
++        // It leans to the lower side
++        left = func_808396F4(play, this, &sLeft, &hitPos, &poly, &bgId);
++        heightDiff = func_808396F4(play, this, &sRight, &hitPos, &poly, &bgId) - left;
++        if (fabsf(heightDiff) > 100.0f) {
++            heightDiff = 0.0f;
++        }
++        tilt = Math_Atan2S(60.0f, heightDiff);
++        if (ABS(tilt) > 0x2AAA) {
++            tilt = 0;
++        }
++        Math_ScaledStepToS(&this->actor.shape.rot.z, tilt + lean, turnSpeed);
++    }
++
++    forward = this->linearVelocity;
++    sMm.heading = this->yaw;
++    this->yaw = moveYaw;
++
++    sideSpeed = sqrtf(SQ(sideX) + SQ(sideZ));
++    if (state->spikes != 0) {
++        if ((ABS(drift) + ABS(this->floorPitch)) > 0x3A98) {
++            MmForms_StopSpikes(this, state);
++            this->av1.actionVar1 = MM_BALL_GROUND;
++            sMm.lockTimer = 20;
++            this->av2.actionVar2 = 0;
++        }
++    } else if (this->actor.floorPoly != NULL) {
++        f32 slopeX = (0.6f * COLPOLY_GET_NORMAL(this->actor.floorPoly->normal.x)) + sideX;
++        f32 slopeZ = (0.6f * COLPOLY_GET_NORMAL(this->actor.floorPoly->normal.z)) + sideZ;
++        f32 slopeSpeed = sqrtf(SQ(slopeX) + SQ(slopeZ));
++
++        if ((slopeSpeed < sideSpeed) || (slopeSpeed < 6.0f)) {
++            sideX = slopeX;
++            sideZ = slopeZ;
++            sideSpeed = slopeSpeed;
++        }
++    }
++
++    if (sideSpeed != 0.0f) {
++        f32 slowed = CLAMP_MIN(sideSpeed - 0.3f, 0.0f);
++
++        sideX *= slowed / sideSpeed;
++        sideZ *= slowed / sideSpeed;
++        if (slowed != 0.0f) {
++            state->ballTiltYaw = Math_Atan2S(sideZ, sideX);
++        }
++        if (this->av2.actionVar2 == 0) {
++            state->ballTilt += (s16)(slowed * 800.0f);
++        }
++    }
++
++    sideX += Math_SinS(sMm.heading) * forward;
++    sideZ += Math_CosS(sMm.heading) * forward;
++    sMm.speed = CLAMP_MAX(sqrtf(SQ(sideX) + SQ(sideZ)), 18.0f);
++    this->yaw = Math_Atan2S(sideZ, sideX);
++}
++
++void Player_Action_MmBall(Player* this, PlayState* play) {
++    MmFormState* state = MmForms_GetState(this);
++    f32 speedTarget = 0.0f;
++    s16 yawTarget = this->yaw;
++    s32 spinTarget;
++    s16 before;
++
++    if (Player_ActionHandler_13(this, play)) {
++        MmForms_ResetState(this);
++        this->actor.shape.shadowDraw = ActorShadow_DrawFeet;
++        return;
++    }
++
++    if (this->av1.actionVar1 == 0) {
++        if (!LinkAnimation_Update(play, &this->skelAnime)) {
++            return;
++        }
++        this->av1.actionVar1 = MM_BALL_GROUND;
++        this->av2.actionVar2 = this->linearVelocity * 500.0f;
++        this->actor.shape.shadowDraw = ActorShadow_DrawCircle;
++        this->actor.shape.shadowScale = 30.0f;
++        state->isBall = true;
++        sMm.speed = this->linearVelocity;
++        sMm.slip = sMm.squashSpeed = 0.0f;
++        sMm.heading = this->yaw;
++        sMm.bounceTimer = sMm.lockTimer = sMm.poundTimer = 0;
++    }
++
++    // Leaving the ground is part of rolling
++    this->stateFlags3 |= PLAYER_STATE3_MIDAIR;
++    this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET | PLAYER_STATE2_DISABLE_ROTATION_ALWAYS;
++    MmForms_UpdateSquash(this, state);
++
++    if (((state->spikes == 0) && !CHECK_BTN_ALL(sControlInput->cur.button, BTN_A)) ||
++        ((this->av1.actionVar1 == 3) && (this->actor.velocity.y < 0.0f))) {
++        MmForms_EndBall(play, this);
++        return;
++    }
++
++    // Beside some walls Hyrule has no ground, a human is never fast enough to get there
++    if (this->actor.floorHeight <= BGCHECK_Y_MIN + 10.0f) {
++        this->actor.world.pos = this->actor.prevPos;
++        this->yaw += 0x8000;
++        sMm.heading = this->yaw;
++        sMm.speed *= 0.5f;
++        this->linearVelocity = sMm.speed;
++    }
++
++    if (!MmForms_BonkBall(play, this, state) && (this->actor.bgCheckFlags & BGCHECKFLAG_WALL) && (sMm.speed >= 12.0f)) {
++        s16 angle = this->yaw - (s16)(this->actor.wallYaw + 0x8000);
++
++        // Bounces off
++        sMm.slip += sMm.speed * 0.05f;
++        this->yaw += (s16)(0x8000 - (angle * 2));
++        sMm.heading = this->actor.shape.rot.y = this->yaw;
++        sMm.bounceTimer = 4;
++        Player_PlaySfx(this, NA_SE_IT_SHIELD_BOUND);
++    }
++
++    if (sMm.lockTimer != 0) {
++        sMm.lockTimer--;
++    } else {
++        Player_GetMovementSpeedAndYaw(this, &speedTarget, &yawTarget, SPEED_MODE_LINEAR, play);
++        speedTarget *= 2.6f;
++    }
++    if (sMm.bounceTimer != 0) {
++        sMm.bounceTimer--;
++        yawTarget = this->yaw;
++    }
++
++    if (state->spikes != 0) {
++        speedTarget = 18.0f;
++        if (this->av1.actionVar1 > MM_BALL_GROUND) {
++            this->av1.actionVar1--;
++        }
++        if (!CHECK_BTN_ALL(sControlInput->cur.button, BTN_A) || !MmForms_DrainMagic() ||
++            ((this->av1.actionVar1 == MM_BALL_GROUND) && (sMm.speed < 12.0f))) {
++            MmForms_StopSpikes(this, state);
++            this->av1.actionVar1 = MM_BALL_GROUND;
++        } else if (state->spikes < MM_FORM_SPIKES_MAX) {
++            state->spikes++;
++        }
++    }
++
++    spinTarget = speedTarget * 900.0f;
++    Math_AsymStepToF(&state->heat, (sMm.poundTimer != 0) ? 1.0f : 0.0f, 0.8f, 0.05f);
++
++    if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
++        MmForms_LandBall(play, this, state);
++
++        if (this->av1.actionVar1 == 2) {
++            if (sMm.poundTimer == 0) {
++                this->av1.actionVar1 = MM_BALL_GROUND;
++            } else {
++                sMm.poundTimer--;
++                state->squash = 0.0f;
++                sMm.squashSpeed = 0.14f;
++            }
++        } else if ((state->spikes == 0) && CHECK_BTN_ALL(sControlInput->press.button, BTN_B)) {
++            MmForms_BounceUp(this, 14.0f, 0x1F40);
++        } else {
++            MmForms_MoveBall(play, this, state, speedTarget, yawTarget, &spinTarget);
++        }
++
++        if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
++            s32 skid = ABS((s32)(sMm.speed * 800.0f) - this->av2.actionVar2);
++
++            this->linearVelocity = sMm.speed * Math_CosS(this->floorPitch);
++            this->actor.velocity.y = sMm.speed * Math_SinS(this->floorPitch);
++            if ((skid > 0x7D0) || (ABS(this->av2.actionVar2) > 0x2000)) {
++                func_8084269C(play, this);
++            }
++        }
++    } else {
++        Math_ScaledStepToS(&this->actor.shape.rot.z, 0, 0x190);
++        state->ballTilt = 0;
++
++        if (state->spikes != 0) {
++            this->actor.gravity = -1.0f;
++            Math_ScaledStepToS(&sMm.heading, yawTarget, 0x190);
++            this->yaw = sMm.heading;
++            sMm.speed = CLAMP_MAX(sqrtf(SQ(this->linearVelocity) + SQ(this->actor.velocity.y)), 18.0f);
++        } else {
++            sMm.squashSpeed += this->actor.velocity.y * 0.005f;
++            if (this->av1.actionVar1 == 1) {
++                if (this->actor.velocity.y > 0.0f) {
++                    if ((this->actor.velocity.y + this->actor.gravity) < 0.0f) {
++                        this->actor.velocity.y = -this->actor.gravity;
++                    }
++                } else {
++                    sMm.poundTimer = 10;
++                    this->actor.gravity = (this->actor.velocity.y > -1.0f) ? -0.2f : -10.0f;
++                }
++            }
++            sMm.speed = this->linearVelocity;
++        }
++    }
++
++    Math_ScaledStepToS(&this->actor.shape.rot.y, sMm.heading, 0x7D0);
++    spinTarget = CLAMP(spinTarget, -0x7000, 0x7000);
++    if (ABS(this->av2.actionVar2) > ABS(spinTarget)) {
++        Math_ScaledStepToS(&this->av2.actionVar2, spinTarget, 0x4B0);
++    } else {
++        Math_ScaledStepToS(&this->av2.actionVar2, spinTarget, (spinTarget >= 0) ? 0x7D0 : 0x3E8);
++    }
++
++    if (this->av2.actionVar2 != 0) {
++        before = this->actor.shape.rot.x;
++        this->actor.shape.rot.x += this->av2.actionVar2;
++        Math_ScaledStepToS(&state->ballTilt, 0, ABS(this->av2.actionVar2));
++        // Once per turn
++        if ((this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && (((this->av2.actionVar2 + before) * before) <= 0)) {
++            Player_PlaySfx(this, (state->spikes != 0) ? NA_SE_IT_HAMMER_HIT : NA_SE_EV_STONE_BOUND);
++        }
++    }
++
++    state->charge = (state->spikes == 0) ? CLAMP(this->av1.actionVar1, 0, MM_BALL_CHARGED) : state->charge;
++
++    if (this->av1.actionVar1 == 2) {
++        MmForms_HitAround(this, MM_DMG_GORON, 60, 40);
++    } else if (state->spikes != 0) {
++        MmForms_HitAround(this, 0x00000400, 30, 50);
++        sMm.protectTimer = 2;
++    } else if (sMm.speed > 5.0f) {
++        MmForms_HitAround(this, MM_DMG_ZORA, 28, 45);
++        sMm.protectTimer = 2;
++    }
++}
++
++// MARK: - Zora: fins and swimming
++
++void Player_Action_MmFins(Player* this, PlayState* play) {
++    MmFormState* state = MmForms_GetState(this);
++    s32 isDone = LinkAnimation_Update(play, &this->skelAnime);
++    f32 speedTarget;
++    s16 yawTarget;
++
++    this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET;
++    Player_DecelerateToZero(this);
++
++    if (Player_ActionHandler_13(this, play)) {
++        return;
++    }
++
++    if (this->av1.actionVar1 == 0) {
++        // Aiming
++        if (isDone && (this->av2.actionVar2 == 0)) {
++            this->av2.actionVar2 = 1;
++            Player_AnimPlayLoop(play, this, MmForms_GetAnim(MM_ANIM_ZORA_FIN_AIM));
++        }
++        if (this->focusActor != NULL) {
++            yawTarget = Actor_WorldYawTowardPoint(&this->actor, &this->focusActor->focus.pos);
++            Math_ScaledStepToS(&this->actor.shape.rot.y, yawTarget, 0x800);
++        } else if (Player_GetMovementSpeedAndYaw(this, &speedTarget, &yawTarget, SPEED_MODE_LINEAR, play)) {
++            Math_ScaledStepToS(&this->actor.shape.rot.y, yawTarget, 0x400);
++        }
++        this->yaw = this->actor.shape.rot.y;
++
++        if (!CHECK_BTN_ALL(sControlInput->cur.button, BTN_B)) {
++            this->av1.actionVar1 = 1;
++            Player_AnimPlayOnceAdjusted(play, this, MmForms_GetAnim(MM_ANIM_ZORA_FIN_THROW));
++        }
++    } else if (this->av1.actionVar1 == 1) {
++        if ((state->finsThrown == 0) && (this->skelAnime.curFrame >= 6.0f)) {
++            s16 pitch = 0;
++            Vec3f pos = this->bodyPartsPos[PLAYER_BODYPART_WAIST];
++            s32 i;
++
++            pos.y += 15.0f;
++            if (this->focusActor != NULL) {
++                pitch = Math_Vec3f_Pitch(&pos, &this->focusActor->focus.pos);
++            }
++            for (i = 0; i < 2; i++) {
++                s16 side = this->actor.shape.rot.y + ((i == 0) ? 0x4000 : -0x4000);
++                Vec3f finPos = pos;
++
++                finPos.x += Math_SinS(side) * 18.0f;
++                finPos.z += Math_CosS(side) * 18.0f;
++                MmForms_Shoot(this, MM_SHOT_FIN_LEFT + i, &finPos, pitch,
++                              this->actor.shape.rot.y + ((i == 0) ? 0xC00 : -0xC00), 1.0f);
++            }
++            state->finsThrown = 3;
++            Player_PlaySfx(this, NA_SE_IT_BOOMERANG_THROW);
++            Player_PlayVoiceSfx(this, NA_SE_VO_LI_SWORD_N);
++        }
++        if (isDone) {
++            func_80839F90(this, play);
++        }
++    }
++}
++
++static s32 MmForms_IsSwimAction(Player* this) {
++    return (Player_Action_8084D610 == this->actionFunc) || (Player_Action_8084D84C == this->actionFunc) ||
++           (Player_Action_8084DAB4 == this->actionFunc) || (Player_Action_8084DC48 == this->actionFunc) ||
++           (Player_Action_MmSwim == this->actionFunc);
++}
++
++static void MmForms_StartSwim(PlayState* play, Player* this) {
++    Player_SetupAction(play, this, Player_Action_MmSwim, 0);
++    LinkAnimation_Change(play, &this->skelAnime, MmForms_GetAnim(MM_ANIM_ZORA_WATER_ROLL), PLAYER_ANIM_ADJUSTED_SPEED,
++                         4.0f, Animation_GetLastFrame(MmForms_GetAnim(MM_ANIM_ZORA_WATER_ROLL)), ANIMMODE_ONCE, -6.0f);
++    this->stateFlags2 |= PLAYER_STATE2_UNDERWATER;
++    this->av2.actionVar2 = 5;
++    this->actor.velocity.y = 0.0f;
++    sMm.swimSpeed = this->linearVelocity;
++    sMm.rollAngle = sMm.rollSpeed = sMm.floorTimer = 0;
++    sMm.swimTimer = 0;
++    Player_PlaySfx(this, NA_SE_PL_DIVE_BUBBLE);
++}
++
++/**
++ * actionVar1: 0 = fast, 1 = slowing down
++ * actionVar2: more than 0 = starting
++ */
++void Player_Action_MmSwim(Player* this, PlayState* play) {
++    MmFormState* state = MmForms_GetState(this);
++    f32 speedTarget = 0.0f;
++    s16 yawTarget;
++    s32 isPressed = CHECK_BTN_ALL(sControlInput->cur.button, BTN_A) && !sMm.isSinking;
++    s32 isDone;
++
++    this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET;
++    this->actor.gravity = 0.0f;
++    MmForms_UpdateBarrier(play, this, CHECK_BTN_ALL(sControlInput->cur.button, BTN_R));
++
++    if (Player_ActionHandler_13(this, play)) {
++        return;
++    }
++
++    // Straight into a wall
++    if ((this->actor.bgCheckFlags & BGCHECKFLAG_PLAYER_WALL_INTERACT) && (sWorldYawToTouchedWall < 0x1C00) &&
++        (sMm.swimSpeed > 6.0f)) {
++        sMm.swimSpeed = -sMm.swimSpeed * 0.3f;
++        Player_RequestQuake(play, 33267, 3, 12);
++        Player_RequestRumble(this, 255, 20, 150, 0);
++        Player_PlaySfx(this, NA_SE_PL_BODY_HIT);
++        this->av1.actionVar1 = 1;
++        this->av2.actionVar2 = 0;
++        Player_AnimPlayOnceAdjusted(play, this, MmForms_GetAnim(MM_ANIM_ZORA_SWIM_TO_WAIT));
++    }
++
++    isDone = LinkAnimation_Update(play, &this->skelAnime);
++
++    if (this->av2.actionVar2 != 0) {
++        if (!isPressed) {
++            this->av1.actionVar1 = 1;
++        }
++        if (isDone && (DECR(this->av2.actionVar2) == 0)) {
++            if (this->av1.actionVar1 != 0) {
++                Player_AnimPlayOnceAdjusted(play, this, MmForms_GetAnim(MM_ANIM_ZORA_SWIM_TO_WAIT));
++            } else {
++                Player_AnimPlayLoopAdjusted(play, this, MmForms_GetAnim(MM_ANIM_ZORA_FISH_SWIM));
++            }
++        } else {
++            Player_GetMovementSpeedAndYaw(this, &speedTarget, &yawTarget, SPEED_MODE_LINEAR, play);
++            Math_ScaledStepToS(&this->yaw, yawTarget, 0x640);
++            speedTarget = 0.0f;
++            if (this->skelAnime.curFrame >= 13.0f) {
++                speedTarget = 12.0f;
++                if (LinkAnimation_OnFrame(&this->skelAnime, 13.0f)) {
++                    sMm.swimSpeed = 16.0f;
++                }
++            }
++        }
++        Math_SmoothStepToS(&sMm.rollAngle, sControlInput->rel.stick_x * 0xC8, 10, 0x3E8, 0x64);
++    } else if (this->av1.actionVar1 == 0) {
++        s16 pitch = -sControlInput->rel.stick_y * 0xC8;
++        s16 rollSpeed = sControlInput->rel.stick_x * 0x64;
++
++        if (!isPressed) {
++            this->av1.actionVar1 = 1;
++            Player_AnimPlayOnceAdjusted(play, this, MmForms_GetAnim(MM_ANIM_ZORA_SWIM_TO_WAIT));
++        } else {
++            speedTarget = 9.0f;
++            Actor_PlaySfx_Flagged(&this->actor, NA_SE_PL_SWIM - SFX_FLAG);
++        }
++
++        pitch = -pitch;
++        if (sMm.floorTimer != 0) {
++            sMm.floorTimer--;
++            pitch = CLAMP_MAX(pitch, (s16)(this->floorPitch - 0xFA0));
++        }
++        // On the surface it takes some courage to get out of it
++        if ((this->unk_6C2 >= -0x1555) && (this->actor.yDistToWater < (this->ageProperties->unk_24 + 10.0f))) {
++            pitch = CLAMP_MIN(pitch, 0x7D0);
++        }
++        Math_SmoothStepToS(&this->unk_6C2, pitch, 4, 0xFA0, 0x190);
++
++        if (Math_ScaledStepToS(&sMm.rollSpeed, rollSpeed, 0x384) && (rollSpeed == 0)) {
++            Math_SmoothStepToS(&sMm.rollAngle, 0, 4, 0x5DC, 0x64);
++        } else {
++            s16 before = sMm.rollAngle;
++            s16 edge = (sMm.rollSpeed < 0) ? -0x3A98 : 0x3A98;
++
++            sMm.rollAngle += sMm.rollSpeed;
++            if ((ABS(sMm.rollSpeed) > 0xFA0) &&
++                (((s32)(s16)(before + sMm.rollSpeed - edge) * (s16)(before - edge)) <= 0)) {
++                Player_PlaySfx(this, NA_SE_PL_SKIP);
++            }
++        }
++        if (sYDistToFloor < 20.0f) {
++            func_8084269C(play, this);
++        }
++        if ((state->barrier == 0) && (sMm.swimSpeed > 7.0f)) {
++            MmForms_HitAround(this, MM_DMG_ZORA, 25, 45);
++        }
++    } else {
++        Math_SmoothStepToS(&sMm.rollAngle, 0, 4, 0xFA0, 0x190);
++        Math_SmoothStepToS(&sMm.rollSpeed, 0, 4, 0xFA0, 0x190);
++        if ((this->skelAnime.curFrame > 5.0f) && isPressed && (sMm.swimTimer > 0)) {
++            MmForms_StartSwim(play, this);
++        } else if (isDone) {
++            this->stateFlags2 &= ~PLAYER_STATE2_UNDERWATER;
++            func_80838F18(play, this);
++            state->roll = state->finSpread = 0;
++            return;
++        }
++    }
++    state->finSpread = sMm.rollSpeed;
++    state->roll = sMm.rollAngle;
++
++    // Slides along the ground
++    if ((sMm.floorTimer < 8) && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND)) {
++        this->unk_6C2 += (s16)((-this->floorPitch - this->unk_6C2) * 2);
++        sMm.floorTimer = 15;
++        Player_PlaySfx(this, NA_SE_PL_BODY_HIT);
++    }
++
++    Math_AsymStepToF(&sMm.swimSpeed, speedTarget, 1.0f, (fabsf(sMm.swimSpeed) * 0.01f) + 0.4f);
++    {
++        f32 stickCos = Math_CosS(sControlInput->rel.stick_x * 0x10E);
++        s16 turn = ((sControlInput->rel.stick_x >= 0) ? 1 : -1) * (1.0f - stickCos) * -1100.0f;
++
++        this->yaw += CLAMP(turn, -0x1F40, 0x1F40);
++        this->actor.shape.rot.y = this->yaw;
++    }
++    this->linearVelocity = Math_CosS(this->unk_6C2) * sMm.swimSpeed;
++    this->actor.velocity.y = -Math_SinS(this->unk_6C2) * sMm.swimSpeed;
++}
++
++// Like a dolphin through the air
++void Player_Action_MmLeap(Player* this, PlayState* play) {
++    MmFormState* state = MmForms_GetState(this);
++
++    this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET;
++    this->stateFlags3 |= PLAYER_STATE3_MIDAIR;
++    LinkAnimation_Update(play, &this->skelAnime);
++    Math_SmoothStepToS(&state->roll, 0, 6, 0x7D0, 0x190);
++
++    if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
++        state->roll = 0;
++        this->stateFlags3 &= ~PLAYER_STATE3_MIDAIR;
++        this->unk_6C2 = 0;
++        if (func_80843E64(play, this) >= 0) {
++            func_80839F90(this, play);
++        }
++        return;
++    }
++    if ((this->actor.bgCheckFlags & BGCHECKFLAG_WALL) && (this->linearVelocity > 0.0f)) {
++        this->linearVelocity *= -0.3f;
++    }
++    this->actor.gravity = -1.0f;
++    this->unk_6C2 = Math_Atan2S(this->actor.speedXZ, -this->actor.velocity.y);
++}
++
++// MARK: - Deku: spinning, bubbles and flowers
++
++static void MmForms_StartSpin(PlayState* play, Player* this) {
++    Player_SetupAction(play, this, Player_Action_MmSpin, 0);
++    Player_AnimChangeOnceMorph(play, this, MmForms_GetAnim(MM_ANIM_DEKU_ATTACK));
++    sMm.spinSpeed = 20000.0f;
++    sMm.spinLeft = 0x30000;
++    Player_PlaySfx(this, NA_SE_IT_ROLLING_CUT);
++    Player_PlayVoiceSfx(this, NA_SE_VO_LI_SWORD_N);
++}
++
++void Player_Action_MmSpin(Player* this, PlayState* play) {
++    s16 prevYaw = this->yaw;
++    f32 speedTarget;
++    s16 yawTarget;
++
++    this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET | PLAYER_STATE2_DISABLE_ROTATION_ALWAYS;
++    LinkAnimation_Update(play, &this->skelAnime);
++    MmForms_HitAround(this, MM_DMG_DEKU, 32, 40);
++
++    if (Player_ActionHandler_13(this, play)) {
++        return;
++    }
++
++    Player_GetMovementSpeedAndYaw(this, &speedTarget, &yawTarget, SPEED_MODE_CURVED, play);
++    speedTarget *= 1.0f - (0.9f * ((11100.0f - sMm.spinSpeed) / 11100.0f));
++    if (!func_8083C484(this, &speedTarget, &yawTarget)) {
++        func_8083DF68(this, speedTarget, yawTarget);
++    }
++
++    sMm.spinSpeed -= 800.0f;
++    this->actor.shape.rot.y += (s16)((s32)sMm.spinSpeed + (s16)(this->yaw - prevYaw));
++
++    if (Math_StepToF(&sMm.spinLeft, 0.0f, sMm.spinSpeed)) {
++        this->actor.shape.rot.y = this->yaw;
++        func_8083A060(this, play);
++        return;
++    }
++    MmForms_SpawnSparkles(play, this, PLAYER_BODYPART_WAIST, 1.0f, 1);
++    if (sMm.spinSpeed > 9500.0f) {
++        func_8084269C(play, this);
++    }
++}
++
++void Player_Action_MmBubble(Player* this, PlayState* play) {
++    MmFormState* state = MmForms_GetState(this);
++    s32 isDone = LinkAnimation_Update(play, &this->skelAnime);
++    f32 speedTarget;
++    s16 yawTarget;
++
++    this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET;
++    Player_DecelerateToZero(this);
++
++    if (Player_ActionHandler_13(this, play)) {
++        state->bubble = 0.0f;
++        return;
++    }
++
++    if (this->focusActor != NULL) {
++        yawTarget = Actor_WorldYawTowardPoint(&this->actor, &this->focusActor->focus.pos);
++        Math_ScaledStepToS(&this->actor.shape.rot.y, yawTarget, 0x800);
++    } else if (Player_GetMovementSpeedAndYaw(this, &speedTarget, &yawTarget, SPEED_MODE_LINEAR, play)) {
++        Math_ScaledStepToS(&this->actor.shape.rot.y, yawTarget, 0x400);
++    }
++    this->yaw = this->actor.shape.rot.y;
++
++    if (this->av1.actionVar1 == 0) {
++        if (state->bubble < 1.0f) {
++            state->bubble = CLAMP_MAX(state->bubble + 0.05f, 1.0f);
++            Actor_PlaySfx_Flagged(&this->actor, NA_SE_PL_DIVE_BUBBLE - SFX_FLAG);
++        }
++        if (!CHECK_BTN_ALL(sControlInput->cur.button, BTN_B)) {
++            static Vec3f sMouth = { 0.0f, -3.0f, 10.0f };
++            Vec3f base = this->actor.focus.pos;
++            Vec3f pos;
++            s16 pitch = 0;
++
++            Player_GetRelativePosition(this, &base, &sMouth, &pos);
++            if (this->focusActor != NULL) {
++                pitch = Math_Vec3f_Pitch(&pos, &this->focusActor->focus.pos);
++            }
++            MmForms_Shoot(this, MM_SHOT_BUBBLE, &pos, pitch, this->actor.shape.rot.y, 0.3f + state->bubble * 0.7f);
++            state->bubble = 0.0f;
++            this->av1.actionVar1 = 1;
++            Player_AnimPlayOnceAdjusted(play, this, MmForms_GetAnim(MM_ANIM_DEKU_SHOOT));
++            Player_PlaySfx(this, NA_SE_IT_SLING_SHOT);
++        }
++    } else if (isDone) {
++        func_80839F90(this, play);
++    }
++}
++
++static s32 MmForms_StartBubble(PlayState* play, Player* this) {
++    MmFormState* state = MmForms_GetState(this);
++
++    // Costs magic, like in Majora's Mask. Without a magic meter nobody would ever see it.
++    if (MmForms_IsMagicAcquired()) {
++        if (!MmForms_CanUseMagic(2)) {
++            Sfx_PlaySfxCentered(NA_SE_SY_ERROR);
++            return false;
++        }
++        gSaveContext.magic -= 2;
++    }
++    Player_SetupAction(play, this, Player_Action_MmBubble, 0);
++    Player_AnimPlayLoop(play, this, MmForms_GetAnim(MM_ANIM_DEKU_AIM));
++    state->bubble = 0.05f;
++    return true;
++}
++
++static void MmForms_StartFlower(PlayState* play, Player* this, Vec3f* flowerPos) {
++    Player_SetupAction(play, this, Player_Action_MmFlower, 0);
++    Player_AnimPlayOnceAdjusted(play, this, MmForms_GetAnim(MM_ANIM_DEKU_ATTACK));
++    this->actor.world.pos.x = flowerPos->x;
++    this->actor.world.pos.z = flowerPos->z;
++    Player_ZeroSpeedXZ(this);
++    MmForms_EnterFlower(flowerPos);
++    sMm.sinkSpeed = 0.0f;
++    Player_PlaySfx(this, NA_SE_EN_NUTS_DOWN);
++}
++
++static void MmForms_StartFall(PlayState* play, Player* this, MmAnim anim) {
++    Player_SetupAction(play, this, Player_Action_8084411C, 1);
++    if (anim != MM_ANIM_NONE) {
++        Player_AnimPlayOnceAdjusted(play, this, MmForms_GetAnim(anim));
++    } else {
++        Player_AnimPlayLoop(play, this, &gPlayerAnim_link_normal_landing_wait);
++    }
++    this->av2.actionVar2 = 1;
++    MmForms_GetState(this)->lean = 0;
++    this->unk_6C2 = 0;
++}
++
++/**
++ * actionVar1: 0 = diving in, 1 = waiting for the button, 2 = shooting out
++ */
++void Player_Action_MmFlower(Player* this, PlayState* play) {
++    MmFormState* state = MmForms_GetState(this);
++
++    this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET | PLAYER_STATE2_DISABLE_ROTATION_ALWAYS;
++    LinkAnimation_Update(play, &this->skelAnime);
++    sMm.protectTimer = 2;
++    Player_ZeroSpeedXZ(this);
++
++    if (this->av1.actionVar1 == 0) {
++        sMm.sinkSpeed = CLAMP_MAX(sMm.sinkSpeed + 40.0f, 400.0f);
++        state->sink += sMm.sinkSpeed;
++        this->actor.shape.rot.y += 0x2000;
++        if (state->sink >= 3900.0f) {
++            state->sink = 3900.0f;
++            this->av1.actionVar1 = 1;
++        }
++        func_8084269C(play, this);
++    } else if (this->av1.actionVar1 == 1) {
++        this->actor.shape.rot.y = Camera_GetInputDirYaw(GET_ACTIVE_CAM(play));
++        this->yaw = this->actor.world.rot.y = this->actor.shape.rot.y;
++        if (this->av2.actionVar2 < 15) {
++            this->av2.actionVar2++;
++            if (this->av2.actionVar2 == 10) {
++                MmForms_SpawnSparkles(play, this, PLAYER_BODYPART_WAIST, 2.0f, 12);
++                Player_PlaySfx(this, NA_SE_SY_CORRECT_CHIME);
++            }
++        }
++        if (!CHECK_BTN_ALL(sControlInput->cur.button, BTN_A)) {
++            this->av1.actionVar1 = 2;
++            sMm.sinkSpeed = (this->av2.actionVar2 >= 10) ? 2700.0f : 1450.0f;
++            Player_PlaySfx(this, NA_SE_EN_NUTS_UP);
++        }
++    } else {
++        state->sink -= sMm.sinkSpeed;
++        if (state->sink <= 0.0f) {
++            s32 isFull = this->av2.actionVar2 >= 10;
++
++            state->sink = 0.0f;
++            sMm.flightStart = this->actor.world.pos;
++            Player_SetupAction(play, this, Player_Action_MmFly, 1);
++            Player_AnimPlayOnceAdjusted(play, this, MmForms_GetAnim(MM_ANIM_DEKU_FLY));
++            this->actor.velocity.y = sMm.sinkSpeed * this->actor.scale.y;
++            this->actor.bgCheckFlags &= ~BGCHECKFLAG_GROUND;
++            this->actor.world.pos.y += 5.0f;
++            this->hoverBootsTimer = 0;
++            this->stateFlags1 |= PLAYER_STATE1_JUMPING;
++            this->stateFlags3 |= PLAYER_STATE3_MIDAIR;
++            Player_PlayVoiceSfx(this, NA_SE_VO_LI_AUTO_JUMP);
++            sMm.isLaunching = true;
++            sMm.isGliding = isFull;
++            sMm.flightTimer = 400;
++            sMm.bladeSpeed = 0;
++            sMm.flightPitch = sMm.flightRoll = 0;
++        }
++    }
++    this->actor.shape.yOffset = 0.0f;
++}
++
++void Player_Action_MmFly(Player* this, PlayState* play) {
++    MmFormState* state = MmForms_GetState(this);
++    f32 speedTarget;
++    s16 yawTarget;
++    s16 bladeTarget;
++    f32 distanceLeft;
++    f32 step;
++
++    this->stateFlags3 |= PLAYER_STATE3_MIDAIR;
++    this->stateFlags2 |= PLAYER_STATE2_DISABLE_ROTATION_Z_TARGET;
++    LinkAnimation_Update(play, &this->skelAnime);
++
++    if (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) {
++        state->lean = 0;
++        this->unk_6C2 = 0;
++        this->stateFlags3 &= ~PLAYER_STATE3_MIDAIR;
++        this->fallStartHeight = this->actor.world.pos.y;
++        this->fallDistance = 0;
++        this->stateFlags1 &= ~(PLAYER_STATE1_JUMPING | PLAYER_STATE1_FREEFALL);
++        func_8083A098(this, GET_PLAYER_ANIM(PLAYER_ANIMGROUP_short_landing, this->modelAnimType), play);
++        Player_PlayLandingSfx(this);
++        return;
++    }
++
++    if (sMm.isLaunching) {
++        if (this->actor.velocity.y > 0.0f) {
++            this->actor.gravity = -2.2f;
++            MmForms_HitAround(this, MM_DMG_DEKU, 20, 50);
++            func_8084269C(play, this);
++            if (this->actor.bgCheckFlags & BGCHECKFLAG_CEILING) {
++                MmForms_StartFall(play, this, MM_ANIM_NONE);
++            }
++            return;
++        }
++        sMm.isLaunching = false;
++        if (!sMm.isGliding) {
++            MmForms_StartFall(play, this, MM_ANIM_NONE);
++            return;
++        }
++        this->actor.velocity.y = 6.0f;
++        Player_PlaySfx(this, NA_SE_EV_FLYING_AIR);
++        MmForms_SpawnSparkles(play, this, PLAYER_BODYPART_L_HAND, 1.6f, 8);
++        MmForms_SpawnSparkles(play, this, PLAYER_BODYPART_R_HAND, 1.6f, 8);
++    }
++
++    if (CHECK_BTN_ALL(sControlInput->press.button, BTN_A)) {
++        MmForms_StartFall(play, this, MM_ANIM_DEKU_FLY_END);
++        return;
++    }
++
++    DECR(sMm.flightTimer);
++    distanceLeft = 1200.0f - Math_Vec3f_DistXZ(&this->actor.world.pos, &sMm.flightStart);
++
++    if ((sMm.flightTimer == 0) || (distanceLeft < 0.0f)) {
++        MmForms_StartFall(play, this, MM_ANIM_DEKU_FALL);
++        return;
++    }
++    if ((sMm.flightTimer > 60) && (distanceLeft > 300.0f)) {
++        bladeTarget = 0x1770;
++    } else {
++        // The flowers get tired
++        bladeTarget = 0x1770 - (s32)(CLAMP(300.0f - distanceLeft, 0.0f, 300.0f) * 10.0f);
++        if (this->skelAnime.animation != MmForms_GetAnim(MM_ANIM_DEKU_FLUTTER)) {
++            Player_AnimChangeLoopMorph(play, this, MmForms_GetAnim(MM_ANIM_DEKU_FLUTTER));
++        }
++    }
++
++    Math_ScaledStepToS(&sMm.bladeSpeed, bladeTarget, 0x190);
++    state->bladeSpin += sMm.bladeSpeed;
++    if ((play->gameplayFrames % 4) == 0) {
++        MmForms_SpawnSparkles(play, this, PLAYER_BODYPART_L_HAND, 0.5f, 1);
++        MmForms_SpawnSparkles(play, this, PLAYER_BODYPART_R_HAND, 0.5f, 1);
++    }
++    if ((play->gameplayFrames % 6) == 0) {
++        Player_PlaySfx(this, NA_SE_EN_BIRI_FLY);
++    }
++
++    // Drops Deku Nuts
++    if (CHECK_BTN_ALL(sControlInput->press.button, BTN_B)) {
++        if ((INV_CONTENT(ITEM_NUT) != ITEM_NUT) || (AMMO(ITEM_NUT) == 0)) {
++            Sfx_PlaySfxCentered(NA_SE_SY_ERROR);
++        } else {
++            Vec3f* pos = &this->bodyPartsPos[PLAYER_BODYPART_WAIST];
++
++            Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ARROW, pos->x, pos->y - 20.0f, pos->z, 0x3800,
++                        this->actor.shape.rot.y, 0, ARROW_NUT);
++            Inventory_ChangeAmmo(ITEM_NUT, -1);
++            Player_PlaySfx(this, NA_SE_PL_THROW);
++        }
++    }
++
++    if (this->actor.velocity.y < 0.0f) {
++        this->actor.gravity = -0.2f;
++        this->actor.minVelocityY = -0.7f;
++        this->actor.velocity.y = CLAMP_MIN(this->actor.velocity.y, -0.7f);
++    } else {
++        this->actor.gravity = -0.5f;
++    }
++    this->fallStartHeight = this->actor.world.pos.y;
++
++    // The stick leans the body, and the leaning body gains speed
++    Player_GetMovementSpeedAndYaw(this, &speedTarget, &yawTarget, SPEED_MODE_LINEAR, play);
++    step = (speedTarget == 0.0f) ? 0.1f : 0.25f;
++    if (speedTarget != 0.0f) {
++        s16 diff = this->yaw - yawTarget;
++
++        if (ABS(diff) > 0x4000) {
++            speedTarget = -speedTarget;
++            yawTarget += 0x8000;
++        }
++    }
++    Math_SmoothStepToS(&sMm.flightPitch, speedTarget * 600.0f, 8, 0xFA0, 0x64);
++    Math_ScaledStepToS(&this->yaw, yawTarget, 0x140);
++    this->actor.shape.rot.y = this->yaw;
++    Math_SmoothStepToS(&sMm.flightRoll, CLAMP((s16)(yawTarget - this->yaw) * -2, -0x1F40, 0x1F40), 0x14, 0x320, 0x14);
++    Math_StepToF(&this->linearVelocity,
++                 speedTarget * (sMm.bladeSpeed * 0.0004f) * fabsf(Math_SinS(sMm.flightPitch)) * 1.4f, step);
++    this->linearVelocity = CLAMP(this->linearVelocity, -8.0f, 8.0f);
++    this->unk_6C2 = sMm.flightPitch;
++    state->lean = sMm.flightRoll;
++}
++
++// MARK: - Water
++
++static void MmForms_Splash(PlayState* play, Player* this, f32 strength) {
++    if (func_8083CFA8(play, this, strength, 500)) {
++        Player_PlaySfx(this, NA_SE_EV_DIVE_INTO_WATER);
++    }
++}
++
++// Five times over the water, each time a little higher
++static void MmForms_HopOnWater(PlayState* play, Player* this) {
++    f32 speed = CLAMP_MIN(8.0f * (0.3f + ((5 - sMm.hops) * 0.18f)), 4.0f);
++
++    this->actor.world.pos.y += CLAMP_MIN(this->actor.yDistToWater, 0.0f);
++    this->stateFlags1 &= ~PLAYER_STATE1_IN_WATER;
++    MmForms_Splash(play, this, 20.0f);
++    func_80838940(this, &gPlayerAnim_link_normal_run_jump, speed, play, NA_SE_VO_LI_AUTO_JUMP);
++    this->av2.actionVar2 = 1;
++    this->linearVelocity = CLAMP_MIN(this->linearVelocity, 5.0f);
++    sMm.hops--;
++    Player_PlaySfx(this, NA_SE_EV_JUMP_OUT_WATER);
++}
++
++// Returns true if there is nothing left to do for the usual swimming
++static s32 MmForms_UpdateWater(PlayState* play, Player* this) {
++    MmForm form = MmForms_Get(this);
++    s32 isDeep = this->ageProperties->unk_2C < this->actor.yDistToWater;
++
++    switch (form) {
++        case MM_FORM_GORON:
++            if (isDeep && !(this->stateFlags2 & PLAYER_STATE2_FORCED_VOID_OUT)) {
++                // Heavy as a rock
++                MmForms_Splash(play, this, 20.0f);
++                this->stateFlags2 |= PLAYER_STATE2_FORCED_VOID_OUT;
++            }
++            return true;
++
++        case MM_FORM_DEKU:
++            if ((this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && (this->actor.yDistToWater <= 0.0f)) {
++                sMm.hops = 5;
++            }
++            if (this->stateFlags2 & PLAYER_STATE2_FORCED_VOID_OUT) {
++                return true;
++            }
++            if (isDeep || ((this->actor.velocity.y < 0.0f) && (this->actor.yDistToWater > 0.0f) &&
++                           !(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
++                           ((this->ageProperties->unk_2C - this->actor.yDistToWater) < sYDistToFloor))) {
++                if ((sMm.hops > 0) && (gSaveContext.health != 0)) {
++                    MmForms_HopOnWater(play, this);
++                } else if (isDeep) {
++                    MmForms_Splash(play, this, 20.0f);
++                    this->stateFlags2 |= PLAYER_STATE2_FORCED_VOID_OUT;
++                }
++            }
++            return true;
++
++        case MM_FORM_ZORA:
++            this->underwaterTimer = 0;
++            if (Player_Action_MmSwim == this->actionFunc) {
++                if (this->actor.yDistToWater <= 0.0f) {
++                    f32 velocityY = this->actor.velocity.y;
++
++                    func_8083D0A8(play, this, velocityY);
++                    Player_SetupAction(play, this, Player_Action_MmLeap, 1);
++                    Player_AnimPlayLoopAdjusted(play, this, MmForms_GetAnim(MM_ANIM_ZORA_FISH_SWIM));
++                    this->actor.velocity.y = velocityY * 1.35f;
++                    this->linearVelocity = CLAMP_MIN(this->linearVelocity, 4.0f);
++                    this->stateFlags2 &= ~PLAYER_STATE2_UNDERWATER;
++                    this->stateFlags3 |= PLAYER_STATE3_MIDAIR;
++                    this->fallStartHeight = this->actor.world.pos.y;
++                } else {
++                    Audio_SetBaseFilter(isDeep ? 0x20 : 0);
++                }
++                return true;
++            }
++            if (Player_Action_MmLeap == this->actionFunc) {
++                if (this->actor.yDistToWater > 20.0f) {
++                    f32 speed = sqrtf(SQ(this->linearVelocity) + SQ(this->actor.velocity.y));
++
++                    MmForms_Splash(play, this, this->actor.velocity.y);
++                    this->stateFlags1 |= PLAYER_STATE1_IN_WATER;
++                    this->stateFlags1 &= ~(PLAYER_STATE1_JUMPING | PLAYER_STATE1_FREEFALL);
++                    Player_SetupAction(play, this, Player_Action_MmSwim, 0);
++                    Player_AnimPlayLoopAdjusted(play, this, MmForms_GetAnim(MM_ANIM_ZORA_FISH_SWIM));
++                    this->stateFlags2 |= PLAYER_STATE2_UNDERWATER;
++                    sMm.swimSpeed = speed;
++                    sMm.rollAngle = sMm.rollSpeed = sMm.floorTimer = 0;
++                    Player_SetBootData(play, this);
++                }
++                return true;
++            }
++            return false;
++
++        default:
++            return false;
++    }
++}
++
++// The Zora chooses between swimming and walking on the ground, the iron boots of Link do the same
++static void MmForms_UpdateZora(PlayState* play, Player* this) {
++    if (CHECK_BTN_ALL(sControlInput->press.button, BTN_A)) {
++        sMm.swimTimer = 15;
++    } else {
++        DECR(sMm.swimTimer);
++    }
++
++    if (!(this->stateFlags1 & PLAYER_STATE1_IN_WATER) || (this->actor.yDistToWater < this->ageProperties->unk_24)) {
++        sMm.isSinking = false;
++    } else if (!Player_InBlockingCsMode(play, this)) {
++        if (sMm.isSinking) {
++            if (CHECK_BTN_ALL(sControlInput->press.button, BTN_A) && !Player_IsZTargeting(this) &&
++                !(this->stateFlags2 & (PLAYER_STATE2_CAN_ACCEPT_TALK_OFFER | PLAYER_STATE2_DO_ACTION_ENTER |
++                                       PLAYER_STATE2_DO_ACTION_GRAB | PLAYER_STATE2_DO_ACTION_CLIMB))) {
++                sMm.isSinking = false;
++            }
++        } else if (CHECK_BTN_ALL(sControlInput->press.button, BTN_B) && MmForms_IsSwimAction(this)) {
++            sMm.isSinking = true;
++            if (Player_Action_MmSwim == this->actionFunc) {
++                func_80838F18(play, this);
++            }
++        } else if ((sMm.swimTimer > 0) && CHECK_BTN_ALL(sControlInput->cur.button, BTN_A) &&
++                   (Player_Action_MmSwim != this->actionFunc) && MmForms_IsSwimAction(this) &&
++                   !(this->stateFlags2 & PLAYER_STATE2_CAN_ACCEPT_TALK_OFFER)) {
++            MmForms_StartSwim(play, this);
++        }
++    }
++    if (this->currentBoots != (sMm.isSinking ? PLAYER_BOOTS_IRON : PLAYER_BOOTS_KOKIRI)) {
++        this->currentBoots = sMm.isSinking ? PLAYER_BOOTS_IRON : PLAYER_BOOTS_KOKIRI;
++        Player_SetBootData(play, this);
++    }
++}
++
++// MARK: - Called by z_player.c
++
++void MmForms_InitPlayer(PlayState* play, Player* this) {
++    s32 i;
++
++    MmForms_Forget(this);
++    memset(&sMm, 0, sizeof(sMm));
++    sMm.isFirstUpdate = true;
++    sMm.hops = 5;
++    Collider_InitCylinder(play, &sMm.body);
++    Collider_SetCylinder(play, &sMm.body, &this->actor, &sMmHitCylinderInit);
++    for (i = 0; i < MM_SHOTS_MAX; i++) {
++        Collider_InitCylinder(play, &sMm.shots[i].collider);
++        Collider_SetCylinder(play, &sMm.shots[i].collider, &this->actor, &sMmHitCylinderInit);
++    }
++}
++
++// Before anything else of an update
++static void MmForms_BeginUpdate(PlayState* play, Player* this) {
++    MmForm form;
++
++    if (!MmForms_IsLocal(this)) {
++        return;
++    }
++    MmForms_UpdateForm(play, this);
++
++    form = MmForms_Get(this);
++    if (form == MM_FORM_NONE) {
++        return;
++    }
++    if (form == MM_FORM_ZORA) {
++        MmForms_UpdateZora(play, this);
++    } else {
++        this->currentBoots = PLAYER_BOOTS_KOKIRI;
++    }
++
++    // Behind the shield nothing happens, the usual reactions belong to Link
++    if (sMm.protectTimer > 0) {
++        sMm.protectTimer--;
++        this->cylinder.base.acFlags &= ~AC_HIT;
++        this->actor.colChkInfo.damage = 0;
++    }
++    if (MmForms_IsActionOf(this) && (this->shieldQuad.base.acFlags & AC_BOUNCED)) {
++        this->shieldQuad.base.acFlags &= ~AC_BOUNCED;
++        this->cylinder.base.acFlags &= ~AC_HIT;
++        this->actor.colChkInfo.damage = 0;
++        Player_PlaySfx(this, NA_SE_IT_SHIELD_BOUND);
++        Player_RequestRumble(this, 180, 20, 100, 0);
++    }
++}
++
++static void MmForms_EndUpdate(PlayState* play, Player* this) {
++    MmFormState* state = MmForms_GetState(this);
++    MmForm form = MmForms_Get(this);
++    s32 isBelowSword = false;
++
++    if (!MmForms_IsLocal(this)) {
++        return;
++    }
++    if (state->flash > 0) {
++        state->flash--;
++    }
++    DECR(sMm.comboTimer);
++    if (form == MM_FORM_NONE) {
++        return;
++    }
++
++    // Leftovers when something interrupted the action, for example an enemy
++    if (Player_Action_MmBall != this->actionFunc) {
++        if (state->isBall) {
++            MmForms_ResetState(this);
++            this->actor.shape.shadowDraw = ActorShadow_DrawFeet;
++            this->actor.shape.shadowScale = this->ageProperties->unk_04;
++        }
++    }
++    if (Player_Action_MmGuard != this->actionFunc) {
++        state->isDucking = 0;
++        if ((Player_Action_MmSwim != this->actionFunc) && (state->barrier != 0)) {
++            state->barrier = CLAMP_MIN(state->barrier - 40, 0);
++        }
++    }
++    if ((Player_Action_MmSwim != this->actionFunc) && (Player_Action_MmLeap != this->actionFunc)) {
++        state->roll = state->finSpread = 0;
++    }
++    if (Player_Action_MmFlower != this->actionFunc) {
++        state->sink = 0.0f;
++    }
++    if (Player_Action_MmFly != this->actionFunc) {
++        state->lean = 0;
++    }
++    if (Player_Action_MmBubble != this->actionFunc) {
++        state->bubble = 0.0f;
++    }
++
++    // A swing of the Fierce Deity's sword sends out a beam while he looks at someone
++    if ((form == MM_FORM_FIERCE_DEITY) && (this->meleeWeaponState > 0) && (sMm.weaponState == 0) &&
++        Player_IsZTargeting(this) && MmForms_CanUseMagic(1)) {
++        Vec3f pos = this->bodyPartsPos[PLAYER_BODYPART_WAIST];
++        s16 pitch = 0;
++
++        pos.y += 10.0f;
++        if (this->focusActor != NULL) {
++            pitch = Math_Vec3f_Pitch(&pos, &this->focusActor->focus.pos);
++        }
++        gSaveContext.magic--;
++        MmForms_Shoot(this, MM_SHOT_BEAM, &pos, pitch, this->actor.shape.rot.y, 2.0f);
++        Player_PlaySfx(this, NA_SE_IT_SWORD_SWING_HARD);
++    }
++    sMm.weaponState = this->meleeWeaponState > 0;
++
++    MmForms_UpdateShots(play, this);
++
++    // The big sword passes over small enemies close to him, so everything below the blade gets hit too
++    if ((form == MM_FORM_FIERCE_DEITY) && (this->meleeWeaponState > 0) && this->meleeWeaponInfo[0].active) {
++        isBelowSword = true;
++        MmForms_HitAround(this, this->meleeWeaponQuads[0].info.toucher.dmgFlags, 28, 40);
++    }
++
++    if (sMm.isBodyActive) {
++        sMm.isBodyActive = false;
++        Collider_ResetCylinderAT(play, &sMm.body.base);
++        Collider_UpdateCylinder(&this->actor, &sMm.body);
++        if (isBelowSword) {
++            sMm.body.dim.pos.x = (this->meleeWeaponInfo[0].tip.x + this->meleeWeaponInfo[0].base.x) * 0.5f;
++            sMm.body.dim.pos.z = (this->meleeWeaponInfo[0].tip.z + this->meleeWeaponInfo[0].base.z) * 0.5f;
++        }
++        CollisionCheck_SetAT(play, &play->colChkCtx, &sMm.body.base);
++    }
++
++    state->anim = MmForms_FindAnim(this->skelAnime.animation);
++    state->animFrame = this->skelAnime.curFrame;
++}
++
++// Returns -1 if Link's own action handler should decide
++static s32 MmForms_HandleAction(Player* this, PlayState* play, s32 index) {
++    MmForm form = MmForms_Get(this);
++    s32 isZora = form == MM_FORM_ZORA;
++    s32 isInWater = (this->stateFlags1 & PLAYER_STATE1_IN_WATER) != 0;
++    s32 isOnGround = (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) != 0;
++    s32 direction;
++    Vec3f flowerPos;
++
++    if (form == MM_FORM_NONE) {
++        return -1;
++    }
++
++    switch (index) {
++        case PLAYER_ACTION_HANDLER_7:
++            if (form == MM_FORM_FIERCE_DEITY) {
++                return -1;
++            }
++            if (func_8083C6B8(play, this)) {
++                return true;
++            }
++            if (CHECK_BTN_ALL(sControlInput->press.button, BTN_B) && isOnGround &&
++                !(this->stateFlags1 & PLAYER_STATE1_CARRYING_ACTOR) && (this->itemAction <= PLAYER_IA_NONE)) {
++                if (form == MM_FORM_DEKU) {
++                    return MmForms_StartBubble(play, this);
++                }
++                MmForms_StartAttack(play, this, (sMm.comboTimer > 0) ? sMm.nextAttack : 0);
++                return true;
++            }
++            return false;
++
++        case PLAYER_ACTION_HANDLER_8:
++            return (form == MM_FORM_FIERCE_DEITY) ? -1 : false;
++
++        case PLAYER_ACTION_HANDLER_ROLL:
++            if (isInWater) {
++                return false;
++            }
++            if (sUpperBodyIsBusy || !CHECK_BTN_ALL(sControlInput->press.button, BTN_A)) {
++                return -1;
++            }
++            if (form == MM_FORM_GORON) {
++                return MmForms_StartBall(play, this);
++            }
++            if (form == MM_FORM_DEKU) {
++                if (MmForms_FindFlower(play, &this->actor.world.pos, &flowerPos)) {
++                    MmForms_StartFlower(play, this, &flowerPos);
++                } else {
++                    MmForms_StartSpin(play, this);
++                }
++                return true;
++            }
++            return -1;
++
++        case PLAYER_ACTION_HANDLER_10:
++            if (isInWater) {
++                return false;
++            }
++            if (!CHECK_BTN_ALL(sControlInput->press.button, BTN_A) || !Player_IsZTargeting(this)) {
++                return -1;
++            }
++            direction = this->controlStickDirections[this->controlStickDataIndex];
++            if ((form == MM_FORM_DEKU) && MmForms_FindFlower(play, &this->actor.world.pos, &flowerPos)) {
++                MmForms_StartFlower(play, this, &flowerPos);
++                return true;
++            }
++            if (direction > PLAYER_STICK_DIR_FORWARD) {
++                return -1;
++            }
++            if (form == MM_FORM_GORON) {
++                return MmForms_StartBall(play, this);
++            }
++            if (form == MM_FORM_DEKU) {
++                MmForms_StartSpin(play, this);
++                return true;
++            }
++            if (isZora) {
++                MmForms_StartJumpKick(play, this, 5.0f, 5.0f);
++                return true;
++            }
++            return -1;
++
++        case PLAYER_ACTION_HANDLER_11:
++            if (!CHECK_BTN_ALL(sControlInput->cur.button, BTN_R) || !isOnGround) {
++                return false;
++            }
++            return MmForms_StartGuard(play, this);
++
++        default:
++            return -1;
++    }
++}
++
++// B in the air
++static s32 MmForms_HandleAirAttack(Player* this, PlayState* play) {
++    if ((MmForms_Get(this) == MM_FORM_ZORA) && CHECK_BTN_ALL(sControlInput->press.button, BTN_B) &&
++        !(this->stateFlags1 & (PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_IN_WATER)) && (sFloorType != 7)) {
++        MmForms_StartJumpKick(play, this, 3.0f, 4.5f);
++        return true;
++    }
++
++    return false;
++}
++
++/**
++ * Only things that make sense in another body: masks, bottles, the ocarina and what is shown to others. Returns false
++ * if nothing may happen.
++ */
++static s32 MmForms_CanUseItem(Player* this, s32 item) {
++    s32 itemAction;
++
++    if ((MmForms_Get(this) == MM_FORM_NONE) || (item >= ITEM_NONE_FE) || IS_MM_MASK_ITEM(item)) {
++        return true;
++    }
++    itemAction = Player_ItemToItemAction(item);
++    if ((itemAction >= PLAYER_IA_MASK_KEATON) || (itemAction <= PLAYER_IA_NONE) ||
++        ((itemAction >= PLAYER_IA_OCARINA_FAIRY) && (itemAction <= PLAYER_IA_OCARINA_OF_TIME)) ||
++        (itemAction >= PLAYER_IA_BOTTLE) || (itemAction == PLAYER_IA_LENS_OF_TRUTH) ||
++        ((MmForms_Get(this) == MM_FORM_FIERCE_DEITY) && (itemAction == PLAYER_IA_SWORD_BIGGORON))) {
++        return true;
++    }
++    Sfx_PlaySfxCentered(NA_SE_SY_ERROR);
++
++    return false;
++}
++
++// The text on the A button
++static s32 MmForms_GetDoAction(PlayState* play, Player* this, s32 doAction) {
++    Vec3f flowerPos;
++
++    switch (MmForms_Get(this)) {
++        case MM_FORM_DEKU:
++            if (Player_Action_MmFly == this->actionFunc) {
++                return DO_ACTION_DOWN;
++            }
++            if (((doAction == DO_ACTION_NONE) || (doAction == DO_ACTION_ATTACK) || (doAction == DO_ACTION_JUMP)) &&
++                (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
++                MmForms_FindFlower(play, &this->actor.world.pos, &flowerPos)) {
++                return DO_ACTION_ENTER;
++            }
++            break;
++        case MM_FORM_ZORA:
++            if ((this->stateFlags1 & PLAYER_STATE1_IN_WATER) &&
++                ((doAction == DO_ACTION_NONE) || (doAction == DO_ACTION_DIVE))) {
++                return sMm.isSinking ? DO_ACTION_NONE : DO_ACTION_DIVE;
++            }
++            break;
++        default:
++            break;
++    }
++
++    return doAction;
++}

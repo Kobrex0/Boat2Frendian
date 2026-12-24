@@ -46,6 +46,7 @@
    ["Online und Koop", [
     ["mgba-splitscreen", "Web-App für Four Swords (GBA) online", GH + "spuds0588/mgba-splitscreen"],
     ["2 Ship 2 Harkinian mit Anchor", "Grundlage für den Koop in Majora’s Mask", GH + "garrettjoecox/2ship2harkinian/tree/anchor"],
+    ["zeldaret/mm", "Vorlage für die Verwandlungen mit den Majora-Masken", GH + "zeldaret/mm"],
     ["ExpressTURN", "Relais-Server für schwierige Verbindungen", "https://www.expressturn.com"]
    ]],
    ["Archipelago", [

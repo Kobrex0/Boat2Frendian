@@ -443,7 +443,7 @@
     if (r && !RGI) loadRaceMeta();
     [["ff", "Friendly Fire", "Mitspieler verletzen sich. Herzen pro Treffer: Kokiri-Schwert 1, Master-Schwert, Stock und Hammer 2, Biggoron-Schwert 3, Bogen 1, Lichtpfeil 3, Schleuder, Krüge und Steine ½. Jump Slash doppelt."],
      ["deathLink", "Stirbt einer, sterben alle", "Wenn ein Spieler stirbt, sterben auch alle anderen."],
-     ["masks", "Majora-Masken", "Der Maskenhändler verkauft zusätzlich alle 24 Masken aus Majora’s Mask, viele mit ihrer Wirkung. Gekaufte Masken bekommt jeder. Geht im normalen Spiel, der Randomizer ist dafür nicht nötig. Dafür braucht jeder Majora’s Mask als eigene Spieldatei (Nintendo 64, amerikanische Fassung)."],
+     ["masks", "Majora-Masken", "Der Maskenhändler verkauft zusätzlich alle 24 Masken aus Majora’s Mask, viele mit ihrer Wirkung, auch die vier zum Verwandeln (Deku, Gorone, Zora, grimmige Gottheit). Gekaufte Masken bekommt jeder. Geht im normalen Spiel, der Randomizer ist dafür nicht nötig. Dafür braucht jeder Majora’s Mask als eigene Spieldatei (Nintendo 64, amerikanische Fassung)."],
      ["rando", "Randomizer", "Alle spielen zusammen denselben Randomizer. Gefundene Gegenstände bekommt jeder. Eigene Spielstände, der normale Koop bleibt unverändert."]].forEach(function (x) {
       if (!host) { var p = el("div", "swrow"), pt = el("span", null, x[1]); pt.appendChild(el("small", "pwarn pinfo", x[2])); p.appendChild(el("i", "tagx" + (O[x[0]] ? " me" : ""), O[x[0]] ? "an" : "aus")); p.appendChild(pt); c.appendChild(p); return; }
       var lab = el("label", "chk swrow"), cb = el("input"), t = el("span", null, x[1]); cb.type = "checkbox"; cb.checked = !!O[x[0]]; cb.dataset.k = "coop-" + x[0]; t.appendChild(el("small", "pwarn pinfo", x[2]));
