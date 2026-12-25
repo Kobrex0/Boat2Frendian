@@ -442,6 +442,13 @@ async function setDir(k, to) {
   if (k === "inbox") watchInbox();
   await save(); return { changed: true, moved, skipped, failed };
 }
+const MANUALS = require("./anleitungen.js");
+ipcMain.handle("manual-info", (_, t) => MANUALS.info(String(t)));
+ipcMain.handle("manual-get", (_, t, f) => MANUALS.get(String(t), String(f)));
+ipcMain.handle("manual-add", async (_, t) => {
+  const r = await dialog.showOpenDialog(win, { properties: ["openFile", "multiSelections"], title: "Anleitung für " + t + " wählen", filters: [{ name: "PDF", extensions: ["pdf"] }] });
+  return r.canceled || !r.filePaths[0] ? null : MANUALS.add(String(t), r.filePaths);
+});
 ipcMain.handle("dir-change", async (_, k) => {
   const e = DIRS.LIST.find(x => x.k === k); if (!e) return { changed: false };
   const r = await dialog.showOpenDialog(win, { properties: ["openDirectory", "createDirectory"], title: e.name + ": neuen Ordner wählen", defaultPath: DIRS.get(k) });

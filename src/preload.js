@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld("api", {
   apPrep: inv("ap-prep"), apStart: inv("ap-start"), apTrack: inv("ap-track"), apTool: inv("ap-tool"), apFolder: inv("ap-folder"), onAp: cb => ipcRenderer.on("ap-progress", (_, d) => cb(d)),
   mwInfo: inv("mw-info"), mwOptions: inv("mw-options"), mwSetup: inv("mw-setup"), mwCreate: inv("mw-create"), mwStart: inv("mw-start"), mwServe: inv("mw-serve"), mwStop: inv("mw-stop"), mwPrep: inv("mw-prep"),
   mwTrack: inv("mw-track"), mwRename: inv("mw-rename"), mwSpoiler: inv("mw-spoiler"), mwFolder: inv("mw-folder"), mwDelete: inv("mw-delete"), onMw: cb => ipcRenderer.on("mw-state", (_, d) => cb(d)),
+  manualInfo: inv("manual-info"), manualGet: inv("manual-get"), manualAdd: inv("manual-add"),
   modsInfo: inv("mods-info"), modsAdd: inv("mods-add"), modsSet: inv("mods-set"), modsDel: inv("mods-del"), modsOpen: inv("mods-open"),
   trackerInfo: inv("tracker-info"), trackerSet: inv("tracker-set"), trackerInstall: inv("tracker-install"), trackerOpen: inv("tracker-open"), trackerDrawn: inv("tracker-drawn"), onTrackerDraw: cb => ipcRenderer.on("tracker-draw", (_, d) => cb(d)),
   padsSave: (p, i) => ipcRenderer.invoke("pads-save", p, i),
