@@ -145,7 +145,7 @@ function hostMsg(S, m) {
   else if (x.t === EP.MSG.CLOSE) { const cn = S.conns.get(x.cid); if (cn) { S.conns.delete(x.cid); cn.peer.onClose = () => { try { cn.sock.close(); } catch (e) {} }; cn.peer.disconnect(x.data); LOG(S.name + ": Emulator hat die Verbindung beendet"); } }
 }
 function hostCloseAll(S, why) {
-  S.conns.forEach((cn, cid) => { S.stream.write(EP.mClose(cid, 0)); cn.peer.onClose = () => setTimeout(() => { try { cn.sock.close(); } catch (e) {} }, 200); cn.peer.disconnect(0); });
+  S.conns.forEach((cn, cid) => { S.stream.write(EP.mClose(cid, 0)); cn.peer.onPacket = null; cn.peer.onClose = () => setTimeout(() => { try { cn.sock.close(); } catch (e) {} }, 200); cn.peer.disconnect(0); });
   if (S.conns.size && why) LOG(S.name + ": " + why); S.conns.clear();
 }
 function seatCheck(S) {
