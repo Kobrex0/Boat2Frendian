@@ -598,7 +598,7 @@ var padDir = /^(up|down|left|right)$/;
 function pad(a, rep) {
   var sp = $("splash"); if (sp && window.splashGo && !sp.classList.contains("out")) { if (a === "a" || a === "start") { window.splashGo(); document.documentElement.classList.add("padnav"); padWas = ""; } return; }
   if (padEd && padEd.e.isConnected) { if (padDir.test(a)) padStep(a); else if (a === "a" || a === "b") padEdit(false, a === "a"); return; }
-  if (window.__vdlg) { if (a === "b") window.__vdlg.close(null); else if (a !== "lb" && a !== "rb") padAct(a, rep); return; }
+  if (window.__vdlg) { if (window.__vdlg.pad && window.__vdlg.pad(a, rep)) return; if (a === "b") window.__vdlg.close(null); else if (a !== "lb" && a !== "rb") padAct(a, rep); return; }
   if (!$("setDlg").classList.contains("hide")) {
     // Im Controller-Test lösen die Tasten nichts aus (nur anzeigen), damit man alles gefahrlos prüfen kann
     var ct = document.querySelector('.set-sec[data-cat="controller"]'); if (ct && !ct.classList.contains("cat-off")) return;
@@ -650,7 +650,7 @@ var padHeld = {}, padUp = {}, padLive = false, padT = 0, dirNow = "", dirNext = 
   var was = padHeld; padHeld = now;
   ["a", "b", "x", "lb", "rb", "start"].forEach(function (b) { if (now[b]) { if (!was[b] && t - (padUp[b] || -1e3) > 60) pad(b); } else if (was[b]) padUp[b] = t; });
   if (dir !== dirNow) { dirNow = dir; dirNext = t + 380; if (dir) pad(dir); } else if (dir && t >= dirNext) { dirNext = t + 110; pad(dir, true); } // gedrückt halten läuft weiter
-  if (Math.abs(ry) > .25) { var s = padCur && padCur.isConnected ? padCur.parentElement : null; while (s && s !== document.body && !(s.scrollHeight > s.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(s).overflowY))) s = s.parentElement; (s && s !== document.body ? s : document.scrollingElement).scrollTop += ry * 22; }
+  if (Math.abs(ry) > .25) { var s = padCur && padCur.isConnected ? padCur.parentElement : null; while (s && s !== document.body && !(s.scrollHeight > s.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(s).overflowY))) s = s.parentElement; (window.__vdlg && window.__vdlg.scroller || (s && s !== document.body ? s : document.scrollingElement)).scrollTop += ry * 22; }
 })(0);
 
 /* ---------- Start ---------- */

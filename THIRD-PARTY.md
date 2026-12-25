@@ -8,6 +8,7 @@
 | [Twilight Princess Randomizer-Web-Generator](https://github.com/zsrtp/Randomizer-Web-Generator) | MIT | 2025e1f | `tools/tp/LICENSE-TPRandomizer.txt` |
 | [Cult-of-GBA BIOS](https://github.com/Cult-of-GBA/BIOS) (freies Ersatz-BIOS für den Game Boy Advance, kein Nintendo-Code) | MIT | 61158c3 | `tools/bios/LICENSE-Cult-of-GBA-BIOS.txt` |
 | [7zip-bin](https://github.com/develar/7zip-bin) | MIT | npm | über npm |
+| [pdf.js](https://github.com/mozilla/pdf.js) (zeigt die Spielanleitungen an) | Apache-2.0 | 6.5.438 | `src/pdf/LICENSE`, Zusatzmodule in `src/pdf/wasm/` |
 | [Electron](https://github.com/electron/electron) | MIT | npm | in der gebauten App (`LICENSE.electron.txt`) |
 
 ## Werden beim Benutzer aus ihren offiziellen Quellen heruntergeladen (nicht im Repository)

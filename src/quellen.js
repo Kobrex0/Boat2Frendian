@@ -120,12 +120,20 @@
     ["Team Tingle", "Englische Übersetzung von Tingle’s Balloon Trip of Love", "https://tingletranslation.blogspot.com/"]
    ]],
    ["Technik im Launcher", [
+    ["pdf.js", "Zeigt die Spielanleitungen an", GH + "mozilla/pdf.js"],
     ["Electron", "Grundlage der App", GH + "electron/electron"],
     ["7zip-bin", "Entpackt Archive", GH + "develar/7zip-bin"],
     ["Python", "Für einige Randomizer, wird beim Einrichten geladen", "https://www.nuget.org/packages/python/3.12.8"],
     [".NET 8", "Für einige Randomizer, wird beim Einrichten geladen", "https://dotnet.microsoft.com/download/dotnet/8.0"],
     ["SDL", "Zum Bauen des Majora’s-Mask-Koops", GH + "libsdl-org/SDL"],
     ["TinyXML-2", "Zum Bauen des Majora’s-Mask-Koops", GH + "leethomason/tinyxml2"]
+   ]],
+   ["Spielanleitungen (von Nintendo)", [
+    ["Nintendo Europa", "Ocarina of Time, Majora’s Mask, Phantom Hourglass, Spirit Tracks, 3DS- und Wii-U-Spiele", "https://www.nintendo.com/de-de/"],
+    ["Nintendo of America Support", "The Wind Waker, The Minish Cap, Twilight Princess", "https://en-americas-support.nintendo.com/app/answers/detail/a_id/16881"],
+    ["Nintendo Japan Support", "Skyward Sword, Verzeichnis der Hefte für die Wii U", "https://support.nintendo.com/jp/manual/wiiu/index.html"],
+    ["Nintendo Classic Mini: NES", "The Legend of Zelda und Zelda II", "https://www.nintendo.co.jp/clv/manuals/de/index.html"],
+    ["Nintendo Classic Mini: SNES", "A Link to the Past", "https://www.nintendo.co.jp/clvs/manuals/de/index.html"]
    ]],
    ["Cover (LaunchBox Games Database)", [
     ["A Link Between Worlds", "Cover-Vorlage", "https://gamesdb.launchbox-app.com/games/details/17596"],

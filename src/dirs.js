@@ -12,6 +12,7 @@ const LIST = [
   { k: "roms", name: "Spiele", desc: "Ein Unterordner pro Spiel, alle Versionen (EU, US, JP …) zusammen. Wird immer durchsucht.", def: () => path.join(RES(), "Spiele") },
   { k: "saves", name: "Spielstände (Saves)", desc: "Ein Unterordner pro Spiel, z. B. Saves\\Ocarina of Time. Jede Startart hat darin ihren eigenen Ordner: „Randomizer“ (einer pro Seed), „Majora-Masken“, „Mods“, „Archipelago“, „Rennen“, „Koop“ und „Online“. Von jedem Spielstand legt der Launcher automatisch 4 Kopien im Wechsel in „Saves-Sicherungen“ daneben ab.", def: () => path.join(RES(), "Saves") },
   { k: "covers", name: "Cover", desc: "Bilder für die Bibliothek, ein Unterordner pro Spiel.", def: () => path.join(RES(), "Cover") },
+  { k: "manuals", name: "Anleitungen", desc: "Original-Spielanleitungen als PDF, ein Unterordner pro Spiel. Eigene PDFs kannst du einfach dazulegen.", def: () => path.join(RES(), "Anleitungen") },
   { k: "patches", name: "Patches", desc: "Patch-Dateien für Fan-Übersetzungen (.xdelta, auch als .zip/.7z), ein Unterordner pro Spiel. Der Launcher holt sich von hier den Patch und wendet ihn auf eine Kopie deiner Spieldatei an.", def: () => path.join(RES(), "Patches") },
   { k: "mods", name: "Mods", desc: "Mods für „Mit Mods spielen“, ein Unterordner pro Spiel. Du kannst Mods auch von Hand hineinlegen, Archive packt der Launcher aus.", def: () => path.join(RES(), "Mods") },
   { k: "rando", name: "Randomizer", desc: "Randomizer-Programme, Kopien der Spiele und erzeugte Seeds.", def: () => path.join(RES(), "Randomizer") },
