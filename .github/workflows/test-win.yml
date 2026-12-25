@@ -1,0 +1,15 @@
+# Vorübergehend: prüft Spielstände (Verknüpfungen, gesperrte Dateien, Umzug) auf einem echten Windows
+name: Test Windows
+on: { push: { paths: ["tools/test-win/**"] } }
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --ignore-scripts electron@$(node -p "require('./package.json').devDependencies.electron")
+        shell: bash
+      - run: node tools/test-win/main.js
