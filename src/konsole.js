@@ -36,14 +36,20 @@ function set(x, state) {
 function hear(l) {
   const [m, p, h] = l.trim().split(" "), x = S.get(Number(p));
   if (m === "HOME") return toggle();
+  if (m === "FULL") { const w = H.win(); if (w && !w.isDestroyed()) w.setFullScreen(!w.isFullScreen()); return; }
   if (m === "MIN") { S.forEach(y => { if (y.embed && y.state === "play") { y.byMin = true; home(y); } }); return; }
   if (m === "RESTORE") { S.forEach(y => { if (y.byMin) { y.byMin = false; if (y.state === "home") resume(y); } }); return; }
   if (!x) return;
   if (m === "SHOWN") { x.last = Date.now(); if (x.state !== "closing") set(x, "play"); }
   else if (m === "DIALOG" || m === "NOWIN") set(x, "open"); // Das Programm fragt erst etwas, oder es hat kein passendes Fenster: Launcher freigeben
-  else if (m === "PAUSED") { x.hwnd = h; set(x, "home"); }
+  else if (m === "PAUSED") { x.hwnd = h; set(x, "home"); front(x); }
   else if (m === "ASK") set(x, "ask");
   else if (m === "STUCK") set(x, "stuck");
+}
+// Launcher bereit machen: Fenster nach vorn und die Seite darin bekommt die Eingaben (sonst reagiert sie nicht auf den Controller)
+function front(x) {
+  const w = H.win(); if (!w || w.isDestroyed() || w.isMinimized() || x.byMin || [...S.values()].some(y => y !== x && y.embed && ["start", "back", "play"].includes(y.state))) return;
+  w.focus(); w.webContents.focus();
 }
 const newest = f => [...S.values()].filter(f).sort((a, b) => b.last - a.last)[0];
 function home(x) { if (x.state === "play" && x.embed) send("home " + x.pid + " " + (x.online ? 0 : 1)); }
@@ -76,7 +82,7 @@ function fullKeep(emu, f) { fullOff(emu); if (f && !FS.test(readIni(f))) { const
 function add(ch, o) {
   if (!ch || !ch.pid || ch.exitCode !== null || ch.signalCode !== null) return;
   const x = ch.__kon = { pid: ch.pid, ch, title: o.title, embed: !!o.embed, online: !!o.online, state: "start", last: Date.now(), paused: 0, since: 0 };
-  const end = () => { if (S.get(x.pid) !== x) return; S.delete(x.pid); if (x.since) { x.paused += Date.now() - x.since; x.since = 0; } x.state = "gone"; keys(); tell(x); };
+  const end = () => { if (S.get(x.pid) !== x) return; S.delete(x.pid); if (x.since) { x.paused += Date.now() - x.since; x.since = 0; } const was = x.state; x.state = "gone"; keys(); tell(x); if (x.embed && (was === "play" || was === "ask")) front(x); };
   S.forEach(home); S.set(x.pid, x); ch.on("exit", end); ch.on("error", end); keys(); tell(x);
   if (!send("add " + x.pid + " " + (x.embed ? 1 : 0))) { x.embed = false; set(x, "play"); }
 }

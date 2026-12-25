@@ -22,6 +22,8 @@
     if (!calm()) me.animate([{ clipPath: clip(spot(t)), opacity: .4 }, { clipPath: "inset(0px round 0px)", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
     clearTimeout(late); late = setTimeout(function () { if (OV === me) z.classList.remove("hide"); }, 6000); // nur zu sehen, wenn das Spielfenster nicht kommt
   }
+  // Kommt das Spielfenster nicht, führt B am Controller zurück
+  window.konsBack = function () { if (OV && !OV.querySelector(".konsz").classList.contains("hide")) back(OV.dataset.t); };
   function shut() {
     clearTimeout(late); window.__kons = false; if (!OV) return; var me = OV, t = me.dataset.t; OV = null; me.classList.add("konsweg");
     if (calm()) return me.remove();
@@ -58,10 +60,15 @@
     });
   }
   var show0 = show; show = function (v, g, o) { show0(v, g, o); bar(); };
-  var play0 = play; play = function (g, slot) { var k = KS[g.t]; return k ? resume(k) : play0(g, slot); };
+  // Vom Druck auf „Spielen“ bis zum Start vergehen je nach Spiel ein paar Sekunden. Ein zweiter Druck darf dann nicht noch einmal starten.
+  var busy = {}, play0 = play;
+  play = async function (g) {
+    var k = KS[g.t]; if (k) return resume(k); if (busy[g.t]) return toast(g.t + " wird gerade vorbereitet …");
+    busy[g.t] = 1; try { return await play0.apply(this, arguments); } finally { delete busy[g.t]; }
+  };
   // Controller: nach dem Zurückkehren steht die Markierung wieder dort, wo das Spiel gestartet wurde
   function mark(t) {
-    if (!padCur) return; var e = view === "game" ? document.querySelector("#gvsec .konsgo") : view === "lib" ? [].find.call(document.querySelectorAll(".gcard"), function (c) { return c.dataset.t === t; }) : document.querySelector("#konsbar .konsgo"); if (e) padMark(e);
+    padHold(); if (!padCur && !padSeen()) return; var e = view === "game" ? document.querySelector("#gvsec .konsgo") : view === "lib" ? [].find.call(document.querySelectorAll(".gcard"), function (c) { return c.dataset.t === t; }) : document.querySelector("#konsbar .konsgo"); if (e) padMark(e);
   }
   function redraw(t) { var y = window.scrollY; if (view === "game" && curGame && curGame.t === t) { drawGame(curGame); window.scrollTo(0, y); } bar(); }
   api.onKonsole(function (d) {

@@ -3,7 +3,7 @@
 // Die Fenster werden absichtlich NICHT per SetParent eingehängt: Dann hinge der Launcher mit, sobald das Spiel angehalten ist.
 // Aufruf: konsole <fensterhandle des Launchers>. Befehle kommen zeilenweise über die Standardeingabe:
 //   add <pid> <einbetten 0/1>   home <pid> <anhalten 0/1>   resume <pid>   close <pid>   kill <pid>   recover <pid> <fenster>
-// Meldungen: READY, SHOWN <pid>, DIALOG <pid>, NOWIN <pid>, PAUSED <pid>, STUCK <pid>, ASK <pid>, GONE <pid>, HOME, MIN, RESTORE
+// Meldungen: READY, SHOWN <pid>, DIALOG <pid>, NOWIN <pid>, PAUSED <pid>, STUCK <pid>, ASK <pid>, GONE <pid>, HOME, MIN, RESTORE, FULL (F11 oder Alt+Enter im Spiel)
 // Endet die Eingabe (Launcher zu oder abgestürzt), laufen alle Spiele als normale Fenster weiter.
 // Bauen: x86_64-w64-mingw32-gcc -O2 -s -municode -mwindows -o ../konsole.exe konsole.c -luser32 -lgdi32 -lhid
 #define WINVER 0x0A00
@@ -28,7 +28,7 @@ typedef struct {
 static Game G[MAXG];
 static HWND HOST, MSGW;
 static Game *CUR;            // das Spiel, das gerade zu sehen ist
-static int hostIconic, wantFront; static ULONGLONG tHome, tLeft;
+static int hostIconic, wantFront; static ULONGLONG tHome, tLeft, tFront; // tFront: bis dahin gehört der Vordergrund dem Launcher
 typedef LONG (NTAPI *NtPR)(HANDLE);
 static NtPR NtSuspend, NtResume;
 #define WM_LINE (WM_APP + 1)
@@ -72,6 +72,13 @@ static void front(HWND w) {
   HWND f = GetForegroundWindow(); DWORD t = f ? GetWindowThreadProcessId(f, NULL) : 0, me = GetCurrentThreadId();
   if (t && t != me && !IsHungAppWindow(f) && AttachThreadInput(me, t, TRUE)) { BringWindowToTop(w); SetForegroundWindow(w); AttachThreadInput(me, t, FALSE); }
 }
+// Nach dem Home-Knopf den Launcher so lange nach vorn holen, bis er dort bleibt: Die Game Bar von Windows geht beim selben Knopf auf und nimmt ihm den Fokus.
+static void holdFront(void) { tFront = GetTickCount64() + 2500; }
+static void keepFront(ULONGLONG now) {
+  if (!tFront) return;
+  if (now > tFront || CUR || IsIconic(HOST) || ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_MENU) | GetAsyncKeyState(VK_LWIN)) & 0x8000)) { tFront = 0; return; } // wer selbst woanders hinwechselt, darf das
+  HWND f = GetForegroundWindow(); DWORD a = 0, b; if (f) GetWindowThreadProcessId(f, &a); GetWindowThreadProcessId(HOST, &b); if (a != b) front(HOST);
+}
 #define BASE (SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS)
 static void strip(Game *g) {
   if (IsZoomed(g->w)) ShowWindowAsync(g->w, SW_RESTORE);
@@ -108,34 +115,38 @@ static void unstyle(Game *g) { // wieder ein normales Fenster
 static void goHome(Game *g, int pause) {
   g->closing = 0; tLeft = GetTickCount64(); if (CUR == g) CUR = NULL;
   ReleaseCapture(); ClipCursor(NULL);
-  if (!IsIconic(HOST)) { SetWindowPos(HOST, HWND_TOP, 0, 0, 0, 0, BASE | SWP_NOMOVE | SWP_NOSIZE); front(HOST); }
+  if (!IsIconic(HOST)) { SetWindowPos(HOST, HWND_TOP, 0, 0, 0, 0, BASE | SWP_NOMOVE | SWP_NOSIZE);
+    if (g->w && (GetWindowLongPtrW(g->w, GWL_EXSTYLE) & WS_EX_TOPMOST)) SetWindowPos(g->w, HWND_NOTOPMOST, 0, 0, 0, 0, BASE | SWP_NOMOVE | SWP_NOSIZE);
+    for (int i = 0; i < 10; i++) { front(HOST); if (GetForegroundWindow() == HOST) break; Sleep(20); } holdFront(); }
   if (g->w && g->embed && (pause || IsIconic(HOST))) {
     Sleep(120); // das Spiel soll noch merken, dass es den Fokus verliert (Maus freigeben, Tasten loslassen)
     ClipCursor(NULL); hideAll(g); for (int i = 0; i < 50 && IsWindowVisible(g->w); i++) Sleep(10);
+    if (!IsIconic(HOST)) front(HOST); // vor dem Anhalten: Ein angehaltenes Programm gibt den Vordergrund nur schwer wieder her
     if (pause) freeze(g);
   }
   if (g->state != CLOSING) g->state = HIDDEN;
   say("PAUSED %lu %llu", g->pid, (unsigned long long)(ULONG_PTR)g->w);
 }
 static void goGame(Game *g) {
-  thaw(g); showAll(g); if (g->w && !IsWindow(g->w)) { g->w = NULL; g->state = WAIT_WIN; g->told = 0; g->t0 = GetTickCount64(); return; }
+  tFront = 0; thaw(g); showAll(g); if (g->w && !IsWindow(g->w)) { g->w = NULL; g->state = WAIT_WIN; g->told = 0; g->t0 = GetTickCount64(); return; }
   if (!g->w) { Find f = find(g); if (f.dlg || f.best) front(f.dlg ? f.dlg : f.best); if (!g->embed) say("SHOWN %lu", g->pid); else g->state = WAIT_WIN; return; }
   if (IsIconic(HOST)) { ShowWindow(HOST, SW_RESTORE); hostIconic = 0; }
   g->state = SHOWN; CUR = g; g->fixes = 0; raise(g); say("SHOWN %lu", g->pid);
 }
 static void doClose(Game *g) {
-  if (CUR == g) CUR = NULL;
+  tFront = 0; if (CUR == g) CUR = NULL;
   thaw(g); if (g->nhid) { for (int i = 0; i < g->nhid; i++) SetWindowPos(g->hid[i], HWND_BOTTOM, 0, 0, 0, 0, BASE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW); g->nhid = 0; }
   Find f = find(g); HWND w = g->w && IsWindow(g->w) ? g->w : f.best ? f.best : f.dlg;
   g->state = CLOSING; g->closing = 1; g->asked = 0; g->tClose = GetTickCount64();
   if (w) PostMessageW(w, WM_CLOSE, 0, 0); else TerminateProcess(g->h, 0); // ohne Fenster gibt es nichts, was man bitten könnte
 }
-static void drop(Game *g) { if (CUR == g) { CUR = NULL; if (!IsIconic(HOST)) front(HOST); } if (g->state == WAIT_WIN) cover(0); say("GONE %lu", g->pid); CloseHandle(g->h); ZeroMemory(g, sizeof *g); }
+static void drop(Game *g) { if (CUR == g) { CUR = NULL; if (!IsIconic(HOST)) { front(HOST); holdFront(); } } if (g->state == WAIT_WIN) cover(0); say("GONE %lu", g->pid); CloseHandle(g->h); ZeroMemory(g, sizeof *g); }
 
 static Game *byPid(DWORD p) { for (int i = 0; i < MAXG; i++) if (G[i].used && G[i].pid == p) return &G[i]; return NULL; }
 static void line(char *s) {
   char c[16] = ""; unsigned long pid = 0; int a = 0; sscanf(s, "%15s %lu %d", c, &pid, &a); Game *g = byPid(pid);
   if (!strcmp(c, "add") && !g) {
+    tFront = 0;
     HANDLE h = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE, FALSE, pid); if (!h) { say("GONE %lu", pid); return; }
     for (int i = 0; i < MAXG; i++) if (!G[i].used) { g = &G[i]; ZeroMemory(g, sizeof *g); g->used = 1; g->pid = g->wpid = pid; g->h = h; g->embed = a; g->t0 = GetTickCount64(); if (a && !IsIconic(HOST)) cover(1); return; }
     CloseHandle(h); return;
@@ -146,9 +157,16 @@ static void line(char *s) {
   else if (!strcmp(c, "recover")) { // der Helfer wurde neu gestartet, während das Spiel angehalten und versteckt war
     char *q = strrchr(s, ' '); g->suspended = 1; thaw(g); HWND w = (HWND)(ULONG_PTR)_strtoui64(q ? q : "0", NULL, 10); if (IsWindow(w)) ShowWindowAsync(w, SW_SHOWNA); }
 }
+// F11 und Alt+Enter im Spiel schalten das Vollbild des Launchers um, das Spiel folgt seiner Größe. Dem Emulator dürfen sie nicht in die Hände fallen:
+// Sein eigenes Vollbild würde sofort wieder auf das Launcher-Fenster verkleinert.
+static void fullKeys(void) {
+  static int have; int want = CUR && CUR->w && GetForegroundWindow() == CUR->w; if (want == have) return; have = want;
+  if (want) { RegisterHotKey(MSGW, 1, MOD_NOREPEAT, VK_F11); RegisterHotKey(MSGW, 2, MOD_ALT | MOD_NOREPEAT, VK_RETURN); } else { UnregisterHotKey(MSGW, 1); UnregisterHotKey(MSGW, 2); }
+}
 static void tick(void) {
   ULONGLONG now = GetTickCount64();
   int ic = IsIconic(HOST); if (ic != hostIconic) { hostIconic = ic; say(ic ? "MIN" : "RESTORE"); }
+  keepFront(now); fullKeys();
   for (int i = 0; i < MAXG; i++) { Game *g = &G[i]; if (!g->used) continue;
     if (!alive(g)) { drop(g); continue; }
     if (g->state == CLOSING) {
@@ -182,7 +200,7 @@ static void tick(void) {
 }
 static void CALLBACK onFg(HWINEVENTHOOK h, DWORD e, HWND w, LONG o, LONG c, DWORD t, DWORD ms) {
   (void)h; (void)e; (void)o; (void)c; (void)t; (void)ms;
-  for (int i = 0; i < MAXG; i++) if (G[i].used && G[i].state == HIDDEN && G[i].w == w && !G[i].suspended && GetTickCount64() - tLeft > 800) { goGame(&G[i]); return; } // über Alt+Tab zurückgeholt
+  for (int i = 0; i < MAXG; i++) if (G[i].used && G[i].state == HIDDEN && G[i].w == w && !G[i].suspended && !tFront && GetTickCount64() - tLeft > 800) { goGame(&G[i]); return; } // über Alt+Tab zurückgeholt
   if (CUR && w == CUR->w) SetWindowPos(HOST, w, 0, 0, 0, 0, BASE | SWP_NOMOVE | SWP_NOSIZE);
 }
 static void CALLBACK onMove(HWINEVENTHOOK h, DWORD e, HWND w, LONG o, LONG c, DWORD t, DWORD ms) {
@@ -227,6 +245,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM l) {
   if (m == WM_LINE) { line((char *)l); free((void *)l); return 0; }
   if (m == WM_EOF) { for (int i = 0; i < MAXG; i++) if (G[i].used) unstyle(&G[i]); ExitProcess(0); }
   if (m == WM_TIMER) { if (!IsWindow(HOST)) { PostMessageW(w, WM_EOF, 0, 0); return 0; } tick(); xpad(); return 0; }
+  if (m == WM_HOTKEY) { say("FULL"); return 0; }
   if (m == WM_INPUT) { raw((HRAWINPUT)l); return DefWindowProcW(w, m, a, l); }
   if (m == WM_INPUT_DEVICE_CHANGE && a == GIDC_REMOVAL) { for (int i = 0; i < 16; i++) if (PADS[i].h == (HANDLE)l) ZeroMemory(&PADS[i], sizeof PADS[i]); return 0; }
   return DefWindowProcW(w, m, a, l);

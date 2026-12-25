@@ -10,7 +10,7 @@ const die = m => { console.log(m); process.exit(2); };
 const sh = (cmd, cwd) => { try { cp.execSync(cmd, { cwd, stdio: "pipe", maxBuffer: 1 << 26 }); } catch (e) { die("Aufbau fehlgeschlagen: " + cmd + "\n" + String(e.stderr || e.stdout).slice(-600)); } };
 
 const area = (dir, f) => dir === "/tmp/t/a" || f === "orakel.js" ? "grund" : dir === "/tmp/t/m" ? "mods" : dir === "/tmp/ap" ? "archipelago" :
-  dir.startsWith("/tmp/lab") ? "randomizer" : /^(tr|karte|orte|lua)\.js$/.test(f) ? "tracker" : "online";
+  dir.startsWith("/tmp/lab") ? "randomizer" : /^(tr|karte|orte|lua|live|lage)\.js$/.test(f) ? "tracker" : "online";
 
 if (!fs.existsSync(P + "/tests-grund/alles-liste.txt")) die("Testskripte fehlen: " + P + " (ZL_TESTS setzen)");
 const runs = fs.readFileSync(P + "/tests-grund/alles-liste.txt", "utf8").split("\n").map(l => /^(.*?)sh \S+ (\S+) (\S+)(.*)$/.exec(l.trim())).filter(Boolean).map(m => {
@@ -33,14 +33,14 @@ if (!["ws", "aedes", "websocket-stream", "fengari"].every(m => fs.existsSync("/t
 if (!fs.existsSync("/tmp/t/node_modules")) fs.symlinkSync("/tmp/ws/node_modules", "/tmp/t/node_modules");
 const copy = (from, to, re = /./) => { for (const f of fs.readdirSync(P + "/" + from)) if (re.test(f) && fs.statSync(P + "/" + from + "/" + f).isFile()) fs.copyFileSync(P + "/" + from + "/" + f, to + "/" + f); };
 copy("tests-tracker", "/tmp/t"); for (const d of ["tests-online", "tests-online/raum-oberflaeche", "tests-online/koop-masken", "tests-online/koop-randomizer"]) copy(d, "/tmp/t", /\.js$/);
-copy("tests-online/raum-zuruecksetzen", "/tmp/t", /^z.*\.js$/); copy("tests-grund", "/tmp/t", /^orakel\.js$/); copy("tests-grund", "/tmp/t/a", /^(t|konsole|konsole-helfer)\.js$/);
+copy("tests-online/raum-zuruecksetzen", "/tmp/t", /^z.*\.js$/); copy("tests-grund", "/tmp/t", /^orakel\.js$/); copy("tests-grund", "/tmp/t/a", /^(t|konsole|konsole-helfer|controller)\.js$/);
 copy("tests-mods", "/tmp/t/m"); copy("tests-archipelago", "/tmp/ap"); copy("tests-randomizer", "/tmp/lab/t"); copy("tests-randomizer", "/tmp/lab", /^broker\.js$/);
 if (todo.some(r => r.area === "randomizer") && !fs.existsSync("/tmp/lab/v/lib")) sh("python3 -m venv /tmp/lab/v && /tmp/lab/v/bin/pip install -q lupa");
 
 // Was ohne Zusatzdateien nicht geht, wird übersprungen
 const skip = {}, weg = (why, f) => { const n = todo.filter(f); if (n.length) { skip[why] = n.length; todo = todo.filter(r => !f(r)); } };
 if (!fs.existsSync(MM)) weg("Majora-ROM fehlt", r => /^(om|om2|mm)\.js$/.test(r.file));
-if (!fs.existsSync("/home/user/packs")) weg("Kartenpakete fehlen, siehe tests-tracker/netz.sh", r => /^(tr|karte|orte)\.js$/.test(r.file));
+if (!fs.existsSync("/home/user/packs")) weg("Kartenpakete fehlen, siehe tests-tracker/netz.sh", r => /^(tr|karte|orte|lage)\.js$/.test(r.file));
 else if (todo.some(r => r.file === "tr.js") && !fs.existsSync("/tmp/t/netz")) sh("sh /tmp/t/netz.sh");
 
 const NODE_PATH = [REPO + "/node_modules", cp.execSync("npm root -g").toString().trim(), "/tmp/ws/node_modules"].join(":");
