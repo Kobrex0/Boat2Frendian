@@ -471,6 +471,8 @@ function padSync() {
   if (padCur && padCur.isConnected && !padCur.disabled && padCur.offsetParent !== null) { if (!padCur.classList.contains("padfocus")) padCur.classList.add("padfocus"); return; }
   var e = padFind(padKey) || padStart() || (Date.now() > padWait ? navEls()[0] : null); if (e) padMark(e, true);
 }
+/* Was optisch zusammengehört (Karte, Startleiste, Kachelreihe): Die Markierung geht erst darin weiter und dann zum nächsten Block, statt einen zu überspringen */
+function padBox(e) { return e.closest(".lcard, .hero, .ontiles, .ontabs") || e; }
 function moveFocus(dir, quick) {
   var L = navEls(); if (!L.length) return;
   var a = padCur && L.indexOf(padCur) >= 0 ? padCur : (padOn() && L.indexOf(document.activeElement) >= 0 ? document.activeElement : null);
@@ -489,16 +491,39 @@ function moveFocus(dir, quick) {
   });
   function best(M, f) { var b = null, bd = 1e9; M.forEach(function (c) { var d = f(c); if (d < bd) { bd = d; b = c; } }); return b && b.e; }
   function near(c) { return c.gap + c.off * 2 + c.cen * .3; }
-  var same = C.filter(function (c) { return c.z === za && !c.over; }), n = null;
-  if (hor) {
-    n = best(same.filter(function (c) { return c.off === 0; }), near);
+  var same = C.filter(function (c) { return c.z === za && !c.over; }), n = null, blocks = !one && za.tagName === "MAIN" && !a.matches(".gcard"), ab = padBox(a);
+  function row(M) { var g0 = Math.min.apply(null, M.map(function (c) { return c.gap; })); return M.filter(function (c) { return c.gap < g0 + 16; }); } // nur die nächste Reihe
+  function inRow(M) { var R = row(M), on = R.find(function (c) { return c.e.matches(".seg > .on") && padBox(c.e) !== ab; }); return on ? on.e : best(R, function (c) { return c.off * 2 + c.cen; }); } // bei Umschaltern auf die aktive Auswahl
+  function nextBox() { // nächster Block in Laufrichtung, links/rechts nur auf gleicher Höhe
+    var A = ab.getBoundingClientRect(), B = [], b = null, bd = 1e9;
+    C.forEach(function (c) { if (c.z !== za) return; var x = padBox(c.e); if (x === ab) return; var i = B.find(function (y) { return y.x === x; }); if (i) i.m.push(c); else B.push({ x: x, m: [c] }); });
+    B.forEach(function (y) {
+      var q = y.x.getBoundingClientRect(), gap = dir === "left" ? A.left - q.right : dir === "right" ? q.left - A.right : dir === "up" ? A.top - q.bottom : q.top - A.bottom;
+      var off = hor ? Math.max(0, q.top - A.bottom, A.top - q.bottom) : Math.max(0, q.left - r.right, r.left - q.right);
+      if (gap < -8 || (hor && off > 0)) return; var d = gap + off * 2; if (d < bd) { bd = d; b = y; }
+    });
+    if (!b) return null;
+    if (!hor && b.x.matches(".hero")) return padStart(); // in die Startleiste immer auf „Spielen“
+    return hor ? best(b.m, near) : inRow(b.m);
+  }
+  if (blocks) {
+    var own = same.filter(function (c) { return padBox(c.e) === ab && (!hor || c.off === 0); });
+    n = (own.length ? hor ? best(own, near) : inRow(own) : null) || nextBox();
+    if (!n && hor && quick) return; // gehalten nicht über den Rand hinaus laufen
+    if (!n && dir === "right" && view === "game" && !a.closest(".hact")) { n = padStart(); if (n) { padMark(n); return; } } // rechts neben den Optionen liegt „Spielen“, nicht die Leiste
+  }
+  if (!n && hor) {
+    if (!blocks) n = best(same.filter(function (c) { return c.off === 0; }), near);
     if (!n && !one) { // Rand erreicht: zwischen Seite und rechter Leiste wechseln, möglichst dorthin, wo man zuletzt war
       var side = C.filter(function (c) { return c.z !== za && (za.id === "tabs" ? c.z.tagName === "MAIN" : c.z.id === "tabs" && za.tagName !== "HEADER"); });
-      if (side.length) { var m = padFind(padMem[padCtx() + "|" + (side[0].z.id || side[0].z.tagName)]); n = m && padZone(m) !== za && seen(m) ? m : best(side.filter(function (c) { return seen(c.e); }), near) || best(side, near); }
+      if (side.length) { var m = padFind(padMem[padCtx() + "|" + (side[0].z.id || side[0].z.tagName)]); if (za.id !== "tabs") m = side.map(function (c) { return c.e; }).find(function (e) { return e.matches(".tab.act"); }) || m; // in der Leiste steht man auf der aktuellen Seite
+        n = m && padZone(m) !== za && (za.id !== "tabs" || seen(m)) ? m : best(side.filter(function (c) { return seen(c.e); }), near) || best(side, near); }
     }
-    if (!n) n = best(same.filter(function (c) { return c.off < 60 && !a.matches(".gcard"); }), near);
-  } else {
-    if (a.matches(".gcard") && same.length) { var g0 = Math.min.apply(null, same.map(function (c) { return c.gap; })); same = same.filter(function (c) { return c.gap < g0 + 40; }); n = best(same, function (c) { return c.off * 2 + c.cen; }); } // Karten: immer genau eine Reihe weiter
+    if (!n && one && dir === "left") n = L.find(function (e) { return e !== a && e.matches(".set-tab.act"); });
+    if (!n && !blocks) n = best(same.filter(function (c) { return c.off < 60 && !a.matches(".gcard"); }), near);
+  } else if (!n) {
+    if (one) same = same.filter(function (c) { return a.matches(".set-tab") ? c.e.matches(".set-tab") || dir === "up" : !c.e.matches(".set-tab"); }); // Einstellungen: Reiter und Inhalt nur links/rechts wechseln
+    if (blocks) {} else if (a.matches(".gcard") && same.length) { var g0 = Math.min.apply(null, same.map(function (c) { return c.gap; })); same = same.filter(function (c) { return c.gap < g0 + 40; }); n = best(same, function (c) { return c.off * 2 + c.cen; }); } // Karten: immer genau eine Reihe weiter
     else n = best(same, near);
     if (!n) n = best(C.filter(function (c) { return c.z !== za && !(za.tagName === "MAIN" && c.z.id === "tabs") && !(za.id === "tabs" && c.z.tagName === "MAIN"); }), near);
   }
