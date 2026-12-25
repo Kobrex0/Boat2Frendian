@@ -186,7 +186,15 @@ frogs|Frösche für den Chor|frog.green|dongero|Mit Don Geros Maske ansprechen|x
 maps|Tingles Karten|map|deku|Bei Tingle kaufen|x6
 win|Majora besiegt|flag|odolwa,goht,gyorg,twinmold,oath|Auf dem Mond
 @@ Majora’s Mask 3D = Majora’s Mask
-~ bottle|Flasche|bottle.blue|deku;bow,epona;goht,goron;zora,hookshot;captain,bombs;kafei,romani;gyorg|Hexenladen im Sumpf;Romani-Ranch: Aliens abwehren;Goronen-Rennen;Biber-Rennen, zweimal gewinnen;Boris unter dem Friedhof von Ikana;Madame Aroma, mit Eilbrief an Mama;Meereslabor: Gyorg-Bild in der Bucht|x7
+~ bottle|Flasche|bottle.blue|deku;bow,odolwa;bow,epona;goht,goron;zora,hookshot;circus,epona;kafei,romani|Hexenladen im Sumpf;Koumes Schießspiel am Sumpf, 20 Treffer;Romani-Ranch: Aliens abwehren;Goronen-Rennen;Biber-Rennen, zweimal gewinnen;Mysteriöse Milch der Gorman-Brüder zu Gorman ins Gasthaus bringen, 2. Tag;Madame Aroma, mit Eilbrief an Mama|x7
+~ magic|Magie;Doppelte Magieleiste|magic|;bow|Große Fee in Unruh-Stadt: verlorene Fee zurückbringen;Dämmerwald: 15 Feen zur Großen Fee bringen
+~ spin|Verbesserte Wirbelattacke|star.green|hot,lullaby|Schneeberg: 15 Feen zur Großen Fee bringen
+~ stone|Stein-Maske|mask.grey|epona,zora,lens,bottle|Piratenfestung, unter dem Turm in der Mitte: unsichtbarer Soldat
+~ giant|Maske der Titanen|mask.orange|lightarrow|Während des Kampfs gegen Twinmold
+~ twinmold|Twinmolds Vermächtnis|skull.gold|lightarrow|Felsenturm-Tempel, umgedreht
+~ soaring|Hymne des Fluges|note.gold|deku|Eule am Eingang zum Sumpf
+~ notebook|Bomber-Notizbuch|book.red|deku|Vom Maskenhändler nach der Deku-Maske
+~ wallet|Große Geldbörse (200);Riesige Geldbörse (500)|wallet|deku;wallet,oceanskull:30|Bank in Unruh-Stadt: 200 Rubine einzahlen;Skulltula-Haus am Ozean
 ~ + fish|Fischarten|fish|bottle|Angelteiche in Sumpf und Ozean|x24
 @@ The Legend of Zelda
 # Ausrüstung
@@ -644,6 +652,7 @@ bugs|Goldene Käfer|beetle|galeboom|Überall in Hyrule, je ein Paar pro Art|x24
 win|Ganondorf besiegt|flag|sword:4|Schloss Hyrule
 @@ Twilight Princess HD = Twilight Princess
 ~ + stamps|Miiverse-Stempel|stamp||Truhen in ganz Hyrule|x50
+~ + ghostlantern|Geisterlaterne|lantern.purple|souls:20|Jovani in Hyrule-Stadt: 20 Geister-Seelen
 ~ + wolfcave|Schattenhöhle (amiibo)|ghost.purple|crystal|Nur mit der Wolf-Link-Figur
 @@ The Wind Waker
 # Ausrüstung
@@ -703,7 +712,10 @@ figures|Figuren der Nintendo-Galerie|statue|picto:2,hookshot|Carlov: Farbfotos a
 win|Ganondorf besiegt|flag|triforce:8,bow:3|Ganons Turm
 @@ The Wind Waker HD = The Wind Waker
 - tuner
-~ trichart|Triforce-Karten|map|hookshot,sword:4|Nur drei Karten, die übrigen Teile liegen direkt am Ort|x3
+~ trichart|Triforce-Karten|map|songwind,bombs|Nur drei Karten, die übrigen Teile liegen direkt am Ort|x3
+~ tcharts|Schatzkarten|map.gold|sail|Truhen, Auktion und Nebenaufgaben|x46
+~ charm|Heldenamulett|medallion.gold|hammer,hookshot,bracelet,shield:2|Präludien: Höhle mit 50 Ebenen, ganz unten
+~ picto|Bildbox;Deluxe-Bildbox|camera|sail;picto|Gefängnis auf Port Monee, Schiebe-Labyrinth;Lenzo: sein Gehilfe werden
 ~ triforce|Triforce-Fragmente|triforce|grapple,hookshot|Fünf direkt finden, drei bergen|x8
 ~ + swiftsail|Flinkes Segel|boat.red|picto,wallet|Auktion auf Port Monee
 ~ + tinglebottle|Tingle-Flasche|bottle.green|picto|Tingle auf Port Monee befreien
