@@ -109,6 +109,26 @@ function linkDir(place, target, busy) {
   fs.symlinkSync(target, place, "junction");
 }
 
+// Mesen lädt kein Spiel, wenn im Pfad des Saves-Ordners ein Zeichen wie ’ oder ü steht, und melonDS findet dann die Spieldatei nicht.
+// Beide bekommen deshalb eine Verknüpfung ohne Sonderzeichen auf denselben Ordner. Geht das nicht, bleibt es beim echten Pfad.
+const plain = p => /^[\x20-\x7e]*$/.test(p);
+const plainBases = env => [env.appData && path.join(env.appData, "The Legend of Zelda Launcher"), process.env.ProgramData && path.join(process.env.ProgramData, "Boat2Frendian")].filter(b => b && plain(b)).map(b => path.join(b, "Wege"));
+function plainDir(dir, env) {
+  if (process.platform !== "win32" || plain(dir)) return dir;
+  const id = require("crypto").createHash("sha1").update(path.resolve(dir).toLowerCase()).digest("hex").slice(0, 10);
+  for (const b of plainBases(env)) { const p = path.join(b, id); try { linkDir(p, dir); return p; } catch (e) { console.error("Weg ohne Sonderzeichen:", e); } }
+  return dir;
+}
+// Steht das Zeichen im Dateinamen selbst, hilft nur ein zweiter Name für die Datei (oder eine Kopie). Es gibt immer nur den vom letzten Start.
+function plainFile(file, env) {
+  if (process.platform !== "win32" || !file || plain(file)) return file;
+  const name = path.basename(file); if (plain(name)) return path.join(plainDir(path.dirname(file), env), name);
+  const to = name.replace(/[‘’]/g, "'").normalize("NFKD").replace(/[^\x20-\x7e]/g, "");
+  for (const b of plainBases(env)) { const d = path.join(b, "Spiel"), p = path.join(d, to);
+    try { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); try { fs.linkSync(file, p); } catch (e) { fs.copyFileSync(file, p); } return p; } catch (e) { console.error("Name ohne Sonderzeichen:", e); } }
+  return file;
+}
+
 // ---- Mesen 2 ----
 function mesenSettings(exe, env) {
   const port = path.join(path.dirname(exe), "settings.json"); if (exists(port)) return port;
@@ -125,9 +145,10 @@ function mesen(g, mode, exe, rom, env) {
   if (!f) return { note: "Mesen startet zum ersten Mal. Schließ es nach der Einrichtung einmal und starte das Spiel neu, dann landen die Spielstände gleich im Saves-Ordner.", after: () => { const f2 = mesenSettings(exe, env); if (f2 && rom) mesenOld(f2, rom, dir); } };
   if (rom && !isR(mode)) mesenOld(f, rom, dir); // alte Spielstände aus Mesens eigenem Saves-Ordner übernehmen
   const j = JSON.parse(fs.readFileSync(f, "utf8").replace(/^\uFEFF/, "")); j.Preferences = j.Preferences || {};
+  const to = plainDir(dir, env);
   // Ein offenes Mesen nimmt das nächste Spiel selbst auf und speichert dann weiter in den alten Ordner
-  if (env.busy && !same(j.Preferences.SaveDataFolder || "-", dir) && env.busy()) throw new Error("Mesen läuft noch mit einem anderen Spielstand. Bitte zuerst schließen.");
-  Object.assign(j.Preferences, { OverrideSaveDataFolder: true, SaveDataFolder: dir, OverrideSaveStateFolder: true, SaveStateFolder: path.join(dir, "Savestates") });
+  if (env.busy && !same(j.Preferences.SaveDataFolder || "-", to) && env.busy()) throw new Error("Mesen läuft noch mit einem anderen Spielstand. Bitte zuerst schließen.");
+  Object.assign(j.Preferences, { OverrideSaveDataFolder: true, SaveDataFolder: to, OverrideSaveStateFolder: true, SaveStateFolder: path.join(to, "Savestates") });
   fs.mkdirSync(path.join(dir, "Savestates"), { recursive: true });
   fs.writeFileSync(f, JSON.stringify(j, null, 2)); return { args: [] };
 }
@@ -173,8 +194,9 @@ function setToml(txt, table, kv) {
 function melonds(g, mode, exe, rom, env) {
   const dir = gameDir(g, mode); fs.mkdirSync(path.join(dir, "Savestates"), { recursive: true });
   if (rom && !isR(mode)) nextToRom(rom, dir, /^\.ml\d+$/i);
+  const to = plainDir(dir, env);
   melonToml(exe, env).forEach(f => { let t = ""; try { t = fs.readFileSync(f, "utf8"); } catch (e) {}
-    fs.writeFileSync(f, setToml(t, "Instance0", { SaveFilePath: tomlStr(dir), SavestatePath: tomlStr(path.join(dir, "Savestates")) })); });
+    fs.writeFileSync(f, setToml(t, "Instance0", { SaveFilePath: tomlStr(to), SavestatePath: tomlStr(path.join(to, "Savestates")) })); });
   return { args: [] };
 }
 
@@ -256,6 +278,8 @@ function azahar(g, mode, exe, rom, env, cfg) {
 function newest(d) { let m = 0; try { fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const p = path.join(d, e.name); m = Math.max(m, e.isDirectory() ? newest(p) : fs.statSync(p).mtimeMs); }); } catch (e) {} return m; }
 
 // ---- Cemu (Wii U) ----
+// Cemus eigene Vorgaben: Was in der Datei fehlt, setzt Cemu auf 0, dann gäbe es OpenGL statt Vulkan und keinen Ton
+const CEMU_START = "    <GameList>\n        <version_width>60</version_width>\n        <dlc_width>50</dlc_width>\n        <game_time_width>140</game_time_width>\n        <game_started_width>160</game_started_width>\n        <region_width>80</region_width>\n        <title_id>0</title_id>\n    </GameList>\n    <Graphic>\n        <api>1</api>\n        <UpscaleFilter>1</UpscaleFilter>\n        <Notification>\n            <ControllerBattery>false</ControllerBattery>\n        </Notification>\n    </Graphic>\n    <Audio>\n        <TVVolume>50</TVVolume>\n        <InputVolume>50</InputVolume>\n        <TVDevice>default</TVDevice>\n    </Audio>\n";
 // Benutzerordner wie Cemu selbst: "portable"-Ordner neben der exe → settings.xml neben der exe (alte Installationen) → AppData\Cemu
 function cemuPaths(exe, env) {
   const ed = path.dirname(exe); let user = path.join(env.appData || "", "Cemu");
@@ -266,7 +290,9 @@ function cemuPaths(exe, env) {
 }
 function cemuSaveDir(mlc, tid) { return path.join(mlc, "usr", "save", tid.slice(0, 8).toLowerCase(), tid.slice(8).toLowerCase()); }
 function cemu(g, mode, exe, rom, env, cfg) {
-  const dir = gameDir(g, mode), { mlc } = cemuPaths(exe, env);
+  const dir = gameDir(g, mode), { mlc, user } = cemuPaths(exe, env);
+  // Ohne settings.xml öffnet Cemu beim ersten Mal seine Einrichtung statt des Spiels, und im Konsolenmodus lässt es sich dann nicht schließen
+  const xml = path.join(user, "settings.xml"); if (!exists(xml)) try { fs.mkdirSync(user, { recursive: true }); fs.writeFileSync(xml, '<?xml version="1.0" encoding="UTF-8"?>\n<content>\n    <mlc_path></mlc_path>\n    <check_update>true</check_update>\n' + CEMU_START + '</content>\n'); } catch (e) { console.error(e); }
   cfg.saveIds = cfg.saveIds || {}; const idKey = g.t + (mode === "rando" ? "#rando" : mode === "race" ? "#race" : "");
   const tid = (rom && ROMID.wiiuTitleId(rom)) || cfg.saveIds[idKey];
   if (tid && /^0005000010/i.test(tid)) { const place = cemuSaveDir(mlc, tid), low = tid.slice(8).toLowerCase(), normal = path.join(gameDir(g), low); cfg.saveIds[idKey] = tid;
@@ -381,4 +407,4 @@ function moveSaves(from, to, names) {
 }
 // Neueste Änderung an den eigenen Dateien eines Ordners, 0 = noch kein Spielstand
 function newestSave(d) { let m = 0; own(d).forEach(n => { const p = path.join(d, n); try { m = Math.max(m, fs.statSync(p).isDirectory() ? newest(p) : fs.statSync(p).mtimeMs); } catch (e) {} }); return m; }
-module.exports = { copyTree, moveTree, moveSaves, OLDS, newestSave, onlineCopy, firstCopy, hasSaves, setRandoTag, setWindow, MASKS, dolphinOnline, relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, setCoopTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir, ctrInstalled };
+module.exports = { copyTree, moveTree, moveSaves, OLDS, newestSave, onlineCopy, firstCopy, hasSaves, setRandoTag, setWindow, MASKS, dolphinOnline, relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, setCoopTag, mesenSettings, plainFile, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir, ctrInstalled };

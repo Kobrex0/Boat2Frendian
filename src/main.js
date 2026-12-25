@@ -1029,6 +1029,7 @@ async function launchNow(title, slot, mode, np) {
     else if (tfhNet) rrun.dirs = [SAVES.gameDir(g, "online")];
   }
   if ((mode === "rando" || race) && g.t === "Twilight Princess" && g.emu === "dolphin" && !cfg.custom[g.t]) extra = await RANDO.tpCard(g, slot, sv.gciDir, !!race);
+  if (g.emu === "melonds" && !cfg.custom[g.t]) { if (md && md.run) md.run = SAVES.plainFile(md.run, padEnv()); else start = SAVES.plainFile(start, padEnv()); }
   let args = mode === "netplay" ? [] : langArgs(g).concat(extra, sv.args || [], md ? md.args : [], md && md.full ? md.full : e.args(md ? md.run : start));
   const shipRace = race && (g.emu === "soh" || g.emu === "2s2h") && !cfg.custom[g.t];
   const rw = shipRace ? await shipRacePrep(g, e, race) : race ? racePrep(g, e, args, race, rom) : null;
