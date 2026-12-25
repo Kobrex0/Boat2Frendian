@@ -46,16 +46,19 @@ const SHIP = {
       sceneFlags: Array.from({ length: 124 }, (_, i) => ({ chest: b.readUInt32LE(236 + i * 28), collect: b.readUInt32LE(248 + i * 28) })),
       gsFlags: w32(b, 3764, 6), highScores: w32(b, 3792, 7), eventChkInf: w16(b, 3820, 14), itemGetInf: w16(b, 3848, 4), infTable: w16(b, 3856, 30) };
   }, szene: (d, s, f) => { const x = d.sceneFlags[s]; if (x) { x.chest |= f.readUInt32LE(0); x.collect |= f.readUInt32LE(12); } }, fertig: d => READ.oot({ sections: { base: { data: d } } }) },
-  // gameMode liegt je nach Version woanders (5.0 bzw. 5.1)
-  "2s2h": { len: 48996, name: 44, figur: 8552, play: [[436, 16], [9232, 16]], lies: b => {
+  // Der hintere Teil liegt je nach Version woanders (5.0 bzw. 5.1): fileNum, gameMode, screenScale, cycleSceneFlags. An screenScale (im Spiel 1000) erkennt man die Version
+  "2s2h": { len: 52096, name: 44, figur: 8552, play: [[436, 16], [9232, 16], [9216, 8]], lies: (b, merk = {}) => {
     const it = [...b.subarray(112, 160)]; if (b.toString("latin1", 36, 42) !== "ZELDA3" || !herzen(b.readUInt16LE(52)) || !gueltig(it)) return null;
-    if (![[48496, 48504], [48984, 48992]].some(([n, m]) => b.readInt32LE(n) >= 0 && b.readInt32LE(n) <= 3 && b.readInt32LE(m) === 0)) return null;
-    return { playerData: { healthCapacity: b.readUInt16LE(52), isMagicAcquired: b[64], isDoubleMagicAcquired: b[65], doubleDefense: b[66] }, equips: { equipment: b.readUInt16LE(108) },
-      inventory: { items: it, upgrades: b.readUInt32LE(184), questItems: b.readUInt32LE(188), strayFairies: [...b.subarray(212, 217)] }, skullTokenCount: b.readUInt32LE(3776),
-      permanentSceneFlags: Array.from({ length: 120 }, (_, i) => ({ chest: b.readUInt32LE(248 + i * 28), collectible: b.readUInt32LE(264 + i * 28) })) };
+    const V = [48496, 48984].filter(n => b.readInt32LE(n) >= 0 && b.readInt32LE(n) <= 3 && b.readInt32LE(n + 8) === 0); if (!V.length) return null;
+    // permanentSceneFlags stimmt nur beim Laden und zu Tagesbeginn, dazwischen gilt cycleSceneFlags
+    const n = V.find(n => b.readFloatLE(n + 708) === 1000) || V.find(n => n === merk.n), Z = n === undefined ? null : i => n + 712 + i * 20, u = (i, p, z) => b.readUInt32LE(Z ? Z(i) + z : 248 + i * 28 + p);
+    merk.n = n; // bei Szenenwechseln ist screenScale kurz kleiner
+    return { playerData: { healthCapacity: b.readUInt16LE(52), isMagicAcquired: b[64], isDoubleMagicAcquired: b[65], doubleDefense: b[66], owlActivationFlags: b.readUInt16LE(70) }, equips: { equipment: b.readUInt16LE(108) },
+      inventory: { items: it, upgrades: b.readUInt32LE(184), questItems: b.readUInt32LE(188), strayFairies: [...b.subarray(212, 217)] }, skullTokenCount: b.readUInt32LE(3776), weekEventReg: [...b.subarray(3832, 3932)], sicher: !!Z,
+      permanentSceneFlags: Array.from({ length: 120 }, (_, i) => ({ chest: u(i, 0, 0), switch0: u(i, 4, 4), switch1: u(i, 8, 8), collectible: u(i, 16, 16) })) };
     // dieselbe Gegend in zwei Fassungen teilt sich die Merker (Play_GetOriginalSceneId); beim umgedrehten Felsenturm-Tempel nur die Truhen
-  }, szene: (d, s, f) => { const o = { 0x00: 0x45, 0x5A: 0x50, 0x48: 0x4D, 0x5E: 0x5D, 0x59: 0x58 }[s], P = d.permanentSceneFlags, c = P[s === 0x18 ? 0x16 : o === undefined ? s : o], k = P[o === undefined ? s : o]; if (c) c.chest |= f.readUInt32LE(0); if (k) k.collectible |= f.readUInt32LE(12); },
-    fertig: d => READ.mm({ save: { saveInfo: d } }) }
+  }, szene: (d, s, f, h) => { const o = { 0x00: 0x45, 0x5A: 0x50, 0x48: 0x4D, 0x5E: 0x5D, 0x59: 0x58 }[s], P = d.permanentSceneFlags, c = P[s === 0x18 ? 0x16 : o === undefined ? s : o], k = P[o === undefined ? s : o]; if (c) { c.chest |= f.readUInt32LE(0); if (h) { c.switch0 |= h.readUInt32LE(0); c.switch1 |= h.readUInt32LE(4); } } if (k) k.collectible |= f.readUInt32LE(12); },
+    fertig: d => READ.mm({ live: d.sicher, save: { saveInfo: d } }) }
 };
 function namen(dir, kind) { // Spielernamen der Spielstände: daran erkennt man den richtigen Spielstand im Speicher
   const o = new Set(); let L = []; try { L = fs.readdirSync(dir); } catch (e) {}
@@ -65,9 +68,9 @@ function namen(dir, kind) { // Spielernamen der Spielstände: daran erkennt man 
   return [...o];
 }
 function watchShip(exe, pid, kind, dir, on, log, L) {
-  const D = SHIP[kind], h = helfer(exe, pid, log), g1 = geduld(), g2 = geduld(); let base = 0, zeiger = [], live = false;
+  const D = SHIP[kind], h = helfer(exe, pid, log), g1 = geduld(), g2 = geduld(); let base = 0, zeiger = [], live = false; const merk = {};
   const datei = READ.watchShip(dir, kind, r => { if (!live) on(r); }, L);
-  const stand = async a => { const [b] = await h.read([[a, D.len]]); return b && namen(dir, kind).includes(b.toString("hex", D.name, D.name + 8)) ? D.lies(b) : null; };
+  const stand = async a => { const [b] = await h.read([[a, D.len]]); return b && namen(dir, kind).includes(b.toString("hex", D.name, D.name + 8)) ? D.lies(b, merk) : null; };
   const stop = runde(400, async () => {
     let d = base ? await stand(base) : null;
     if (!d) { // auf dem Titelbild steht hier noch nichts Brauchbares
@@ -78,8 +81,8 @@ function watchShip(exe, pid, kind, dir, on, log, L) {
     // Truhen und Aufgehobenes des Gebiets, in dem man gerade ist, stehen bis zum Verlassen nur im Spielzustand
     let da = false, ort = null;
     for (const z of zeiger) { const [p] = await h.read([[z, 8]]), a = p && Number(p.readBigUInt64LE(0)); if (!a) continue;
-      const [f, k, m] = await h.read([[a + D.figur, 8], ...D.play.map(([o, n]) => [a + o, n])]), sp = f && Number(f.readBigUInt64LE(0)), [x] = sp ? await h.read([[sp, 48]]) : [null];
-      if (!x || !k || !m || x[0] || x[1] || x[2] !== 2) continue; da = true; if (k.readUInt32LE(0) >= 10) { const s = k.readUInt16LE(12); D.szene(d, s, m); ort = { k: kind === "2s2h" && s in MM_SZENE ? MM_SZENE[s] : s, u: s, ...stelle(x.readFloatLE(0x24), x.readFloatLE(0x2C)), raum: x.readInt8(3) }; } break; }
+      const [f, k, m, sch] = await h.read([[a + D.figur, 8], ...D.play.map(([o, n]) => [a + o, n])]), sp = f && Number(f.readBigUInt64LE(0)), [x] = sp ? await h.read([[sp, 48]]) : [null];
+      if (!x || !k || !m || x[0] || x[1] || x[2] !== 2) continue; da = true; if (k.readUInt32LE(0) >= 10) { const s = k.readUInt16LE(12); D.szene(d, s, m, sch); ort = { k: kind === "2s2h" && s in MM_SZENE ? MM_SZENE[s] : s, u: s, ...stelle(x.readFloatLE(0x24), x.readFloatLE(0x2C)), raum: x.readInt8(3) }; } break; }
     if (!da && g2.dran()) { zeiger = await h.liste("P " + hx(D.figur)); if (zeiger.length) g2.gut(); else g2.nichts(); }
     const r = D.fertig(d); if (r) r.ort = ort; return r;
   }, r => { live = true; on(r); }, L, h.stop);

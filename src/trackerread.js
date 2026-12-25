@@ -17,12 +17,13 @@ const YES = x => (x ? 1 : 0);
 // ---------- Fundorte ----------
 // Jeder Leser gibt auch hat(stelle) mit: Ist diese Stelle im Spielstand gesetzt? Die Stellen stehen je Fundort in karten/<spiel>.json („merker“, erzeugt von tools/karten/merker.js):
 //   Ocarina of Time, Majora’s Mask: c<Szene>.<Bit> Truhe, k… aufgehoben, g<Gebiet>.<Bit> goldene Skulltula, e/i/n<Wort>.<Bit> eventChkInf/itemGetInf/infTable, h<Nr>.<Bit> highScores, p<Punkte> große Poes
+//   nur Majora’s Mask: s<Szene>.<Bit> Schalter, w<Nr>.<Bit> weekEventReg, o<Bit> Eulenstatue, f<1–4> Belohnung der Großen Fee; „a|b“: eins davon reicht
 //   sonst <Stelle hex>:<Maske hex>. Die Stelle zählt ab: Zelda 1 0x067F, ALttP 0x7EF000, Link’s Awakening 0xD800, Oracles 0xC600, sonst ab dem Beginn des Spielstands
 const bytes = b => t => { const [a, m] = t.split(":").map(x => parseInt(x, 16)); return a < b.length && (b[a] & m) === m; };
 // dasselbe für einzelne Speicherbereiche rd = [[Adresse, Länge], …]
 const teile = (rd, p, basis) => t => { const [a, m] = t.split(":").map(x => parseInt(x, 16)), k = rd.findIndex(([o, l]) => basis + a >= o && basis + a < o + l); return k >= 0 && (p[k][basis + a - rd[k][0]] & m) === m; };
-// L: [[Nummer, "Stelle Stelle …"], …] -> r.orte: Nummern der Fundorte, bei denen alle Stellen gesetzt sind
-function orte(r, L) { if (!r) return r; const { hat, ...o } = r; o.orte = hat && L ? L.filter(([, s]) => s.split(" ").every(hat)).map(x => x[0]).join(" ") : ""; return o; }
+// L: [[Nummer, "Stelle Stelle …"], …] -> r.orte: Nummern der Fundorte, bei denen alle Stellen gesetzt sind. Mit Minus: sicher wieder offen (r.offen(stelle), nur Majora’s Mask)
+function orte(r, L) { if (!r) return r; const { hat, offen, ...o } = r; o.orte = hat && L ? L.map(([n, s]) => (s.split(" ").every(hat) ? "" + n : offen && offen(s) ? "-" + n : "")).filter(Boolean).join(" ") : ""; return o; }
 
 // ---------- Ship of Harkinian ----------
 function oot(save) {
@@ -68,8 +69,12 @@ function mm(file) {
   if (!one.length) return null;
   const r = { eq: {}, min: {} };
   one.forEach(o => ["eq", "min"].forEach(k => Object.entries(o[k]).forEach(([id, n]) => { r[k][id] = Math.max(r[k][id] || 0, n); })));
-  r.hat = t => one.some(o => o.hat(t)); return r;
+  r.hat = t => one.some(o => o.hat(t));
+  // Beim Zurückreisen kommen die Feen in den Tempeln wieder, solange man ihre Belohnung nicht hat. Sicher ist das nur beim Mitlesen (live)
+  if (file.live) { r.offen = s => /\|f\d$/.test(s); for (const k of ["fairy1", "fairy2", "fairy3", "fairy4"]) { r.eq[k] = r.min[k]; delete r.min[k]; } }
+  return r;
 }
+const MM_GLEICH = { 0x00: 0x45, 0x5A: 0x50, 0x48: 0x4D, 0x5E: 0x5D, 0x59: 0x58 }; // dieselbe Gegend in zwei Fassungen teilt sich die Merker (Play_GetOriginalSceneId)
 function mmInfo(s) {
   const i = s.inventory, p = s.playerData || {}; if (!i || !Array.isArray(i.items) || !Number.isInteger(i.questItems)) return null;
   const it = i.items, has = n => it[n] !== undefined && it[n] !== 255, q = i.questItems, u = i.upgrades | 0, e = (s.equips || {}).equipment | 0, up = (k, m) => (u >>> k) & m, sf = i.strayFairies || [], sk = s.skullTokenCount >>> 0;
@@ -82,8 +87,14 @@ function mmInfo(s) {
   const min = { sword: Math.min(3, e & 15), beans: YES(has(10)), keg: YES(has(12)), letter: YES(it[17] === 0x2F), pendant: YES(it[17] === 0x30),
     fairy1: Math.max(0, sf[0] | 0), fairy2: Math.max(0, sf[1] | 0), fairy3: Math.max(0, sf[2] | 0), fairy4: Math.max(0, sf[3] | 0), swampskull: Math.min(30, sk >>> 16), oceanskull: Math.min(30, sk & 0xFFFF) };
   if (eq.firearrow || eq.goht) min.hot = 1;
-  Object.assign(eq, hearts(p.healthCapacity / 16 - 3, (q >>> 28) & 15, eq.odolwa + eq.goht + eq.gyorg + eq.twinmold, 4));
-  const S = s.permanentSceneFlags || [], hat = t => { const [a, b] = t.slice(1).split(".").map(Number); return !!(S[a] && B(t[0] === "c" ? S[a].chest : S[a].collectible, b)); };
+  const S = s.permanentSceneFlags || [], W = s.weekEventReg || [], w = (n, b) => B(W[n] | 0, b), eule = p.owlActivationFlags & 0x3FF, fee = [0, w(23, 1), YES(p.isDoubleMagicAcquired), YES(p.doubleDefense), eq.gfsword];
+  const stelle = t => { const [a, b] = t.slice(1).split(".").map(Number), k = t[0]; if (k === "w") return w(a, b); if (k === "o") return B(eule, a); if (k === "f") return fee[a];
+    // beim umgedrehten Felsenturm-Tempel gilt das nur für Truhen und Schalter
+    const f = S[a === 0x18 && k !== "k" ? 0x16 : MM_GLEICH[a] === undefined ? a : MM_GLEICH[a]]; return f ? (k === "c" ? B(f.chest, b) : k === "k" ? B(f.collectible, b) : B(b < 32 ? f.switch0 : f.switch1, b & 31)) : 0; };
+  const hat = t => t.split("|").some(x => stelle(x));
+  Object.assign(eq, { spin: fee[1], townfairy: YES(eq.magic || w(8, 7)), owls: bits(eule), maps: bits(W[35] & 63) }, hearts(p.healthCapacity / 16 - 3, (q >>> 28) & 15, ["k31.31", "k68.31", "k95.31", "k54.31"].filter(hat).length, 4));
+  min.frogs = w(35, 7) ? 4 : w(32, 6) + w(32, 7) + w(33, 0) + w(33, 1);
+  [1, 2, 3, 4].forEach(n => { if (fee[n]) min["fairy" + n] = 15; });
   return { eq, min, hat };
 }
 

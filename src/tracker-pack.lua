@@ -319,13 +319,15 @@ local function fromLauncher(text)
   end
 end
 local orteAlt
--- Fundorte, die der Launcher im Spielstand als erledigt erkennt: nur abhaken, nie zurücknehmen
+-- Fundorte, die der Launcher im Spielstand als erledigt erkennt: abhaken. Zurückgenommen wird nur, was er mit Minus meldet (kommt im Spiel wieder)
 local function orteVomLauncher(text)
   if not KARTE or not text or text == orteAlt then return end
   orteAlt = text
-  for nr in string.gmatch(text, "%d+") do
+  for weg, nr in string.gmatch(text, "(%-?)(%d+)") do
     local p = NUMMER[tonumber(nr)]
-    if p and not ORTE[p].z and not ORTE[p].m then haken(p, true); dirty = true end -- m: folgt schon der Zahl des Items
+    if weg == "-" then
+      if p and ORTE[p].z ~= false and not ORTE[p].m then ORTE[p].z = true; haken(p, false); dirty = true end
+    elseif p and not ORTE[p].z and not ORTE[p].m then haken(p, true); dirty = true end -- m: folgt schon der Zahl des Items
   end
 end
 -- Wo die Spielfigur ist: "Karte Spalte Zeile", nur "Karte" (Stelle unbekannt) oder "". Die Rasterpins haben die Regel "pm<Karte>,px<Spalte>,py<Zeile>" (src/trackerlage.js)

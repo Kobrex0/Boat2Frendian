@@ -9,7 +9,7 @@
 const fs = require("fs"), path = require("path"), KARTEN = require("./karten.js");
 const LAGE = JSON.parse(fs.readFileSync(path.join(__dirname, "karten", "lage.json"), "utf8")), hex = n => n.toString(16);
 // Merker eines Fundorts -> Gebiet
-const MM_SZENE = { 0x00: 0x45, 0x5A: 0x50, 0x48: 0x4D, 0x5E: 0x5D, 0x59: 0x58 }, stelle = f => s => (/^[0-9a-f]+:/.test(s) ? f(parseInt(s, 16)) : null), szene = s => (/^[ck](\d+)\./.exec(s) || [])[1] || null, ab = (von, len, zahl) => stelle(o => (o >= von && o < von + len * zahl ? String(Math.floor((o - von) / len)) : null));
+const MM_SZENE = { 0x00: 0x45, 0x5A: 0x50, 0x48: 0x4D, 0x5E: 0x5D, 0x59: 0x58 }, stelle = f => s => (/^[0-9a-f]+:/.test(s) ? f(parseInt(s, 16)) : null), szene = s => (/^[cks](\d+)\./.exec(s) || [])[1] || null, ab = (von, len, zahl) => stelle(o => (o >= von && o < von + len * zahl ? String(Math.floor((o - von) / len)) : null));
 const GEBIET = { oot: szene, mm: szene, alttp: stelle(o => (o < 0x250 ? "r" + (o >> 1) : null)), ladx: stelle(o => (o >= 0x100 ? "r" + hex(o) : null)), oos: stelle(o => (o >= 0x100 ? "r" + hex(o) : null)), ooa: stelle(o => (o >= 0x100 ? "r" + hex(o) : null)),
   tp: ab(0x1F0, 0x20, 0x1C), ww: ab(0x380, 0x24, 0x10), ss: ab(0x100, 0x10, 26), fsa: s => (/^[cp](\d+)\./.exec(s) || [])[1] || null };
 const UEBERSICHT = new Set(["oot", "ww"]); // hier zeigt die erste Karte die Eingänge der Labyrinthe noch einmal
@@ -68,7 +68,7 @@ function lauf(G, datei) {
   return (orte, o) => {
     if (o !== undefined) ort = o;
     if (orte !== undefined) {
-      const jetzt = new Set(orte.split(" ").filter(Boolean)), neu = alt ? [...jetzt].filter(n => !alt.has(n)) : []; alt = jetzt;
+      const jetzt = new Set(orte.split(" ").filter(x => x && x[0] !== "-")), neu = alt ? [...jetzt].filter(n => !alt.has(n)) : []; alt = jetzt;
       if (neu.length === 1 && ort && ort.x !== undefined) { // mehrere auf einmal: anderer Spielstand oder ein Geschenk
         const P = (G.orte[neu[0]] || []).filter(p => p[0] !== G.erste), k = GEBIET[G.key], u = String(ort.u || ort.k), W = wissen[u] = wissen[u] || [];
         if (P.length === 1 && k) { const [m, px, py] = P[0], e = [m, Math.round(ort.x), Math.round(ort.y), px, py]; if (ort.raum !== undefined) e.push(ort.raum); const i = W.findIndex(w => w[0] === m && w[3] === px && w[4] === py && w[5] === e[5]); if (i >= 0) W.splice(i, 1); W.push(e); if (W.length > 60) W.shift();
