@@ -193,6 +193,8 @@ async function installNow(id) {
 }
 
 const norm = s => s.toLowerCase().replace(/[’'_.\-]/g, " ").replace(/\s+/g, " ");
+// Hier liegen Kopien und erzeugte Spieldateien (z. B. Seeds), keine Spiele: beim Suchen auslassen, auch wenn jemand den ganzen Datenordner hinzufügt
+const OWN_DIRS = ["inbox", "saves", "mods", "rando", "ap", "emus"];
 async function walk(dir, out, depth = 0) {
   // Entpacktes Wii-U-Spiel (code, content, meta): nur die .rpx in "code" zählt, die tausenden Dateien in "content" nicht durchsuchen
   if (depth > 0 && fs.existsSync(path.join(dir, "code")) && fs.existsSync(path.join(dir, "meta", "meta.xml"))) {
@@ -202,7 +204,7 @@ async function walk(dir, out, depth = 0) {
   let list; try { list = await fsp.readdir(dir, { withFileTypes: true }); } catch (e) { return; }
   for (const f of list) {
     const p = path.join(dir, f.name);
-    if (f.isDirectory() && depth < 5) await walk(p, out, depth + 1); else if (f.isFile()) out.push(p);
+    if (f.isDirectory() && depth < 5) { if (!OWN_DIRS.some(k => samePath(DIRS.get(k), p))) await walk(p, out, depth + 1); } else if (f.isFile()) out.push(p);
   }
 }
 const ROMID = require("./romid.js");
@@ -257,7 +259,9 @@ function langArgs(g) {
   const a = []; if (GC_LANG[l] != null) a.push("-C", "Dolphin.Core.SelectedLanguage=" + GC_LANG[l]); if (WII_LANG[l] != null) a.push("-C", "SYSCONF.IPL.LNG=" + WII_LANG[l]); return a;
 }
 
-function emuFor(g) { return cfg.custom[g.t] ? { exe: cfg.custom[g.t], args: r => r ? [r] : [] } : (EMU[g.emu] && cfg.emuPaths[g.emu] ? { exe: cfg.emuPaths[g.emu].exe, args: EMU[g.emu].args } : null); }
+// Eigenes Programm: Ist es derselbe Emulator, braucht er auch dieselben Schalter (Cemu startet ein Spiel nur mit -g)
+function customArgs(g) { const E = EMU[g.emu]; return E && !E.noRom && E.exe.test(path.basename(cfg.custom[g.t])) ? r => r ? E.args(r) : [] : r => r ? [r] : []; }
+function emuFor(g) { return cfg.custom[g.t] ? { exe: cfg.custom[g.t], args: customArgs(g) } : (EMU[g.emu] && cfg.emuPaths[g.emu] ? { exe: cfg.emuPaths[g.emu].exe, args: EMU[g.emu].args } : null); }
 
 const PADS = require("./padcfg.js");
 const RANDO = require("./rando.js");
@@ -406,14 +410,15 @@ function rewritePaths(o, from, to) {
   const fix = v => { if (typeof v !== "string") return v; const l = v.toLowerCase(); if (!(l === fl || l.startsWith(fl + path.sep) || l.startsWith(fl + "/"))) return v; const n = to + v.slice(f.length); return l !== fl && !fs.existsSync(n) && fs.existsSync(v) ? v : n; };
   (function walk(x) { if (!x || typeof x !== "object") return; for (const k of Object.keys(x)) { if (typeof x[k] === "string") x[k] = fix(x[k]); else walk(x[k]); } })(o);
 }
-function moveContents(from, to) {
+// keep: Pfade, die liegen bleiben (andere Ordner des Launchers, die im selben Ordner stecken)
+function moveContents(from, to, keep = []) {
   fs.mkdirSync(to, { recursive: true }); const skipped = [], failed = [];
   for (const n of fs.readdirSync(from)) {
-    const a = path.join(from, n), b = path.join(to, n);
+    const a = path.join(from, n), b = path.join(to, n); if (keep.some(x => samePath(x, a) || inside(x, a))) continue;
     if (fs.existsSync(b)) { skipped.push(n); continue; }
     try { fs.renameSync(a, b); } catch (e) {
       // anderes Laufwerk: kopieren, dann das Alte löschen. Klappt das Kopieren nicht, bleibt dieser Eintrag am alten Platz.
-      try { fs.cpSync(a, b, { recursive: true, verbatimSymlinks: true }); } catch (x) { console.error(x); try { fs.rmSync(b, { recursive: true, force: true }); } catch (y) {} failed.push(n); continue; }
+      try { fs.cpSync(a, b, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true }); } catch (x) { console.error(x); try { fs.rmSync(b, { recursive: true, force: true }); } catch (y) {} failed.push(n); continue; }
       try { fs.rmSync(a, { recursive: true, force: true }); } catch (x) { console.error(x); }
     }
   }
@@ -423,21 +428,25 @@ async function setDir(k, to) {
   const e = DIRS.LIST.find(x => x.k === k); if (!e) throw new Error("Unbekannter Ordner.");
   const from = DIRS.get(k); if (samePath(from, to)) return { changed: false };
   if (inside(to, from) || inside(from, to)) throw new Error("Der neue Ordner darf nicht im alten liegen (und umgekehrt).");
-  if (running > 0 && ["roms", "saves", "rando", "ap", "emus"].includes(k)) throw new Error("Bitte schließ zuerst das laufende Spiel.");
-  // Der Einsortier-Ordner wird komplett aufgeräumt: Er darf keinen anderen Ordner des Launchers enthalten und umgekehrt
-  const clash = DIRS.LIST.find(x => x.k !== k && (k === "inbox" || x.k === "inbox") && (samePath(DIRS.get(x.k), to) || inside(DIRS.get(x.k), to) || inside(to, DIRS.get(x.k))));
+  if (running > 0 && ["roms", "saves", "rando", "ap", "emus", "mods"].includes(k)) throw new Error("Bitte schließ zuerst das laufende Spiel.");
+  if (k === "saves" && gbaWin && !gbaWin.isDestroyed()) throw new Error("Bitte schließ zuerst das laufende Spiel.");
+  // Der Einsortier-Ordner wird komplett aufgeräumt, der Spiele-Ordner sortiert: Sie dürfen keinen anderen Ordner des Launchers enthalten und umgekehrt.
+  // Zwei gleiche Ordner gehen nie, sonst vermischen sich z. B. Cover und Spielstände und ziehen später zusammen um.
+  const solo = ["inbox", "roms"];
+  const clash = DIRS.LIST.find(x => x.k !== k && (samePath(DIRS.get(x.k), to) || ((solo.includes(k) || solo.includes(x.k)) && (inside(DIRS.get(x.k), to) || inside(to, DIRS.get(x.k))))));
   if (clash) throw new Error("Dieser Ordner überschneidet sich mit „" + clash.name + "“ (" + DIRS.get(clash.k) + "). Bitte nimm einen eigenen Ordner.");
   if (k === "inbox") { const own = Object.values(SORTER.SUB); let n = 0; try { n = fs.readdirSync(to).filter(x => !own.includes(x)).length; } catch (x) {}
     if (n) { const r = await dialog.showMessageBox(win, { type: "warning", title: e.name, message: "In diesem Ordner liegt schon etwas (" + n + (n === 1 ? " Eintrag)." : " Einträge)."), detail: to + "\n\nDer Launcher sortiert alles aus diesem Ordner: Spiele kommen in ihre Spiel-Ordner, alles andere in den Unterordner „Nicht erkannt“. Nimm am besten einen leeren Ordner.", buttons: ["Trotzdem nehmen", "Abbrechen"], defaultId: 1, cancelId: 1, noLink: true }); if (r.response !== 0) return { changed: false }; } }
-  let moved = false, skipped = [], failed = [];
+  let moved = false, skipped = [], failed = []; const back = SICHER.root();
   if (fs.existsSync(from) && fs.readdirSync(from).length) {
     const r = await dialog.showMessageBox(win, { type: "question", title: e.name, message: "Sollen die Dateien aus dem bisherigen Ordner mit umziehen?", detail: "Bisher: " + from + "\nNeu: " + to, buttons: ["Verschieben", "Nur Ordner wechseln", "Abbrechen"], defaultId: 0, cancelId: 2, noLink: true });
     if (r.response === 2) return { changed: false };
-    if (r.response === 0) { ({ skipped, failed } = moveContents(from, to)); moved = true; rewritePaths(cfg, from, to);
+    if (r.response === 0) { ({ skipped, failed } = moveContents(from, to, DIRS.LIST.filter(x => x.k !== k).map(x => DIRS.get(x.k)).concat(k === "saves" ? back : []))); moved = true; rewritePaths(cfg, from, to);
       if (k === "saves") { try { SAVES.relinkAll(cfg, padEnv(), cfg.emuPaths || {}, from, to); } catch (x) { console.error(x); } } }
   }
   fs.mkdirSync(to, { recursive: true });
   cfg.dirs = cfg.dirs || {}; if (samePath(to, e.def())) delete cfg.dirs[k]; else cfg.dirs[k] = to;
+  if (k === "saves" && moved && fs.existsSync(back) && !samePath(back, SICHER.root())) try { moveContents(back, SICHER.root()); fs.rmdirSync(back); } catch (x) { console.error("Sicherungen:", x.message); } // die Sicherungen liegen immer neben den Spielständen
   if (k === "roms") fixRomDirs();
   if (k === "inbox") watchInbox();
   await save(); return { changed: true, moved, skipped, failed };

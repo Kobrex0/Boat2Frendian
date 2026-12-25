@@ -6,7 +6,7 @@
     orig(g); var grid = document.querySelector("#gvsec .lgrid"); if (!grid) return;
     var c = card("book", "Anleitung"), row = el("div", "row"), hint = el("p", null, ""); c.classList.add("mancard"); c.appendChild(hint); c.appendChild(row); grid.appendChild(c);
     function fill(L) {
-      row.innerHTML = ""; hint.textContent = !L.length ? "Für dieses Spiel gibt es keine von Nintendo. Du kannst eine eigene PDF hinzufügen." : L.some(function (x) { return !x.have; }) ? "Wird beim ersten Öffnen von Nintendo geladen." : "Zum Durchblättern.";
+      row.innerHTML = ""; (row._hint = function () { hint.textContent = !L.length ? "Für dieses Spiel gibt es keine von Nintendo. Du kannst eine eigene PDF hinzufügen." : L.some(function (x) { return !x.have; }) ? "Wird beim ersten Öffnen von Nintendo geladen." : "Zum Durchblättern."; })();
       L.forEach(function (x) { var b = btn("book", x.name, "sm", function () { open(g, x, b); }); b.dataset.k = "man-" + x.file; row.appendChild(b); });
       row.appendChild(btn("folder", "Eigene PDF", "sm", async function () { try { var n = await api.manualAdd(g.t); if (n) fill(n); } catch (e) { err(e); } }));
       row.appendChild(btn("folder", "Ordner öffnen", "sm", function () { api.dirOpen("manuals", g.t); }));
@@ -15,7 +15,7 @@
   };
   async function open(g, x, b) {
     if (window.__vdlg || b.disabled) return; b.disabled = true; var tx = b.lastChild, old = tx.textContent; tx.textContent = x.have ? "Öffnet …" : "Wird geladen …";
-    try { var data = await api.manualGet(g.t, x.file), m = await lib(); x.have = true;
+    try { var data = await api.manualGet(g.t, x.file), m = await lib(); if (!x.have) { x.have = true; if (b.parentNode && b.parentNode._hint) b.parentNode._hint(); }
       var doc = await m.getDocument({ data: new Uint8Array(data), wasmUrl: new URL("pdf/wasm/", location.href).href, isEvalSupported: false }).promise;
       if (window.__vdlg || view !== "game" || curGame !== g) doc.loadingTask.destroy(); else book(g, x, doc);
     } catch (e) { err(e && e.name === "PasswordException" ? "Diese PDF ist mit einem Passwort geschützt." : e && /PDF|Format/.test(e.name || "") ? "„" + x.name + "“ ist keine lesbare PDF." : e); }

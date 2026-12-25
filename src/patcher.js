@@ -49,7 +49,8 @@ async function add(title, file, sevenZip, any) {
   try {
     if (ARCH.test(file)) {
       tmp = path.join(dir, ".entpacken-" + process.pid + "-" + Date.now());
-      await new Promise((ok, no) => execFile(sevenZip(), ["x", "-y", "-o" + tmp, file, "*.xdelta", "-r"], e => e ? no(new Error("Das Archiv ließ sich nicht entpacken.")) : ok()));
+      const rar = /\.rar$/i.test(file); if (rar) await fsp.mkdir(tmp, { recursive: true }); // 7za kann kein .rar, das tar von Windows schon
+      await new Promise((ok, no) => execFile(rar ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : sevenZip(), rar ? ["-xf", file, "-C", tmp] : ["x", "-y", "-o" + tmp, file, "*.xdelta", "-r"], e => e ? no(new Error("Das Archiv ließ sich nicht entpacken.")) : ok()));
       files = fs.existsSync(tmp) ? await walk(tmp, 4) : [];
     }
     for (const f of files) { const p = patchOf(f); if (any ? !isXdelta(f) : !p || p.title !== title) continue; // any: liegt schon im Ordner des Spiels
