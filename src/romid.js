@@ -8,7 +8,7 @@ const CODES = {
   // GBA (0xAC)
   BZM: ["The Minish Cap", 0], AZL: ["Four Swords", 0],
   // DS (0x0C)
-  AZE: ["Phantom Hourglass", 0], BKI: ["Spirit Tracks", 0], ACH: ["Freshly-Picked Tingle’s Rosy Rupeeland", 0], BCN: ["Tingle’s Balloon Trip of Love", 0],
+  KQ9: ["Four Swords", 0], AZE: ["Phantom Hourglass", 0], BKI: ["Spirit Tracks", 0], ACH: ["Freshly-Picked Tingle’s Rosy Rupeeland", 0], BCN: ["Tingle’s Balloon Trip of Love", 0],
 };
 // 3DS: Title-ID (aus dem Datei-Kopf) → [Spieltitel, Region]. Nintendo vergibt pro Spiel drei IDs nebeneinander: Japan, USA, Europa.
 const CTR = {
@@ -34,7 +34,7 @@ const REGLANG = { E: ["en"], J: ["ja"], D: ["de"], F: ["fr"], S: ["es"], I: ["it
 // Europäische Versionen dieser Spiele haben mehrere Sprachen an Bord
 const MULTI = {
   GZL: ["en", "de", "fr", "es", "it"], G4S: ["en", "de", "fr", "es", "it"], GZ2: ["en", "de", "fr", "es", "it"], RZD: ["en", "de", "fr", "es", "it"], SOU: ["en", "de", "fr", "es", "it"],
-  BZM: ["en", "de", "fr", "es", "it"], AZL: ["en", "de", "fr", "es", "it"], AZE: ["en", "de", "fr", "es", "it"], BKI: ["en", "de", "fr", "es", "it", "nl"], ACH: ["en", "de", "fr", "es", "it"], GKD: ["en", "de", "fr", "es", "it"]
+  BZM: ["en", "de", "fr", "es", "it"], AZL: ["en", "de", "fr", "es", "it"], AZE: ["en", "de", "fr", "es", "it"], BKI: ["en", "de", "fr", "es", "it"], KQ9: ["en", "de", "fr", "es", "it"], ACH: ["en", "de", "fr", "es", "it"], GKD: ["en", "de", "fr", "es", "it"]
 };
 const TAGLANG = { en: "en", de: "de", fr: "fr", es: "es", it: "it", nl: "nl", ja: "ja", pt: "pt", sv: "sv", da: "da", ko: "ko", ru: "ru" };
 const TAGREG = { europe: "P", germany: "D", usa: "E", "u": "E", "e": "P", japan: "J", "j": "J", "g": "D", france: "F", spain: "S", italy: "I", australia: "U", netherlands: "H", korea: "K" };
@@ -172,7 +172,7 @@ function identify(file) {
     if (/^CTR-[PN]-/.test(h)) code = h.slice(6); else code = h.slice(0, 4);
     const c3 = code.slice(0, 3);
     if (CODES[c3]) { o.title = CODES[c3][0]; o.slot = CODES[c3][1]; }
-    o.reg = code[3]; if (o.reg === "P" && MULTI[c3]) o.langs = MULTI[c3];
+    o.reg = code[3] === "V" ? "P" : code[3]; if (o.reg === "P" && MULTI[c3]) o.langs = MULTI[c3];
     if (c3 === "BCN" && ndsTranslated(file)) { o.trans = "en"; o.langs = ["en"]; }
   } else if (h && h.n64) { if (N64[h.n64]) { o.title = N64[h.n64]; o.slot = 0; } if (REGION[h.reg]) o.reg = h.reg;
   } else if (h && h.code && GBCODES[h.code.slice(0, 3)]) { const c3 = h.code.slice(0, 3); o.title = GBCODES[c3][0]; o.slot = GBCODES[c3][1]; o.reg = h.code[3]; }

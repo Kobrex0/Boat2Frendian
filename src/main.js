@@ -95,8 +95,11 @@ function sevenZip() {
   return p.replace("app.asar", "app.asar.unpacked");
 }
 
+// Verständliche Meldungen statt „fetch failed“ und „HTTP 403“
+const netFetch = (url, o) => fetch(url, o).catch(x => { console.error(x); throw new Error("Keine Verbindung zu " + new URL(url).hostname + ". Bist du online?"); });
 async function getJSON(url) {
-  const r = await fetch(url, { headers: { "User-Agent": "zelda-launcher", Accept: "application/vnd.github+json" } });
+  const r = await netFetch(url, { headers: { "User-Agent": "zelda-launcher", Accept: "application/vnd.github+json" } });
+  if ((r.status === 403 || r.status === 429) && r.headers.get("x-ratelimit-remaining") === "0") throw new Error("GitHub lässt gerade keine weiteren Abfragen zu. Bitte in einer Stunde nochmal versuchen.");
   if (!r.ok) throw new Error("HTTP " + r.status + " bei " + url);
   return r.json();
 }
@@ -118,7 +121,7 @@ async function findDownload(id) {
   // Dolphin: zuerst die Schnittstelle, die auch Dolphins eigene Update-Suche benutzt. Die Download-Seite prüft neuerdings,
   // ob ein Browser sie öffnet, und zeigt dem Launcher dann keinen Link.
   if (e.latest) { try { const j = await getJSON(e.latest.url), a = (j.artifacts || []).find(x => x.system === e.latest.system && /^https:\/\/dl\.dolphin-emu\.org\/.+\.7z$/i.test(x.url)); if (a) return { url: a.url, name: path.basename(a.url), version: j.shortrev || path.basename(a.url) }; } catch (x) { console.warn(e.name + ":", x.message); } }
-  const html = await (await fetch(e.scrape.url)).text();
+  const html = await (await netFetch(e.scrape.url)).text();
   const m = html.match(e.scrape.re);
   if (!m) throw new Error("Download-Link nicht gefunden. Du kannst " + e.name + " auch selbst von " + e.page + " laden und beim Spiel unter „Eigenes Programm wählen“ auswählen.");
   return { url: m[0], name: path.basename(m[0]), version: path.basename(m[0]) };
@@ -159,7 +162,8 @@ async function installNow(id) {
   const file = e.bundle ? path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", e.bundle) : path.join(DIRS.get("emus"), d.name);
   if (e.bundle && !fs.existsSync(file)) { await fsp.rm(tmp, { recursive: true, force: true }); throw new Error(e.name + " fehlt im Launcher-Ordner (tools\\" + e.bundle + ")."); }
   if (!e.bundle) {
-  const r = await fetch(d.url, { headers: { "User-Agent": "zelda-launcher" } });
+  const weg = () => fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}), r = await netFetch(d.url, { headers: { "User-Agent": "zelda-launcher" } }).catch(async x => { await weg(); throw x; });
+  if (!r.ok) await weg();
   if (!r.ok) throw new Error("Download fehlgeschlagen (HTTP " + r.status + ")");
   const total = +r.headers.get("content-length") || 0; let got = 0;
   try {
@@ -212,9 +216,10 @@ function candInfo(p) { const r = ROMID.identify(p); return { p, region: r.region
 // oder dieselbe Datei als Kopie an zwei Orten (gleicher Name und gleiche Größe)
 const realKey = p => { try { return fs.realpathSync.native(p).toLowerCase(); } catch (e) { return path.resolve(p).toLowerCase(); } };
 const sizeOf = p => { try { return fs.statSync(p).size; } catch (e) { return -1; } };
+// Verschiedene Regionen sind nie dieselbe Datei: Bei entpackten Wii-U-Spielen heißt die .rpx in jeder Region gleich.
 function sameFile(a, b) { return realKey(a) === realKey(b) || (path.basename(a).toLowerCase() === path.basename(b).toLowerCase() && sizeOf(a) === sizeOf(b)); }
 function addCand(key, c) {
-  cfg.cands[key] = cfg.cands[key] || []; const L = cfg.cands[key], i = L.findIndex(x => sameFile(x.p, c.p));
+  cfg.cands[key] = cfg.cands[key] || []; const L = cfg.cands[key], i = L.findIndex(x => (x.reg || null) === (c.reg || null) && sameFile(x.p, c.p));
   if (i < 0) { L.push(c); return; }
   // Kopie: die Datei im Spiele-Ordner bevorzugen
   const inDef = p => realKey(p).startsWith(realKey(ROM_DEFAULT) + path.sep.toLowerCase());
@@ -233,7 +238,7 @@ async function scan() {
     SORTER.matchKeys(p, games).forEach(k => addCand(k, info));
   }
   // Dateien, die du selbst gewählt hast, bleiben in der Auswahl
-  Object.keys(cfg.files).forEach(key => { const f = cfg.files[key]; if (f && fs.existsSync(f)) { addCand(key, candInfo(f)); const c = cfg.cands[key].find(x => sameFile(x.p, f)); if (c && c.p !== f) cfg.files[key] = c.p; } });
+  Object.keys(cfg.files).forEach(key => { const f = cfg.files[key]; if (f && fs.existsSync(f)) { addCand(key, candInfo(f)); const c = cfg.cands[key].find(x => x.p === f) || cfg.cands[key].find(x => (x.reg || null) === candInfo(f).reg && sameFile(x.p, f)); if (c && c.p !== f) { if ((cfg.picked || {})[key] === f) cfg.picked[key] = c.p; cfg.files[key] = c.p; } } });
   let found = 0;
   Object.keys(cfg.cands).forEach(key => {
     const L = cfg.cands[key].sort((a, b) => (b.trans ? 1 : 0) - (a.trans ? 1 : 0) || (REGPREF[a.reg] ?? 9) - (REGPREF[b.reg] ?? 9) || a.p.localeCompare(b.p));
@@ -268,6 +273,8 @@ ipcMain.handle("pads-save", async (_, pads, info) => {
   cfg.pads = pads && typeof pads === "object" ? pads : {}; if (info && typeof info === "object") cfg.padInfo = { kind: String(info.kind || ""), id: String(info.id || "").slice(0, 200) };
   await save(); return ["dolphin", "mgba", "cemu"].filter(applyPads).map(id => EMU[id].name);
 });
+// Mit welchem Controller gerade gespielt wird. Emulatoren brauchen je nach Art einen anderen Gerätenamen, geschrieben wird er beim Spielstart.
+ipcMain.handle("pad-info", async (_, info) => { cfg.padInfo = { kind: String(info && info.kind || ""), id: String(info && info.id || "").slice(0, 200) }; await save(); return cfg.padInfo; });
 // Zugeordnete Spieldateien, die es nicht mehr gibt (gelöscht oder Laufwerk nicht angeschlossen)
 function missingFiles() { return Object.keys(cfg.files || {}).filter(k => cfg.files[k] && !fs.existsSync(cfg.files[k])); }
 ipcMain.handle("state", () => ({ version: VERSION, missing: missingFiles(), dirs: DIRS.info(), cats: PADS.CATS, cfg, emus: Object.fromEntries(Object.entries(EMU).map(([k, v]) => [k, { name: v.name, systems: v.systems, page: v.page, noRom: !!v.noRom, opt: !!v.opt, note: v.note || "" }])) }));
@@ -358,7 +365,7 @@ function migrateSaves() {
 }
 ipcMain.handle("pick-file", async (_, key) => {
   const r = await dialog.showOpenDialog(win, { properties: ["openFile"], title: "Spieldatei wählen", defaultPath: ROM_DEFAULT });
-  if (r.canceled) return null; cfg.files[key] = r.filePaths[0]; cfg.cands = cfg.cands || {}; addCand(key, candInfo(r.filePaths[0])); await save(); return r.filePaths[0];
+  if (r.canceled) return null; cfg.files[key] = r.filePaths[0]; (cfg.picked = cfg.picked || {})[key] = r.filePaths[0]; cfg.cands = cfg.cands || {}; addCand(key, candInfo(r.filePaths[0])); await save(); return r.filePaths[0];
 });
 ipcMain.handle("pick-custom", async (_, title) => {
   const r = await dialog.showOpenDialog(win, { properties: ["openFile"], title: "Programm (.exe) für " + title + " wählen", filters: [{ name: "Programme", extensions: ["exe"] }] });

@@ -629,9 +629,9 @@ function padAct(a, rep) {
 var padHeld = {}, padUp = {}, padLive = false, padT = 0, dirNow = "", dirNext = 0;
 (function poll(t) {
   requestAnimationFrame(poll);
-  var M = padMap(), DZ = (st.dz == null ? 50 : st.dz) / 100, now = {}, x = 0, y = 0, ry = 0;
+  var M = padMap(), DZ = (st.dz == null ? 50 : st.dz) / 100, now = {}, x = 0, y = 0, ry = 0, use = [];
   var gs = navigator.getGamepads ? navigator.getGamepads() : [];
-  for (var k = 0; k < gs.length; k++) { var gp = gs[k]; if (!gp || !gp.connected || (st.padOnly && gp.id !== st.padOnly)) continue;
+  for (var k = 0; k < gs.length; k++) { var gp = gs[k]; if (!gp || !gp.connected || (st.padOnly && gp.id !== st.padOnly)) continue; use.push(gp);
     for (var b in M) if (gp.buttons[M[b]] && gp.buttons[M[b]].pressed) now[b] = 1;
     if (Math.abs(gp.axes[0] || 0) > Math.abs(x)) x = gp.axes[0]; if (Math.abs(gp.axes[1] || 0) > Math.abs(y)) y = gp.axes[1];
     if (gp.mapping === "standard" && Math.abs(gp.axes[3] || 0) > Math.abs(ry)) ry = gp.axes[3];
@@ -644,6 +644,7 @@ var padHeld = {}, padUp = {}, padLive = false, padT = 0, dirNow = "", dirNext = 
   // Nur reagieren, wenn der Launcher im Vordergrund ist (sonst steuert man z. B. beim Spielen im Emulator den Launcher mit)
   var fg = document.hasFocus() && !document.hidden && !window.__padRec, late = t - padT > 700; padT = t;
   if (!fg || window.__kons) { if (fg && window.konsBack && now.b && !padHeld.b) window.konsBack(); padHeld = now; padLive = false; dirNow = dir; dirNext = Infinity; return; }
+  if (window.padUse) window.padUse(use);
   padSync();
   // Gerade erst zurück: Was noch vom Spiel her gedrückt ist, zählt erst nach dem Loslassen
   if (!padLive || late) { padLive = true; padHeld = now; dirNow = dir; dirNext = Infinity; return; }
