@@ -5,7 +5,7 @@ Mod._load = (n, ...a) => n === "electron" ? { app: { getPath: () => path.join(T,
 const cfg = { dirs: { mods: path.join(T, "Mods"), saves: path.join(T, "Saves") }, emuPaths: {} };
 const R = path.join(__dirname, "..", "src"), D = require(R + "/dirs.js"); D.init(() => cfg);
 const M = require(R + "/mods.js"), G = require(R + "/games.js"), L = G.ZELDA.flatMap(s => Object.values(s).filter(Array.isArray).flat()); const game = t => L.find(g => g.t === t);
-M.init({ cfg: () => cfg, save: async () => {}, sevenZip: () => path.join(__dirname, "../node_modules/7zip-bin/win/x64/7za.exe"), tell() {}, log() {}, env: () => process.env, running: () => false });
+M.init({ cfg: () => cfg, save: async () => {}, sevenZip: () => path.join(__dirname, "../node_modules/7zip-bin/win/x64/7za.exe"), tell() {}, log() {}, env: () => process.env, running: () => false, azaharIni: async () => {} });
 let bad = 0; const chk = (n, c, i) => { if (!c) bad++; console.log((c ? "  ok     " : "  FEHLER ") + n, i === undefined ? "" : typeof i === "string" ? i : JSON.stringify(i)); };
 async function dl(id, re) {
   const j = await (await fetch("https://gamebanana.com/apiv11/Mod/" + id + "/ProfilePage")).json(), f = j._aFiles.find(x => re.test(x._sFile)), b = Buffer.from(await (await fetch(f._sDownloadUrl)).arrayBuffer());
