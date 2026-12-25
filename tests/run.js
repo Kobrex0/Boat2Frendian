@@ -37,6 +37,8 @@ copy("tests-online/raum-zuruecksetzen", "/tmp/t", /^z.*\.js$/); copy("tests-grun
 copy("tests-mods", "/tmp/t/m"); copy("tests-archipelago", "/tmp/ap"); copy("tests-randomizer", "/tmp/lab/t"); copy("tests-randomizer", "/tmp/lab", /^broker\.js$/);
 if (todo.some(r => r.area === "randomizer") && !fs.existsSync("/tmp/lab/v/lib")) sh("python3 -m venv /tmp/lab/v && /tmp/lab/v/bin/pip install -q lupa");
 
+if (todo.some(r => r.area === "mods") && !["/usr/bin/bsdtar", "/usr/bin/xdelta3"].every(f => fs.existsSync(f))) sh("apt-get install -y -q libarchive-tools xdelta3 || (apt-get update -q && apt-get install -y -q libarchive-tools xdelta3)");
+
 // Was ohne Zusatzdateien nicht geht, wird übersprungen
 const skip = {}, weg = (why, f) => { const n = todo.filter(f); if (n.length) { skip[why] = n.length; todo = todo.filter(r => !f(r)); } };
 if (!fs.existsSync(MM)) weg("Majora-ROM fehlt", r => /^(om|om2|mm)\.js$/.test(r.file));

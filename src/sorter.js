@@ -21,7 +21,7 @@ const IGNORE = /^(desktop\.ini|thumbs\.db|\.ds_store|liesmich\.txt)$|\.(crdownlo
 function unpack(sevenZip, file, to) {
   const run = (exe, args) => new Promise((ok, no) => execFile(exe, args, { maxBuffer: 64 * 1024 * 1024 }, err => err ? no(err) : ok()));
   if (!/\.rar$/i.test(file)) return run(sevenZip, ["x", "-y", "-o" + to, file]);
-  fs.mkdirSync(to, { recursive: true }); return run(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe"), ["-xf", file, "-C", to]);
+  fs.mkdirSync(to, { recursive: true }); return run(process.platform === "win32" ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "bsdtar", ["-xf", file, "-C", to]);
 }
 
 // Welche Spiele (Schlüssel "Titel#Slot") passen zu einer Datei? Erst am Inhalt, dann am Dateinamen.
@@ -197,4 +197,4 @@ function pickFor(cands, want) {
   return best ? { p: best.p, ok: bs < 100, reg: best.reg || null } : null;
 }
 
-module.exports = { sortAll, matchKeys, pickFor, folderName, SUB, isUnit };
+module.exports = { sortAll, unpack, matchKeys, pickFor, folderName, SUB, isUnit };

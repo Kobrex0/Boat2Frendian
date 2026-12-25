@@ -49,7 +49,8 @@ async function add(title, file, sevenZip, any) {
   try {
     if (ARCH.test(file)) {
       tmp = path.join(dir, ".entpacken-" + process.pid + "-" + Date.now());
-      await new Promise((ok, no) => execFile(sevenZip(), ["x", "-y", "-o" + tmp, file, "*.xdelta", "-r"], e => e ? no(new Error("Das Archiv ließ sich nicht entpacken.")) : ok()));
+      if (/\.rar$/i.test(file)) await require("./sorter.js").unpack(sevenZip(), file, tmp).catch(() => { throw new Error("Das Archiv ließ sich nicht entpacken."); });
+      else await new Promise((ok, no) => execFile(sevenZip(), ["x", "-y", "-o" + tmp, file, "*.xdelta", "-r"], e => e ? no(new Error("Das Archiv ließ sich nicht entpacken.")) : ok()));
       files = fs.existsSync(tmp) ? await walk(tmp, 4) : [];
     }
     for (const f of files) { const p = patchOf(f); if (any ? !isXdelta(f) : !p || p.title !== title) continue; // any: liegt schon im Ordner des Spiels
