@@ -1,6 +1,6 @@
 // Randomizer: Open-Source-Randomizer pro Spiel. Gearbeitet wird immer mit einer Kopie der Spieldatei.
 const { app, ipcMain, shell, clipboard, dialog } = require("electron");
-const path = require("path"), fs = require("fs"), fsp = fs.promises, { spawn, execFile } = require("child_process"), { AsyncLocalStorage } = require("async_hooks");
+const path = require("path"), fs = require("fs"), fsp = fs.promises, { spawn, execFile } = require("child_process"), { AsyncLocalStorage } = require("async_hooks"), CISO = require("./ciso.js");
 
 const LADXR_COMMIT = "b50027f7bb724b9a93d4e777c72fe953609766b4";
 const PY_URL = "https://api.nuget.org/v3-flatcontainer/python/3.12.8/python.3.12.8.nupkg";
@@ -13,8 +13,8 @@ const RANDO = {
   "Link’s Awakening": { want: { reg: ["E", "U"], noRev: true, ext: [".gbc"] }, name: "LADXR", type: "cli", tool: "ladxr", src: "https://github.com/daid/LADXR", need: "Englische Version 1.0 von Link’s Awakening DX (.gbc)" },
   "Oracle of Seasons & Oracle of Ages": { want: { reg: ["E"], ext: [".gbc"] }, name: "Oracles Randomizer", type: "cli", tool: "oracles", src: "https://jangle.dev/oracles-randomizer/", need: "US-Versionen (.gbc)", web: "https://oosarando.zeldahacking.net/" },
   "The Minish Cap": { want: { reg: ["P", "X", "Y", "D"], ext: [".gba"] }, name: "Minish Cap Randomizer", type: "cli", tool: "mc", gh: "minishmaker/randomizer", tag: "v1.0.0-rc2.1", asset: /\.zip$/i, exe: /^MinishCapRandomizerUI\.exe$|^Minish.*UI.*\.exe$/i, cli: /^MinishCapRandomizerCLI\.exe$/i, src: "https://github.com/minishmaker/randomizer", need: "Europäische Version (.gba)" },
-  "The Wind Waker": { want: { reg: ["E"], disc: /^GZLE/, ext: [".iso", ".gcm"] }, name: "Wind Waker Randomizer", type: "cli", tool: "ww", gh: "LagoLunatic/wwrando", tag: "1.10.0", asset: /\.zip$/i, exe: /^wwrando.*\.exe$/i, src: "https://github.com/LagoLunatic/wwrando", need: "US-Version für GameCube (.iso)" },
-  "Four Swords Adventures": { want: { reg: ["E"], disc: /^G4SE/, ext: [".iso", ".gcm"] }, name: "FSA Randomizer", type: "cli", tool: "fsa", src: "https://github.com/EverydaySimpleDev/Four-Swords-Adventures-Randomizer", need: "US-Version (.iso)" },
+  "The Wind Waker": { want: { reg: ["E"], disc: /^GZLE/, ext: [".iso", ".gcm", ".ciso"] }, name: "Wind Waker Randomizer", type: "cli", tool: "ww", gh: "LagoLunatic/wwrando", tag: "1.10.0", asset: /\.zip$/i, exe: /^wwrando.*\.exe$/i, src: "https://github.com/LagoLunatic/wwrando", need: "US-Version für GameCube (.iso oder .ciso)" },
+  "Four Swords Adventures": { want: { reg: ["E"], disc: /^G4SE/, ext: [".iso", ".gcm", ".ciso"] }, name: "FSA Randomizer", type: "cli", tool: "fsa", src: "https://github.com/EverydaySimpleDev/Four-Swords-Adventures-Randomizer", need: "US-Version (.iso oder .ciso)" },
   "Twilight Princess": { want: { disc: /^GZ2/ }, name: "Twilight Princess Randomizer", type: "cli", tool: "tp", src: "https://github.com/zsrtp/Randomizer-Web-Generator", need: "GameCube-Version (USA, Europa oder Japan). Der Randomizer erstellt eine Speicherdatei (.gci), die der Launcher beim Start in Dolphins Speicherkarte legt.", web: "https://tprandomizer.com/", seedFile: true },
   "Skyward Sword": { want: { reg: ["E"], disc: /^SOUE/, ext: [".iso"] }, name: "Skyward Sword Randomizer", type: "cli", tool: "ss", gh: "ssrando/ssrando", tag: "v2.3.0", asset: /\.zip$/i, exe: /^ssrando.*\.exe$/i, src: "https://github.com/ssrando/ssrando", need: "US-Version 1.00 (.iso)" },
   "A Link Between Worlds": { want: { reg: ["E"], ext: [".3ds", ".cci"] }, name: "ALBW Randomizer", type: "cli", tool: "albw", gh: "rickfay/z17-randomizer", asset: /\.zip$/i, exe: /^albw-randomizer\.exe$/i, src: "https://github.com/rickfay/z17-randomizer", need: "US-Version, entschlüsselt (.3ds). Azahar muss auf Englisch stehen." },
@@ -202,6 +202,7 @@ async function baseCopy(key) {
   const need = (RANDO[key.split("#")[0]] || {}).need;
   if (!pick.ok) throw new Error("Keine passende Version gefunden. Der Randomizer braucht: " + need + ". Leg sie in den Einsortier-Ordner.");
   const dir = path.join(gameDir(key), "Basis"); await fsp.mkdir(dir, { recursive: true });
+  if (CISO.isCiso(src)) return CISO.cached(src, dir, p => send(key, "Wandle die Disc einmalig in eine .iso um …", p)); // die Randomizer lesen nur volle Discs
   const dst = path.join(dir, path.basename(src));
   const s = await fsp.stat(src); let same = false; try { const t = await fsp.stat(dst); same = t.size === s.size && t.mtimeMs >= s.mtimeMs; } catch (e) {}
   if (!same) { await fsp.copyFile(src, dst); }

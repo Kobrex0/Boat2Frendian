@@ -2,7 +2,7 @@
 // Was jedes Spiel braucht, steht in ap-defs.js. Hier: einrichten (Archipelago, Welt, Tracker, Emulator), ROM prüfen, starten.
 "use strict";
 const { app, ipcMain, shell, clipboard, dialog } = require("electron");
-const path = require("path"), fs = require("fs"), fsp = fs.promises, crypto = require("crypto"), { spawn, execFile } = require("child_process");
+const path = require("path"), fs = require("fs"), fsp = fs.promises, crypto = require("crypto"), { spawn, execFile } = require("child_process"), CISO = require("./ciso.js");
 const { DEFS, NONE, TOOLS, TP_SITE } = require("./ap-defs.js");
 const ZIP = require("./zip.js"), ROMID = require("./romid.js"), SHIP = require("./ship.js"), DIRS = require("./dirs.js"), SAVES = require("./saves.js"), SR = require("./shiprace.js"), STEU = require("./steuerung.js");
 const WIN = process.platform === "win32";
@@ -456,7 +456,7 @@ async function prep(key) {
   if (d.ext && !exists(c.patch)) throw new Error("Wähle zuerst deine Patch-Datei (" + d.ext + ").");
   const t = d.tool && A().tools[d.tool]; if (d.tool && !(t && exists(t.exe))) throw new Error(TOOLS[d.tool].name + " ist noch nicht eingerichtet. Klick zuerst auf „Alles einrichten“.");
   if (d.prep === "fsa") {
-    const src = path.join(od, "Four Swords Adventures AP.iso"); try { send(key, "Kopiere die ISO …", null); await fsp.copyFile(r.file, src);
+    const src = path.join(od, "Four Swords Adventures AP.iso"); try { send(key, "Kopiere die ISO …", null); if (CISO.isCiso(r.file)) await CISO.toIso(r.file, src); else await fsp.copyFile(r.file, src);
     const dn = await H.dotnet(key, 10, m => send(key, m, null)); send(key, "Passe die ISO an (dauert ein paar Minuten) …", null);
     const since = Date.now(), out = await new Promise((res, rej) => { const ch = spawn(t.exe, [], { cwd: od, windowsHide: true, env: Object.assign({}, process.env, { DOTNET_ROOT: path.dirname(dn) }) }); let l = ""; const on = b => { l = (l + b).slice(-4000); };
       const tm = setTimeout(() => ch.kill(), 30 * 60000); ch.stdout.on("data", on); ch.stderr.on("data", on); ch.stdin.on("error", () => {}); ch.stdin.end(src + "\n\n"); ch.on("error", e => { clearTimeout(tm); rej(e); }); ch.on("close", () => { clearTimeout(tm); res(l); }); });
@@ -465,11 +465,13 @@ async function prep(key) {
     c.iso = iso; await H.save(); send(key, "Die ISO ist fertig.", 100); return { done: true }; }
     finally { await fsp.rm(src, { force: true }).catch(() => {}); }
   }
+  // Der Wind Waker Randomizer liest nur volle Discs. In einen eigenen Ordner, sonst hielte der Launcher sie für die fertige ISO.
+  const clean = d.prep === "ww" && CISO.isCiso(r.file) ? await CISO.cached(r.file, path.join(gameDir(key), "Basis"), p => send(key, "Wandle die Disc einmalig in eine .iso um …", p)) : r.file;
   delete c.iso; c.prep = Date.now(); await H.save();
   if (d.prep === "ww") {
     const f = path.join(path.dirname(t.exe), "settings.txt"); let s = ""; try { s = await fsp.readFile(f, "utf8"); } catch (e) {}
     const L = s.split(/\r?\n/).filter(l => l && !/^(clean_iso_path|output_folder|plando_file):/.test(l) && !/^\s*\{\s*\}\s*$/.test(l));
-    await fsp.writeFile(f, L.concat(["clean_iso_path: " + yv(r.file), "output_folder: " + yv(od), "plando_file: " + yv(c.patch)]).join("\n") + "\n");
+    await fsp.writeFile(f, L.concat(["clean_iso_path: " + yv(clean), "output_folder: " + yv(od), "plando_file: " + yv(c.patch)]).join("\n") + "\n");
     await run(t.exe, []); return { msg: "Alles ist eingetragen. Klick im Wind Waker AP Randomizer auf „Randomize“." };
   }
   clipboard.writeText(c.patch); shell.openPath(od);

@@ -102,11 +102,19 @@ function genError(out, keys) {
   return "Archipelago konnte die Spiele nicht mischen" + (names.length === 1 ? ", es lag an „" + names[0] + "“" : "") + "." + (why ? " Meldung: " + why : "");
 }
 const nameOf = key => key === "Oracle of Seasons & Oracle of Ages#0" ? "Oracle of Seasons" : key === "Oracle of Seasons & Oracle of Ages#1" ? "Oracle of Ages" : MW.titleOf(key) + (DEFS[key].label ? " (" + DEFS[key].label + ")" : "");
+// Fehler in der Spielwelt von Skyward Sword: Liegt dort ein Gegenstand aus Ocarina of Time (Ship of Harkinian), bricht das Mischen
+// fast immer ab („cannot represent an object“), weil dessen Namen dort ein eigener Texttyp sind. Eine Zeile mehr behebt das.
+async function fixSS(file) {
+  if (!exists(file)) return false; const b = await fsp.readFile(file), n = "ss/Utils.py", x = ZIP.read(b, n), t = x && x.toString("utf8"); if (!t || !/^class CounterDumper\b/m.test(t) || t.includes("Boat2Frendian")) return false;
+  const neu = t.replace(/\s*$/, "") + "\n\n# Boat2Frendian: Namen aus anderen Spielwelten als normalen Text schreiben\nCounterDumper.add_multi_representer(str, lambda dumper, data: dumper.represent_str(str.__str__(data)))\n";
+  const tmp = file + ".neu"; await fsp.writeFile(tmp, ZIP.replace(b, n, Buffer.from(neu, "utf8"))); await fsp.rename(tmp, file); return true;
+}
 async function create(o) {
   const keys = [...new Set(o && o.keys || [])]; keys.forEach(MW.def); if (keys.length < 2) throw new Error("Wähle mindestens zwei Spiele.");
   const roms = {}; for (const k of keys) { const r = await MW.romState(k); if (r.state !== "ok") throw new Error(nameOf(k) + ": " + MW.romError(r)); roms[k] = r.file; }
   for (const k of keys) if (needed(k).length) { say(nameOf(k) + " wird eingerichtet …", null); await MW.setup(k, false, true); const m = needed(k); if (m.length) throw new Error(nameOf(k) + ": Es fehlt noch " + m.map(p => p.name).join(", ") + "."); }
   for (const k of keys) await MW.writeHost(k, roms[k], true); // manche Spiele braucht Archipelago schon beim Mischen
+  if (keys.includes("Skyward Sword#0")) await fixSS(path.join(MW.apDir(), "custom_worlds", "ss.apworld")).catch(e => H.log("Skyward-Sword-Welt nicht angepasst: " + e.message));
   const sel = o.opts || {}, tpl = keys.some(k => sel[k] && Object.keys(sel[k]).length) ? await templates() : {};
   const tmp = path.join(MW.worldDir("Neu")); await fsp.rm(tmp, { recursive: true, force: true }); await fsp.mkdir(path.join(tmp, "Einstellungen"), { recursive: true }); await fsp.mkdir(path.join(tmp, "Ausgabe"));
   try {
@@ -245,4 +253,4 @@ function init(h) {
   // Beim Beenden den Server sauber schließen, sonst fehlen die letzten Funde
   let bye = false; app.on("before-quit", e => { if (bye || !SRV) return; e.preventDefault(); bye = true; keep().catch(() => {}).then(stop).catch(() => {}).then(() => app.quit()); });
 }
-module.exports = { init, _test: { parseTemplate, pick, yaml, genError, slotOf, SLOT, info, serve, stop, live } };
+module.exports = { init, _test: { fixSS, parseTemplate, pick, yaml, genError, slotOf, SLOT, info, serve, stop, live } };
