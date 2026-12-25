@@ -111,22 +111,31 @@ function linkDir(place, target, busy) {
 
 // Mesen lädt kein Spiel, wenn im Pfad des Saves-Ordners ein Zeichen wie ’ oder ü steht, und melonDS findet dann die Spieldatei nicht.
 // Beide bekommen deshalb eine Verknüpfung ohne Sonderzeichen auf denselben Ordner. Geht das nicht, bleibt es beim echten Pfad.
+const WEGE = process.platform === "win32" || !!process.env.ZL_WEGE; // ZL_WEGE nur für eigene Tests
 const plain = p => /^[\x20-\x7e]*$/.test(p);
 const plainBases = env => [env.appData && path.join(env.appData, "The Legend of Zelda Launcher"), process.env.ProgramData && path.join(process.env.ProgramData, "Boat2Frendian")].filter(b => b && plain(b)).map(b => path.join(b, "Wege"));
 function plainDir(dir, env) {
-  if (process.platform !== "win32" || plain(dir)) return dir;
+  if (!WEGE || plain(dir)) return dir;
   const id = require("crypto").createHash("sha1").update(path.resolve(dir).toLowerCase()).digest("hex").slice(0, 10);
   for (const b of plainBases(env)) { const p = path.join(b, id); try { linkDir(p, dir); return p; } catch (e) { console.error("Weg ohne Sonderzeichen:", e); } }
   return dir;
 }
 // Steht das Zeichen im Dateinamen selbst, hilft nur ein zweiter Name für die Datei (oder eine Kopie). Es gibt immer nur den vom letzten Start.
-function plainFile(file, env) {
-  if (process.platform !== "win32" || !file || plain(file)) return file;
+// Der Spielstand heißt wie die Spieldatei: Was in saves noch unter dem alten Namen liegt, bekommt den neuen, sonst finge das Spiel von vorn an.
+function plainFile(file, env, saves) {
+  if (!WEGE || !file || plain(file)) return file;
   const name = path.basename(file); if (plain(name)) return path.join(plainDir(path.dirname(file), env), name);
-  const to = name.replace(/[‘’]/g, "'").normalize("NFKD").replace(/[^\x20-\x7e]/g, "");
+  const ext = path.extname(name), base = name.slice(0, name.length - ext.length), easy = base.replace(/[‘’]/g, "'").replace(/[–—]/g, "-").normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+  // Fällt mehr weg als Akzente, könnten zwei Spieldateien gleich heißen (z. B. japanische Namen): dann mit Kennung
+  const nb = plain(easy) ? easy : easy.replace(/[^\x20-\x7e]/g, "").trim() + " " + require("crypto").createHash("sha1").update(base).digest("hex").slice(0, 8), to = nb.trim() + (plain(ext) ? ext : "");
   for (const b of plainBases(env)) { const d = path.join(b, "Spiel"), p = path.join(d, to);
-    try { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); try { fs.linkSync(file, p); } catch (e) { fs.copyFileSync(file, p); } return p; } catch (e) { console.error("Name ohne Sonderzeichen:", e); } }
+    try { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); try { fs.linkSync(file, p); } catch (e) { fs.copyFileSync(file, p); } if (saves) sameName(saves, base, nb.trim()); return p; } catch (e) { console.error("Name ohne Sonderzeichen:", e); } }
   return file;
+}
+
+function sameName(dir, from, to) {
+  for (const d of [dir, path.join(dir, "Savestates")]) { let L = []; try { L = fs.readdirSync(d); } catch (e) { continue; }
+    for (const n of L) if (n.startsWith(from + ".")) { const b = path.join(d, to + n.slice(from.length)); if (!exists(b)) moveTree(path.join(d, n), b); } }
 }
 
 // ---- Mesen 2 ----
@@ -372,6 +381,7 @@ function relinkAll(cfg, env, emuPaths, from, to) {
   const ids = Object.values(cfg.saveIds || {}).filter(Boolean);
   if (emuPaths.azahar && emuPaths.azahar.exe) { const u = azaharUser(emuPaths.azahar.exe, env); ids.filter(t => /^00040000/i.test(t)).forEach(t => places.push(ctrDataDir(u, t))); }
   if (emuPaths.cemu && emuPaths.cemu.exe) { const m = cemuPaths(emuPaths.cemu.exe, env).mlc; ids.filter(t => /^0005000010/i.test(t)).forEach(t => places.push(cemuSaveDir(m, t))); }
+  for (const b of plainBases(env)) try { for (const n of fs.readdirSync(b)) places.push(path.join(b, n)); } catch (e) {}
   let n = 0;
   [...new Set(places)].forEach(pl => { try {
     if (!isLink(pl)) return; const t = linkTarget(pl); if (!t) return; const tl = path.resolve(t).toLowerCase();
