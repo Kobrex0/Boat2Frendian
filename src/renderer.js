@@ -282,8 +282,38 @@ function drawGame(g) {
   // Cover
   var cc = card("image", "Cover");
   cc.appendChild(el("p", null, c ? "Aus deinem Cover-Ordner (Dokumente → Boat2Frendian → Resourcen → Cover)." : "Kein Bild gefunden. Leg eins in den Cover-Ordner dieses Spiels."));
-  var r3 = el("div", "row"); r3.appendChild(btn("folder", "Cover-Ordner öffnen", "sm", function () { api.openCovers(g.t); })); r3.appendChild(btn("folder", "Spielstände öffnen", "sm", function () { api.dirOpen("saves", g.t); })); r3.appendChild(btn("folder", "Sicherungen öffnen", "sm", function () { api.dirOpen("backup", g.t); })); cc.appendChild(r3);
+  var r3 = el("div", "row"); r3.appendChild(btn("folder", "Cover-Ordner öffnen", "sm", function () { api.openCovers(g.t); })); r3.appendChild(btn("folder", "Spielstände öffnen", "sm", function () { api.dirOpen("saves", g.t); })); r3.appendChild(btn("folder", "Sicherungen öffnen", "sm", function () { api.dirOpen("backup", g.t); })); r3.appendChild(btn("refresh", "Notfall-Spielstand", "sm", function () { rescueSave(g); })); cc.appendChild(r3);
   grid.appendChild(cc);
+}
+
+/* ---------- Notfall-Spielstand: ältere Sicherung zurückholen ---------- */
+async function rescueSave(g) {
+  if (document.querySelector(".zlvdlg")) return;
+  var err = function (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); }, L;
+  try { L = await api.saveList(g.t); } catch (e) { return err(e); }
+  if (!L.length) return toast("Für " + g.t + " gibt es noch keine Sicherung.");
+  var bg = el("div", "zlvdlg"), box = el("div", "zlvbox"), busy = false; bg.setAttribute("role", "dialog"); bg.setAttribute("aria-modal", "true"); box.style.maxHeight = "88vh"; box.style.overflowY = "auto";
+  function onKey(e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }
+  function close() { if (busy) return; document.removeEventListener("keydown", onKey, true); bg.remove(); window.__vdlg = null; }
+  function foot(txt, fn) { var r = el("div", "row"), b = el("button", "btn sm", txt); b.type = "button"; b.onclick = fn; r.style.marginTop = "10px"; r.appendChild(b); box.appendChild(r); return r; }
+  function focus() { var f = box.querySelector("button:not(:disabled)"); if (!f) return; if (document.documentElement.classList.contains("padnav") && window.padMark) padMark(f); else f.focus(); }
+  function pick() {
+    box.innerHTML = ""; box.appendChild(el("h2", null, "Notfall-Spielstand")); box.appendChild(el("p", "note", "Wähle den Stand, mit dem du weiterspielen willst."));
+    L.forEach(function (x) {
+      var way = x.rel.split(/[\\/]/).slice(1).join(" · ") || "Normal"; box.appendChild(el("p", "note", way + " – " + x.name + (x.exists ? "" : " (gelöscht)"))).style.marginTop = "14px";
+      x.versions.forEach(function (v) { var b = el("button", "zlvopt" + (v.live ? " cur" : "")); b.type = "button"; b.appendChild(el("b", null, fmtDate(v.t))); if (v.live) { b.disabled = true; b.appendChild(el("small", null, "Jetziger Stand")); } b.onclick = function () { ask(x, v, way); }; box.appendChild(b); });
+    });
+    foot("Abbrechen", close); box.scrollTop = 0; focus();
+  }
+  function ask(x, v, way) {
+    box.innerHTML = ""; box.appendChild(el("h2", null, "Stand vom " + fmtDate(v.t) + " laden?")); box.appendChild(el("p", "note", way + " – " + x.name + (x.exists ? ". Dein jetziger Stand wird vorher gesichert und steht danach auch in dieser Liste." : ". Der gelöschte Spielstand kommt zurück.")));
+    var r = foot("Laden", async function () {
+      if (busy) return; busy = true;
+      try { await api.saveRestore(g.t, x.rel, x.name, v.s); busy = false; close(); toast("Spielstand vom " + fmtDate(v.t) + " ist wieder da."); } catch (e) { busy = false; close(); err(e); }
+    }), z = el("button", "btn sm", "Zurück"); z.type = "button"; z.onclick = function () { if (!busy) pick(); }; r.appendChild(z); focus();
+  }
+  bg.addEventListener("click", function (e) { if (e.target === bg) close(); }); document.addEventListener("keydown", onKey, true);
+  bg.appendChild(box); document.body.appendChild(bg); window.__vdlg = { close: close }; pick();
 }
 
 /* ---------- Fan-Übersetzung (Patch-Datei auf die eigene Spieldatei anwenden) ---------- */
