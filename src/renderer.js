@@ -58,6 +58,10 @@ var LANGHINT = { mgba: "Diese Version fragt beim ersten Start im Spiel nach der 
 // Anzeigename einer Spieldatei. Entpackte Wii-U-Spiele (Ordner mit code, content, meta) zeigen den Ordnernamen.
 function fileLabel(p) { var a = String(p || "").split(/[\\/]/); var n = a.pop(); if (/\.rpx$/i.test(n) && a.length >= 2 && /^code$/i.test(a[a.length - 1])) return a[a.length - 2] + " (Ordner)"; return n; }
 function emuReady(g) { return !!(D.cfg.custom[g.t] || D.cfg.emuPaths[g.emu]); }
+function verName(c) { // Region und Sprachen einer Spieldatei
+  if (c.trans) return "Fan-Übersetzung · " + (LANGN[c.trans] || c.trans);
+  return (c.region || "Unbekannte Region") + (c.langs && c.langs.length ? " · " + c.langs.map(function (l) { return LANGN[l] || l; }).join(", ") : "");
+}
 function noRom(g) { return !D.cfg.custom[g.t] && D.emus[g.emu] && D.emus[g.emu].noRom; }
 function gone(key) { return !!D.cfg.files[key] && (D.missing || []).indexOf(key) >= 0; }
 function hasFile(g) { return noRom(g) || g.slots.some(function (_, i) { var k = g.t + "#" + i; return D.cfg.files[k] && !gone(k); }); }
@@ -210,6 +214,17 @@ function drawGame(g) {
   if (g.online) act.appendChild(btn("sword", "Online", "", function () { st.roomGame = g.online; save(); show("on"); }));
   if ((g.emu === "soh" || g.emu === "2s2h") && !D.cfg.custom[g.t]) act.appendChild(btn("sword", "Koop", "", function () { st.roomGame = g.emu === "soh" ? "coop" : "coopmm"; save(); show("on"); }));
   htx.appendChild(act); hero.appendChild(htx); V.appendChild(hero);
+  // Mehrere Spieldateien gefunden (z. B. verschiedene Sprachen): Knopf, der alle untereinander zeigt
+  var vbox = el("div", "verbox");
+  g.slots.forEach(function (s, i) {
+    var key = g.t + "#" + i, C = (D.cfg.cands || {})[key] || [], cur = C.find(function (c) { return c.p === D.cfg.files[key]; }); if (C.length < 2) return;
+    var vb = btn("folder", "", "verbtn", async function () {
+      var p = await chooseVersion(g, key, C, noRom(g) ? "Welche Version für die Spieldaten?" : "Welche Version spielen?"); if (!p) return;
+      try { await api.setFile(key, p); D = await api.state(); if (view === "game" && curGame === g) drawGame(g); refreshTabs(); } catch (x) { toast(String(x.message || x).replace(/^.*Error: /, "")); }
+    });
+    vb.lastChild.textContent = (s.l ? s.l + ": " : "Version: ") + (cur ? verName(cur) : "wählen"); vb.appendChild(el("small", null, C.length + " gefunden")); vb.insertAdjacentHTML("beforeend", ic("chev", "s14")); vbox.appendChild(vb);
+  });
+  if (vbox.children.length) V.appendChild(vbox);
   if (g.i) V.appendChild(el("p", "ginfo", g.i));
   var grid = el("div", "lgrid"); V.appendChild(grid);
 
@@ -219,12 +234,6 @@ function drawGame(g) {
     var key = g.t + "#" + i, f = D.cfg.files[key];
     if (s.l) cf.appendChild(el("p", null, s.l));
     var C = (D.cfg.cands || {})[key] || [], cur = C.find(function (c) { return c.p === f; });
-    if (C.length > 1) {
-      var sw = el("span", "selw romsel"), se = el("select"); sw.innerHTML = ic("folder"); se.setAttribute("aria-label", "Spieldatei wechseln");
-      C.forEach(function (c) { var o = el("option", null, (c.region ? c.region + " · " : "") + (c.trans ? "Fan-Übersetzung · " : "") + fileLabel(c.p)); o.value = c.p; se.appendChild(o); });
-      se.value = f; se.onchange = async function () { try { await api.setFile(key, se.value); D = await api.state(); drawGame(g); refreshTabs(); } catch (x) { toast(String(x.message || x).replace(/^.*Error: /, "")); } };
-      sw.appendChild(se); cf.appendChild(el("p", "note", C.length + " Versionen gefunden. " + (noRom(g) ? "Wähle, welche für die Spieldaten genommen wird:" : "Wähle, welche gestartet wird:"))); cf.appendChild(sw);
-    }
     cf.appendChild(el("div", "path", f || (noRom(g) ? "Nicht nötig: Der PC-Port fragt beim ersten Start einmal nach deiner Spieldatei." : "Noch keine Datei zugeordnet.")));
     if (gone(key) && !noRom(g)) cf.appendChild(el("p", "note", "Diese Datei gibt es nicht mehr. Ist das Laufwerk angeschlossen? Sonst wähle die Datei neu aus."));
     if (g.emu === "cemu" && !D.cfg.custom[g.t]) cf.appendChild(el("p", "note", "Cemu spielt .wua-Dateien, entpackte Spielordner (mit code, content und meta, darin wählst du code → .rpx) und .wud/.wux-Abbilder. Für .wud/.wux braucht Cemu die keys.txt von deiner eigenen Konsole. Updates und DLC (z. B. Erweiterungspässe) installierst du einmal in Cemu unter Datei → „Installiere Spiel, Update oder DLC“."));
@@ -472,7 +481,7 @@ function padSync() {
   var e = padFind(padKey) || padStart() || (Date.now() > padWait ? navEls()[0] : null); if (e) padMark(e, true);
 }
 /* Was optisch zusammengehört (Karte, Startleiste, Kachelreihe): Die Markierung geht erst darin weiter und dann zum nächsten Block, statt einen zu überspringen */
-function padBox(e) { return e.closest(".lcard, .hero, .ontiles, .ontabs") || e; }
+function padBox(e) { return e.closest(".lcard, .hero, .verbox, .ontiles, .ontabs") || e; }
 function moveFocus(dir, quick) {
   var L = navEls(); if (!L.length) return;
   var a = padCur && L.indexOf(padCur) >= 0 ? padCur : (padOn() && L.indexOf(document.activeElement) >= 0 ? document.activeElement : null);

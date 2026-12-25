@@ -245,7 +245,7 @@ async function scan() {
 }
 ipcMain.handle("set-file", async (_, key, p) => {
   const L = (cfg.cands || {})[key] || []; if (!L.some(c => c.p === p)) throw new Error("Datei nicht in der Liste.");
-  cfg.files[key] = p; await save(); return p;
+  cfg.files[key] = p; (cfg.picked = cfg.picked || {})[key] = p; await save(); return p; // picked: selbst gewählt, vor dem Start nicht mehr fragen
 });
 ipcMain.handle("set-lang", async (_, title, lang) => {
   cfg.lang = cfg.lang || {}; if (lang && /^[a-z]{2}$/.test(lang)) cfg.lang[title] = lang; else delete cfg.lang[title]; await save(); return true;
