@@ -18,10 +18,10 @@ index 00000000..2f20f8b2
 +// Gives a copy the skeleton that the original has got in the middle of a fight, unless it already has it
 +void KoopSync_ChangeSkeleton(SkelAnime* skelAnime, void* skeleton, PlayState* play);
 diff --git a/soh/soh/Network/Anchor/Anchor.cpp b/soh/soh/Network/Anchor/Anchor.cpp
-index 9e983fce..42720416 100644
+index 0278f36c..a6500043 100644
 --- a/soh/soh/Network/Anchor/Anchor.cpp
 +++ b/soh/soh/Network/Anchor/Anchor.cpp
-@@ -142,6 +142,8 @@ void Anchor::ProcessIncomingPacketQueue() {
+@@ -143,6 +143,8 @@ void Anchor::ProcessIncomingPacketQueue() {
                  HandlePacket_DamagePlayer(payload);
              else if (packetType == DISABLE_ANCHOR)
                  HandlePacket_DisableAnchor(payload);
@@ -2138,6 +2138,20 @@ index 943ff7ff..86a99816 100644
  
      // #region Hooks for visual effects that don't affect gameplay
  
+diff --git a/soh/src/code/z_camera.c b/soh/src/code/z_camera.c
+index 3343be05..9d20545c 100644
+--- a/soh/src/code/z_camera.c
++++ b/soh/src/code/z_camera.c
+@@ -6038,6 +6038,9 @@ s32 Camera_Demo5(Camera* camera) {
+             osSyncPrintf(VT_COL(YELLOW, BLACK) "camera: warning: attention: target is not valid, stop!\n" VT_RST);
+         }
+         camera->target = NULL;
++        // SOH [Co-op] A partner can clear the room while the player walks out of it. Without a target the camera would
++        // stay forever
++        camera->timer = 0;
+         return true;
+     }
+     Actor_GetFocus(&camera->targetPosRot, camera->target);
 diff --git a/soh/src/code/z_message_PAL.c b/soh/src/code/z_message_PAL.c
 index 66a7baae..314c9d89 100644
 --- a/soh/src/code/z_message_PAL.c
@@ -2189,6 +2203,28 @@ index 66a7baae..314c9d89 100644
      osSyncPrintf(VT_FGCOL(GREEN));
      // "Message"
      osSyncPrintf("めっせーじ＝%x  message->msg_data\n", textId, msgCtx->msgLength);
+diff --git a/soh/src/code/z_onepointdemo.c b/soh/src/code/z_onepointdemo.c
+index 62194a75..6548ada4 100644
+--- a/soh/src/code/z_onepointdemo.c
++++ b/soh/src/code/z_onepointdemo.c
+@@ -1336,6 +1336,8 @@ s32 OnePointCutscene_Attention(PlayState* play, Actor* actor) {
+             } else {
+                 break;
+             }
++        } else if (parentCam->target == NULL) { // SOH [Co-op] The target is gone, the camera is about to end
++            continue;
+         } else {
+             vTargetCat = parentCam->target->category;
+             if (actor->category > vTargetCat) {
+@@ -1423,7 +1425,7 @@ s32 OnePointCutscene_CheckForCategory(PlayState* play, s32 category) {
+         parentCam = play->cameraPtrs[parentCam->childCamIdx];
+         if ((parentCam == NULL) || (parentCam->setting != CAM_SET_CS_ATTENTION)) {
+             break;
+-        } else if (category == parentCam->target->category) {
++        } else if (parentCam->target != NULL && category == parentCam->target->category) {
+             return true;
+         }
+     }
 diff --git a/soh/src/code/z_play.c b/soh/src/code/z_play.c
 index 729edd0e..24651735 100644
 --- a/soh/src/code/z_play.c
@@ -2368,7 +2404,7 @@ index 58bd1b01..4aba1448 100644
  
  void BossGanonEff_SpawnWindowShard(PlayState* play, Vec3f* pos, Vec3f* velocity, f32 scale) {
 diff --git a/soh/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c b/soh/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c
-index fee03b75..7e84124b 100644
+index fee03b75..ba8b8875 100644
 --- a/soh/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c
 +++ b/soh/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c
 @@ -57,6 +57,7 @@ const ActorInit Boss_Ganon2_InitVars = {
@@ -2379,7 +2415,7 @@ index fee03b75..7e84124b 100644
  
  static Vec3f D_8090EB20;
  
-@@ -89,6 +90,56 @@ static s8 D_80910638;
+@@ -89,6 +90,76 @@ static s8 D_80910638;
      F(sEffects)
  SHIP_SAVESTATE_DEFINE(BossGanon2, BOSS_GANON2_SHIP_SAVESTATE_FIELDS)
  
@@ -2392,7 +2428,10 @@ index fee03b75..7e84124b 100644
 +
 +KOOP_SYNC_STATICS(BossGanon2, BOSS_GANON2_SYNC_FIELDS)
 +
-+// Someone who joins in the middle of the fight has missed where Zelda is spawned and Ganondorf turns into Ganon
++static u8 sHasLostSword; // Has the Master Sword been knocked out of the ring in this fight?
++
++// Someone who joins in the middle of the fight has missed where Zelda is spawned, Ganondorf turns into Ganon and the
++// Master Sword lands next to Zelda
 +void BossGanon2_SpawnMissing(BossGanon2* this, PlayState* play) {
 +    if (this->actionFunc == func_808FD5F4 && this->csState == 0) {
 +        return;
@@ -2404,6 +2443,23 @@ index fee03b75..7e84124b 100644
 +    if (sZelda == NULL) {
 +        sZelda = (EnZl3*)Actor_SpawnAsChild(&play->actorCtx, &this->actor, play, ACTOR_EN_ZL3, 724.0f, 1086.0f, -186.0f,
 +                                            0, -0x5000, 0, 1);
++    }
++    if (this->unk_337 != 0 && !sHasLostSword) {
++        sHasLostSword = true;
++        if (sZelda != NULL) {
++            sZelda->actor.world.pos.x = 724.0f;
++            sZelda->actor.world.pos.y = 1086.0f;
++            sZelda->actor.world.pos.z = -186.0f;
++        }
++        if (this->unk_334 == 0) {
++            BossGanon2Effect* sword = &sEffects[0];
++            memset(sword, 0, sizeof(*sword));
++            sword->type = 1;
++            sword->unk_2E = 1;
++            sword->position.x = 784.0f;
++            sword->position.y = 1098.0f;
++            sword->position.z = -211.0f;
++        }
 +    }
 +}
 +
@@ -2436,7 +2492,23 @@ index fee03b75..7e84124b 100644
  void BossGanon2_InitRand(s32 seedInit0, s32 seedInit1, s32 seedInit2) {
      sSeed1 = seedInit0;
      sSeed2 = seedInit1;
-@@ -2931,7 +2982,9 @@ void BossGanon2_UpdateEffects(BossGanon2* this, PlayState* play) {
+@@ -138,6 +209,7 @@ void BossGanon2_SetObjectSegment(BossGanon2* this, PlayState* play, s32 objectId
+ void func_808FD210(PlayState* play, Vec3f* arg1) {
+     BossGanon2Effect* effect = play->specialEffects;
+ 
++    sHasLostSword = true; // SOH [Co-op]
+     effect->type = 1;
+     effect->position = *arg1;
+     effect->unk_2E = 0;
+@@ -196,6 +268,7 @@ void BossGanon2_Init(Actor* thisx, PlayState* play) {
+     this->actor.naviEnemyId = 0x3E;
+     this->actor.gravity = 0.0f;
+ 
++    sHasLostSword = false; // SOH [Co-op]
+     hasFoundMasterSword = 1;
+     if (IS_RANDO && Randomizer_GetSettingValue(RSK_SHUFFLE_MASTER_SWORD) &&
+         !CHECK_OWNED_EQUIP(EQUIP_TYPE_SWORD, EQUIP_INV_SWORD_MASTER)) {
+@@ -2931,7 +3004,9 @@ void BossGanon2_UpdateEffects(BossGanon2* this, PlayState* play) {
                          }
                          effect->velocity.y = 0.0f;
                      }
