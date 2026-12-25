@@ -36,7 +36,7 @@ function iso(files) { // kleine GameCube-Disc mit leeren Dateien
   const r3 = await M.prepare(game("Ocarina of Time 3D"), 0, az, path.join(T, "x.3ds"), []); const load = path.join(path.dirname(az), "user", "load"); chk("Azahar", fs.existsSync(load), [r3.warn, fs.existsSync(load) && fs.readdirSync(load, { recursive: true }).slice(0, 8)]);
   await M.clean(game("Ocarina of Time 3D"), az); chk("Azahar danach leer", !fs.readdirSync(load, { recursive: true }).some(f => /\.(png|bcsar|zar|bin)$/i.test(f)));
   const ce = path.join(T, "Emus", "cemu", "Cemu.exe"); fs.mkdirSync(path.join(path.dirname(ce), "portable"), { recursive: true }); fs.writeFileSync(ce, "");
-  const w3 = await M.add("The Wind Waker HD#0", [await dl(93689, /\.zip$/i), await dl(721826, /\.rar$/i)]); chk("Wind Waker HD", w3.n >= 2, w3);
+  const w3 = await M.add("The Wind Waker HD#0", [await dl(727687, /\.zip$/i), await dl(721826, /\.rar$/i)]); chk("Wind Waker HD", w3.n >= 2, w3);
   const r4 = await M.prepare(game("The Wind Waker HD"), 0, ce, path.join(T, "x.wua"), []); const gp = fs.readdirSync(path.dirname(ce), { recursive: true }).filter(f => /rules\.txt$/.test(f)); chk("Cemu", gp.length >= 2, [r4.warn, gp]);
   await M.clean(game("The Wind Waker HD"), ce); chk("Cemu danach leer", !fs.readdirSync(path.dirname(ce), { recursive: true }).some(f => /rules\.txt$/.test(f)));
   const s2 = path.join(T, "Emus", "2s2h", "2ship.exe"); fs.mkdirSync(path.dirname(s2), { recursive: true }); fs.writeFileSync(s2, ""); fs.writeFileSync(path.join(path.dirname(s2), "2ship2harkinian.json"), "{}");
