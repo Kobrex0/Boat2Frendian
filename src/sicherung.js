@@ -2,11 +2,12 @@
 // Neben dem Saves-Ordner liegt „Saves-Sicherungen“ mit demselben Aufbau, dazu ein Ordner pro Zeitpunkt:
 //   Saves\Ocarina of Time\Koop\file1.sav  ->  Saves-Sicherungen\Ocarina of Time\Koop\2026-12-23 20-12-21\file1.sav
 // Gesichert wird beim Öffnen des Launchers, vor jedem Spielstart, nach dem Spiel, vor dem Löschen und alle 5 Minuten, immer nur was sich geändert hat.
-// Zurückholen: Spiel schließen und die Datei aus dem Zeit-Ordner wieder in den Saves-Ordner kopieren.
+// Von jedem Spielstand bleiben 4 Sicherungen im Wechsel: Jede neue ersetzt die älteste.
+// Zurückholen: auf der Spielseite „Notfall-Spielstand“ (list und restore) oder von Hand aus dem Zeit-Ordner in den Saves-Ordner kopieren.
 "use strict";
 const path = require("path"), fs = require("fs"), fsp = fs.promises;
 const DIRS = require("./dirs.js");
-const EVERY = 5 * 60000, NEWEST = 20, H = 3600e3, DAY = 24 * H, BIG = 300e6;
+const EVERY = 5 * 60000, NEWEST = 4;
 const STAMP = /^\d{4}-\d\d-\d\d \d\d-\d\d-\d\d$/;
 // Diese Ordner gehören zusammen (mehrere Dateien = ein Spielstand) und werden als Ganzes gesichert: Dolphin, Azahar, Cemu, Savestates
 const WHOLE = /^(GameCube|Wii|EUR|USA|JAP|Savestates|[0-9a-f]{8}|[0-9a-f]{16})$/i;
@@ -16,7 +17,6 @@ let X = { log: () => {}, fail: () => {} }, timer = null, queue = Promise.resolve
 
 function root() { const s = path.resolve(DIRS.get("saves")), up = path.dirname(s); return up === s ? path.join(s, "Saves-Sicherungen") : path.join(up, path.basename(s) + "-Sicherungen"); }
 function stampOf(t) { const d = new Date(t), z = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + " " + z(d.getHours()) + "-" + z(d.getMinutes()) + "-" + z(d.getSeconds()); }
-const timeOf = s => { const m = s.match(/\d+/g).map(Number); return new Date(m[0], m[1] - 1, m[2], m[3], m[4], m[5]).getTime(); };
 const ls = async d => { try { return await fsp.readdir(d, { withFileTypes: true }); } catch (e) { return []; } };
 
 // Alles, was einzeln gesichert wird: { rel: Ordner im Saves-Ordner, name }
@@ -47,19 +47,18 @@ const PINS = () => path.join(root(), "immer-behalten.json");
 async function pins() { try { const j = JSON.parse(await fsp.readFile(PINS(), "utf8")); return Array.isArray(j) ? new Set(j) : new Set(); } catch (e) { return new Set(); } }
 async function pin(set, key) { if (set.has(key)) return; set.add(key); await fsp.mkdir(root(), { recursive: true }); await fsp.writeFile(PINS() + ".tmp", JSON.stringify([...set], null, 1)); await fsp.rename(PINS() + ".tmp", PINS()); }
 
-// Was bleibt: die 20 neuesten, dann eine pro Stunde (2 Tage), eine pro Tag (60 Tage), eine pro Monat (immer) und alle angehefteten
-function keep(stamps, now, pinned) {
-  const out = new Set(), seen = new Set();
-  stamps.forEach((s, i) => { const age = now - timeOf(s), k = age < 2 * DAY ? s.slice(0, 13) : age < 60 * DAY ? s.slice(0, 10) : s.slice(0, 7);
-    if (i < NEWEST || pinned(s) || !seen.has(k)) out.add(s); seen.add(k); });
-  return out;
-}
+// Was bleibt: die 4 neuesten und alle angehefteten (stamps: neueste zuerst)
+function keep(stamps, pinned) { return new Set(stamps.filter((s, i) => i < NEWEST || pinned(s))); }
 async function drop(dir, s, name) { await fsp.rm(path.join(dir, s, name), { recursive: true, force: true }); await fsp.rmdir(path.join(dir, s)).catch(() => {}); }
 
+// Aufräumen nur, solange es den Spielstand noch gibt. Zu einem gelöschten kommt nichts mehr dazu, also bleibt da alles liegen.
+async function tidy(u, dir, L, P) { const K = keep(L, s => P.has(path.join(u.rel, s, u.name).split(path.sep).join("/"))); for (const s of L) if (!K.has(s)) await drop(dir, s, u.name); }
 async function one(u, stamp, have, P) {
   const src = path.join(DIRS.get("saves"), u.rel, u.name), dir = path.join(root(), u.rel), all = have.filter(x => x.names.has(u.name)).map(x => x.s), last = all[0];
   let A = await files(src); if (!A.length) return false;
-  if (last && await same(src, A, path.join(dir, last, u.name), await files(path.join(dir, last, u.name)))) return false;
+  // Steht genau dieser Stand schon in einer der Sicherungen (nichts geändert oder gerade zurückgeholt), verdrängt er keine andere
+  const K = keep(all, s => P.has(path.join(u.rel, s, u.name).split(path.sep).join("/")));
+  for (const s of all) { if (!K.has(s)) continue; const b = path.join(dir, s, u.name); if (await same(src, A, b, await files(b))) { await tidy(u, dir, all, P); return false; } }
   if (last) { const a = await whose(path.join(dir, last, u.name)); if (a && a !== await whose(src)) await pin(P, path.join(u.rel, last, u.name).split(path.sep).join("/")); }
   const dst = path.join(dir, stamp, u.name), tmp = dst + ".teil"; await fsp.mkdir(path.dirname(dst), { recursive: true });
   try {
@@ -71,13 +70,10 @@ async function one(u, stamp, have, P) {
     }
     await fsp.rename(tmp, dst);
   } finally { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); await fsp.rmdir(path.dirname(dst)).catch(() => {}); }
-  // Aufräumen nur hier, wenn gerade eine neue Sicherung dazukam. Zu einem gelöschten Spielstand kommt keine mehr, also bleibt da alles liegen.
-  const L = [stamp, ...all], pinned = s => P.has(path.join(u.rel, s, u.name).split(path.sep).join("/")), K = keep(L, Date.now(), pinned), rest = L.filter(s => K.has(s));
-  const size = A.reduce((n, x) => n + x.size, 0); while (rest.length > 3 && rest.length * size > BIG) { const i = rest.findLastIndex((s, k) => k >= 3 && !pinned(s)); if (i < 0) break; K.delete(rest[i]); rest.splice(i, 1); }
-  for (const s of L) if (!K.has(s)) await drop(dir, s, u.name);
+  await tidy(u, dir, [stamp, ...all], P);
   return true;
 }
-async function runNow(title) {
+async function runNow(title, bad) { // bad: sammelt Fehler für restore
   const base = DIRS.get("saves"), L = await units(title ? path.join(base, title) : base, title || "", []), dirs = new Map(), P = await pins(), errs = [];
   let n = 0, stamp = stampOf(Date.now());
   for (const u of L) {
@@ -86,12 +82,55 @@ async function runNow(title) {
     try { if (await one(u, stamp, have, P)) n++; } catch (e) { errs.push(path.join(u.rel, u.name) + ": " + e.message); }
   }
   if (n) X.log(n + " Spielstand-Sicherung(en) angelegt");
-  if (errs.length) { console.error("Sicherung:", errs.join(" · ")); X.fail(errs); }
+  if (errs.length) { console.error("Sicherung:", errs.join(" · ")); X.fail(errs); if (bad) bad.push(...errs); }
   return n;
 }
+// ---- Notfall: ältere Sicherung zurückholen ----
+const HIDE = /^(global\.(sav|json)|.*\.(png|bmp|jpe?g))$/i; // Einstellungen und Bilder sind keine Spielstände
+const groupOf = n => /\.json$/i.test(n) ? n.replace(/\.json$/i, "").replace(/backup$/i, "") : n; // 2S2H: file1.json und file1backup.json gehören zusammen
+// Alle Spielstände eines Spiels mit ihren Sicherungen, auch gelöschte: [{ rel, name, names, exists, versions: [{ s, t, live, files: { Name: Zeit-Ordner } }] }]
+async function listNow(title) {
+  const out = [];
+  async function walk(rel) {
+    const dir = path.join(root(), rel), stamps = [], G = new Map();
+    for (const e of await ls(dir)) if (e.isDirectory()) { if (STAMP.test(e.name)) stamps.push(e.name); else await walk(path.join(rel, e.name)); }
+    for (const s of stamps.sort().reverse()) for (const e of await ls(path.join(dir, s))) { if (HIDE.test(e.name) || /\.teil$/.test(e.name)) continue; const k = groupOf(e.name), g = G.get(k) || new Map(); G.set(k, g); g.set(e.name, [...(g.get(e.name) || []), s]); }
+    for (const [name, m] of G) {
+      const names = [...m.keys()].sort((a, b) => a.length - b.length), main = names[0], versions = [], src = path.join(DIRS.get("saves"), rel, main), A = await files(src); let live = false;
+      for (const s of m.get(main)) {
+        const b = path.join(dir, s, main), B = await files(b); if (!B.length) continue; const eq = !live && A.length > 0 && await same(src, A, b, B); if (eq) live = true;
+        const F = {}; for (const n of names) { const x = n === main ? s : m.get(n).find(y => y <= s); if (x) F[n] = x; }
+        versions.push({ s, t: Math.max(...B.map(x => x.t)), live: eq, files: F });
+      }
+      if (versions.length) out.push({ rel, name, names, exists: A.length > 0, versions });
+    }
+  }
+  await walk(title); return out.sort((a, b) => b.versions[0].t - a.versions[0].t);
+}
+// Was die Sicherung bei einem ganzen Ordner auslässt (leere Dateien und Ordner), aus dem jetzigen Stand übernehmen
+async function fillEmpty(from, to) { for (const e of await ls(from)) { const a = path.join(from, e.name), b = path.join(to, e.name); if (e.isDirectory()) { await fsp.mkdir(b, { recursive: true }); await fillEmpty(a, b); } else if (e.isFile() && !(await fsp.stat(a)).size) await fsp.copyFile(a, b, fs.constants.COPYFILE_EXCL).catch(() => {}); } }
+async function restoreNow(title, rel, name, s) {
+  const g = (await listNow(title)).find(x => x.rel === rel && x.name === name), v = g && g.versions.find(x => x.s === s); if (!v) throw new Error("Diese Sicherung gibt es nicht mehr.");
+  const dir = path.join(DIRS.get("saves"), rel), J = Object.keys(v.files).map(n => ({ n, to: path.join(dir, n), neu: path.join(dir, n + ".neu.boat2frendian-tmp"), alt: path.join(dir, n + ".alt.boat2frendian-tmp") }));
+  await fsp.mkdir(dir, { recursive: true });
+  try {
+    // Erst die gewählte Sicherung danebenlegen: Das Sichern des jetzigen Stands könnte sie als älteste ersetzen
+    for (const j of J) { await fsp.rm(j.neu, { recursive: true, force: true }); await fsp.rm(j.alt, { recursive: true, force: true }); await fsp.cp(path.join(root(), rel, v.files[j.n], j.n), j.neu, { recursive: true, preserveTimestamps: true }); if ((await ls(j.to)).length) await fillEmpty(j.to, j.neu); }
+    const bad = []; await runNow(title, bad); const mine = bad.filter(b => J.some(j => b.startsWith(path.join(rel, j.n) + ":")));
+    if (mine.length) throw new Error("Der jetzige Spielstand ließ sich nicht sichern, deshalb bleibt alles, wie es ist. " + mine[0]);
+    const done = [];
+    try { for (const j of J) { const had = await fsp.lstat(j.to).then(() => true, () => false); if (had) await fsp.rename(j.to, j.alt); done.push([j, had]); await fsp.rename(j.neu, j.to); } }
+    catch (e) { for (const [j, had] of done.reverse()) { await fsp.rm(j.to, { recursive: true, force: true }); if (had) await fsp.rename(j.alt, j.to); } throw e; }
+    for (const j of J) await fsp.rm(j.alt, { recursive: true, force: true }).catch(() => {});
+  } finally { for (const j of J) await fsp.rm(j.neu, { recursive: true, force: true }).catch(() => {}); }
+  X.log("Notfall-Spielstand zurückgeholt: " + path.join(rel, name) + " von " + s); return v.t;
+}
+const inQueue = fn => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
+const list = title => inQueue(async () => { await runNow(title); return listNow(title); });
+const restore = (title, rel, name, s) => inQueue(() => restoreNow(title, rel, name, s));
 // title: nur dieses Spiel (Ordnername im Saves-Ordner). Läuft nacheinander und wirft nie: Eine fehlende Sicherung hält kein Spiel auf.
 function run(title) { const p = queue.then(() => runNow(title)).catch(e => { console.error("Sicherung:", e); X.fail([e.message]); return 0; }); queue = p; return p; }
 // vor dem Spielstart: höchstens so lange warten, auch wenn beim ersten Mal viel zu kopieren ist
 const soon = (title, ms) => Promise.race([run(title), sleep(ms || 10000)]);
 function init(o) { X = Object.assign(X, o); clearInterval(timer); timer = setInterval(() => run(), Number(process.env.ZL_SICHERUNG_MS) || EVERY); if (timer.unref) timer.unref(); }
-module.exports = { init, run, soon, root, keep, stampOf };
+module.exports = { init, list, restore, run, soon, root, keep, stampOf };

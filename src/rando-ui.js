@@ -14,21 +14,22 @@
   function fdate(s) { try { return new Date(s).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
 
   // ---------- Starten: Normal oder Randomizer ----------
-  // Mehrere Versionen gefunden: vor dem Start fragen, welche
-  function chooseVersion(g, key, C) {
+  // Mehrere Versionen gefunden: alle untereinander zeigen (Knopf auf der Spielseite; vor dem Start nur, solange noch keine gewählt wurde)
+  window.chooseVersion = chooseVersion;
+  function chooseVersion(g, key, C, title) {
     return new Promise(function (done) {
       var bg = el("div", "zlvdlg"), box = el("div", "zlvbox"); bg.setAttribute("role", "dialog"); bg.setAttribute("aria-modal", "true");
-      box.appendChild(el("h2", null, "Welche Version starten?")); box.appendChild(el("p", "note", g.t + ": " + C.length + " Versionen gefunden."));
+      box.appendChild(el("h2", null, title || "Welche Version starten?")); box.appendChild(el("p", "note", g.t + ": " + C.length + " Versionen gefunden."));
       var cur = D.cfg.files[key], first = null;
       C.forEach(function (c) {
         var b = el("button", "zlvopt" + (c.p === cur ? " cur" : "")); b.type = "button";
-        b.appendChild(el("b", null, (c.region || "Unbekannte Region") + (c.langs && c.langs.length > 1 ? " · " + c.langs.map(function (l) { return (window.LANGN && LANGN[l]) || l; }).join(", ") : "")));
-        b.appendChild(el("small", null, fname(c.p) + (c.p === cur ? "  (zuletzt gewählt)" : "")));
+        b.appendChild(el("b", null, verName(c)));
+        b.appendChild(el("small", null, fname(c.p) + (c.p === cur ? "  (ausgewählt)" : "")));
         b.onclick = function () { close(c.p); }; box.appendChild(b); if (!first || c.p === cur) first = b;
       });
       var cx = el("button", "btn sm", "Abbrechen"); cx.type = "button"; cx.onclick = function () { close(null); }; var rr = el("div", "row"); rr.style.marginTop = "10px"; rr.appendChild(cx); box.appendChild(rr);
       bg.appendChild(box); document.body.appendChild(bg);
-      function onKey(e) { if (e.key === "Escape") { e.preventDefault(); close(null); } }
+      function onKey(e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(null); } }
       document.addEventListener("keydown", onKey, true);
       bg.addEventListener("click", function (e) { if (e.target === bg) close(null); });
       function close(v) { document.removeEventListener("keydown", onKey, true); bg.remove(); window.__vdlg = null; done(v); }
@@ -43,7 +44,7 @@
     if (slot === undefined && g.slots.length > 1) { show("game", g); return toast("Wähle oben, welches Oracle-Spiel du starten willst."); }
     if (!hasFile(g)) { show("game", g); return toast("Ordne zuerst deine Spieldatei zu."); }
     if (m !== "rando" && !opt) { try { D = await api.state(); } catch (e) {} var key = g.t + "#" + (slot || 0), C = (D.cfg.cands || {})[key] || [];
-      if (C.length > 1 && !noRom(g) && !C.some(function (c) { return c.trans; })) { var pick = await chooseVersion(g, key, C); if (!pick) return; if (pick !== D.cfg.files[key]) { try { await api.setFile(key, pick); D = await api.state(); } catch (e) { return toast(msg(e)); } } } }
+      if (C.length > 1 && !noRom(g) && (D.cfg.picked || {})[key] !== D.cfg.files[key] && !C.some(function (c) { return c.trans; })) { var pick = await chooseVersion(g, key, C); if (!pick) return; try { await api.setFile(key, pick); D = await api.state(); } catch (e) { return toast(msg(e)); } } }
     try { await api.launch(g.t, slot || 0, m === "rando" ? "rando" : undefined); toast(g.t + (m === "rando" ? " startet im Randomizer …" : " startet …")); } catch (e) { toast(msg(e)); }
   };
 

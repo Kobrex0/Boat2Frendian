@@ -58,6 +58,10 @@ var LANGHINT = { mgba: "Diese Version fragt beim ersten Start im Spiel nach der 
 // Anzeigename einer Spieldatei. Entpackte Wii-U-Spiele (Ordner mit code, content, meta) zeigen den Ordnernamen.
 function fileLabel(p) { var a = String(p || "").split(/[\\/]/); var n = a.pop(); if (/\.rpx$/i.test(n) && a.length >= 2 && /^code$/i.test(a[a.length - 1])) return a[a.length - 2] + " (Ordner)"; return n; }
 function emuReady(g) { return !!(D.cfg.custom[g.t] || D.cfg.emuPaths[g.emu]); }
+function verName(c) { // Region und Sprachen einer Spieldatei
+  if (c.trans) return "Fan-Übersetzung · " + (LANGN[c.trans] || c.trans);
+  return (c.region || "Unbekannte Region") + (c.langs && c.langs.length ? " · " + c.langs.map(function (l) { return LANGN[l] || l; }).join(", ") : "");
+}
 function noRom(g) { return !D.cfg.custom[g.t] && D.emus[g.emu] && D.emus[g.emu].noRom; }
 function gone(key) { return !!D.cfg.files[key] && (D.missing || []).indexOf(key) >= 0; }
 function hasFile(g) { return noRom(g) || g.slots.some(function (_, i) { var k = g.t + "#" + i; return D.cfg.files[k] && !gone(k); }); }
@@ -210,6 +214,17 @@ function drawGame(g) {
   if (g.online) act.appendChild(btn("sword", "Online", "", function () { st.roomGame = g.online; save(); show("on"); }));
   if ((g.emu === "soh" || g.emu === "2s2h") && !D.cfg.custom[g.t]) act.appendChild(btn("sword", "Koop", "", function () { st.roomGame = g.emu === "soh" ? "coop" : "coopmm"; save(); show("on"); }));
   htx.appendChild(act); hero.appendChild(htx); V.appendChild(hero);
+  // Mehrere Spieldateien gefunden (z. B. verschiedene Sprachen): Knopf, der alle untereinander zeigt
+  var vbox = el("div", "verbox");
+  g.slots.forEach(function (s, i) {
+    var key = g.t + "#" + i, C = (D.cfg.cands || {})[key] || [], cur = C.find(function (c) { return c.p === D.cfg.files[key]; }); if (C.length < 2) return;
+    var vb = btn("folder", "", "verbtn", async function () {
+      var p = await chooseVersion(g, key, C, noRom(g) ? "Welche Version für die Spieldaten?" : "Welche Version spielen?"); if (!p) return;
+      try { await api.setFile(key, p); D = await api.state(); if (view === "game" && curGame === g) drawGame(g); refreshTabs(); } catch (x) { toast(String(x.message || x).replace(/^.*Error: /, "")); }
+    });
+    vb.lastChild.textContent = (s.l ? s.l + ": " : "Version: ") + (cur ? verName(cur) : "wählen"); vb.appendChild(el("small", null, C.length + " gefunden")); vb.insertAdjacentHTML("beforeend", ic("chev", "s14")); vbox.appendChild(vb);
+  });
+  if (vbox.children.length) V.appendChild(vbox);
   if (g.i) V.appendChild(el("p", "ginfo", g.i));
   var grid = el("div", "lgrid"); V.appendChild(grid);
 
@@ -219,12 +234,6 @@ function drawGame(g) {
     var key = g.t + "#" + i, f = D.cfg.files[key];
     if (s.l) cf.appendChild(el("p", null, s.l));
     var C = (D.cfg.cands || {})[key] || [], cur = C.find(function (c) { return c.p === f; });
-    if (C.length > 1) {
-      var sw = el("span", "selw romsel"), se = el("select"); sw.innerHTML = ic("folder"); se.setAttribute("aria-label", "Spieldatei wechseln");
-      C.forEach(function (c) { var o = el("option", null, (c.region ? c.region + " · " : "") + (c.trans ? "Fan-Übersetzung · " : "") + fileLabel(c.p)); o.value = c.p; se.appendChild(o); });
-      se.value = f; se.onchange = async function () { try { await api.setFile(key, se.value); D = await api.state(); drawGame(g); refreshTabs(); } catch (x) { toast(String(x.message || x).replace(/^.*Error: /, "")); } };
-      sw.appendChild(se); cf.appendChild(el("p", "note", C.length + " Versionen gefunden. " + (noRom(g) ? "Wähle, welche für die Spieldaten genommen wird:" : "Wähle, welche gestartet wird:"))); cf.appendChild(sw);
-    }
     cf.appendChild(el("div", "path", f || (noRom(g) ? "Nicht nötig: Der PC-Port fragt beim ersten Start einmal nach deiner Spieldatei." : "Noch keine Datei zugeordnet.")));
     if (gone(key) && !noRom(g)) cf.appendChild(el("p", "note", "Diese Datei gibt es nicht mehr. Ist das Laufwerk angeschlossen? Sonst wähle die Datei neu aus."));
     if (g.emu === "cemu" && !D.cfg.custom[g.t]) cf.appendChild(el("p", "note", "Cemu spielt .wua-Dateien, entpackte Spielordner (mit code, content und meta, darin wählst du code → .rpx) und .wud/.wux-Abbilder. Für .wud/.wux braucht Cemu die keys.txt von deiner eigenen Konsole. Updates und DLC (z. B. Erweiterungspässe) installierst du einmal in Cemu unter Datei → „Installiere Spiel, Update oder DLC“."));
@@ -273,8 +282,38 @@ function drawGame(g) {
   // Cover
   var cc = card("image", "Cover");
   cc.appendChild(el("p", null, c ? "Aus deinem Cover-Ordner (Dokumente → Boat2Frendian → Resourcen → Cover)." : "Kein Bild gefunden. Leg eins in den Cover-Ordner dieses Spiels."));
-  var r3 = el("div", "row"); r3.appendChild(btn("folder", "Cover-Ordner öffnen", "sm", function () { api.openCovers(g.t); })); r3.appendChild(btn("folder", "Spielstände öffnen", "sm", function () { api.dirOpen("saves", g.t); })); r3.appendChild(btn("folder", "Sicherungen öffnen", "sm", function () { api.dirOpen("backup", g.t); })); cc.appendChild(r3);
+  var r3 = el("div", "row"); r3.appendChild(btn("folder", "Cover-Ordner öffnen", "sm", function () { api.openCovers(g.t); })); r3.appendChild(btn("folder", "Spielstände öffnen", "sm", function () { api.dirOpen("saves", g.t); })); r3.appendChild(btn("folder", "Sicherungen öffnen", "sm", function () { api.dirOpen("backup", g.t); })); r3.appendChild(btn("refresh", "Notfall-Spielstand", "sm", function () { rescueSave(g); })); cc.appendChild(r3);
   grid.appendChild(cc);
+}
+
+/* ---------- Notfall-Spielstand: ältere Sicherung zurückholen ---------- */
+async function rescueSave(g) {
+  if (document.querySelector(".zlvdlg")) return;
+  var err = function (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); }, L;
+  try { L = await api.saveList(g.t); } catch (e) { return err(e); }
+  if (!L.length) return toast("Für " + g.t + " gibt es noch keine Sicherung.");
+  var bg = el("div", "zlvdlg"), box = el("div", "zlvbox"), busy = false; bg.setAttribute("role", "dialog"); bg.setAttribute("aria-modal", "true"); box.style.maxHeight = "88vh"; box.style.overflowY = "auto";
+  function onKey(e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }
+  function close() { if (busy) return; document.removeEventListener("keydown", onKey, true); bg.remove(); window.__vdlg = null; }
+  function foot(txt, fn) { var r = el("div", "row"), b = el("button", "btn sm", txt); b.type = "button"; b.onclick = fn; r.style.marginTop = "10px"; r.appendChild(b); box.appendChild(r); return r; }
+  function focus() { var f = box.querySelector("button:not(:disabled)"); if (!f) return; if (document.documentElement.classList.contains("padnav") && window.padMark) padMark(f); else f.focus(); }
+  function pick() {
+    box.innerHTML = ""; box.appendChild(el("h2", null, "Notfall-Spielstand")); box.appendChild(el("p", "note", "Wähle den Stand, mit dem du weiterspielen willst."));
+    L.forEach(function (x) {
+      var way = x.rel.split(/[\\/]/).slice(1).join(" · ") || "Normal"; box.appendChild(el("p", "note", way + " – " + x.name + (x.exists ? "" : " (gelöscht)"))).style.marginTop = "14px";
+      x.versions.forEach(function (v) { var b = el("button", "zlvopt" + (v.live ? " cur" : "")); b.type = "button"; b.appendChild(el("b", null, fmtDate(v.t))); if (v.live) { b.disabled = true; b.appendChild(el("small", null, "Jetziger Stand")); } b.onclick = function () { ask(x, v, way); }; box.appendChild(b); });
+    });
+    foot("Abbrechen", close); box.scrollTop = 0; focus();
+  }
+  function ask(x, v, way) {
+    box.innerHTML = ""; box.appendChild(el("h2", null, "Stand vom " + fmtDate(v.t) + " laden?")); box.appendChild(el("p", "note", way + " – " + x.name + (x.exists ? ". Dein jetziger Stand wird vorher gesichert und steht danach auch in dieser Liste." : ". Der gelöschte Spielstand kommt zurück.")));
+    var r = foot("Laden", async function () {
+      if (busy) return; busy = true;
+      try { await api.saveRestore(g.t, x.rel, x.name, v.s); busy = false; close(); toast("Spielstand vom " + fmtDate(v.t) + " ist wieder da."); } catch (e) { busy = false; close(); err(e); }
+    }), z = el("button", "btn sm", "Zurück"); z.type = "button"; z.onclick = function () { if (!busy) pick(); }; r.appendChild(z); focus();
+  }
+  bg.addEventListener("click", function (e) { if (e.target === bg) close(); }); document.addEventListener("keydown", onKey, true);
+  bg.appendChild(box); document.body.appendChild(bg); window.__vdlg = { close: close }; pick();
 }
 
 /* ---------- Fan-Übersetzung (Patch-Datei auf die eigene Spieldatei anwenden) ---------- */
@@ -472,7 +511,7 @@ function padSync() {
   var e = padFind(padKey) || padStart() || (Date.now() > padWait ? navEls()[0] : null); if (e) padMark(e, true);
 }
 /* Was optisch zusammengehört (Karte, Startleiste, Kachelreihe): Die Markierung geht erst darin weiter und dann zum nächsten Block, statt einen zu überspringen */
-function padBox(e) { return e.closest(".lcard, .hero, .ontiles, .ontabs") || e; }
+function padBox(e) { return e.closest(".lcard, .hero, .verbox, .ontiles, .ontabs") || e; }
 function moveFocus(dir, quick) {
   var L = navEls(); if (!L.length) return;
   var a = padCur && L.indexOf(padCur) >= 0 ? padCur : (padOn() && L.indexOf(document.activeElement) >= 0 ? document.activeElement : null);

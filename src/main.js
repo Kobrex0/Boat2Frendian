@@ -245,7 +245,7 @@ async function scan() {
 }
 ipcMain.handle("set-file", async (_, key, p) => {
   const L = (cfg.cands || {})[key] || []; if (!L.some(c => c.p === p)) throw new Error("Datei nicht in der Liste.");
-  cfg.files[key] = p; await save(); return p;
+  cfg.files[key] = p; (cfg.picked = cfg.picked || {})[key] = p; await save(); return p; // picked: selbst gewählt, vor dem Start nicht mehr fragen
 });
 ipcMain.handle("set-lang", async (_, title, lang) => {
   cfg.lang = cfg.lang || {}; if (lang && /^[a-z]{2}$/.test(lang)) cfg.lang[title] = lang; else delete cfg.lang[title]; await save(); return true;
@@ -487,6 +487,12 @@ ipcMain.handle("ship-tempo", async (_, t) => { cfg.shipTempo = STEU.tempo(t); aw
 ipcMain.handle("ship-pad", async (_, id, how) => { if ((id === "soh" || id === "2s2h") && STEU.ART.includes(how)) { cfg.shipPad = Object.assign({}, cfg.shipPad, { [id]: how }); await save(); } return cfg.shipPad || {}; });
 ipcMain.handle("oot-masks", async (_, on) => { if (typeof on === "boolean") { cfg.ootMasks = on; await save(); } const r = cfg.ootMasks ? MMM.check(mmRoms()) : { ok: true }; return { on: !!cfg.ootMasks, ok: r.ok, why: r.why || "" }; });
 ipcMain.handle("room-saves", () => ROOMS.list());
+// Notfall-Spielstand: ältere Sicherung zurückholen. Nie, solange etwas läuft: Das Spiel würde seinen Stand sonst gleich wieder darüberschreiben.
+ipcMain.handle("save-list", (_, t) => SICHER.list(SAVES.folderName(t)));
+ipcMain.handle("save-restore", (_, t, rel, name, s) => {
+  if (running > 0 || (gbaWin && !gbaWin.isDestroyed()) || Object.keys(cfg.emuPaths).some(id => cfg.emuPaths[id] && fs.existsSync(cfg.emuPaths[id].exe) && exeRuns(cfg.emuPaths[id].exe))) throw new Error("Bitte schließ zuerst das laufende Spiel.");
+  return SICHER.restore(SAVES.folderName(t), String(rel), String(name), String(s));
+});
 ipcMain.handle("room-saves-del", (_, id) => { if (running > 0 || (gbaWin && !gbaWin.isDestroyed())) throw new Error("Bitte schließ zuerst das laufende Spiel."); return ROOMS.remove(String(id)); });
 function gbaCloseWait() {
   const w = gbaWin; if (!w || w.isDestroyed()) return Promise.resolve();
