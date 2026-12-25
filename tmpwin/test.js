@@ -20,7 +20,7 @@ function iso(files) { // kleine GameCube-Disc mit leeren Dateien
 (async () => {
   console.log(cp.execFileSync("C:\\Windows\\System32\\tar.exe", ["--version"]).toString().trim());
   // .rar für Ocarina of Time, dann wie beim Start in das Spiel legen
-  const a = await M.add("Ocarina of Time#0", [await dl(753815, /\.rar$/i), await dl(749581, /\.rar$/i)]); chk(".rar hinzugefügt", a.n === 2 && !a.err.length, a);
+  const a = await M.add("Ocarina of Time#0", [await dl(753815, /\.rar$/i), await dl(749581, /\.rar$/i)]); chk(".rar hinzugefügt", a.n === 3 && !a.err.length, a);
   const dir = path.join(T, "Emus", "soh"); fs.mkdirSync(dir, { recursive: true }); const exe = path.join(dir, "soh.exe"); fs.writeFileSync(exe, ""); fs.writeFileSync(path.join(dir, "shipofharkinian.json"), "{}");
   await M.prepare(game("Ocarina of Time"), 0, exe, "", []); const inn = fs.readdirSync(path.join(dir, "mods")); chk("im mods-Ordner", inn.filter(f => /\.(o2r|otr)$/.test(f)).length >= 2, inn);
   const first = inn.find(f => /\.(o2r|otr)$/.test(f)); chk("harter Link statt Kopie", fs.statSync(path.join(dir, "mods", first)).nlink > 1);
@@ -30,5 +30,17 @@ function iso(files) { // kleine GameCube-Disc mit leeren Dateien
   const w = await M.add("The Wind Waker#0", [await dl(663845, /\.rar$/i)]); chk("Wind Waker .rar", w.n >= 1 && !w.err.length, w);
   const r = await M.prepare(game("The Wind Waker"), 0, path.join(T, "Dolphin.exe"), f, []); const j = JSON.parse(fs.readFileSync(r.run)); console.log(JSON.stringify(j));
   for (const p of j.riivolution.patches) { const x = fs.readFileSync(p.xml, "utf8"); console.log(x); const ext = [...x.matchAll(/external="([^"]+)"/g)].map(m => m[1]); chk("Dateien zum XML vorhanden, nur /", ext.length > 0 && ext.every(e => !e.includes("\\") && fs.existsSync(path.join(p.root, e.replace(/&amp;/g, "&").replace(/&apos;/g, "'")))), ext); }
+  // Azahar (3DS), Cemu (Wii U) und 2 Ship 2 Harkinian, .zip und .7z mit Sonderzeichen im Pfad
+  const az = path.join(T, "Emus", "azahar", "azahar.exe"); fs.mkdirSync(path.join(path.dirname(az), "user"), { recursive: true }); fs.writeFileSync(az, ""); cfg.saveIds = { "Ocarina of Time 3D": "0004000000033600" };
+  const a3 = await M.add("Ocarina of Time 3D#0", [await dl(725346, /linkle.*\.7z$/i), await dl(752895, /textures.*\.zip$/i)]); chk("OoT 3D .7z und .zip", a3.n >= 2, a3);
+  const r3 = await M.prepare(game("Ocarina of Time 3D"), 0, az, path.join(T, "x.3ds"), []); const load = path.join(path.dirname(az), "user", "load"); chk("Azahar", fs.existsSync(load), [r3.warn, fs.existsSync(load) && fs.readdirSync(load, { recursive: true }).slice(0, 8)]);
+  await M.clean(game("Ocarina of Time 3D"), az); chk("Azahar danach leer", !fs.readdirSync(load, { recursive: true }).some(f => /\.(png|bcsar|zar|bin)$/i.test(f)));
+  const ce = path.join(T, "Emus", "cemu", "Cemu.exe"); fs.mkdirSync(path.join(path.dirname(ce), "portable"), { recursive: true }); fs.writeFileSync(ce, "");
+  const w3 = await M.add("The Wind Waker HD#0", [await dl(93689, /\.zip$/i), await dl(721826, /\.rar$/i)]); chk("Wind Waker HD", w3.n >= 2, w3);
+  const r4 = await M.prepare(game("The Wind Waker HD"), 0, ce, path.join(T, "x.wua"), []); const gp = fs.readdirSync(path.dirname(ce), { recursive: true }).filter(f => /rules\.txt$/.test(f)); chk("Cemu", gp.length >= 2, [r4.warn, gp]);
+  await M.clean(game("The Wind Waker HD"), ce); chk("Cemu danach leer", !fs.readdirSync(path.dirname(ce), { recursive: true }).some(f => /rules\.txt$/.test(f)));
+  const s2 = path.join(T, "Emus", "2s2h", "2ship.exe"); fs.mkdirSync(path.dirname(s2), { recursive: true }); fs.writeFileSync(s2, ""); fs.writeFileSync(path.join(path.dirname(s2), "2ship2harkinian.json"), "{}");
+  const m2 = await M.add("Majora’s Mask#0", [await dl(697965, /wolf.*\.7z$/i), await dl(756096, /\.zip$/i)]); chk("Majora’s Mask", m2.n >= 2, m2);
+  await M.prepare(game("Majora’s Mask"), 0, s2, "", []); chk("2S2H mods", fs.readdirSync(path.join(path.dirname(s2), "mods")).length >= 3, fs.readdirSync(path.join(path.dirname(s2), "mods")));
   console.log(bad ? bad + " Fehler" : "alles gut"); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log(e); process.exit(1); });
