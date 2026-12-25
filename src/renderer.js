@@ -430,12 +430,13 @@ function drawStore() {
     var row = el("div", "row");
     row.appendChild(btn("folder", "Öffnen", "sm", function () { api.dirOpen(d.k); }));
     if (d.k === "saves") row.appendChild(btn("folder", "Sicherungen öffnen", "sm", function () { api.dirOpen("backup"); }));
-    row.appendChild(btn("pen", "Ändern", "sm", async function () { try { var x = await api.dirChange(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); afterDir(d.k); toast(d.name + ": " + (x.moved ? "Ordner gewechselt, Dateien verschoben." : "Ordner gewechselt.") + (x.skipped && x.skipped.length ? " " + x.skipped.length + " Einträge gab es im neuen Ordner schon, sie blieben im alten." : "") + (x.failed && x.failed.length ? " Nicht verschoben (gesperrt oder in Benutzung): " + x.failed.join(", ") + "." : "")); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
-    if (d.custom) row.appendChild(btn("refresh", "Zurück auf Standard", "sm", async function () { try { var x = await api.dirReset(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); afterDir(d.k); toast(d.name + ": wieder Standard-Ordner."); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
+    row.appendChild(btn("pen", "Ändern", "sm", async function () { try { var x = await api.dirChange(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); afterDir(d.k); toast(d.name + ": " + (x.moved ? "Ordner gewechselt, Dateien verschoben." : "Ordner gewechselt.") + (x.skipped && x.skipped.length ? " " + x.skipped.length + " Einträge gab es im neuen Ordner schon, sie blieben im alten." : "") + (x.failed && x.failed.length ? " Nicht verschoben (gesperrt oder in Benutzung): " + x.failed.join(", ") + "." : "") + dirAside(x)); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
+    if (d.custom) row.appendChild(btn("refresh", "Zurück auf Standard", "sm", async function () { try { var x = await api.dirReset(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); afterDir(d.k); toast(d.name + ": wieder Standard-Ordner." + dirAside(x)); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
     r.appendChild(row); b.appendChild(r);
   });
   var v = $("verNote"); if (v) v.textContent = "Boat2Frendian, Version " + (api.showVersion || D.version || api.version || "") + " · Inoffizielles Fanprojekt, nicht von Nintendo. „Zelda“ ist eine Marke von Nintendo.";
 }
+function dirAside(x) { return x.aside && x.aside.length ? " Im neuen Ordner lagen schon Spielstände (" + x.aside.join(", ") + "). Sie sind jetzt dort in „Alte Spielstände“." : ""; }
 function drawDirs() {
   var b = $("dirList"); b.innerHTML = "";
   if (!D.cfg.romDirs.length) b.appendChild(el("p", "note", "Noch kein Ordner. Füge den Ordner hinzu, in dem deine Spieldateien liegen."));

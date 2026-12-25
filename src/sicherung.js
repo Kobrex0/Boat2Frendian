@@ -6,23 +6,26 @@
 // Zurückholen: auf der Spielseite „Notfall-Spielstand“ (list und restore) oder von Hand aus dem Zeit-Ordner in den Saves-Ordner kopieren.
 "use strict";
 const path = require("path"), fs = require("fs"), fsp = fs.promises;
-const DIRS = require("./dirs.js");
+const DIRS = require("./dirs.js"), { moveTree } = require("./saves.js");
 const EVERY = 5 * 60000, NEWEST = 4;
 const STAMP = /^\d{4}-\d\d-\d\d \d\d-\d\d-\d\d$/;
 // Diese Ordner gehören zusammen (mehrere Dateien = ein Spielstand) und werden als Ganzes gesichert: Dolphin, Azahar, Cemu, Savestates
 const WHOLE = /^(GameCube|Wii|EUR|USA|JAP|Savestates|[0-9a-f]{8}|[0-9a-f]{16})$/i;
 const SKIP = /(\.(tmp|neu|boat2frendian-tmp|vor-online-sitzung)|^desktop\.ini|^thumbs\.db)$/i;
+const CALM = 700; // so lange (ms) darf ein Spiel zuletzt nichts geschrieben haben: Manche schreiben eine Datei in mehreren Schritten
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let X = { log: () => {}, fail: () => {} }, timer = null, queue = Promise.resolve();
+let X = { log: () => {}, fail: () => {}, games: null }, timer = null, queue = Promise.resolve();
 
 function root() { const s = path.resolve(DIRS.get("saves")), up = path.dirname(s); return up === s ? path.join(s, "Saves-Sicherungen") : path.join(up, path.basename(s) + "-Sicherungen"); }
 function stampOf(t) { const d = new Date(t), z = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + " " + z(d.getHours()) + "-" + z(d.getMinutes()) + "-" + z(d.getSeconds()); }
 const ls = async d => { try { return await fsp.readdir(d, { withFileTypes: true }); } catch (e) { return []; } };
 
 // Alles, was einzeln gesichert wird: { rel: Ordner im Saves-Ordner, name }
+// Hat Kai als Saves-Ordner einen gewählt, in dem noch anderes liegt (z. B. ein ganzes Laufwerk), werden nur die Ordner der Spiele gesichert (X.games)
 async function units(abs, rel, out) {
+  const only = !rel && X.games && X.games();
   for (const e of await ls(abs)) {
-    if (e.isSymbolicLink() || !rel && (e.name === "Gelöscht" || e.name === "Saves-Sicherungen")) continue;
+    if (e.isSymbolicLink() || !rel && (e.name === "Gelöscht" || e.name === "Alte Spielstände" || e.name === "Saves-Sicherungen" || only && !only.some(n => n.toLowerCase() === e.name.toLowerCase()))) continue;
     if (e.isDirectory() && !(rel && WHOLE.test(e.name))) await units(path.join(abs, e.name), path.join(rel, e.name), out);
     else if ((e.isDirectory() || e.isFile()) && rel && !SKIP.test(e.name)) out.push({ rel, name: e.name });
   }
@@ -45,7 +48,7 @@ async function whose(p) { if (!/\.(sav|json)$/i.test(p)) return ""; try { const 
 
 const PINS = () => path.join(root(), "immer-behalten.json");
 async function pins() { try { const j = JSON.parse(await fsp.readFile(PINS(), "utf8")); return Array.isArray(j) ? new Set(j) : new Set(); } catch (e) { return new Set(); } }
-async function pin(set, key) { if (set.has(key)) return; set.add(key); await fsp.mkdir(root(), { recursive: true }); await fsp.writeFile(PINS() + ".tmp", JSON.stringify([...set], null, 1)); await fsp.rename(PINS() + ".tmp", PINS()); }
+async function pin(set, key) { if (set.has(key)) return; for (const k of await pins()) set.add(k); set.add(key); /* ein zweites Fenster kann inzwischen etwas angeheftet haben */ await fsp.mkdir(root(), { recursive: true }); await fsp.writeFile(PINS() + ".tmp", JSON.stringify([...set], null, 1)); await fsp.rename(PINS() + ".tmp", PINS()); }
 
 // Was bleibt: die 4 neuesten und alle angehefteten (stamps: neueste zuerst)
 function keep(stamps, pinned) { return new Set(stamps.filter((s, i) => i < NEWEST || pinned(s))); }
@@ -60,24 +63,31 @@ async function one(u, stamp, have, P) {
   const K = keep(all, s => P.has(path.join(u.rel, s, u.name).split(path.sep).join("/")));
   for (const s of all) { if (!K.has(s)) continue; const b = path.join(dir, s, u.name); if (await same(src, A, b, await files(b))) { await tidy(u, dir, all, P); return false; } }
   if (last) { const a = await whose(path.join(dir, last, u.name)); if (a && a !== await whose(src)) await pin(P, path.join(u.rel, last, u.name).split(path.sep).join("/")); }
-  const dst = path.join(dir, stamp, u.name), tmp = dst + ".teil"; await fsp.mkdir(path.dirname(dst), { recursive: true });
+  const dst = path.join(dir, stamp, u.name), tmp = dst + "." + process.pid + ".teil"; await fsp.mkdir(path.dirname(dst), { recursive: true });
   try {
     for (let i = 0; ; i++) { // Speichert das Spiel gerade, nochmal kopieren: nie eine halbe Datei sichern
       await fsp.rm(tmp, { recursive: true, force: true }); let err = null;
       try { for (const f of A) { const to = path.join(tmp, f.rel); await fsp.mkdir(path.dirname(to), { recursive: true }); await fsp.copyFile(path.join(src, f.rel), to); await fsp.utimes(to, f.t / 1000, f.t / 1000); } } catch (e) { err = e; }
-      const B = await files(src), still = !err && A.length === B.length && A.every((x, k) => x.rel === B[k].rel && x.size === B[k].size && x.t === B[k].t);
+      const B = await files(src), age = Date.now() - Math.max(0, ...B.map(x => x.t)), quiet = i >= 4 || age < 0 || age >= CALM, still = !err && quiet && A.length === B.length && A.every((x, k) => x.rel === B[k].rel && x.size === B[k].size && x.t === B[k].t);
       if (still) break; if (i >= 5) throw err || new Error("Der Spielstand wird gerade geschrieben."); await sleep(400); A = B; if (!A.length) return false;
     }
-    await fsp.rename(tmp, dst);
+    // Ein zweites Launcher-Fenster kann im selben Moment dieselbe Sicherung angelegt haben
+    try { await fsp.rename(tmp, dst); } catch (e) { if (!(await files(dst)).length) throw e; }
   } finally { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); await fsp.rmdir(path.dirname(dst)).catch(() => {}); }
   await tidy(u, dir, [stamp, ...all], P);
   return true;
+}
+// Inhalt eines Zeit-Ordners. Reste einer abgebrochenen Sicherung (Launcher währenddessen beendet) kommen nach einem Tag weg.
+async function leftovers(d, s) {
+  const L = await fsp.readdir(d).catch(() => []), old = s < stampOf(Date.now() - 864e5);
+  for (const n of L) if (old && /\.teil$/.test(n)) await fsp.rm(path.join(d, n), { recursive: true, force: true }).catch(() => {});
+  return L.filter(n => !/\.teil$/.test(n));
 }
 async function runNow(title, bad) { // bad: sammelt Fehler für restore
   const base = DIRS.get("saves"), L = await units(title ? path.join(base, title) : base, title || "", []), dirs = new Map(), P = await pins(), errs = [];
   let n = 0, stamp = stampOf(Date.now());
   for (const u of L) {
-    if (!dirs.has(u.rel)) { const d = path.join(root(), u.rel), have = []; for (const e of await ls(d)) if (e.isDirectory() && STAMP.test(e.name)) have.push({ s: e.name, names: new Set((await fsp.readdir(path.join(d, e.name)).catch(() => []))) }); dirs.set(u.rel, have.sort((a, b) => a.s < b.s ? 1 : -1)); }
+    if (!dirs.has(u.rel)) { const d = path.join(root(), u.rel), have = []; for (const e of await ls(d)) if (e.isDirectory() && STAMP.test(e.name)) have.push({ s: e.name, names: new Set(await leftovers(path.join(d, e.name), e.name)) }); dirs.set(u.rel, have.sort((a, b) => a.s < b.s ? 1 : -1)); }
     const have = dirs.get(u.rel); if (have[0] && have[0].s >= stamp && have[0].names.has(u.name)) { await sleep(1100); stamp = stampOf(Date.now()); }
     try { if (await one(u, stamp, have, P)) n++; } catch (e) { errs.push(path.join(u.rel, u.name) + ": " + e.message); }
   }
@@ -125,6 +135,18 @@ async function restoreNow(title, rel, name, s) {
   } finally { for (const j of J) await fsp.rm(j.neu, { recursive: true, force: true }).catch(() => {}); }
   X.log("Notfall-Spielstand zurückgeholt: " + path.join(rel, name) + " von " + s); return v.t;
 }
+// Der Saves-Ordner ist umgezogen: Die Sicherungen ziehen mit, sonst wäre „Notfall-Spielstand“ leer. Was es dort schon gibt, bleibt, wie es ist.
+async function follow(from) {
+  const to = root(), oldPins = path.join(from, path.basename(PINS())); if (path.resolve(from).toLowerCase() === to.toLowerCase()) return;
+  let P = []; try { P = JSON.parse(await fsp.readFile(oldPins, "utf8")); } catch (e) {}
+  if (Array.isArray(P) && P.length) { const have = await pins(); for (const k of P) await pin(have, k); }
+  await fsp.rm(oldPins, { force: true }).catch(() => {});
+  (function go(a, b) {
+    for (const e of fs.readdirSync(a, { withFileTypes: true })) { const x = path.join(a, e.name), y = path.join(b, e.name);
+      if (!fs.existsSync(y)) { try { moveTree(x, y); } catch (z) { console.error(z); } } else if (e.isDirectory() && fs.statSync(y).isDirectory() && !STAMP.test(path.basename(a))) go(x, y); }
+    try { fs.rmdirSync(a); } catch (e) {} // nur wenn leer
+  })(from, to);
+}
 const inQueue = fn => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
 const list = title => inQueue(async () => { await runNow(title); return listNow(title); });
 const restore = (title, rel, name, s) => inQueue(() => restoreNow(title, rel, name, s));
@@ -133,4 +155,4 @@ function run(title) { const p = queue.then(() => runNow(title)).catch(e => { con
 // vor dem Spielstart: höchstens so lange warten, auch wenn beim ersten Mal viel zu kopieren ist
 const soon = (title, ms) => Promise.race([run(title), sleep(ms || 10000)]);
 function init(o) { X = Object.assign(X, o); clearInterval(timer); timer = setInterval(() => run(), Number(process.env.ZL_SICHERUNG_MS) || EVERY); if (timer.unref) timer.unref(); }
-module.exports = { init, list, restore, run, soon, root, keep, stampOf };
+module.exports = { hold: inQueue, follow, init, list, restore, run, soon, root, keep, stampOf };

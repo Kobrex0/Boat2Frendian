@@ -31,34 +31,58 @@ const isR = m => !!m && m !== "normal" && m !== "netplay"; // eigener Ordner: ni
 const SUBDIR = { rando: () => ["Randomizer", RANDO_TAG], race: () => ["Rennen", RACE_TAG || "Rennen", WIN_TAG], ap: () => ["Archipelago", AP_TAG || "Spieler"], coop: () => ["Koop", WIN_TAG, COOP_TAG], mods: () => ["Mods"], masks: () => [MASKS], online: () => ["Online"] };
 function gameDir(g, mode) { return path.join(DIRS.get("saves"), folderName(g.t), ...(SUBDIR[mode] ? SUBDIR[mode]().filter(Boolean) : [])); }
 // Ordner anderer Startarten und Ablagen: gehören nie zum Spielstand des Ordners, in dem sie liegen
-const FOREIGN = /^(Koop|Rennen|Archipelago|Mods|Online|Randomizer( \d+)?|Majora-Masken|Alte Spielstände|Sicherung vor .*|Fenster \d+|Seed .*)$/i;
+const FOREIGN = /^(Koop|Rennen|Archipelago|Mods|Dusklight|Online|Randomizer( \d+)?|Majora-Masken|Alte Spielstände|Sicherung vor .*|Fenster \d+|Seed .*)$/i;
 const own = d => { try { return fs.readdirSync(d).filter(n => !FOREIGN.test(n)); } catch (e) { return []; } };
 function hasSaves(d) { const any = p => { try { return fs.statSync(p).isDirectory() ? fs.readdirSync(p).some(n => any(path.join(p, n))) : true; } catch (e) { return false; } }; return own(d).some(n => any(path.join(d, n))); }
+// Ganzen Ordner oder Datei kopieren, mit Änderungszeiten. Verknüpfungen auf Ordner werden wieder Verknüpfungen (Windows erlaubt ohne Admin nur Junctions).
+function copyTree(a, b) {
+  const s = fs.lstatSync(a);
+  if (s.isSymbolicLink()) { fs.mkdirSync(path.dirname(b), { recursive: true }); fs.symlinkSync(linkTarget(a), b, "junction"); return; }
+  if (s.isDirectory()) { fs.mkdirSync(b, { recursive: true }); for (const n of fs.readdirSync(a)) copyTree(path.join(a, n), path.join(b, n)); return; }
+  fs.mkdirSync(path.dirname(b), { recursive: true }); fs.copyFileSync(a, b); try { fs.utimesSync(b, s.atimeMs / 1000, s.mtimeMs / 1000); } catch (e) {}
+}
+// Verschieben ohne halbe Sachen: Das Ziel (darf es noch nicht geben) erscheint erst, wenn alles kopiert ist, und das Original verschwindet erst danach.
+const TMP = ".boat2frendian-tmp";
+function moveTree(a, b) {
+  fs.mkdirSync(path.dirname(b), { recursive: true });
+  try { fs.renameSync(a, b); return; } catch (e) { if (!exists(a)) throw e; } // anderes Laufwerk oder gesperrt: kopieren
+  const t = b + TMP, weg = a + ".alt" + TMP;
+  try { fs.rmSync(t, { recursive: true, force: true }); copyTree(a, t); fs.renameSync(t, b); } catch (e) { try { fs.rmSync(t, { recursive: true, force: true }); } catch (x) {} throw e; }
+  // Lässt sich das Original nicht wegnehmen (Datei offen), bleibt alles, wie es war
+  try { fs.renameSync(a, weg); } catch (e) { fs.rmSync(b, { recursive: true, force: true }); throw e; }
+  try { fs.rmSync(weg, { recursive: true, force: true }); } catch (e) { console.error(e); }
+}
+// Mehrere [von, nach] kopieren, ganz oder gar nicht: Bricht es ab, verschwindet das schon Kopierte wieder, der nächste Start versucht es neu
+function copyAll(pairs) {
+  const made = [];
+  try { for (const [a, b] of pairs) { made.push(b); copyTree(a, b); } } catch (e) { made.forEach(b => { try { fs.rmSync(b, { recursive: true, force: true }); } catch (x) {} }); throw e; }
+  return made.length;
+}
 // Eine Startart, die bisher einen anderen Spielstand mitbenutzt hat, bekommt beim allerersten Mal eine Kopie davon, danach nie wieder:
 // Sonst käme ein gelöschter Spielstand zurück. Das Original bleibt liegen. Hat sie schon einen eigenen, wird nichts kopiert.
 function firstCopy(cfg, key, from, to, pick) {
   cfg.onlineOwn = cfg.onlineOwn || {}; if (cfg.onlineOwn[key]) return 0;
-  let n = 0; if (!hasSaves(to)) for (const f of own(from)) if (!pick || pick(path.join(from, f))) { fs.mkdirSync(to, { recursive: true }); fs.cpSync(path.join(from, f), path.join(to, f), { recursive: true, preserveTimestamps: true }); n++; }
+  const L = hasSaves(to) ? [] : own(from).filter(f => !pick || pick(path.join(from, f))).map(f => [path.join(from, f), path.join(to, f)]), n = copyAll(L);
   cfg.onlineOwn[key] = true; return n; // erst merken, wenn das Kopieren geklappt hat
 }
 // Online-Räume (Four Swords, Four Swords Adventures, Tri Force Heroes) haben einen eigenen Spielstand in Saves\<Spiel>\Online. Beim allerersten Mal
 // wird der normale dorthin kopiert, danach nie wieder: Sonst käme er nach dem Löschen zurück. pick() liefert [von, nach]-Paare.
 function onlineCopy(cfg, key, pick) {
-  cfg.onlineOwn = cfg.onlineOwn || {}; if (cfg.onlineOwn[key]) return; cfg.onlineOwn[key] = true;
-  pick().forEach(([a, b]) => { try { if (exists(a) && !exists(b)) { fs.mkdirSync(path.dirname(b), { recursive: true }); fs.cpSync(a, b, { recursive: true }); } } catch (e) { console.error(e); } });
+  cfg.onlineOwn = cfg.onlineOwn || {}; if (cfg.onlineOwn[key]) return;
+  try { copyAll(pick().filter(([a, b]) => exists(a) && !exists(b))); } catch (e) { throw new Error("Der Online-Spielstand ließ sich nicht anlegen: " + e.message); }
+  cfg.onlineOwn[key] = true; // erst merken, wenn das Kopieren geklappt hat
 }
 const exists = p => { try { fs.accessSync(p); return true; } catch (e) { return false; } };
 const isEmpty = d => { try { return fs.readdirSync(d).length === 0; } catch (e) { return true; } };
 // Spielstand an seinen richtigen Platz verschieben. Liegt dort schon einer, kommt der gefundene nach "Alte Spielstände" (nichts wird gelöscht).
 let MOVED = [];
-function mv(src, dst) { try { fs.renameSync(src, dst); } catch (e) { fs.cpSync(src, dst, { recursive: true }); fs.rmSync(src, { recursive: true, force: true }); } }
 function copyIfMissing(src, dst) {
   try {
     if (!exists(src)) return false;
     if (path.resolve(src).toLowerCase() === path.resolve(dst).toLowerCase()) return false;
     let target = dst;
     if (exists(dst)) { const alt = path.join(path.dirname(dst), "Alte Spielstände"); target = path.join(alt, path.basename(dst)); let i = 2; while (exists(target)) target = path.join(alt, path.basename(dst).replace(/(\.[^.]+)?$/, " (" + i++ + ")$1")); }
-    fs.mkdirSync(path.dirname(target), { recursive: true }); mv(src, target); MOVED.push({ from: src, to: target }); return true;
+    fs.mkdirSync(path.dirname(target), { recursive: true }); moveTree(src, target); MOVED.push({ from: src, to: target }); return true;
   } catch (e) { console.error(e); } return false;
 }
 
@@ -133,7 +157,8 @@ function melonToml(exe, env) {
   // noch nie gestartet: eigenen "portable"-Ordner anlegen, dann nimmt melonDS seine Einstellungen von dort
   fs.mkdirSync(path.join(ed, "portable"), { recursive: true }); return [path.join(ed, "portable", "melonDS.toml")];
 }
-const tomlStr = s => "'" + String(s).replace(/'/g, "") + "'";
+// Einfache Anführungszeichen brauchen in TOML keine Umschreibung, gehen aber nicht, wenn im Pfad selbst ein ' steht
+const tomlStr = s => /'/.test(s) ? '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"' : "'" + s + "'";
 function setToml(txt, table, kv) {
   const lines = txt.split(/\r?\n/); let h = lines.findIndex(l => l.trim() === "[" + table + "]");
   if (h < 0) { if (lines.length && lines[lines.length - 1] !== "") lines.push(""); lines.push("[" + table + "]"); h = lines.length - 1; lines.push(""); }
@@ -190,6 +215,10 @@ function useBack(place, target, normal, env) {
   return { args: [], after: () => go(true) };
 }
 
+// Erster Start eines Spiels mit unbekannter Title-ID: Dieser Start hat noch im Ordner des Programms gespeichert. Alles kommt zum normalen Spielstand,
+// eine andere Startart bekommt eine Kopie. Der normale Spielstand kann mit darin liegen und darf nicht im Ordner der anderen Startart verschwinden.
+function firstHome(place, normal, other) { linkDir(place, normal); if (other && !hasSaves(other)) copyAll([[normal, other]]); }
+
 // ---- Azahar (3DS) ----
 const CTR0 = "00000000000000000000000000000000";
 function azaharUser(exe, env) {
@@ -220,7 +249,7 @@ function azahar(g, mode, exe, rom, env, cfg) {
   const base = path.join(user, "sdmc", "Nintendo 3DS", CTR0, CTR0, "title", "00040000"), t0 = Date.now();
   return { args: [], after: () => {
     let hit = null; try { fs.readdirSync(base).forEach(n => { const d = path.join(base, n, "data"); try { if (fs.statSync(d).mtimeMs >= t0 - 5000 || newest(d) >= t0 - 5000) hit = "00040000" + n; } catch (e) {} }); } catch (e) {}
-    if (hit) { cfg.saveIds[g.t] = hit; try { linkDir(ctrDataDir(user, hit), path.join(mode === "online" ? gameDir(g) : dir, hit)); if (isR(mode)) linkDir(ctrDataDir(user, hit), path.join(gameDir(g), hit)); } catch (e) { console.error(e); } return true; }
+    if (hit) { cfg.saveIds[g.t] = hit; try { firstHome(ctrDataDir(user, hit), path.join(gameDir(g), hit), mode === "online" || !isR(mode) ? "" : path.join(dir, hit)); } catch (e) { console.error(e); } return true; }
     return false;
   } };
 }
@@ -249,7 +278,7 @@ function cemu(g, mode, exe, rom, env, cfg) {
   const base = path.join(mlc, "usr", "save", "00050000"), t0 = Date.now();
   return { args: [], after: () => {
     let hit = null; try { fs.readdirSync(base).forEach(n => { const d = path.join(base, n); if (isLink(d)) return; try { if (newest(d) >= t0 - 5000) hit = "00050000" + n.toUpperCase(); } catch (e) {} }); } catch (e) {}
-    if (hit) { cfg.saveIds[idKey] = hit; try { linkDir(cemuSaveDir(mlc, hit), path.join(dir, hit.slice(8).toLowerCase())); if (isR(mode)) linkDir(cemuSaveDir(mlc, hit), path.join(gameDir(g), hit.slice(8).toLowerCase())); } catch (e) { console.error(e); } return true; }
+    if (hit) { const low = hit.slice(8).toLowerCase(); cfg.saveIds[idKey] = hit; try { firstHome(cemuSaveDir(mlc, hit), path.join(gameDir(g), low), isR(mode) ? path.join(dir, low) : ""); } catch (e) { console.error(e); } return true; }
     return false;
   } };
 }
@@ -326,6 +355,30 @@ function relinkAll(cfg, env, emuPaths, from, to) {
   } catch (e) { console.error(e); } });
   return n;
 }
+// ---- Spielstand-Ordner umziehen (Einstellungen, Speicherorte) ----
+// Ganz oder gar nicht: Lässt sich ein Spiel nicht verschieben, kommt alles wieder an den alten Platz. Liegt im neuen Ordner schon ein Spielstand
+// desselben Spiels, zählt der bisher benutzte, der andere wandert dort nach „Alte Spielstände“. names: nur diese Ordner, ohne Angabe alles.
+const OLDS = "Alte Spielstände", anyFile = p => { try { const s = fs.lstatSync(p); return s.isDirectory() ? fs.readdirSync(p).some(n => anyFile(path.join(p, n))) : true; } catch (e) { return false; } };
+function moveSaves(from, to, names) {
+  fs.mkdirSync(to, { recursive: true }); const done = [], out = { moved: 0, aside: [] }, day = stamp();
+  let L = fs.readdirSync(from).filter(n => !n.endsWith(TMP)); if (names) { const S = new Set(names.map(n => n.toLowerCase())); L = L.filter(n => S.has(n.toLowerCase())); }
+  try {
+    for (const n of L) {
+      const a = path.join(from, n), free = d => { let c = path.join(to, OLDS, day, d), i = 2; while (exists(c)) c = path.join(to, OLDS, day + " (" + i++ + ")", d); return c; }; let b = path.join(to, n);
+      if (exists(b) && n === OLDS) { if (!anyFile(a)) continue; b = free("Mitgenommen"); }
+      else if (exists(b)) {
+        if (!anyFile(a)) continue; // nur leere Ordner: der im neuen Ordner bleibt
+        if (!anyFile(b)) fs.rmSync(b, { recursive: true, force: true });
+        else { const c = free(n); moveTree(b, c); done.push([b, c]); out.aside.push(n); }
+      }
+      moveTree(a, b); done.push([a, b]); out.moved++;
+    }
+  } catch (e) {
+    let back = true; for (const [a, b] of done.reverse()) try { moveTree(b, a); } catch (x) { back = false; console.error(x); }
+    throw new Error("Die Spielstände ließen sich nicht verschieben" + (back ? ", darum bleibt alles, wie es war" : ". Ein Teil liegt schon in " + to) + ". " + e.message);
+  }
+  return out;
+}
 // Neueste Änderung an den eigenen Dateien eines Ordners, 0 = noch kein Spielstand
 function newestSave(d) { let m = 0; own(d).forEach(n => { const p = path.join(d, n); try { m = Math.max(m, fs.statSync(p).isDirectory() ? newest(p) : fs.statSync(p).mtimeMs); } catch (e) {} }); return m; }
-module.exports = { newestSave, onlineCopy, firstCopy, hasSaves, setRandoTag, setWindow, MASKS, dolphinOnline, relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, setCoopTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir, ctrInstalled };
+module.exports = { copyTree, moveTree, moveSaves, OLDS, newestSave, onlineCopy, firstCopy, hasSaves, setRandoTag, setWindow, MASKS, dolphinOnline, relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, setCoopTag, mesenSettings, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir, ctrInstalled };
