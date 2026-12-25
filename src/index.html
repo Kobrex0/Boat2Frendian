@@ -1299,10 +1299,10 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 .hero .nocov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--tx3);font-size:13px}
 .hero .nocov svg{width:64px;height:56px;opacity:.35}
 .hero .shade{position:absolute;inset:auto 0 0 0;height:60%;background:linear-gradient(transparent,rgba(0,0,0,.65))}
-.hero .htx{position:absolute;left:20px;right:20px;bottom:16px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;color:#fff}
+.hero .htx{position:absolute;left:20px;right:20px;bottom:16px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 16px;color:#fff}
 .hero .htx h2{color:#fff!important;margin:0;font-size:26px;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,.5)}
 .hero .hm{font-size:13px;opacity:.85;margin-top:2px}
-.hero .hact{display:flex;gap:8px;flex:none}
+.hero .hact{display:flex;gap:8px;flex:none;margin-left:auto;max-width:100%}
 .slotbtns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.hero .hact:has(.slotbtns){flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end}
 .lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:var(--sp3)}
 .lcard{background:var(--surf);border:1px solid var(--div);border-radius:var(--r-l);padding:var(--sp3) var(--sp4) var(--sp4)}
@@ -1379,7 +1379,7 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 .apconn{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}.apconn label{display:grid;gap:4px;font-size:12px;color:var(--tx3)}.apconn input,.apconn select{height:34px;width:100%;box-sizing:border-box;border:1px solid var(--bd);border-radius:8px;background:var(--surf);color:var(--tx);padding:0 10px;font:inherit;font-size:13px}
 .rcard h4{margin:14px 0 2px;font-size:13px;color:var(--tx)}
 .rsrc{display:inline-block;margin-top:10px;font-size:12px;color:var(--tx3)}
-.hact .modeseg{margin-left:0}
+.hact .modeseg{margin:0}
 .modlist{display:grid;gap:6px;margin:10px 0}
 .modrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 10px;border:1px solid var(--div);border-radius:10px;background:var(--bg);font-size:13px}
 .modrow .mt{flex:1 1 180px;min-width:0}.modrow .mt b{display:block;color:var(--tx);font-weight:600;overflow-wrap:anywhere}.modrow .mt small{color:var(--tx3)}
