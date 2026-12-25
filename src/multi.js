@@ -47,7 +47,8 @@ function parseTemplate(text) {
   const L = text.replace(/^\uFEFF/, "").split(/\r?\n/), out = { game: "", groups: [] }; let on = false, grp = null, o = null;
   const end = () => {
     if (!o) return; const x = o; o = null; const min = x.doc.map(d => /^Minimum value is (-?\d+)$/.exec(d)).find(Boolean), max = x.doc.map(d => /^Maximum value is (-?\d+)$/.exec(d)).find(Boolean);
-    const best = x.vals.slice().sort((a, b) => b[1] - a[1])[0]; if (!best || best[1] <= 0) return; // Listen und freie Texte bleiben bei der Voreinstellung
+    // Eine Auswahl hat genau eine Voreinstellung. Listen, freie Texte und Tabellen (z. B. Gewichte für Füll-Gegenstände) bleiben, wie sie sind
+    const on = x.vals.filter(v => v[1] > 0), best = on[0]; if (on.length !== 1) return;
     const doc = x.doc.filter(d => !/^(Minimum|Maximum) value is |^You can define additional values/.test(d)).join("\n").trim(), r = { k: x.k, doc, def: best[0] };
     if (min && max) { r.min = +min[1]; r.max = +max[1]; r.named = x.vals.filter(v => !/^random/.test(v[0]) && !/^-?\d+$/.test(v[0])).map(v => [v[0], (/equivalent to (-?\d+)/.exec(v[2] || "") || [])[1] || ""]); }
     else { r.vals = x.vals.map(v => v[0]); if (r.vals.length < 2) return; }
@@ -128,7 +129,9 @@ async function create(o) {
       const n = path.basename(x.name.replace(/\\/g, "/")); await fsp.mkdir(path.join(tmp, "Patches"), { recursive: true }); await fsp.writeFile(path.join(tmp, "Patches", n), ZIP.read(b, x)); g.patch = path.join(dir, "Patches", n);
     }
     await fsp.rename(path.join(tmp, "Ausgabe", zip), path.join(tmp, zip)); await fsp.rm(path.join(tmp, "Ausgabe"), { recursive: true, force: true });
-    await fsp.rm(dir, { recursive: true, force: true }); await fsp.rename(tmp, dir);
+    await fsp.rm(dir, { recursive: true, force: true });
+    // Windows sperrt frisch geschriebene Dateien kurz (Virenscanner). Dann kopieren, sonst wäre das ganze Mischen umsonst
+    await fsp.rename(tmp, dir).catch(() => fsp.cp(tmp, dir, { recursive: true }));
     // Die umgebaute ISO von Four Swords Adventures passt für jeden Raum
     const fsa = "Four Swords Adventures#0"; if (games[fsa]) { const c = ((H.cfg().ap || {}).conn || {})[fsa]; if (c && exists(c.iso)) games[fsa].iso = c.iso; }
     M().worlds[id] = { id, seed, name: String(o.name || "").trim().slice(0, 40) || "Multiworld " + (Object.keys(M().worlds).length + 1), created: new Date().toISOString(), zip, games }; await H.save();
@@ -171,9 +174,11 @@ function watch(S, w, g, no) {
   ws.onclose = () => { S.socks.delete(ws); if (S.dead) return; setTimeout(() => { if (S.dead) return; if (!S.ch && no > 5) { S.dead = true; if (SRV === S) SRV = null; push(); } else watch(S, w, g, (no || 0) + 1); }, 2000); };
   ws.onopen = () => { no = 0; };
 }
+// Läuft noch ein Spiel der verbundenen Welt? (Ein anderes Fenster kann die Welt inzwischen gelöscht haben)
+const playing = () => { const w = SRV && M().worlds[SRV.id]; return !!w && Object.keys(w.games).some(k => MW.running(k, SRV.id)); };
 async function serve(id) {
   const w = world(id); if (up(id)) return SRV;
-  if (SRV) { if (Object.keys(world(SRV.id).games).some(k => MW.running(k, SRV.id))) throw new Error("Aus „" + world(SRV.id).name + "“ ist noch ein Spiel offen. Schließ es zuerst."); await stop(); }
+  if (SRV) { if (playing()) throw new Error("Aus „" + world(SRV.id).name + "“ ist noch ein Spiel offen. Schließ es zuerst."); await stop(); }
   if (!MW.apDir()) throw new Error("Archipelago ist nicht mehr installiert."); const data = path.join(MW.worldDir(id), w.zip); if (!exists(data)) throw new Error("Die Datei dieser Multiworld fehlt: " + w.zip);
   const S = { id, port: w.port || 0, ch: null, socks: new Set(), slots: {}, feed: readFeed(id), dead: false }, setPort = async p => { S.port = w.port = p; };
   if (!(S.port && !await free(S.port) && await seedAt(S.port) === w.seed)) { // sonst läuft er schon in einem anderen Launcher-Fenster
@@ -228,7 +233,7 @@ function init(h) {
   on("mw-create", o => MW.exclusive("mw", () => create(o)));
   on("mw-start", (id, key) => { MW.def(key); world(id); return MW.exclusive(key, () => start(id, key)); });
   on("mw-serve", id => MW.exclusive("mw", async () => { await serve(id); say("", null); return true; }));
-  on("mw-stop", async () => { await keep(); if (SRV && Object.keys(world(SRV.id).games).some(k => MW.running(k, SRV.id))) throw new Error("Schließ zuerst die Spiele dieser Multiworld."); await stop(); return true; });
+  on("mw-stop", async () => { await keep(); if (playing()) throw new Error("Schließ zuerst die Spiele dieser Multiworld."); await stop(); return true; });
   on("mw-prep", (id, key) => { MW.def(key); world(id); return MW.exclusive(key, () => MW.inWorld(id, () => MW.prep(key))); });
   on("mw-track", async (id, key) => { MW.def(key); await serve(id); return MW.inWorld(id, () => MW.track(key)); });
   on("mw-rename", async (id, name) => { const n = String(name || "").trim().slice(0, 40); if (n) { world(id).name = n; await H.save(); } return true; });

@@ -258,19 +258,26 @@ function why(log) {
 }
 // Manche Seeds sind mit den gewählten Einstellungen nicht lösbar, der Randomizer bricht dann ab. Dann der Reihe nach Ersatz-Seeds
 // probieren. Die Reihenfolge hängt nur vom Seed ab, im Rennen landen deshalb alle beim selben Ersatz-Seed.
-function nextSeed(sd, i) { return i ? String((Number(sd) + i * 7919) % 999999998 + 1) : String(sd); }
+function nextSeed(sd, i) {
+  if (!i) return String(sd);
+  const n = /^\d+$/.test(String(sd)) ? Number(sd) : parseInt(require("crypto").createHash("md5").update(String(sd)).digest("hex").slice(0, 7), 16); // Seeds aus Text (Twilight Princess)
+  return String((n + i * 7919) % 999999998 + 1);
+}
 function newSeed() { return String(require("crypto").randomInt(10000000, 99999999)); }
 async function trySeeds(key, name, sd, max, unsolvable, gen) {
+  let last = "";
   for (let i = 0; i < max; i++) {
     const used = nextSeed(sd, i);
     try { return Object.assign({ seed: used }, await gen(used)); }
     catch (e) {
       if (!unsolvable.test(String(e && e.message || e) + "\n" + (e && e.log || ""))) throw e;
-      send(key, "Seed " + used + " ist nicht lösbar, nehme den nächsten …", 10);
+      send(key, "Seed " + used + " ist nicht lösbar, nehme den nächsten …", 10); last = why(e && e.log || String(e && e.message || e));
     }
   }
-  throw new Error(name + ": Mit diesen Einstellungen wurde nach " + max + " Versuchen kein lösbarer Seed gefunden. Nimm weniger strenge Einstellungen oder einen anderen Seed.");
+  throw new Error(name + ": Mit diesen Einstellungen wurde nach " + max + " Versuchen kein lösbarer Seed gefunden. Nimm weniger strenge Einstellungen oder einen anderen Seed." + (last ? " Letzte Meldung: " + last : ""));
 }
+// Der Randomizer erkennt die Spieldatei nicht (andere Fassung, Kopfdaten vom Kopierer, verändert): sagen, was er braucht
+function wrongRom(title) { return new Error("Deine Spieldatei passt nicht zum Randomizer. Er braucht: " + RANDO[title].need + ", unverändert."); }
 function toolErr(text, log) { const e = new Error(text + ": " + why(log)); e.log = log; return e; }
 // Mehrere Launcher-Fenster teilen sich Randomizer-Programme, Arbeitsdateien und Ausgabe-Ordner. Pro Randomizer arbeitet deshalb
 // immer nur ein Fenster, die anderen warten. Eine liegen gebliebene Sperre (Absturz) wird erkannt und entfernt.
@@ -317,13 +324,17 @@ async function makeLadxr(key, settings) {
     if (!seedTxt || r.code === 0 || !/does not produce a valid result/i.test(r.log)) break;
     send(key, "Seed " + used + " ist nicht lösbar, nehme den nächsten …", 20);
   }
-  if (r.code !== 0 || !fs.existsSync(out)) throw new Error("LADXR ist fehlgeschlagen: " + why(r.log));
+  if (r.code !== 0 || !fs.existsSync(out)) {
+    const md5 = require("crypto").createHash("md5").update(await fsp.readFile(base)).digest("hex");
+    throw /AssertionError|KeyError|IndexError/.test(r.log) && md5 !== "07c211479386825042efb4ad31bb525f" ? wrongRom("Link’s Awakening") : new Error("LADXR ist fehlgeschlagen: " + why(r.log)); }
   return { file: out, seed: used || null };
 }
 
 // ---------- weitere Randomizer mit Einstellungen im Launcher ----------
 const DEFS = require("./rando-defs.json");
-function valOf(defs, S, k) { const o = defs.find(x => x.key === k); const v = S[k]; return v === undefined ? (o ? o.def : undefined) : v; }
+// Werte, die es in der Auswahl nicht (mehr) gibt, fallen auf die Voreinstellung zurück
+function valOf(defs, S, k) { const o = defs.find(x => x.key === k), v = S[k]; return v === undefined || (o && o.opts && !o.opts.some(x => String(x[0]) === String(v))) ? (o ? o.def : undefined) : v; }
+function optName(id, k, v) { const o = ((DEFS[id].find(x => x.key === k) || {}).opts || []).find(x => x[0] === v); return o ? o[1] || v : v; }
 function seedStr(S, digitsOnly) { const v = String((S && S.seed) || "").trim(); return digitsOnly ? v.replace(/\D/g, "").slice(0, 9) : v.replace(/[^0-9A-Za-z_-]/g, "").slice(0, 32); }
 function stamp() { return new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-"); }
 
@@ -337,7 +348,7 @@ async function makeWW(key, S) {
   const since = Date.now(); send(key, "Wind Waker Randomizer erstellt deine ISO (dauert ein paar Minuten) …", null);
   const r = await runLog(t.exe, ["-noui"], { cwd: path.dirname(t.exe) }, key, null, 20 * 60000);
   const f = await newestOut(key, [".iso", ".gcm"], since);
-  if (r.late || r.code !== 0 || !f) throw new Error("Wind Waker Randomizer ist fehlgeschlagen" + (r.late ? " (keine Antwort nach 20 Minuten)" : "") + ". " + (why(r.log) || "Ist die Spieldatei eine vollständige US-ISO?"));
+  if (r.late || r.code !== 0 || !f) throw new Error("Wind Waker Randomizer ist fehlgeschlagen" + (r.late ? " (keine Antwort nach 20 Minuten)" : "") + ". " + (why(r.log) || "Den Grund hat er in seinem eigenen Fenster gezeigt. Oft sind zu wenige Fortschritts-Orte eingeschaltet, oder die Spieldatei ist keine vollständige US-ISO."));
   return { file: f, seed: o.seed };
 }
 // Skyward Sword: Die Kommandozeile (--noui) mischt nur. Entpacken und neue ISO bauen übernimmt ss_glue.py mit derselben Bibliothek.
@@ -388,9 +399,11 @@ async function makeMC(key, S) {
   const base = await baseCopy(key), od = outDir(key); await fsp.mkdir(od, { recursive: true });
   // Die Befehlsdatei trennt an Leerzeichen, deshalb ein Arbeitsordner ohne Leerzeichen. Bei jedem Lauf ein eigener,
   // sonst kommen sich zwei Launcher-Fenster (oder ein hängen gebliebener Lauf) an derselben Datei in die Quere.
-  const work = await fsp.mkdtemp(path.join(require("os").tmpdir(), "zl-minish-"));
+  // Mit Leerzeichen im Windows-Benutzernamen den öffentlichen Ordner nehmen.
+  const ort = [require("os").tmpdir(), process.env.PUBLIC, process.env.ProgramData].find(p => p && !/\s/.test(p) && fs.existsSync(p));
+  if (!ort) throw new Error("Der Temp-Ordner enthält Leerzeichen. Das kann der Minish Cap Randomizer nicht verarbeiten.");
+  const work = await fsp.mkdtemp(path.join(ort, "zl-minish-"));
   try {
-    if (/\s/.test(work)) throw new Error("Der Temp-Ordner enthält Leerzeichen. Das kann der Minish Cap Randomizer nicht verarbeiten.");
     const inF = path.join(work, "base.gba"), outF = path.join(work, "out.gba"), spF = path.join(work, "spoiler.txt"), yF = path.join(work, "preset.yaml"), cF = path.join(work, "commands.txt");
     await fsp.copyFile(base, inF);
     const y = ["name: ZeldaLauncher", "description: Von Boat2Frendian erstellt", "settings:"];
@@ -415,14 +428,19 @@ async function makeAlttp(key, S) {
   const t = cfg.randoTools && cfg.randoTools.alttp; if (!t || !fs.existsSync(t.py)) throw new Error("Der ALttP Randomizer ist noch nicht installiert.");
   const base = await baseCopy(key), od = outDir(key); await fsp.mkdir(od, { recursive: true });
   const args = ["DungeonRandomizer.py", "--rom", base, "--outputpath", od];
-  const sd = seedStr(S, true) || newSeed();
+  const sd = seedStr(S, true) || newSeed(), wahl = k => valOf(DEFS.alttp, S, k);
+  if (wahl("logic") === "hybridglitches" && wahl("door_shuffle") !== "vanilla") throw new Error("Die Logik „" + optName("alttp", "logic", "hybridglitches") + "“ geht nicht zusammen mit gemischten Türen. Ändere eine der beiden Einstellungen.");
   DEFS.alttp.forEach(d => { if (d.key === "seed") return; const v = valOf(DEFS.alttp, S, d.key); if (typeof d.def === "boolean") { if (v) args.push("--" + d.key); } else if (v !== undefined && v !== "") args.push("--" + d.key, String(v)); });
   send(key, "ALttP Randomizer erstellt deinen Seed …", 10);
-  return trySeeds(key, "ALttP Randomizer", sd, 15, /FillError|GenerationException|Could not create world|Cannot beat game|required items reachable|progression items reachable/, async used => {
+  // Beim Mischen scheitert er je nach Seed an vielen Stellen („Bad dungeon“, „Keylock detected“, „Unable to find door permutation“ …), der nächste
+  // Seed klappt dann meist. Nur Fehler, die nichts mit dem Seed zu tun haben (Dateien, Python, Einstellungen), brechen sofort ab.
+  const pech = { test: t => /\b\w*(Error|Exception)\b/.test(t) && !/ModuleNotFoundError|ImportError|SyntaxError|FileNotFoundError|PermissionError|OSError|MemoryError|EOFError|error: (argument|unrecognized)|not currently compatible|valid base rom/i.test(t) };
+  return trySeeds(key, "ALttP Randomizer", sd, 15, pech, async used => {
     const since = Date.now();
     // PYTHONHASHSEED: gleicher Seed ergibt auf jedem PC genau dieselbe Datei (wichtig fürs Rennen)
     const r = await runLog(t.py, args.concat("--seed", used), { cwd: t.dir, env: Object.assign({}, process.env, { PYTHONHASHSEED: "0" }) }, key);
     const f = r.code === 0 ? await newestOut(key, [".sfc", ".smc"], since) : null;
+    if (!f && /CorruptFile/.test(r.log)) throw wrongRom("A Link to the Past");
     if (!f) throw toolErr("ALttP Randomizer ist fehlgeschlagen", r.log);
     return { file: f };
   });
@@ -468,7 +486,7 @@ async function zora(req) {
   const glue = path.join(TOOLS(), "zora_glue.py"); await fsp.mkdir(TOOLS(), { recursive: true }); await fsp.writeFile(glue, fs.readFileSync(path.join(__dirname, "zora_glue.py")));
   const r = await runLog(t.py, ["-I", glue, t.dir], { cwd: TOOLS() }, null, JSON.stringify(req));
   const i = r.log.lastIndexOf("@@ZL@@"); if (i < 0) throw new Error("ZORA hat nicht geantwortet: " + r.log.trim().split(/\r?\n/).slice(-2).join(" "));
-  const out = JSON.parse(r.log.slice(i + 6).trim().split(/\r?\n/)[0]); if (out && out.ok === false && out.error) throw new Error(out.error); return out;
+  const out = JSON.parse(r.log.slice(i + 6).trim().split(/\r?\n/)[0]); if (out && out.ok === false && out.error) throw /^RomNotRecognized/.test(out.error) ? wrongRom("The Legend of Zelda") : new Error(out.error); return out;
 }
 async function makeZora(key, S) {
   const base = await baseCopy(key), od = outDir(key); await fsp.mkdir(od, { recursive: true });
@@ -525,14 +543,24 @@ async function makeTp(key, S) {
   // Die Speicherdatei passt nur zur Region der Disc. Ist die gewählte Region nicht da, die der vorhandenen Disc nehmen
   const regs = tpDiscs(key).map(x => ({ E: "USA", P: "EUR", J: "JAP" }[x.id[3]])).filter(Boolean);
   if (regs.length && !regs.includes(valOf(DEFS.tp, S, "region"))) S = Object.assign({}, S, { region: regs[0] });
-  // Die ID muss genau 11 Zeichen haben. Sie steht mit in der Datei, deshalb aus Seed und Einstellungen berechnet (gleich für alle im Rennen).
-  const sd = seedStr(S) || stamp() + Math.floor(Math.random() * 1e6), set = tpSettingsString(S);
-  const id = require("crypto").createHash("sha1").update(sd + "|" + set).digest("hex").slice(0, 11), seedDir = path.join(t.dir, "volume", "seeds", id);
-  await fsp.rm(seedDir, { recursive: true, force: true }); // sonst bricht der Randomizer beim selben Seed ab („already exists“)
+  // „Wichtigkeit in Hinweisen“ rechnet nach der Uhr (je nach PC verschieden lange): dieselben Items, aber andere Hinweistexte, das Rennen meldet dann verschiedene Seeds
+  if (RACING.getStore()) S = Object.assign({}, S, { hintImportanceFieldset: "0" });
+  // „Geschlossen“ trennt die Spiegelkammer vom Rest: Ohne gemischte und getrennte Dungeon-Eingänge ist der Schattenpalast nie erreichbar
+  const w = k => valOf(DEFS.tp, S, k);
+  if (w("mirrorChamberFieldset") === "2" && w("logicRulesFieldset") !== "2" && !(w("dungeonERFieldset") !== "0" && (w("unpairedEntrancesCheckbox") || w("decoupleEntrancesCheckbox")))) throw new Error("„Spiegelkammer: " + optName("tp", "mirrorChamberFieldset", "2") + "“ geht nur, wenn „Dungeon-Eingänge mischen“ an ist, zusammen mit „Eingänge entkoppeln“ oder „Hin- und Rückweg trennen“. Ändere eine der Einstellungen.");
+  const set = tpSettingsString(S), sd0 = seedStr(S) || stamp() + Math.floor(Math.random() * 1e6);
   const env = Object.assign({}, process.env, { DOTNET_ROOT: path.dirname(t.dotnet) });
-  send(key, "Twilight Princess Randomizer verteilt die Items …", 10);
-  let r = await runLog(t.dotnet, [t.dll, "generate2", "id" + id, set, "false", sd], { cwd: t.dir, env }, key);
-  if (r.code !== 0) throw new Error("Twilight Princess Randomizer ist fehlgeschlagen: " + why(r.log));
+  // Vor allem mit gemischten Eingängen geht nicht jeder Seed auf. Das Programm endet dann ohne Fehlercode, nur der Seed fehlt.
+  const { seed: sd, id, seedDir } = await trySeeds(key, "Twilight Princess Randomizer", sd0, 10, /TP-KEIN-SEED/, async used => {
+    // Die ID muss genau 11 Zeichen haben. Sie steht mit in der Datei, deshalb aus Seed und Einstellungen berechnet (gleich für alle im Rennen).
+    const id = require("crypto").createHash("sha1").update(used + "|" + set).digest("hex").slice(0, 11), seedDir = path.join(t.dir, "volume", "seeds", id);
+    await fsp.rm(seedDir, { recursive: true, force: true }); // sonst bricht der Randomizer beim selben Seed ab („already exists“)
+    send(key, "Twilight Princess Randomizer verteilt die Items …", 10);
+    const r = await runLog(t.dotnet, [t.dll, "generate2", "id" + id, set, "false", used], { cwd: t.dir, env }, key);
+    if (r.code !== 0) throw new Error("Twilight Princess Randomizer ist fehlgeschlagen: " + why(r.log));
+    if (!fs.existsSync(path.join(seedDir, "input.json"))) throw Object.assign(new Error("TP-KEIN-SEED"), { log: r.log });
+    return { id, seedDir };
+  });
   send(key, "Erstelle die Speicherdatei …", 70);
   const buf = await new Promise((res, rej) => { const ch = spawn(t.dotnet, [t.dll, "generate_final_output2", id, tpFcString(S)], { cwd: t.dir, env, windowsHide: true }); const parts = []; let err = ""; ch.stdout.on("data", d => parts.push(d)); ch.stderr.on("data", d => err += d); ch.on("error", rej); ch.on("close", c => { if (c === 0) return res(Buffer.concat(parts)); const L = err.trim().split(/\r?\n/); rej(new Error("Speicherdatei fehlgeschlagen: " + (L.find(x => /^Unhandled exception/.test(x)) || L.slice(-2).join(" ")))); }); });
   const at = buf.indexOf("BYTES:"); if (at < 0) throw new Error("Der Randomizer hat keine Datei geliefert.");
