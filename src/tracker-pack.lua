@@ -2,7 +2,7 @@
 -- Reiter „Jetzt holbar“: feste Kartenplätze s1..sN, die immer die nächsten holbaren Items zeigen.
 -- Reiter „Alle Items“: ein Symbol je Item (Code a_<kürzel>), dort liegt auch der gespeicherte Stand.
 -- Reiter „Karte“ (nicht bei jedem Spiel): Fundorte als Pins. Ein Pin kann mit einem Item verbunden sein, dann gilt ein Klick für beide.
-ScriptHost:LoadScript("scripts/daten.lua") -- setzt GAME, ITEMS, SLOTS, KARTE, FILTER, REGELN, ORTE
+ScriptHost:LoadScript("scripts/daten.lua") -- setzt GAME, ITEMS, SLOTS, KARTE, FILTER, REGELN, REITER, ORTE
 
 local S, BY, GRID, SLOT = {}, {}, {}, {}
 local undo, dirty, live = {}, true, "aus"
@@ -142,7 +142,10 @@ local seen = {} -- was zuletzt vom Launcher kam
 local function ortGeklickt(s)
   local p = s.FullID
   local o = ORTE[p]
-  if not o then return end
+  if not o then
+    if string.sub(p, 1, 2) == "Du" and s.AvailableChestCount == 0 then s.AvailableChestCount = 1 end -- der Pin der Spielfigur lässt sich nicht abhaken
+    return
+  end
   local z = s.AvailableChestCount == 0
   if o.m then
     local k, alt = s.ChestCount - s.AvailableChestCount, S[o.id]
@@ -325,13 +328,34 @@ local function orteVomLauncher(text)
     if p and not ORTE[p].z and not ORTE[p].m then haken(p, true); dirty = true end -- m: folgt schon der Zahl des Items
   end
 end
+-- Wo die Spielfigur ist: "Karte Spalte Zeile", nur "Karte" (Stelle unbekannt) oder "". Die Rasterpins haben die Regel "pm<Karte>,px<Spalte>,py<Zeile>" (src/trackerlage.js)
+local POS, posAlt, posKarte = {}, nil, nil
+local posItem = REITER and lua("pos", "")
+if posItem then
+  posItem.PotentialCodes = nil -- sonst fragt PopTracker nur nach dem Code "pos"
+  posItem.CanProvideCodeFunc = function(_, c) return string.match(c, "^p[mxy]%d+$") ~= nil end
+  posItem.ProvidesCodeFunc = function(_, c) return POS[string.sub(c, 2, 2)] == string.sub(c, 3) and 1 or 0 end
+end
+local function posVomLauncher(text)
+  if not posItem or not text or text == posAlt then return end
+  posAlt = text
+  local m, x, y = string.match(text, "^(%d+) (%d+) (%d+)$")
+  local karte = tonumber(m or string.match(text, "^%d+$"))
+  POS = m and { m = m, x = x, y = y } or {}
+  posItem:Set("pos", text) -- PopTracker prüft die Regeln neu
+  if karte and karte ~= posKarte and REITER[karte] then -- neues Gebiet: passende Karte zeigen
+    posKarte = karte
+    for _, t in ipairs(REITER[karte]) do Tracker:UiHint("ActivateTab", t) end
+  end
+end
 if AutoTracker and ScriptHost.AddVariableWatch then
-  ScriptHost:AddVariableWatch("b2f", { "items", "live", "game", "orte" }, function(store)
+  ScriptHost:AddVariableWatch("b2f", { "items", "live", "game", "orte", "pos" }, function(store)
     if store:ReadVariable("game") ~= GAME then return end -- ein zweites Launcher-Fenster mit einem anderen Spiel
     local l = store:ReadVariable("live")
     if l and l ~= live then live = l; dirty = true end
     fromLauncher(store:ReadVariable("items"))
     orteVomLauncher(store:ReadVariable("orte"))
+    posVomLauncher(store:ReadVariable("pos"))
   end)
 end
 

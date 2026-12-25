@@ -8,7 +8,8 @@
 - `inhalt.js`: was im normalen Spiel an einem Fundort liegt
 - `vanilla.js`: dasselbe für kleine Sammelsachen, nachgeschlagen in den Randomizern (welche Projekte unter `QUELLEN` liegen müssen, steht oben in der Datei)
 - `zusatz.js`: Sammelsachen, die in keinem Paket stehen, mit Karte und Lage von Hand
-- `merker.js`: woran man im Spielstand erkennt, dass ein Fundort erledigt ist (`merker` in den JSON-Dateien). Braucht zusätzlich Klone von ArchipelagoMW/Archipelago (`z_Archipelago`), HarbourMasters/Archipelago-SoH (`z_AP-SoH`) und WritingHusky/Twilight_Princess_apworld (`z_Twilight_Princess_apworld`), aus denen nur Text gelesen wird
+- `lage.js`: Bezugspunkte Spiel -> Kartenbild für die Position der Figur (`src/karten/lage.json`, benutzt von `src/trackerlage.js`). Aufruf: `node tools/karten/lage.js <Ordner der Kartenpakete> <Klon von HarbourMasters/Shipwright> <Klon von zeldaret/tmc>`
+- `merker.js`: woran man im Spielstand erkennt, dass ein Fundort erledigt ist (`merker` in den JSON-Dateien). Braucht zusätzlich Klone von ArchipelagoMW/Archipelago (`z_Archipelago`), HarbourMasters/Archipelago-SoH (`z_AP-SoH`) und WritingHusky/Twilight_Princess_apworld (`z_Twilight_Princess_apworld`), dazu Klone von Battlecats59/SS_APWorld, randomsalience/albw-archipelago und Drogebot/Archipelago-zfsa, aus denen nur Text gelesen wird
 
 Neu bauen (Lua 5.4, die Pakete als Klone `<Besitzer>_<Projekt>` auf dem Stand aus `spiele.js`):
 

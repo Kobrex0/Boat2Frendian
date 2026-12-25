@@ -47,6 +47,7 @@ function orteLesen(dateien, liesDatei) {
   return out;
 }
 const kurz = s => crypto.createHash("sha256").update(s).digest("hex").slice(0, 10);
+const kartenName = n => "b2f_" + kurz(n); // Name einer Karte im gebauten Paket
 const sauber = s => s.replace(/\//g, "⁄").replace(/\s+/g, " ").trim();
 
 // Ergebnis für beide Arten von Karten: { bilder: [Pfad im Paket], maps, locations, reiter: [{ t, m } | { t, kinder }], regeln: [Text], orte: { "L…/Name/Teil": { r, id, n, s } } }
@@ -136,4 +137,4 @@ function fuer(name) {
 }
 const quelle = name => { const D = paket(name); return D ? D.quelle : null; };
 function init(h) { H = h; }
-module.exports = { init, fuer, holen, braucht, quelle, hat: n => !!(SPIELE[n] || EIGEN.all[n]), SPIELE, daten, umbauen, orteLesen, json };
+module.exports = { kartenName, init, fuer, holen, braucht, quelle, hat: n => !!(SPIELE[n] || EIGEN.all[n]), SPIELE, daten, umbauen, orteLesen, json };

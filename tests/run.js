@@ -10,7 +10,7 @@ const die = m => { console.log(m); process.exit(2); };
 const sh = (cmd, cwd) => { try { cp.execSync(cmd, { cwd, stdio: "pipe", maxBuffer: 1 << 26 }); } catch (e) { die("Aufbau fehlgeschlagen: " + cmd + "\n" + String(e.stderr || e.stdout).slice(-600)); } };
 
 const area = (dir, f) => dir === "/tmp/t/a" || f === "orakel.js" ? "grund" : dir === "/tmp/t/m" ? "mods" : dir === "/tmp/ap" ? "archipelago" :
-  dir.startsWith("/tmp/lab") ? "randomizer" : /^(tr|karte|orte|lua)\.js$/.test(f) ? "tracker" : "online";
+  dir.startsWith("/tmp/lab") ? "randomizer" : /^(tr|karte|orte|lua|live|lage)\.js$/.test(f) ? "tracker" : "online";
 
 if (!fs.existsSync(P + "/tests-grund/alles-liste.txt")) die("Testskripte fehlen: " + P + " (ZL_TESTS setzen)");
 const runs = fs.readFileSync(P + "/tests-grund/alles-liste.txt", "utf8").split("\n").map(l => /^(.*?)sh \S+ (\S+) (\S+)(.*)$/.exec(l.trim())).filter(Boolean).map(m => {
@@ -40,7 +40,7 @@ if (todo.some(r => r.area === "randomizer") && !fs.existsSync("/tmp/lab/v/lib"))
 // Was ohne Zusatzdateien nicht geht, wird übersprungen
 const skip = {}, weg = (why, f) => { const n = todo.filter(f); if (n.length) { skip[why] = n.length; todo = todo.filter(r => !f(r)); } };
 if (!fs.existsSync(MM)) weg("Majora-ROM fehlt", r => /^(om|om2|mm)\.js$/.test(r.file));
-if (!fs.existsSync("/home/user/packs")) weg("Kartenpakete fehlen, siehe tests-tracker/netz.sh", r => /^(tr|karte|orte)\.js$/.test(r.file));
+if (!fs.existsSync("/home/user/packs")) weg("Kartenpakete fehlen, siehe tests-tracker/netz.sh", r => /^(tr|karte|orte|lage)\.js$/.test(r.file));
 else if (todo.some(r => r.file === "tr.js") && !fs.existsSync("/tmp/t/netz")) sh("sh /tmp/t/netz.sh");
 
 const NODE_PATH = [REPO + "/node_modules", cp.execSync("npm root -g").toString().trim(), "/tmp/ws/node_modules"].join(":");
