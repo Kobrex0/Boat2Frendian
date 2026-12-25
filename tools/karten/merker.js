@@ -1,6 +1,7 @@
 // Woran man im Spielstand erkennt, dass ein Fundort erledigt ist. Schreibt je Spiel { Pfad des Fundorts: "Stelle Stelle …" } (alle müssen zutreffen).
 // Quellen: die PopTracker-Pakete (Nummer -> Pfad) und die Listen der Archipelago-Welten (Nummer -> Stelle im Spielstand). Es wird nur Text gelesen, nichts davon ausgeführt.
 //   Ocarina of Time, Majora’s Mask (JSON-Spielstand): c<Szene>.<Bit> Truhe, k… aufgehoben, g<Gebiet>.<Bit> goldene Skulltula, e/i/n<Wort>.<Bit> eventChkInf/itemGetInf/infTable, h<Nr>.<Bit> highScores, p<Punkte> große Poes
+//   Majora’s Mask außerdem: s<Szene>.<Bit> Schalter, w<Nr>.<Bit> weekEventReg, o<Bit> Eulenstatue, f<1–4> Belohnung der Großen Fee des Tempels; „a|b“: eins davon reicht
 //   A Link Between Worlds, Four Swords Adventures: siehe unten
 //   alle anderen: <Stelle hex>:<Maske hex>, gelesen wie in trackerread.js (ORTE) beschrieben
 "use strict";
@@ -30,7 +31,30 @@ module.exports = function merker(key, P, orte) {
       "HC GS in Tree": "g14.2", "HF GS Stone Bridge Tree Grotto": "g10.1", "Kak GS Guards House": "g16.1", "HC OGC GS": "g14.0", "Shadow Temple GS Like Like Room": "g7.3", "Graveyard Hookshot Chest": "c72.0", "Ganon's Castle Tower Boss Key Chest": "c10.11" };
     setze(map, i => { const t = name[i]; if (!t) return ""; if (t in HAND) return HAND[t]; const c = check[n(t)]; return c && ART[c[0]] ? ART[c[0]](...c.slice(1)) : ""; });
   }
-  if (key === "mm") setze(lesen("G4M3RL1F3_Majoras-Mask-AP-PopTracker-Pack/scripts/autotracking/location_mapping.lua", zahl), i => { const a = i >> 16, s = (i >> 8) & 255, b = i & 255; return b < 32 && s < 0x78 ? (a === 6 ? "c" : a === 5 ? "k" : "") && (a === 6 ? "c" : "k") + s + "." + b : ""; });
+  if (key === "mm") {
+    setze(lesen("G4M3RL1F3_Majoras-Mask-AP-PopTracker-Pack/scripts/autotracking/location_mapping.lua", zahl), i => { const a = i >> 16, s = (i >> 8) & 255, b = i & 255; return b < 32 && s < 0x78 ? (a === 6 ? "c" : a === 5 ? "k" : "") && (a === 6 ? "c" : "k") + s + "." + b : ""; });
+    // Was das Paket nicht oder nur für den Randomizer kennt. Quelle: HarbourMasters/2ship2harkinian (2s2h/Rando/StaticData/Checks.cpp, z64save.h); bevorzugt Merker, die den Dreitageszyklus überstehen
+    const HAND = { "Clock Town": { "South Clock Town Business Scrub/Moon's Tear Trade": "w17.7", "Clock Town Postbox/Interact with Postman's Hat equipped": "w81.3", "North Clock Town - Bombers/Hide-and-Seek": "w84.7|w70.5", "Deku Playground/Win All Days": "w14.7", "Keaton/Keaton Quiz": "w79.7",
+        "Mayor's Residence (10 AM - 10 PM)/Couple's Mask on Mayor": "w60.4|w70.6", "Honey and Darling (6 AM - 10 PM)/Win All Days": "w22.7", "Town Shooting Gallery (6 AM - 10 PM)/Score 40-49 Points": "w59.5", "Town Shooting Gallery (6 AM - 10 PM)/Score Perfect 50 Points": "w32.2",
+        "Treasure Game (6 AM - 10 PM)/Chest (Human)": "s23.4", "Treasure Game (6 AM - 10 PM)/Chest (Goron)": "s23.1", "Treasure Game (6 AM - 10 PM)/Chest (Zora)": "s23.2", "Treasure Game (6 AM - 10 PM)/Chest (Deku)": "s23.3",
+        "Stock Pot Inn/Reservation (Day 1: 1 to 4 PM)": "w75.4|w68.4", "Stock Pot Inn/Midnight Meeting (Night 1: 12 to 6 AM)": "w50.5|w68.7", "Stock Pot Inn/Midnight Toilet Hand": "w90.7|w71.0", "Stock Pot Inn/Granny Story #1": "w50.1|w71.1", "Stock Pot Inn/Granny Story #2": "w50.2|w71.2",
+        "Stock Pot Inn/Anju and Kafei (Final Night: 4:30 AM)": "w51.6|w72.2", "Milk Bar (10 PM - 6 AM)/Priority Mail to Aroma (Final Night)": "w57.2|w57.3", "Rosa Sisters/Rosa Sisters (Night 1 - 2)": "w75.7|w77.2|w70.7", "Clock Town Bank/Deposit 200 Rupees": "w10.3|w59.6", "Clock Town Bank/Deposit 500 Rupees": "w59.7", "Clock Town Bank/Deposit 1000 Rupees": "w59.3|w60.0",
+        "Swordsman School/Expert Course": "w63.5", "Post Office/Postman Counting (Day 1: 3 PM - Midnight)": "w77.0|w71.3", "Laundry Pool/Musician (Night 1 - 2)": "w38.6|w72.6", "Laundry Pool Frog/Frog": "w33.1|w35.7", "Curiosity Shop Backroom/Kafei's Request (Day 2, 4:30 PM)": "w50.7|w69.1", "Curiosity Shop Backroom/Curiosity Shop Salesman #2 (Final Day, 1 PM - 9 PM)": "w70.2" },
+      Dungeons: { "Woodfall Temple/Miniboss Frog": "w32.6|w35.7", "Great Bay Temple/Miniboss Frog": "w32.7|w35.7", "Woodfall Temple/Heart Container": "k31.31", "Snowhead Temple/Heart Container": "k68.31", "Great Bay Temple/Heart Container": "k95.31", "Inverted Stone Tower Temple/Heart Container": "k54.31" },
+      "Great Bay": { "Research Lab/Feeding Lab Fish": "w56.1", "Fisherman Island/Fisherman Game": "w82.4", "Waterfall Rapids/Beaver Bros. Race 1": "w23.7|w93.0", "Waterfall Rapids/Beaver Bros. Race 2": "w25.0", "Zora Hall/Deed Trade (as Goron)": "w62.2", "Zora Hall/Evan's Song": "w39.5", "Pinnacle Rock/Seahorse Heart Piece": "w32.0" },
+      Ikana: { "Road to Ikana Stone Soldier/Stone Soldier": "w41.6|w72.5", "Near Thief's Hideout Entrance/Deed Trade (as Zora)": "w62.5", "Spirit House/Poe Sisters": "w54.6" },
+      "Romani Ranch": { "Mamamu Yan's Doggy Racetrack/Doggy Race": "w8.5", "Romani Ranch Outside/Aliens": "w22.1" },
+      Snowhead: { "Mountain Village/Spring Frog Choir HP": "w35.7", "Goron Racetrack/Race Prize": "w41.3", "Goron Village/Deed Trade (as Deku)": "w61.7" },
+      "Southern Swamp": { "Swamp Shooting Gallery/Score 2120 Points": "w59.4", "Swamp Shooting Gallery/Score 2180 Points": "w32.1", "Tingle Southern Swamp/Woodfall Map Purchase": "w35.1", "Swamp Business Scrub/Deed Trade (as Human)": "w61.4", "Swamp Tourist Center/Boat Archery": "w26.6", "Swamp Tourist Center/Good Picture (Big Octo)": "w87.2", "Kotake Item/Kotake Item": "w12.4", "Southern Swamp Frog/Frog": "w33.0|w35.7", "Deku Shrine/Butler Race": "w93.1" },
+      "Termina Field": { "Astral Observatory/Moon's Tear": "w74.6", "Business Scrub Grotto/Purchase Heart Piece": "w53.1", "Termina Gossip Stones/Reward": "w90.4" } };
+    for (const g in HAND) for (const n in HAND[g]) { const p = g + "/" + n; if (!(p in orte)) throw new Error("mm: " + p); out[p] = HAND[g][n]; }
+    // Verirrte Feen ohne Truhe: Nummer 0x01<Szene><Bit>, ab Bit 32 zählen die Schalter. Hat man die Belohnung der Großen Fee, sind alle des Tempels erledigt
+    const T = { 27: 1, 33: 2, 73: 3, 22: 4, 24: 4 }, fee = lesen("G4M3RL1F3_Majoras-Mask-AP-PopTracker-Pack/scripts/autotracking/location_mapping.lua", zahl);
+    for (const p in orte) {
+      const n = [...(fee[p] || [])][0], s = (n >> 8) & 255, b = n & 255; if (n >> 16 === 1 && s in T) out[p] = (b < 32 ? "k" : "s") + s + "." + b;
+      const m = /^fairy[1-4]$/.test([].concat(orte[p])[1]) && /^[cks](\d+)\.\d+$/.exec(out[p] || ""); if (m) out[p] += "|f" + T[m[1]];
+    }
+  }
   if (key === "tloz") { // Raumzustand ab 0x067F: Oberwelt, Labyrinthe 1–6, Labyrinthe 7–9; 0x10 = Item geholt
     const t = rd(W + "tloz/Locations.py"), blk = n => { const o = {}, m = t.match(new RegExp("^" + n + " = \\{([\\s\\S]*?)^\\}", "m")); for (const x of m[1].matchAll(/^\s*"([^"]+)":\s*(0x\w+)/gm)) o[x[1]] = Number(x[2]); return o; };
     const ow = blk("major_location_offsets"), u1 = blk("floor_location_game_offsets_early"), u2 = blk("floor_location_game_offsets_late"), st = {};

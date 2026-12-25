@@ -86,10 +86,10 @@ function umbauen(D, liesDatei) {
     return out;
   }
   alle.forEach(o => { if (hat.has(o)) return; const M = pin(o); if (!M.length) return; const V = verweise(o, new Set()); if (V.length) locations.push({ name: "V" + kurz(o.pfad + JSON.stringify(M[0])), children: [{ name: ortName(o), map_locations: M, sections: V }] }); });
-  // Kleine Sammelsachen, die im Paket fehlen (tools/karten/zusatz.js): [Name, Karte, x, y, Regel, Item, [Stücke], Anzahl je Stück]
-  (D.zusatz || []).forEach(([name, map, x, y, r, item, teile, w]) => {
+  // Kleine Sammelsachen, die im Paket fehlen (tools/karten/zusatz.js): [Name, Karte, x, y, Regel, Item, [Stücke], Anzahl je Stück, Stelle im Spielstand]
+  (D.zusatz || []).forEach(([name, map, x, y, r, item, teile, w, stelle]) => {
     if (!nutzt.has(map)) return; const L = "L" + kurz("zusatz/" + map + "/" + name), on = sauber(name);
-    teile.forEach(t => { orte[L + "/" + on + "/" + sauber(t)] = { r, id: item, n: 1, w: w || 1, s: "" }; });
+    teile.forEach(t => { orte[L + "/" + on + "/" + sauber(t)] = { r, id: item, n: 1, w: w || 1, s: stelle || "" }; });
     locations.push({ name: L, children: [{ name: on, map_locations: [{ map: "b2f_" + kurz(map), x, y }], sections: teile.map(t => ({ name: sauber(t), item_count: 1, access_rules: ["$b2f|" + r] })) }] });
   });
   const maps = [], bilder = [];
