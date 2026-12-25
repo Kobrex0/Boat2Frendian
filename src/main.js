@@ -610,21 +610,27 @@ ipcMain.handle("gba-close", () => { if (gbaWin && !gbaWin.isDestroyed()) gbaWin.
 // direkt per WebRTC, sonst über den Relais-Server des Hosts. Keine Portfreigabe und kein Traversal-Server nötig.
 const TUN_PORT = { dolphin: 2626, tfh: 24872 };
 let tunWin = null, tunConf = null, tunReady = null;
-function tunStop() { const w = tunWin; tunWin = null; tunConf = null; if (w && !w.isDestroyed()) w.destroy(); }
+let tunOld = null; // wird gerade beendet
+// Der Tunnel meldet zuerst die Emulatoren ab ("tun-end"), sonst warten sie noch bis zu 30 Sekunden auf die Gegenseite
+function tunStop(now) {
+  const w = tunWin; tunWin = null; tunConf = null; if (tunOld && !tunOld.isDestroyed()) tunOld.destroy(); tunOld = null;
+  if (!w || w.isDestroyed()) return; if (now === true) return w.destroy();
+  tunOld = w; w.webContents.send("tun-end"); setTimeout(() => { if (!w.isDestroyed()) w.destroy(); }, 400);
+}
 ipcMain.handle("tun-start", (_, o) => {
   o = o && typeof o === "object" ? o : {};
   const game = o.game === "tfh" ? "tfh" : "dolphin", role = o.role === "host" ? "host" : "guest", code = String(o.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
   if (!code) throw new Error("Kein Raum-Code.");
   // läuft schon derselbe Tunnel? Dann nicht neu aufbauen (sonst reißt die Verbindung kurz ab)
   if (tunWin && !tunWin.isDestroyed() && tunConf && tunConf.code === code && tunConf.role === role && tunConf.game === game) return tunReady;
-  tunStop();
+  tunStop(true);
   tunConf = { role, game, code, seat: Math.max(0, Math.min(3, Number(o.seat) || 0)), name: String(o.name || "Spieler").slice(0, 24), hostPort: TUN_PORT[game], localPort: role === "guest" ? TUN_PORT[game] + 10 : 0,
     relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null, ice: iceList(o.turn), policy: process.env.ZL_FORCE_RELAY ? "relay" : null };
   const w = tunWin = new BrowserWindow({ show: false, width: 200, height: 100, webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false, backgroundThrottling: false } });
   tunReady = new Promise((res, rej) => { w.__res = res; w.__rej = rej; setTimeout(() => rej(new Error("Der Verbindungs-Tunnel ist nicht gestartet.")), 20000); });
   tunReady.catch(() => {});
   w.on("closed", () => { if (tunWin === w) { tunWin = null; tunConf = null; } });
-  w.webContents.on("render-process-gone", () => { if (tunWin !== w) return; tunStop(); if (win && !win.isDestroyed()) win.webContents.send("tun-status", { ev: "gone" }); });
+  w.webContents.on("render-process-gone", () => { if (tunWin !== w) return; tunStop(true); if (win && !win.isDestroyed()) win.webContents.send("tun-status", { ev: "gone" }); });
   w.loadFile(path.join(__dirname, "tunnel.html"));
   olog("Launcher", "Tunnel wird gestartet (" + (game === "tfh" ? "Tri Force Heroes / Azahar" : "Four Swords Adventures / Dolphin") + ", " + (role === "host" ? "Host" : "Spieler " + (tunConf.seat + 1)) + ")");
   return tunReady;
@@ -637,7 +643,8 @@ ipcMain.on("tun-status", (e, d) => {
   if (d.ev === "error" && tunWin.__rej) tunWin.__rej(new Error(String(d.text || "Tunnel-Fehler").slice(0, 200)));
   if (win && !win.isDestroyed()) win.webContents.send("tun-status", JSON.parse(JSON.stringify(d)));
 });
-app.on("before-quit", tunStop);
+ipcMain.on("tun-drop", (_, seat) => { if (tunWin && !tunWin.isDestroyed()) tunWin.webContents.send("tun-drop", Number(seat) | 0); }); // Mitspieler hat den Raum verlassen
+app.on("before-quit", () => tunStop(true));
 // Azahar: Der Name im Raum ist der Benutzername der emulierten 3DS-Konsole. Haben zwei denselben (Standard „AZAHAR“),
 // lässt der Raum den Zweiten nicht rein. Darum setzt der Launcher ihn auf den Namen aus dem Online-Raum.
 // Datei: <Azahar>\nand\data\000…0\sysdata\00010017\00000000\config, Block 0x000A0000 (10 UTF-16-Zeichen, 0x1C Bytes)

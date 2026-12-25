@@ -149,11 +149,17 @@ function hostCloseAll(S, why) {
   if (S.conns.size && why) LOG(S.name + ": " + why); S.conns.clear();
 }
 function seatCheck(S) {
+  if (S.dropped) return; // hat den Raum verlassen
   const open = openWays(S.ways).length > 0;
   if (open && !S.wasOpen) { S.wasOpen = true; S.stream.kick(); if (S.lostAt) { if (S.conns.size && !S.gaveUp) LOG(S.name + ": Ausfall von " + secs(Date.now() - S.lostAt) + " s überbrückt, das Spiel läuft weiter"); S.lostAt = 0; } S.gaveUp = false; LOG(S.name + " (Spieler " + (S.seat + 1) + ") ist im Tunnel, " + routeText(S.ways)); STATUS({ ev: "peer-on", seat: S.seat, name: S.name, route: routeText(S.ways) }); }
   if (!open && S.wasOpen) { S.wasOpen = false; S.lostAt = Date.now(); LOG(S.name + ": keine Verbindung mehr"); STATUS({ ev: "peer-off", seat: S.seat, name: S.name }); }
-  if (!S.ways.length) { clearTimeout(S.kill); S.kill = setTimeout(() => { if (!S.ways.length) { hostCloseAll(S, "seit 3 Minuten weg, Spiel-Verbindung getrennt"); SEATS.delete(S.seat); } }, GIVE_UP + 5000); }
+  if (!S.ways.length) { clearTimeout(S.kill); S.kill = setTimeout(() => { if (!S.ways.length) { hostCloseAll(S, "seit 3 Minuten weg, Spiel-Verbindung getrennt"); if (SEATS.get(S.seat) === S) SEATS.delete(S.seat); } }, GIVE_UP + 5000); }
   report();
+}
+// Der Mitspieler hat den Raum verlassen: gleich beim Host-Emulator abmelden, sonst wartet das Spiel des Hosts 3 Minuten auf ihn
+function hostDrop(seat) {
+  const S = SEATS.get(seat); if (!S) return; SEATS.delete(seat); S.dropped = true;
+  hostCloseAll(S, "hat den Raum verlassen, Spiel-Verbindung beendet"); S.ways.slice().forEach(w => w.close()); clearTimeout(S.kill); report();
 }
 function hostOffer(m) {
   const seat = Math.max(1, Math.min(7, Number(m.seat) | 0)), name = String(m.name || "Spieler " + (seat + 1)).slice(0, 24), path = m.path === "relay" ? "relay" : "main";
@@ -346,4 +352,7 @@ setInterval(() => { // alle 10 s ins Protokoll
     }
   } catch (e) { LOG("Tunnel konnte nicht starten: " + e.message); STATUS({ ev: "error", text: e.message }); }
 })();
+ipcRenderer.on("tun-drop", (_, seat) => { if (isHost) hostDrop(seat); });
+// Der Launcher beendet den Tunnel gleich: vorher den eigenen Emulator abmelden
+ipcRenderer.on("tun-end", () => { G.stopped = true; if (isHost) SEATS.forEach(S => hostCloseAll(S)); else guestCloseAll(); });
 window.addEventListener("beforeunload", () => { G.stopped = true; try { ch && ch.close(); } catch (e) {} SEATS.forEach(S => { S.conns.forEach(cn => cn.peer.destroy()); S.ways.slice().forEach(w => w.close()); }); G.peers.forEach(p => p.destroy()); G.ways.slice().forEach(w => w.close()); try { G.sock && G.sock.close(); } catch (e) {} });
