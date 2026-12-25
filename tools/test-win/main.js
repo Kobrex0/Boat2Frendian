@@ -29,3 +29,4 @@ const lock = async (f, share) => { const c = cp.spawn("powershell", ["-NoProfile
   const lang = J(to, "The Wind Waker HD", "Archipelago", "Multiworld " + "a".repeat(45), "10143600", "user", "80000001", "b".repeat(60), "c".repeat(60), "s.sav"); W(lang, "lang"); await wait(800); ok(await SI.run("The Wind Waker HD") === 1 && all(SI.root()).some(f => /c{60}\/s\.sav$/.test(f)), "langer Pfad (" + lang.length + ") gesichert");
   console.log(bad ? "FEHLER: " + bad : "ALLES OK"); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error("FAIL", e); process.exit(1); });
+// Lauf 2

@@ -108,7 +108,7 @@ async function listNow(title) {
     for (const [name, m] of G) {
       const names = [...m.keys()].sort((a, b) => a.length - b.length), main = names[0], versions = [], src = path.join(DIRS.get("saves"), rel, main), A = await files(src); let live = false;
       for (const s of m.get(main)) {
-        const b = path.join(dir, s, main), B = await files(b); if (!B.length) continue; const eq = !live && A.length > 0 && await same(src, A, b, B); if (eq) live = true;
+        const b = path.join(dir, s, main), B = await files(b); if (!B.length) continue; const eq = !live && A.length > 0 && await same(src, A, b, B).catch(() => false); if (eq) live = true;
         const F = {}; for (const n of names) { const x = n === main ? s : m.get(n).find(y => y <= s); if (x) F[n] = x; }
         versions.push({ s, t: Math.max(...B.map(x => x.t)), live: eq, files: F });
       }
