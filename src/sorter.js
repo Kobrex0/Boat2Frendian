@@ -24,7 +24,7 @@ function unpack(sevenZip, file, to) {
   // tar.exe öffnet keine Pfade mit Zeichen außerhalb der Windows-Codepage (z. B. Japanisch): darum im Zielordner unter einfachem Namen
   fs.mkdirSync(to, { recursive: true }); const n = "boat2frendian.rar.tmp", t = path.join(to, n);
   try { fs.rmSync(t, { force: true }); fs.linkSync(file, t); } catch (e) { fs.copyFileSync(file, t); }
-  return run(process.platform === "win32" ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "bsdtar", ["-xf", n], { cwd: to }).finally(() => fsp.rm(t, { force: true }).catch(() => {}));
+  return run(process.platform === "win32" || process.env.SystemRoot ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "bsdtar", ["-xf", n, "-C", "."], { cwd: to }).finally(() => fsp.rm(t, { force: true }).catch(() => {}));
 }
 
 // Welche Spiele (Schlüssel "Titel#Slot") passen zu einer Datei? Erst am Inhalt, dann am Dateinamen.

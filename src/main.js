@@ -26,7 +26,10 @@ const INSTANCE = (() => {
 app.on("second-instance", () => {}); // weitere Fenster sind erlaubt, die Haupt-Instanz lässt sie einfach laufen
 const CFG = path.join(DATA, "config.json");
 let win, cfg = { romDirs: [], files: {}, cands: {}, lang: {}, custom: {}, emuPaths: {}, play: {} };
-try { cfg = Object.assign(cfg, JSON.parse(fs.readFileSync(CFG, "utf8"))); } catch (e) {}
+// Ist die Datei kaputt (z. B. Stromausfall beim Schreiben), gilt die Kopie von vorher. Ohne sie wären der eigene Saves-Ordner und die Randomizer-Seeds vergessen.
+const CFG_BAK = CFG + ".sicherung", readCfg = f => { const j = JSON.parse(fs.readFileSync(f, "utf8")); if (!j || typeof j !== "object" || Array.isArray(j)) throw new Error("keine Einstellungen"); return j; };
+try { cfg = Object.assign(cfg, readCfg(CFG)); }
+catch (e) { if (fs.existsSync(CFG)) try { fs.copyFileSync(CFG, CFG + ".defekt"); cfg = Object.assign(cfg, readCfg(CFG_BAK)); fs.copyFileSync(CFG_BAK, CFG); } catch (x) { console.error("Einstellungen:", x.message); } }
 // 1.0: Der Datenordner heißt jetzt Dokumente\Boat2Frendian (vorher Dokumente\Zelda Launcher). Normalerweise benennt
 // ZUSAMMENSETZEN.bat (über ORDNER-UMBENENNEN.bat) ihn um. Hat das nicht geklappt, versucht es der Launcher selbst (nur wenn er nicht selbst darin liegt).
 // Danach werden alle gespeicherten Pfade, die in den alten Ordner zeigen, auf den neuen umgeschrieben.
@@ -83,7 +86,12 @@ function reloadCfg() {
 }
 // Solange ein Speichern läuft, nicht neu laden: Sonst käme der ältere Stand aus der Datei zurück und eine Änderung ginge verloren.
 let saving = Promise.resolve(), savesOpen = 0;
-const save = () => (savesOpen++, saving = saving.then(async () => { const txt = JSON.stringify(cfg, null, 1); lastCfg = txt; const tmp = CFG + "." + process.pid + ".tmp"; await fsp.writeFile(tmp, txt); try { await fsp.rename(tmp, CFG); } catch (e) { await fsp.writeFile(CFG, txt); fsp.unlink(tmp).catch(() => {}); } }).catch(() => {}).finally(() => { savesOpen--; }));
+// Erst ganz auf die Platte schreiben, dann umbenennen: Auch bei einem Stromausfall ist die Datei nie leer oder halb. Danach dasselbe mit der Kopie.
+async function writeCfg(file, txt) {
+  const tmp = file + "." + process.pid + ".tmp", h = await fsp.open(tmp, "w"); try { await h.writeFile(txt); await h.sync(); } finally { await h.close(); }
+  try { await fsp.rename(tmp, file); } catch (e) { await fsp.writeFile(file, txt); fsp.unlink(tmp).catch(() => {}); }
+}
+const save = () => (savesOpen++, saving = saving.then(async () => { const txt = JSON.stringify(cfg, null, 1); lastCfg = txt; await writeCfg(CFG, txt); await writeCfg(CFG_BAK, txt); }).catch(() => {}).finally(() => { savesOpen--; }));
 fs.watchFile(CFG, { interval: 1500 }, () => { if (reloadCfg() && win && !win.isDestroyed()) win.webContents.send("cfg-changed"); });
 // Oberflächen-Einstellungen (Name, Farbschema …) für weitere Fenster mitgeben
 const UI_STATE = path.join(DATA, "ui-state.json");
@@ -193,6 +201,8 @@ async function installNow(id) {
 }
 
 const norm = s => s.toLowerCase().replace(/[’'_.\-]/g, " ").replace(/\s+/g, " ");
+// Hier liegen Kopien und erzeugte Spieldateien (z. B. Seeds), keine Spiele: beim Suchen auslassen, auch wenn jemand den ganzen Datenordner hinzufügt
+const OWN_DIRS = ["inbox", "saves", "mods", "rando", "ap", "emus"];
 async function walk(dir, out, depth = 0) {
   // Entpacktes Wii-U-Spiel (code, content, meta): nur die .rpx in "code" zählt, die tausenden Dateien in "content" nicht durchsuchen
   if (depth > 0 && fs.existsSync(path.join(dir, "code")) && fs.existsSync(path.join(dir, "meta", "meta.xml"))) {
@@ -202,7 +212,7 @@ async function walk(dir, out, depth = 0) {
   let list; try { list = await fsp.readdir(dir, { withFileTypes: true }); } catch (e) { return; }
   for (const f of list) {
     const p = path.join(dir, f.name);
-    if (f.isDirectory() && depth < 5) await walk(p, out, depth + 1); else if (f.isFile()) out.push(p);
+    if (f.isDirectory() && depth < 5) { if (!OWN_DIRS.some(k => samePath(DIRS.get(k), p))) await walk(p, out, depth + 1); } else if (f.isFile()) out.push(p);
   }
 }
 const ROMID = require("./romid.js");
@@ -257,7 +267,9 @@ function langArgs(g) {
   const a = []; if (GC_LANG[l] != null) a.push("-C", "Dolphin.Core.SelectedLanguage=" + GC_LANG[l]); if (WII_LANG[l] != null) a.push("-C", "SYSCONF.IPL.LNG=" + WII_LANG[l]); return a;
 }
 
-function emuFor(g) { return cfg.custom[g.t] ? { exe: cfg.custom[g.t], args: r => r ? [r] : [] } : (EMU[g.emu] && cfg.emuPaths[g.emu] ? { exe: cfg.emuPaths[g.emu].exe, args: EMU[g.emu].args } : null); }
+// Eigenes Programm: Ist es derselbe Emulator, braucht er auch dieselben Schalter (Cemu startet ein Spiel nur mit -g)
+function customArgs(g) { const E = EMU[g.emu]; return E && !E.noRom && E.exe.test(path.basename(cfg.custom[g.t])) ? r => r ? E.args(r) : [] : r => r ? [r] : []; }
+function emuFor(g) { return cfg.custom[g.t] ? { exe: cfg.custom[g.t], args: customArgs(g) } : (EMU[g.emu] && cfg.emuPaths[g.emu] ? { exe: cfg.emuPaths[g.emu].exe, args: EMU[g.emu].args } : null); }
 
 const PADS = require("./padcfg.js");
 const RANDO = require("./rando.js");
@@ -406,41 +418,64 @@ function rewritePaths(o, from, to) {
   const fix = v => { if (typeof v !== "string") return v; const l = v.toLowerCase(); if (!(l === fl || l.startsWith(fl + path.sep) || l.startsWith(fl + "/"))) return v; const n = to + v.slice(f.length); return l !== fl && !fs.existsSync(n) && fs.existsSync(v) ? v : n; };
   (function walk(x) { if (!x || typeof x !== "object") return; for (const k of Object.keys(x)) { if (typeof x[k] === "string") x[k] = fix(x[k]); else walk(x[k]); } })(o);
 }
-function moveContents(from, to) {
+// keep: Pfade, die liegen bleiben (andere Ordner des Launchers, die im selben Ordner stecken)
+function moveContents(from, to, keep = []) {
   fs.mkdirSync(to, { recursive: true }); const skipped = [], failed = [];
   for (const n of fs.readdirSync(from)) {
-    const a = path.join(from, n), b = path.join(to, n);
+    const a = path.join(from, n), b = path.join(to, n); if (keep.some(x => samePath(x, a) || inside(x, a))) continue;
     if (fs.existsSync(b)) { skipped.push(n); continue; }
-    try { fs.renameSync(a, b); } catch (e) {
-      // anderes Laufwerk: kopieren, dann das Alte löschen. Klappt das Kopieren nicht, bleibt dieser Eintrag am alten Platz.
-      try { fs.cpSync(a, b, { recursive: true, verbatimSymlinks: true }); } catch (x) { console.error(x); try { fs.rmSync(b, { recursive: true, force: true }); } catch (y) {} failed.push(n); continue; }
-      try { fs.rmSync(a, { recursive: true, force: true }); } catch (x) { console.error(x); }
-    }
+    // Klappt es nicht (Datei gesperrt, kein Platz), bleibt dieser Eintrag am alten Platz
+    try { SAVES.moveTree(a, b); } catch (x) { console.error(x); failed.push(n); }
   }
   return { skipped, failed };
+}
+// Spielstände umziehen, zusammen mit ihren Sicherungen. Der Umzug steht vorher in den Einstellungen: Wird der Launcher mittendrin beendet, macht der nächste Start weiter.
+const saveNames = () => ZELDA.flatMap(s => s.g).map(g => SAVES.folderName(g.t)).concat(SAVES.OLDS, "Gelöscht");
+async function moveSaveDir(from, to) {
+  const def = DIRS.LIST.find(x => x.k === "saves").def(), old = SICHER.root(), keep = DIRS.LIST.filter(x => x.k !== "saves").map(x => DIRS.get(x.k)).concat(old); cfg.umzug = { from, to }; await save();
+  let r; try { r = SAVES.moveSaves(from, to, samePath(from, def) ? fs.readdirSync(from).filter(n => !keep.some(x => samePath(x, path.join(from, n)) || inside(x, path.join(from, n)))) : saveNames()); } catch (e) { cfg.umzug = null; await save(); throw e; }
+  cfg.umzug = null; rewritePaths(cfg, from, to); cfg.dirs = cfg.dirs || {}; if (samePath(to, def)) delete cfg.dirs.saves; else cfg.dirs.saves = to; await save();
+  try { SAVES.relinkAll(cfg, padEnv(), cfg.emuPaths || {}, from, to); } catch (x) { console.error(x); }
+  try { if (fs.existsSync(old)) await SICHER.follow(old); } catch (x) { console.error(x); }
+  return r;
+}
+async function resumeMove() { // nach einem Abbruch
+  const u = cfg.umzug; if (!u || INSTANCE > 1) return;
+  try { if (samePath(DIRS.get("saves"), u.to) || !fs.existsSync(u.from)) { cfg.umzug = null; await save(); return; } await SICHER.hold(() => moveSaveDir(u.from, u.to)); }
+  catch (e) { console.error(e); cfg.umzug = u; await save(); if (win && !win.isDestroyed()) win.webContents.send("game-error", { title: "Spielstände", info: true, msg: e.message }); }
+}
+// Läuft irgendwo noch ein Spiel oder Emulator, auch aus einem anderen Fenster oder von vor dem Neustart des Launchers?
+function anyGame() {
+  const P = Object.values(cfg.emuPaths || {}).concat(Object.values((cfg.ap && cfg.ap.tools) || {})).map(x => x && x.exe).filter(Boolean), emus = DIRS.get("emus");
+  try { for (const n of fs.readdirSync(emus)) { const m = n.match(/^(.+)-fenster\d+$/), e = m && cfg.emuPaths[m[1]]; if (e && e.exe) P.push(path.join(emus, n, path.basename(e.exe))); } } catch (e) {}
+  return running > 0 || !!(gbaWin && !gbaWin.isDestroyed()) || P.some(x => fs.existsSync(x) && exeRuns(x));
 }
 async function setDir(k, to) {
   const e = DIRS.LIST.find(x => x.k === k); if (!e) throw new Error("Unbekannter Ordner.");
   const from = DIRS.get(k); if (samePath(from, to)) return { changed: false };
   if (inside(to, from) || inside(from, to)) throw new Error("Der neue Ordner darf nicht im alten liegen (und umgekehrt).");
-  if (running > 0 && ["roms", "saves", "rando", "ap", "emus"].includes(k)) throw new Error("Bitte schließ zuerst das laufende Spiel.");
-  // Der Einsortier-Ordner wird komplett aufgeräumt: Er darf keinen anderen Ordner des Launchers enthalten und umgekehrt
-  const clash = DIRS.LIST.find(x => x.k !== k && (k === "inbox" || x.k === "inbox") && (samePath(DIRS.get(x.k), to) || inside(DIRS.get(x.k), to) || inside(to, DIRS.get(x.k))));
+  if (running > 0 && ["roms", "saves", "rando", "ap", "emus", "mods"].includes(k) || k === "saves" && anyGame()) throw new Error("Bitte schließ zuerst das laufende Spiel.");
+  if (cfg.umzug) throw new Error("Die Spielstände ziehen noch um. Bitte starte den Launcher neu.");
+  if (k === "saves" && (samePath(to, SICHER.root()) || inside(to, SICHER.root()))) throw new Error("Dort liegen die Sicherungen der Spielstände. Bitte nimm einen eigenen Ordner.");
+  // Der Einsortier-Ordner wird komplett aufgeräumt, der Spiele-Ordner sortiert: Sie dürfen keinen anderen Ordner des Launchers enthalten und umgekehrt.
+  // Zwei gleiche Ordner gehen nie, sonst vermischen sich z. B. Cover und Spielstände und ziehen später zusammen um.
+  const solo = ["inbox", "roms"];
+  const clash = DIRS.LIST.find(x => x.k !== k && (samePath(DIRS.get(x.k), to) || ((solo.includes(k) || solo.includes(x.k)) && (inside(DIRS.get(x.k), to) || inside(to, DIRS.get(x.k))))));
   if (clash) throw new Error("Dieser Ordner überschneidet sich mit „" + clash.name + "“ (" + DIRS.get(clash.k) + "). Bitte nimm einen eigenen Ordner.");
   if (k === "inbox") { const own = Object.values(SORTER.SUB); let n = 0; try { n = fs.readdirSync(to).filter(x => !own.includes(x)).length; } catch (x) {}
     if (n) { const r = await dialog.showMessageBox(win, { type: "warning", title: e.name, message: "In diesem Ordner liegt schon etwas (" + n + (n === 1 ? " Eintrag)." : " Einträge)."), detail: to + "\n\nDer Launcher sortiert alles aus diesem Ordner: Spiele kommen in ihre Spiel-Ordner, alles andere in den Unterordner „Nicht erkannt“. Nimm am besten einen leeren Ordner.", buttons: ["Trotzdem nehmen", "Abbrechen"], defaultId: 1, cancelId: 1, noLink: true }); if (r.response !== 0) return { changed: false }; } }
-  let moved = false, skipped = [], failed = [];
+  let moved = false, skipped = [], failed = [], aside = [];
   if (fs.existsSync(from) && fs.readdirSync(from).length) {
     const r = await dialog.showMessageBox(win, { type: "question", title: e.name, message: "Sollen die Dateien aus dem bisherigen Ordner mit umziehen?", detail: "Bisher: " + from + "\nNeu: " + to, buttons: ["Verschieben", "Nur Ordner wechseln", "Abbrechen"], defaultId: 0, cancelId: 2, noLink: true });
     if (r.response === 2) return { changed: false };
-    if (r.response === 0) { ({ skipped, failed } = moveContents(from, to)); moved = true; rewritePaths(cfg, from, to);
-      if (k === "saves") { try { SAVES.relinkAll(cfg, padEnv(), cfg.emuPaths || {}, from, to); } catch (x) { console.error(x); } } }
+    if (r.response === 0 && k === "saves") { const x = await SICHER.hold(() => moveSaveDir(from, to)); return { changed: true, moved: true, skipped, failed, aside: x.aside }; }
+    if (r.response === 0) { ({ skipped, failed } = moveContents(from, to, DIRS.LIST.filter(x => x.k !== k).map(x => DIRS.get(x.k)))); moved = true; rewritePaths(cfg, from, to); }
   }
   fs.mkdirSync(to, { recursive: true });
   cfg.dirs = cfg.dirs || {}; if (samePath(to, e.def())) delete cfg.dirs[k]; else cfg.dirs[k] = to;
   if (k === "roms") fixRomDirs();
   if (k === "inbox") watchInbox();
-  await save(); return { changed: true, moved, skipped, failed };
+  await save(); return { changed: true, moved, skipped, failed, aside };
 }
 const MANUALS = require("./anleitungen.js");
 ipcMain.handle("manual-info", (_, t) => MANUALS.info(String(t)));
@@ -484,7 +519,7 @@ ROOMS.init({ file: path.join(DATA, "raum-spiele" + (INSTANCE > 1 ? "-" + INSTANC
   closeGba: async () => { const on = !!(gbaWin && !gbaWin.isDestroyed()); await gbaCloseWait(); return on; },
   games: () => ZELDA.flatMap(s => s.g).map(g => ({ t: g.t, dir: SAVES.folderName(g.t), online: g.online || "" })) });
 let backFail = false; // eine Meldung pro Sitzung reicht
-SICHER.init({ log: t => olog("Sicherung", t), fail: L => { if (backFail || !win || win.isDestroyed()) return; backFail = true; win.webContents.send("game-error", { title: "Sicherung", info: true, msg: "Ein Spielstand ließ sich nicht sichern: " + L[0] }); } });
+SICHER.init({ games: () => samePath(DIRS.get("saves"), DIRS.LIST.find(x => x.k === "saves").def()) ? null : saveNames(), log: t => olog("Sicherung", t), fail: L => { if (backFail || !win || win.isDestroyed()) return; backFail = true; win.webContents.send("game-error", { title: "Sicherung", info: true, msg: "Ein Spielstand ließ sich nicht sichern: " + L[0] }); } });
 ipcMain.handle("room-reset", (_, o) => { if (raceCur) raceStop(); return ROOMS.reset(o); });
 // Mögliche Majora’s-Mask-Dateien des Spielers, daraus kommen die Masken für den Koop in Ocarina of Time
 const mmRoms = () => { const k = "Majora’s Mask#0"; return [...new Set([cfg.files[k]].concat(((cfg.cands || {})[k] || []).map(c => c.p)).filter(Boolean))]; };
@@ -497,10 +532,10 @@ ipcMain.handle("room-saves", () => ROOMS.list());
 // Notfall-Spielstand: ältere Sicherung zurückholen. Nie, solange etwas läuft: Das Spiel würde seinen Stand sonst gleich wieder darüberschreiben.
 ipcMain.handle("save-list", (_, t) => SICHER.list(SAVES.folderName(t)));
 ipcMain.handle("save-restore", (_, t, rel, name, s) => {
-  if (running > 0 || (gbaWin && !gbaWin.isDestroyed()) || Object.keys(cfg.emuPaths).some(id => cfg.emuPaths[id] && fs.existsSync(cfg.emuPaths[id].exe) && exeRuns(cfg.emuPaths[id].exe))) throw new Error("Bitte schließ zuerst das laufende Spiel.");
+  if (anyGame()) throw new Error("Bitte schließ zuerst das laufende Spiel.");
   return SICHER.restore(SAVES.folderName(t), String(rel), String(name), String(s));
 });
-ipcMain.handle("room-saves-del", (_, id) => { if (running > 0 || (gbaWin && !gbaWin.isDestroyed())) throw new Error("Bitte schließ zuerst das laufende Spiel."); return ROOMS.remove(String(id)); });
+ipcMain.handle("room-saves-del", (_, id) => { if (anyGame()) throw new Error("Bitte schließ zuerst das laufende Spiel."); return ROOMS.remove(String(id)); });
 function gbaCloseWait() {
   const w = gbaWin; if (!w || w.isDestroyed()) return Promise.resolve();
   w.__reopen = true;
@@ -523,7 +558,9 @@ async function gbaOpen(o) {
   if (gbaRomFile) { await SICHER.soon("Four Swords"); const own = gbaSaveFile(0), base = path.basename(own); SAVES.onlineCopy(cfg, "Four Swords#" + base, () => [[path.join(path.dirname(own), "..", "..", base), own]]);
     // Bis 1.18 hieß die Datei nur nach dem Namen. Der erste Mitspieler mit diesem Namen bekommt einmal eine Kopie, danach zählt nur noch seine Kennung.
     for (let s = 1; s < 4; s++) { const f = gbaSaveFile(s), n = gbaOpts.ids[s] && gbaSaveName(s); if (f && n && !fs.existsSync(f)) SAVES.onlineCopy(cfg, "Four Swords@" + n.toLowerCase(), () => [[path.join(path.dirname(f), n + ".sav"), f]]); }
-    save(); }
+    save();
+    // Ein Spielstand, der sich gerade nicht lesen lässt, sähe im Spiel wie ein neuer aus und würde gleich überschrieben
+    for (let s = 0; s < 4; s++) { const f = gbaSaveFile(s); if (f && fs.existsSync(f)) try { if (fs.readFileSync(f).length > GBA_MAX) throw new Error("Die Datei ist zu groß."); } catch (e) { gbaRomFile = null; throw new Error("Der Spielstand „" + path.basename(f) + "“ lässt sich nicht lesen, darum startet das Spiel nicht. " + e.message); } } }
   ROOMS.track(rr, { title: "Four Swords", gba: true, files: gbaRomFile ? [0, 1, 2, 3].map(gbaSaveFile).filter(Boolean).flatMap(f => [f, f + ".vor-online-sitzung"]) : [] });
   const w = gbaWin = new BrowserWindow({ width: 1100, height: 800, title: "Four Swords – Online", icon: path.join(__dirname, "icon.ico"), autoHideMenuBar: true, backgroundColor: "#000000",
     webPreferences: { preload: path.join(__dirname, "gbahook.js"), contextIsolation: false, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" } });
@@ -585,7 +622,7 @@ function gbaSaveFile(seat) {
   return path.join(dir, "Online", n + ".sav");
 }
 function gbaSavesRead() { const out = {}; for (let s = 0; s < 4; s++) { const f = gbaSaveFile(s); try { if (f && fs.existsSync(f) && fs.statSync(f).size <= 1024 * 1024) out[s] = new Uint8Array(fs.readFileSync(f)); } catch (x) {} } return out; }
-const gbaSaveBak = new Set();
+const gbaSaveBak = new Set(), GBA_MAX = 1024 * 1024;
 function gbaSaveWrite(seat, data) {
   seat = Number(seat); if (!(seat >= 0 && seat < 4) || !data || !data.length || data.length > 1024 * 1024) return false;
   const f = gbaSaveFile(seat); if (!f) return false;
@@ -816,7 +853,7 @@ ipcMain.handle("race-emu-ready", (_, id) => { const e = cfg.emuPaths[id];
 ipcMain.handle("launch", (_, title, slot, mode, np) => launchGame(title, slot, mode === "ap" ? undefined : mode, np));
 // Laufende Spiele. Wird der Launcher vorher geschlossen, zählt die Spielzeit bis dahin.
 const live = new Map();
-app.on("will-quit", () => { if (!live.size) return; reloadCfg(); live.forEach(x => { const p = cfg.play[x.title] = cfg.play[x.title] || { min: 0 }; p.min = (p.min || 0) + (Date.now() - x.t0 - KONSOLE.paused(x.ch)) / 60000; }); live.clear(); try { fs.writeFileSync(CFG, JSON.stringify(cfg, null, 1)); } catch (e) { console.error(e); } });
+app.on("will-quit", () => { if (!live.size) return; reloadCfg(); live.forEach(x => { const p = cfg.play[x.title] = cfg.play[x.title] || { min: 0 }; p.min = (p.min || 0) + (Date.now() - x.t0 - KONSOLE.paused(x.ch)) / 60000; }); live.clear(); try { const t = CFG + ".ende.tmp"; fs.writeFileSync(t, JSON.stringify(cfg, null, 1)); try { fs.renameSync(t, CFG); } catch (e) { fs.copyFileSync(t, CFG); fs.unlinkSync(t); } } catch (e) { console.error(e); } });
 // ----- Konsolen-Modus: Spiel im Launcher-Fenster, Home-Knopf, Schließen (konsole.js) -----
 const KONSOLE = require("./konsole.js"); let quitting = false; app.on("before-quit", () => { quitting = true; });
 KONSOLE.init({ cfg: () => cfg, save, win: () => win, quit: () => quitting || !win, tools: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools") });
@@ -879,7 +916,14 @@ async function windowExe(id, exe) {
   })("");
   return out;
 }
-async function launchGame(title, slot, mode, np) {
+// Doppelklick auf „Spielen“: Zwei Programme mit demselben Spielstand würden sich gegenseitig überschreiben
+const starting = new Set();
+async function launchGame(title, ...a) {
+  if (starting.has(title)) throw new Error(title + " startet gerade schon."); starting.add(title);
+  try { return await launchNow(title, ...a); } finally { starting.delete(title); }
+}
+async function launchNow(title, slot, mode, np) {
+  if (cfg.umzug) throw new Error("Die Spielstände ziehen noch um. Bitte starte den Launcher neu.");
   const g0 = ZELDA.flatMap(s => s.g).find(x => x.t === title); if (!g0) throw new Error("Unbekanntes Spiel.");
   const rr = ROOMS.ref(np && np.rr); ROOMS.check(rr); let rrun = rr && { title }; // aus einem Online-Raum gestartet: welcher Spielstand gehört dazu?
   const race = mode === "race" ? (np && typeof np === "object" ? np : {}) : null;
@@ -970,7 +1014,9 @@ async function launchGame(title, slot, mode, np) {
   if (!cfg.custom[g.t]) await SICHER.soon(SAVES.folderName(g.t));
   // Erst hier, ohne Warten bis prepare: Ein gleichzeitiger Start eines anderen Spiels soll den Ordner nicht mehr ändern können
   if (coop) SAVES.setCoopTag(coopDir); if (race) SAVES.setRaceTag(raceDir); if (mode === "ap") SAVES.setApTag(np.tag); if (mode === "rando") SAVES.setRandoTag(randoTag(g, slot));
-  if (!cfg.custom[g.t] && mode !== "netplay") { const env = padEnv(); env.busy = () => exeRuns(e.exe); if (g.emu === "dolphin") { try { env.dolphinUser = path.dirname(PADS.dolphinConf(e.exe, env)); } catch (x) {} } sv = SAVES.prepare(g, sm, e.exe, rom, env, cfg); if (sv.note && win) win.webContents.send("game-error", { title, msg: sv.note, info: true }); }
+  const svDir = !cfg.custom[g.t] && mode !== "netplay" ? SAVES.gameDir(g, sm) : "";
+  if (svDir) for (const x of live.values()) if (alive(x.ch) && x.dir === svDir && x.rom === rom) throw new Error(title + " läuft schon mit diesem Spielstand. Bitte zuerst schließen.");
+  if (svDir) { const env = padEnv(); env.busy = () => exeRuns(e.exe); if (g.emu === "dolphin") { try { env.dolphinUser = path.dirname(PADS.dolphinConf(e.exe, env)); } catch (x) {} } sv = SAVES.prepare(g, sm, e.exe, rom, env, cfg); if (sv.note && win) win.webContents.send("game-error", { title, msg: sv.note, info: true }); }
   // Majora-Masken im Spielstand: einsetzen, wenn das Programm sie kennt, sonst vorher beiseitelegen
   if (g0.emu === "soh" && !cfg.custom[g.t] && !race && !coop) { const d = SAVES.gameDir(g, sm); if (masks) OOTM.open(d); else OOTM.close(d); }
   // Debug-Modus im Spiel an: Eine neue Datei 1 hätte sonst gleich alle Items („Vanilla Debug Save File“). Wer das will, kann es im Spiel weiter einstellen.
@@ -983,6 +1029,7 @@ async function launchGame(title, slot, mode, np) {
     else if (tfhNet) rrun.dirs = [SAVES.gameDir(g, "online")];
   }
   if ((mode === "rando" || race) && g.t === "Twilight Princess" && g.emu === "dolphin" && !cfg.custom[g.t]) extra = await RANDO.tpCard(g, slot, sv.gciDir, !!race);
+  if (g.emu === "melonds" && !cfg.custom[g.t]) { if (md && md.run) md.run = SAVES.plainFile(md.run, padEnv(), svDir); else start = SAVES.plainFile(start, padEnv(), svDir); }
   let args = mode === "netplay" ? [] : langArgs(g).concat(extra, sv.args || [], md ? md.args : [], md && md.full ? md.full : e.args(md ? md.run : start));
   const shipRace = race && (g.emu === "soh" || g.emu === "2s2h") && !cfg.custom[g.t];
   const rw = shipRace ? await shipRacePrep(g, e, race) : race ? racePrep(g, e, args, race, rom) : null;
@@ -1091,7 +1138,7 @@ async function launchGame(title, slot, mode, np) {
   if (rw) raceStart(rw, g, e, ch);
   // Den Eintrag beim Beenden frisch holen: Ein anderes Fenster kann die Einstellungen inzwischen neu geladen haben
   const played = () => cfg.play[title] = cfg.play[title] || { min: 0 }; played().last = new Date().toISOString(); save();
-  if (mode !== "netplay") { if (win) win.webContents.send("game-run", { title, on: true }); live.set(ch, { title, t0, ch }); ch.on("error", () => live.delete(ch));
+  if (mode !== "netplay") { if (win) win.webContents.send("game-run", { title, on: true }); live.set(ch, { title, t0, ch, dir: svDir, rom }); ch.on("error", () => live.delete(ch));
     ch.on("exit", () => { live.delete(ch); const p = played(); p.min = (p.min || 0) + (Date.now() - t0 - KONSOLE.paused(ch)) / 60000; if (sv.after) { try { sv.after(); } catch (x) { console.error(x); } } save(); if (win) win.webContents.send("game-run", { title, on: false, play: p }); }); }
   ch.unref();
   return true;
@@ -1142,6 +1189,7 @@ app.whenReady().then(() => {
   // ohne Launcher keine Rangliste und kein (unsichtbarer) Tunnel, sonst bliebe das Programm offen
   win.on("closed", () => { win = null; rankClose(); tunStop(); });
   if (INSTANCE === 1) undoOpenRaces();
-  win.webContents.once("did-finish-load", () => setTimeout(async () => { watchInbox(); await inboxRun(); await SICHER.run(); if (migrateSaves().length) SICHER.run(); }, 2500));
+  const resumed = resumeMove();
+  win.webContents.once("did-finish-load", () => setTimeout(async () => { await resumed; watchInbox(); await inboxRun(); await SICHER.run(); if (migrateSaves().length) SICHER.run(); }, 2500));
 });
 app.on("window-all-closed", () => app.quit());

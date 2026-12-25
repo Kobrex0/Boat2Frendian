@@ -205,7 +205,7 @@ function drawGame(g) {
   var V = $("gvsec"); V.innerHTML = "";
   var bk = btn("left", "Zurück zur Bibliothek", "sm gback", function () { show("lib"); }); V.appendChild(bk);
   var hero = el("div", "hero"), c = cover(g);
-  if (c) { var im = el("img"); im.src = c; im.alt = ""; hero.appendChild(im); }
+  if (c) { var im = el("img"); im.src = c; im.alt = ""; im.onerror = function () { im.remove(); }; hero.appendChild(im); }
   else { var nc = el("div", "nocov"); nc.innerHTML = '<svg viewBox="0 0 100 87"><g fill="#D9AF58"><polygon points="50,2 74,43.5 26,43.5"/><polygon points="26,43.5 50,85 2,85"/><polygon points="74,43.5 98,85 50,85"/></g></svg>'; hero.appendChild(nc); }
   hero.appendChild(el("div", "shade"));
   var htx = el("div", "htx"), ht = el("div"); ht.appendChild(el("h2", null, g.t)); ht.appendChild(el("div", "hm", g.p + " · " + ZELDA[g.si].h)); htx.appendChild(ht);
@@ -280,8 +280,8 @@ function drawGame(g) {
   grid.appendChild(ct);
 
   // Cover
-  var cc = card("image", "Cover");
-  cc.appendChild(el("p", null, c ? "Aus deinem Cover-Ordner (Dokumente → Boat2Frendian → Resourcen → Cover)." : "Kein Bild gefunden. Leg eins in den Cover-Ordner dieses Spiels."));
+  var cc = card("image", "Cover und Spielstände");
+  cc.appendChild(el("p", null, c ? "Das Bild kommt aus deinem Cover-Ordner." : "Kein Bild gefunden. Leg eins in den Cover-Ordner dieses Spiels."));
   var r3 = el("div", "row"); r3.appendChild(btn("folder", "Cover-Ordner öffnen", "sm", function () { api.openCovers(g.t); })); r3.appendChild(btn("folder", "Spielstände öffnen", "sm", function () { api.dirOpen("saves", g.t); })); r3.appendChild(btn("folder", "Sicherungen öffnen", "sm", function () { api.dirOpen("backup", g.t); })); r3.appendChild(btn("refresh", "Notfall-Spielstand", "sm", function () { rescueSave(g); })); cc.appendChild(r3);
   grid.appendChild(cc);
 }
@@ -413,8 +413,8 @@ function drawOnline() {
   dlg.addEventListener("click", function (e) { if (e.target === dlg) close(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !dlg.classList.contains("hide")) { e.preventDefault(); close(); } });
   $("covDirBtn").onclick = function () { api.openCovers(); };
-  $("addDir").onclick = async function () { var n = await api.addDir(); if (n === null) return; D = await api.state(); drawDirs(); toast(n + " Spiele gefunden"); refreshTabs(); if (view === "lib") drawGrid(); };
-  $("rescan").onclick = async function () { var n = await api.scan(); D = await api.state(); toast(n + " neue Spiele gefunden"); refreshTabs(); if (view === "lib") drawGrid(); };
+  $("addDir").onclick = async function () { var n = await api.addDir(); if (n === null) return; D = await api.state(); drawDirs(); toast(n + (n === 1 ? " neues Spiel gefunden" : " neue Spiele gefunden")); refreshTabs(); if (view === "lib") drawGrid(); };
+  $("rescan").onclick = async function () { var n = await api.scan(); D = await api.state(); toast(n + (n === 1 ? " neues Spiel gefunden" : " neue Spiele gefunden")); refreshTabs(); if (view === "lib") drawGrid(); };
 })();
 // Nach einem Ordnerwechsel gleich neu suchen, damit Spiele aus dem neuen Ordner sofort da sind
 async function afterDir(k) {
@@ -430,12 +430,13 @@ function drawStore() {
     var row = el("div", "row");
     row.appendChild(btn("folder", "Öffnen", "sm", function () { api.dirOpen(d.k); }));
     if (d.k === "saves") row.appendChild(btn("folder", "Sicherungen öffnen", "sm", function () { api.dirOpen("backup"); }));
-    row.appendChild(btn("pen", "Ändern", "sm", async function () { try { var x = await api.dirChange(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); afterDir(d.k); toast(d.name + ": " + (x.moved ? "Ordner gewechselt, Dateien verschoben." : "Ordner gewechselt.") + (x.skipped && x.skipped.length ? " " + x.skipped.length + " Einträge gab es im neuen Ordner schon, sie blieben im alten." : "") + (x.failed && x.failed.length ? " Nicht verschoben (gesperrt oder in Benutzung): " + x.failed.join(", ") + "." : "")); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
-    if (d.custom) row.appendChild(btn("refresh", "Zurück auf Standard", "sm", async function () { try { var x = await api.dirReset(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); afterDir(d.k); toast(d.name + ": wieder Standard-Ordner."); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
+    row.appendChild(btn("pen", "Ändern", "sm", async function () { try { var x = await api.dirChange(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); afterDir(d.k); toast(d.name + ": " + (x.moved ? "Ordner gewechselt, Dateien verschoben." : "Ordner gewechselt.") + (x.skipped && x.skipped.length ? " " + x.skipped.length + " Einträge gab es im neuen Ordner schon, sie blieben im alten." : "") + (x.failed && x.failed.length ? " Nicht verschoben (gesperrt oder in Benutzung): " + x.failed.join(", ") + "." : "") + dirAside(x)); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
+    if (d.custom) row.appendChild(btn("refresh", "Zurück auf Standard", "sm", async function () { try { var x = await api.dirReset(d.k); if (x.changed) { D = await api.state(); drawStore(); drawDirs(); afterDir(d.k); toast(d.name + ": wieder Standard-Ordner." + dirAside(x)); } } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } }));
     r.appendChild(row); b.appendChild(r);
   });
   var v = $("verNote"); if (v) v.textContent = "Boat2Frendian, Version " + (api.showVersion || D.version || api.version || "") + " · Inoffizielles Fanprojekt, nicht von Nintendo. „Zelda“ ist eine Marke von Nintendo.";
 }
+function dirAside(x) { return x.aside && x.aside.length ? " Im neuen Ordner lagen schon Spielstände (" + x.aside.join(", ") + "). Sie sind jetzt dort in „Alte Spielstände“." : ""; }
 function drawDirs() {
   var b = $("dirList"); b.innerHTML = "";
   if (!D.cfg.romDirs.length) b.appendChild(el("p", "note", "Noch kein Ordner. Füge den Ordner hinzu, in dem deine Spieldateien liegen."));
@@ -654,20 +655,24 @@ var padHeld = {}, padUp = {}, padLive = false, padT = 0, dirNow = "", dirNext = 
 })(0);
 
 /* ---------- Start ---------- */
-async function loadCovers() { try { var r = await api.covers(); COV = r.games || {}; window._covDir = r.dir; if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); else if (view === "on") drawOnline(); else if (view === "mw") drawMulti(); } catch (e) {} }
-(function () { var lt = 0; window.addEventListener("focus", function () { if (window.__kons) return; var n = Date.now(); if (n - lt > 2000) { lt = n; loadCovers(); } }); })();
+// Neu zeichnen erst, wenn keine Maustaste gedrückt ist: Holt ein Klick auf einen Knopf das Fenster nach vorn, würde der Knopf sonst mitten im Klick ausgetauscht und der Klick ginge verloren.
+var mDown = false;
+window.addEventListener("mousedown", function () { mDown = true; }, true); window.addEventListener("mouseup", function () { mDown = false; }, true); window.addEventListener("blur", function () { mDown = false; });
+function mouseUp() { return new Promise(function (ok) { (function w() { if (mDown) setTimeout(w, 50); else ok(); })(); }); }
+async function loadCovers() { try { var r = await api.covers(); await mouseUp(); COV = r.games || {}; window._covDir = r.dir; if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); else if (view === "on") drawOnline(); else if (view === "mw") drawMulti(); } catch (e) {} }
+(function () { var lt = 0; window.addEventListener("focus", function () { if (window.__kons) return; var n = Date.now(); if (n - lt > 2000) { lt = n; setTimeout(loadCovers, 150); } }); })();
 (async function () { applyTheme(); D = await api.state(); D.cfg.play = D.cfg.play || {}; buildTabs(); show("lib"); await loadCovers(); setHH(); autoScan(); })();
 // Spiele-Ordner beim Start und beim Zurückkehren ins Fenster (höchstens alle 2 Minuten) neu durchsuchen
 var lastScan = 0;
 async function autoScan() {
   if (window.__kons || !D || !D.cfg.romDirs.length || Date.now() - lastScan < 120000) return; lastScan = Date.now();
-  try { var n = await api.scan(); var play = D.cfg.play; D = await api.state(); D.cfg.play = D.cfg.play || play || {}; refreshTabs(); if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); if (n) toast(n + (n === 1 ? " Spiel" : " Spiele") + " automatisch erkannt"); } catch (e) {}
+  try { var n = await api.scan(), d = await api.state(); await mouseUp(); var play = D.cfg.play; D = d; D.cfg.play = D.cfg.play || play || {}; refreshTabs(); if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); if (n) toast(n + (n === 1 ? " Spiel" : " Spiele") + " automatisch erkannt"); } catch (e) {}
 }
 window.addEventListener("focus", autoScan);
 
 // Mehrere Fenster: Titel kennzeichnen und Änderungen aus anderen Fenstern übernehmen
 if (api.instance > 1) document.title = "Boat2Frendian (Fenster " + api.instance + ")";
-api.onCfgChanged(async function () { try { D = await api.state(); refreshTabs(); if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); } catch (e) {} });
+api.onCfgChanged(async function () { try { var d = await api.state(); await mouseUp(); D = d; refreshTabs(); if (view === "lib") drawGrid(); else if (view === "game" && curGame) drawGame(curGame); } catch (e) {} });
 
 // Version beim Start zeigen
 (function () { var v = $("splashVer"); if (v && api.version) v.textContent = "Version " + (api.showVersion || api.version); })();
