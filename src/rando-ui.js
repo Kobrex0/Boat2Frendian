@@ -156,7 +156,7 @@
     opt = opt || {}; var redraw = opt.redraw || function () { drawGame(g); };
     var box = el("div", "rset"), S = Object.assign({}, rstate(key).settings || {});
     var defs = I.tool === "ladxr" ? RI.ladxr.map(function (o) { return { key: o.key, label: o.label, cat: o.cat, def: o.def, opts: o.opts, vis: o.vis }; })
-      : I.tool === "albw" ? (RI.albw ? [{ key: "seed", label: "Seed", cat: "Allgemein", def: "" }].concat(RI.albw.defs.map(function (o) { return { key: o.key, label: ALBWDE[o.key] || o.key.replace(/_/g, " "), desc: o.desc, cat: "Einstellungen", def: o.def, opts: o.opts ? o.opts.map(function (x) { return [x, x]; }) : null }; })) : [])
+      : I.tool === "albw" ? (RI.albw ? [{ key: "seed", label: "Seed", cat: "Allgemein", def: "" }].concat(RI.albw.defs.map(function (o) { return { key: o.key, label: ALBWDE[o.key] || o.key.replace(/_/g, " "), desc: o.desc, cat: "Einstellungen", def: o.def, min: o.min, max: o.max, opts: o.opts ? o.opts.map(function (x) { return [x, x]; }) : null }; })) : [])
       : ((RI.defs && RI.defs[I.tool]) || []);
     if (!defs.length) { box.appendChild(el("p", "note", "Einstellungen werden geladen, sobald der Randomizer installiert ist.")); return box; }
     var cats = []; defs.forEach(function (o) { if (cats.indexOf(o.cat) < 0) cats.push(o.cat); });
@@ -170,7 +170,7 @@
         if (o.key === "seed") { inp = el("input"); inp.type = "text"; inp.placeholder = "leer = zufällig"; inp.value = S.seed || ""; inp.oninput = function () { S.seed = inp.value.trim(); store(); }; }
         else if (typeof o.def === "boolean") { inp = el("input"); inp.type = "checkbox"; inp.className = "chk"; inp.checked = !!val(o); inp.onchange = function () { S[o.key] = inp.checked; store(); refresh(); }; }
         else if (o.opts) { inp = el("select"); o.opts.forEach(function (x) { var op = el("option", null, x[1] || x[0] || "Standard"); op.value = x[0]; inp.appendChild(op); }); inp.value = val(o); inp.onchange = function () { S[o.key] = inp.value; store(); refresh(); }; }
-        else if (typeof o.def === "number") { inp = el("input"); inp.type = "number"; if (o.min != null) inp.min = o.min; if (o.max != null) inp.max = o.max; inp.value = val(o); inp.onchange = function () { S[o.key] = +inp.value; store(); }; }
+        else if (typeof o.def === "number") { inp = el("input"); inp.type = "number"; if (o.min != null) inp.min = o.min; if (o.max != null) inp.max = o.max; inp.value = val(o); inp.onchange = function () { var n = Math.round(+inp.value) || 0; if (o.min != null) n = Math.max(o.min, n); if (o.max != null) n = Math.min(o.max, n); inp.value = S[o.key] = n; store(); }; }
         else { inp = el("input"); inp.type = "text"; inp.value = val(o); inp.onchange = function () { S[o.key] = inp.value; store(); }; }
         r.appendChild(inp); det.appendChild(r); rows.push({ o: o, r: r });
       });

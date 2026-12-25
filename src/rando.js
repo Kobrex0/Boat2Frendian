@@ -602,7 +602,8 @@ async function albwDefs() {
     const m = l.match(/^\s*"([a-z_]+)"\s*:\s*("([^"]*)"|true|false|-?\d+)\s*,?\s*(\/\/(.*))?$/); if (!m || ["seed", "version"].includes(m[1])) return;
     const val = m[3] != null ? m[3] : (m[2] === "true" ? true : m[2] === "false" ? false : +m[2]);
     const cm = m[5] || "", opts = typeof val === "string" ? (cm.match(/"([^"]+)"/g) || []).map(s => s.slice(1, -1)) : null;
-    out.push({ key: m[1], def: val, opts: opts && opts.length ? opts : null, desc: cm.replace(/\([^)]*\)\s*/g, "").replace(/"[^"]+"(,\s*)?/g, "").replace(/[:.]\s*$/, "").trim() });
+    const zahl = typeof val === "number" ? cm.match(/\((\d+)-(\d+)\)/) || cm.match(/between (\d+) and (\d+)/) || (m[1] === "lc_requirement" ? [0, 0, 7] : null) : null;
+    out.push({ key: m[1], def: val, min: zahl ? +zahl[1] : undefined, max: zahl ? +zahl[2] : undefined, opts: opts && opts.length ? opts : null, desc: cm.replace(/\([^)]*\)\s*/g, "").replace(/"[^"]+"(,\s*)?/g, "").replace(/[:.]\s*$/, "").trim() });
   });
   let version = "v0.4.0"; try { version = JSON.parse(stripJsonc(raw)).version || version; } catch (e) {}
   return { version, defs: out };
@@ -618,20 +619,29 @@ async function makeAlbw(key, settings) {
   const t = toolOf("A Link Between Worlds"); if (!t || !fs.existsSync(t.exe)) throw new Error("Der ALBW Randomizer ist noch nicht installiert.");
   const dir = path.dirname(t.exe), info = await albwDefs(); if (!info) throw new Error("presets/Example.json fehlt im ALBW Randomizer.");
   const base = await baseCopy(key), od = outDir(key); await fsp.mkdir(od, { recursive: true });
-  const st = {}; info.defs.forEach(o => { const v = settings && settings[o.key]; st[o.key] = v === undefined ? o.def : (typeof o.def === "number" ? +v : v); });
+  const st = {}; info.defs.forEach(o => { const v = settings && settings[o.key]; st[o.key] = v === undefined ? o.def : (typeof o.def === "number" ? Math.min(o.max ?? 999, Math.max(o.min ?? 0, Math.round(+v) || 0)) : v); });
+  // Diese Einstellungen schließen sich aus, das Programm bricht sonst ab
+  if (st.sword_in_shop && st.swordless_mode) throw new Error("„Schwert in Ravios Laden“ und „Ohne Schwert“ gehen nicht zusammen. Schalte eins davon aus.");
+  if (st.sword_in_shop || st.boots_in_shop) st.assured_weapon = false;
   // Ausschlüsse aus dem Beispiel übernehmen
   try { const ex = JSON.parse(stripJsonc(await fsp.readFile(path.join(dir, "presets", "Example.json"), "utf8"))); if (ex.settings && ex.settings.user_exclusions) st.user_exclusions = ex.settings.user_exclusions; } catch (e) {}
   const seed = parseInt(settings && settings.seed, 10);
-  await fsp.writeFile(path.join(dir, "presets", "ZeldaLauncher.json"), JSON.stringify({ seed: seed > 0 ? seed : 0, version: info.version, settings: st }, null, 2));
   await fsp.writeFile(path.join(dir, "config.json"), JSON.stringify({ rom: base.replace(/\\/g, "/"), output: od.replace(/\\/g, "/") }, null, 2));
   // Alten Seed zur Seite legen: Der Randomizer überschreibt sonst nur einzelne Dateien und Reste vom alten Seed blieben drin
   const modSrc = path.join(od, ALBW_ID), old = modSrc + ".alt";
   if (fs.existsSync(modSrc)) { await fsp.rm(old, { recursive: true, force: true }); await fsp.rename(modSrc, old); }
-  send(key, "ALBW Randomizer erstellt deinen Seed …", 20);
-  let r = null, err = null; try { r = await runLog(t.exe, ["--preset", "ZeldaLauncher"], { cwd: dir }, key, "\n\n"); } catch (e) { err = e; }
-  if (err || !/Successfully Generated/i.test(r.log) || !fs.existsSync(modSrc)) {
+  let r = null;
+  try {
+    // Mit fester Seed-Nummer gibt das Programm beim ersten unlösbaren Seed auf (mit manchen Einstellungen jeder dritte), deshalb hier Ersatz-Seeds
+    await trySeeds(key, "ALBW Randomizer", String(seed > 0 ? seed % 4294967295 || 1 : newSeed()), 25, /kind: Game, inner: "(?:Number of empty|Only \d|No reachable)/, async used => {
+      send(key, "ALBW Randomizer erstellt deinen Seed …", 20);
+      await fsp.writeFile(path.join(dir, "presets", "ZeldaLauncher.json"), JSON.stringify({ seed: +used, version: info.version, settings: st }, null, 2));
+      r = await runLog(t.exe, ["--preset", "ZeldaLauncher"], { cwd: dir }, key, "\n\n");
+      if (!/Successfully Generated/i.test(r.log) || !fs.existsSync(modSrc)) { const L = String(r.log).split(/\r?\n/).filter(x => /\[ERROR\]/.test(x)).map(x => x.replace(/^.*?\[ERROR\]\s*/, "")); throw toolErr("ALBW Randomizer ist fehlgeschlagen", (L[0] || r.log)); }
+    });
+  } catch (e) {
     if (fs.existsSync(old)) { await fsp.rm(modSrc, { recursive: true, force: true }); await fsp.rename(old, modSrc); } // alter Seed bleibt spielbar
-    throw err || new Error("ALBW Randomizer ist fehlgeschlagen: " + why(r.log));
+    throw e;
   }
   await fsp.rm(old, { recursive: true, force: true });
   const sm = r.log.match(/Seed:\s+(\d+)/); return { mod: modSrc, seed: sm ? sm[1] : null };
