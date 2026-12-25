@@ -3882,6 +3882,24 @@ index 3343be053..beced3f7c 100644
      subj3->eyeNextYOffset = NEXTPCT * playerHeight;
      subj3->eyeDist = NEXTSETTING;
      subj3->eyeNextDist = NEXTSETTING;
+diff --git a/soh/src/code/z_parameter.c b/soh/src/code/z_parameter.c
+index cfc7bf6f2..2d0d671f7 100644
+--- a/soh/src/code/z_parameter.c
++++ b/soh/src/code/z_parameter.c
+@@ -943,9 +943,10 @@ void func_80083108(PlayState* play) {
+                 gSaveContext.buttonStatus[0] = BTN_DISABLED;
+ 
+                 for (i = 1; i < ARRAY_COUNT(gSaveContext.equips.buttonItems); i++) {
+-                    if ((gSaveContext.equips.buttonItems[i] >= ITEM_SHIELD_DEKU) &&
+-                        (gSaveContext.equips.buttonItems[i] <= ITEM_BOOTS_HOVER)) {
+-                        // Equipment on c-buttons is always enabled
++                    if (((gSaveContext.equips.buttonItems[i] >= ITEM_SHIELD_DEKU) &&
++                         (gSaveContext.equips.buttonItems[i] <= ITEM_BOOTS_HOVER)) ||
++                        (gSaveContext.equips.buttonItems[i] == ITEM_MM_MASK_FIRST + MM_MASK_ZORA)) {
++                        // Equipment on c-buttons is always enabled, and so is the Zora Mask as in Majora's Mask
+                         if (gSaveContext.buttonStatus[BUTTON_STATUS_INDEX(i)] == BTN_DISABLED) {
+                             sp28 = 1;
+                         }
 diff --git a/soh/src/code/z_player_lib.c b/soh/src/code/z_player_lib.c
 index 634b63a1b..5fa87efe8 100644
 --- a/soh/src/code/z_player_lib.c
