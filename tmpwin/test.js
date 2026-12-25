@@ -4,7 +4,7 @@ const T = path.join(os.tmpdir(), "Spieler Ü ’ テスト"); fs.rmSync(T, { rec
 Mod._load = (n, ...a) => n === "electron" ? { app: { getPath: () => path.join(T, "home") } } : o(n, ...a);
 const cfg = { dirs: { mods: path.join(T, "Mods"), saves: path.join(T, "Saves") }, emuPaths: {} };
 const R = path.join(__dirname, "..", "src"), D = require(R + "/dirs.js"); D.init(() => cfg);
-const M = require(R + "/mods.js"), G = require(R + "/games.js"), L = G.GAMES || G; const game = t => L.find(g => g.t === t);
+const M = require(R + "/mods.js"), G = require(R + "/games.js"), L = G.ZELDA.flatMap(s => Object.values(s).filter(Array.isArray).flat()); const game = t => L.find(g => g.t === t);
 M.init({ cfg: () => cfg, save: async () => {}, sevenZip: () => path.join(__dirname, "../node_modules/7zip-bin/win/x64/7za.exe"), tell() {}, log() {}, env: () => process.env, running: () => false });
 let bad = 0; const chk = (n, c, i) => { if (!c) bad++; console.log((c ? "  ok     " : "  FEHLER ") + n, i === undefined ? "" : typeof i === "string" ? i : JSON.stringify(i)); };
 async function dl(id, re) {
@@ -19,6 +19,14 @@ function iso(files) { // kleine GameCube-Disc mit leeren Dateien
 }
 (async () => {
   console.log(cp.execFileSync("C:\\Windows\\System32\\tar.exe", ["--version"]).toString().trim());
+  { // Welche Pfade verträgt tar.exe?
+    const tar = "C:\\Windows\\System32\\tar.exe", src = await dl(753815, /\.rar$/i), src2 = await dl(749581, /\.rar$/i);
+    for (const s of [src, src2]) for (const [n, sub, name] of [["ascii", "a", "x.rar"], ["ansi", "Ü ’", "Lä ’.rar"], ["テ", "テ", "テ.rar"]]) for (const how of ["voll", "cwd", "stdin"]) {
+      const d = path.join(os.tmpdir(), "t1", sub), to = path.join(d, "aus"); fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(to, { recursive: true }); fs.copyFileSync(s, path.join(d, name));
+      const r = how === "voll" ? cp.spawnSync(tar, ["-xf", path.join(d, name), "-C", to]) : how === "cwd" ? cp.spawnSync(tar, ["-xf", "../" + name], { cwd: to }) : cp.spawnSync(tar, ["-xf", "-"], { cwd: to, input: fs.readFileSync(path.join(d, name)) });
+      console.log("  tar", path.basename(s).slice(8, 18), n, how, r.status, String(r.stderr).trim().slice(0, 200), fs.readdirSync(to, { recursive: true }).length);
+    }
+  }
   // .rar für Ocarina of Time, dann wie beim Start in das Spiel legen
   const a = await M.add("Ocarina of Time#0", [await dl(753815, /\.rar$/i), await dl(749581, /\.rar$/i)]); chk(".rar hinzugefügt", a.n === 2 && !a.err.length, a);
   const dir = path.join(T, "Emus", "soh"); fs.mkdirSync(dir, { recursive: true }); const exe = path.join(dir, "soh.exe"); fs.writeFileSync(exe, ""); fs.writeFileSync(path.join(dir, "shipofharkinian.json"), "{}");
