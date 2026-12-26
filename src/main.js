@@ -502,6 +502,10 @@ ipcMain.handle("dir-open", async (_, k, sub) => { if (k === "backup") { await SI
   const d = sub ? path.join(DIRS.get(k), SAVES.folderName(sub)) : DIRS.get(k); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });
 ipcMain.handle("open-dir", (_, p) => { if (p && fs.existsSync(p)) shell.showItemInFolder(p); });
 ipcMain.handle("quit", () => app.quit());
+// Launcher-Update (Knopf oben rechts), nur im ersten Fenster
+require("./update.js").init({ version: VERSION, data: DATA, first: INSTANCE === 1, on: app.isPackaged && process.platform === "win32", win: () => win, sevenZip, flush: () => saving,
+  paths: () => DIRS.info().map(x => x.path).concat(cfg.romDirs || [], Object.values(cfg.files || {}), Object.values(cfg.custom || {}), Object.values(cfg.emuPaths || {}).map(x => x && x.exe)),
+  blocked: () => anyGame() ? "Bitte schließ zuerst das laufende Spiel und klick dann oben auf „Neu starten“." : installing.size ? "Es wird gerade ein Emulator installiert. Klick danach oben auf „Neu starten“." : cfg.umzug ? "Die Spielstände ziehen noch um. Klick danach oben auf „Neu starten“." : "" });
 
 // ----- Four Swords (GBA) online: offizielle mgba-splitscreen-Web-Version in eigenem Fenster -----
 const GBA_ORIGIN = process.env.ZL_GBA_ORIGIN || "https://spuds0588.github.io"; // ZL_GBA_ORIGIN nur für eigene Tests (lokale Kopie)

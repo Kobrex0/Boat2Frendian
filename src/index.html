@@ -1269,6 +1269,7 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 
 
 /* ===== Launcher ===== */
+#updBtn{margin-right:6px;white-space:nowrap}.updnotes{max-height:42vh;overflow:auto;margin:0 0 14px;font-size:13px;color:var(--tx2)}.updnotes p{margin:8px 0 4px}.updnotes .updh{font-weight:600;color:var(--tx)}.updnotes+.row{gap:8px}.updnotes ul{margin:0;padding-left:18px}
 .hwrap .hbtns{margin-left:auto}
 .libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-bottom:var(--sp5)}
 .libgrid .gcard{width:100%;cursor:pointer}
@@ -1613,6 +1614,7 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
  <div class="hwrap">
   <div class="brand"><div class="hnav"><button id="navBack" class="ib" type="button" title="Zurück (Alt+←)" disabled><svg class="ic s18" aria-hidden="true"><use href="#i-left"/></svg><span class="sr">Zurück</span></button><button id="navFwd" class="ib" type="button" title="Vor (Alt+→)" disabled><svg class="ic s18" aria-hidden="true"><use href="#i-right"/></svg><span class="sr">Vor</span></button></div><svg class="mark" viewBox="0 0 100 87" aria-hidden="true"><g fill="#D9AF58"><polygon points="50,2 74,43.5 26,43.5"/><polygon points="26,43.5 50,85 2,85"/><polygon points="74,43.5 98,85 50,85"/></g></svg><h1>Boat2Frendian</h1></div>
   <div class="hbtns">
+   <button id="updBtn" class="btn sm go hide" type="button" aria-haspopup="dialog"><svg class="ic s14" aria-hidden="true"><use href="#i-download"/></svg><span></span></button>
    <button id="navTgl" class="ib" type="button" aria-controls="tabs" aria-expanded="true"><svg class="ic s18" aria-hidden="true"><use href="#i-panel"/></svg><span class="sr">Rechte Leiste</span></button>
    <button id="settings" class="ib" type="button" title="Einstellungen" aria-haspopup="dialog"><svg class="ic s18" aria-hidden="true"><use href="#i-settings"/></svg></button>
    <button id="fullBtn" class="ib" type="button" title="Vollbild (F11)"><svg class="ic s18" aria-hidden="true"><use href="#i-max"/></svg></button>
@@ -1652,5 +1654,6 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 <script src="anleitung-ui.js"></script>
 <script src="slots-ui.js"></script>
 <script src="konsole-ui.js"></script>
+<script src="update-ui.js"></script>
 </body>
 </html>
