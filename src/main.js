@@ -503,7 +503,7 @@ ipcMain.handle("dir-open", async (_, k, sub) => { if (k === "backup") { await SI
 ipcMain.handle("open-dir", (_, p) => { if (p && fs.existsSync(p)) shell.showItemInFolder(p); });
 ipcMain.handle("quit", () => app.quit());
 // Launcher-Update (Knopf oben rechts), nur im ersten Fenster
-require("./update.js").init({ version: VERSION, data: DATA, on: app.isPackaged && process.platform === "win32" && INSTANCE === 1, win: () => win, sevenZip, flush: () => saving,
+require("./update.js").init({ version: VERSION, data: DATA, first: INSTANCE === 1, on: app.isPackaged && process.platform === "win32", win: () => win, sevenZip, flush: () => saving,
   paths: () => DIRS.info().map(x => x.path).concat(cfg.romDirs || [], Object.values(cfg.files || {}), Object.values(cfg.custom || {}), Object.values(cfg.emuPaths || {}).map(x => x && x.exe)),
   blocked: () => anyGame() ? "Bitte schließ zuerst das laufende Spiel und klick dann oben auf „Neu starten“." : installing.size ? "Es wird gerade ein Emulator installiert. Klick danach oben auf „Neu starten“." : cfg.umzug ? "Die Spielstände ziehen noch um. Klick danach oben auf „Neu starten“." : "" });
 

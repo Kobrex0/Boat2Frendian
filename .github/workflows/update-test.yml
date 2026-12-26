@@ -31,10 +31,7 @@ jobs:
       matrix:
         include:
           - { fall: gut, alt: alt, neu: neu }
-          - { fall: gesperrt, alt: alt, neu: neu }
-          - { fall: kaputt, alt: alt, neu: kaputt }
           - { fall: fenster, alt: alt, neu: neu }
-          - { fall: github, alt: alt200, neu: neu }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

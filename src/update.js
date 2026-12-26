@@ -138,9 +138,9 @@ async function swap() {
   for (let i = 0; !fs.existsSync(ready); i++) { if (i > 120) throw new Error("Der Austausch ließ sich nicht starten. Es wurde nichts geändert."); await new Promise(r => setTimeout(r, 250)); }
 }
 
-// c: { version, data, on, win(), sevenZip(), paths(), blocked() -> Text oder "", flush() }
+// c: { version, data, first, on, win(), sevenZip(), paths(), blocked() -> Text oder "", flush() }
 function init(c) {
-  C = c; STATE = path.join(c.data, "Update"); C.on = c.on || !!TEST;
+  C = c; STATE = path.join(c.data, "Update"); C.on = c.first && (c.on || !!TEST);
   ipcMain.handle("update-info", info);
   ipcMain.handle("update-get", () => {
     if (busy) return busy; if (!rel) throw new Error("Es gibt kein Update."); if (phase === "bereit") return;
