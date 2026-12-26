@@ -1,0 +1,51 @@
+# Four Swords Adventures
+== haupt
+* w1 | Der Hyrule-See | Level 1 | | | w1:3
+? Ein Link in Schwarz hat Zelda, und du bist plötzlich zu viert.
+- Kraftjuwelen laden das Schwert. => Sammle in jeder Stage 2000 Kraftjuwelen, dann zerbricht das Schwert die Sperre am Ende. {w1}
+- Der See, die Höhle, das Schloss. => Spiel alle drei Stages. Am Schluss treffen Schläge im Quadrat besonders hart. {w1:3}
+* w2 | Ost-Hyrule | Level 2 | | w1:3 | w2:3
+? Im Osten ist die Küste nicht so ruhig, wie sie aussieht.
+- Formationen helfen. => Stell die Links in Reihe, um schwere Dinge zu schieben, und im Kreis, um dich zu schützen. {w2:3}
+* w3 | Der Todesberg | Level 3 | | w2:3 | w3:3
+? Steine rollen dir entgegen, und irgendwo ruft eine Prinzessin.
+- Riesenbomben brauchen vier Paar Hände. => Tragt sie gemeinsam und merkt euch Risse in den Wänden. {w3:3}
+* w4 | Nahe der Felder | Level 4 | | w3:3 | w4:3
+? Ein Dorf, das nachts anders aussieht, und Leute, die vorsichtig antworten.
+- Frag herum. => Die Dorfbewohner geben Hinweise, manche nur im Tausch gegen etwas. Mondperlen öffnen Wege in die Schattenwelt. {w4:3}
+* w5 | Die Schattenwelt | Level 5 | | w4:3 | w5:3
+? Derselbe Ort, nur sieht dich dort jeder schief an.
+- Wechsel zwischen beiden Welten. => Ist ein Weg zu, such ein Mondtor und geh auf der anderen Seite herum. {w5:3}
+* w6 | Die Wüste | Level 6 | | w5:3 | w6:3
+? Sand, Pyramiden und Schalter, die gern gleichzeitig gedrückt werden.
+- Teilt euch auf. => Einzelne Links kannst du mit L oder R steuern, während die anderen auf Schaltern stehen bleiben. {w6:3}
+* w7 | Eis-Hyrule | Level 7 | | w6:3 | w7:3
+? Der Norden ist gefroren, und der Turm hat keine Treppe.
+- Feuer hilft gegen Kälte. => Nimm Feuerstab oder Lampe mit, wo du die Wahl hast. {w7:3}
+* w8 | Das Himmelreich | Level 8 | | w7:3 | win
+? Ganz oben zieht jemand Fäden, den du von früher kennst.
+- Erst der Turm, dann der Palast. => Steig den Turm der Winde hinauf. Der Schattenlink ist nur mit seinem Spiegel zu besiegen. {w8:2}
+- Zwei Kämpfe. => Vaati und danach Ganon: Bleib in Bewegung, sammle Juwelen fürs volle Schwert und schlag mit Zeldas Hilfe die Lichtkugel zurück. {win}
+
+== neben
+* maedchen | Die sieben Schreinmädchen | Hyrule | mädchen schrein befreien juwel | w1 | maidens:7
+? Sieben Stimmen sind verstummt. Jede sitzt hinter einem der Bösewichte.
+- Der Letzte einer Stage hat sie. => Besieg die Wächter am Ende der Level, dann sind sie frei. {maidens}
+- Alle sieben. => Eine sitzt in fast jedem Level. {maidens:7}
++ Weg zum Turm der Winde
+* feen | Große Feen | Alle Level | große fee feen herz stärker item stufe 2 | w1 | fairy
+? In manchen Höhlen leuchtet es, und wer hineingeht, kommt besser ausgerüstet heraus.
+- Sie macht Items stärker. => Trag ein Item in die Quelle der Großen Fee, dann hat es für diese Stage Stufe 2. {fairy}
++ Item auf Stufe 2
+* herzen | Herzen im Schatten | Alle Level | herz herzcontainer herzen truhe | w1 |
+? Jede Stage beginnt mit wenigen Herzen, und einige hängen gut versteckt.
+- Schau in jedes Loch. => Herzcontainer gelten nur für die laufende Stage. Sie liegen in Höhlen, hinter rissigen Wänden und unter schweren Steinen.
++ Mehr Herzen in der Stage
+* turm | Tingles Turm | Mehrspieler | tingle turm minispiel minispiele rennen hammer | w1 |
+? Ein Mann in Grün hat einen Turm voller Spiele gebaut und Lust auf Gesellschaft.
+- Es gibt acht Spiele. => Bringt Tingles Karten mit: In den Abenteuer-Stages warten seine Minispiele, danach sind sie im Turm offen.
++ Kraftjuwelen, Extra-Leben
+* juwelen | Volle Juwelen | Alle Level | kraftjuwelen juwelen bewertung schwarz sammeln | w1 |
+? 2000 sind Pflicht. Aber wer hört schon bei der Pflicht auf?
+- Schwarze Juwelen zählen gegen dich. => Verscheuch Tingle, bevor er dir Juwelen wegschnappt, und lass die schwarzen liegen. Übrige Juwelen bringen Extra-Leben.
++ Extra-Leben

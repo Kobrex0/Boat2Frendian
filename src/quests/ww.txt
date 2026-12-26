@@ -1,0 +1,240 @@
+# The Wind Waker (@1 = GameCube, @2 = HD)
+== haupt
+* h1 | Geburtstag auf Präludien | Präludien | | | sword telescope
+? Alles Gute zum Geburtstag. Der Tag wird länger als gedacht.
+- Deine Schwester wartet hoch oben. => Geh zu Aril auf den Aussichtsturm. Sie leiht dir das Teleskop. Schau damit zum Himmel. {telescope}
+- Ohne Klinge kommst du nicht in den Wald. => Lass dir von Orca im Haus am Strand den Schwertkampf zeigen. Du bekommst sein Schwert. {sword}
+- Auf dem Gipfel hängt ein Mädchen im Baum. => Geh über die Brücke auf den Gipfel in den Wald und besieg die Bokblins. Hol danach bei Großmutter den Schild. {shield}
+* h2 | Die Verwunschene Festung | Verwunschene Festung | | shield | sail
+? Du landest mit dem Kopf voran, und dein Schwert woanders.
+- Fässer sind hier die beste Kleidung. => Schalt die drei Scheinwerfer aus: Besieg oben an jedem den Bokblin mit seinem eigenen Stock. Versteck dich unter Fässern vor den Wachen.
+- Ganz oben liegt dein Schwert. => Folg dem Weg nach oben, hol das Schwert und geh durch die große Tür. Dann landest du auf dem Meer.
+- Ein sprechendes Boot braucht Stoff. => Kauf auf Port Monee bei Zunari, dem Händler im Pelz, für 80 Rubine das Segel. {sail}
+* h3 | Der zornige Drache | Drakonia | | sail | pearl1
+? Im Osten brüllt jemand sehr Großes, weil ihn etwas am Schwanz zwickt.
+- Wind kann man dirigieren. => Segle nach Osten nach Drakonia. Lerne am Stein beim Wind-Altar das Requiem des Windes. {songwind}
+- Ein Prinz hat Angst, eine Schülerin nicht. => Hol beim Häuptling den Postbeutel und bring Prinz Komali den Brief. Triff Medli am Eingang der Drachenhöhle und wirf sie bei Gegenwind über die Lücke.
+- In der Höhle schwingst du dich weiter. => Hol in der Drachenhöhle den Greifhaken. {grapple}
+- Am Schwanz ziehen hilft. => Gohma: Wirf den Greifhaken an den Drachenschwanz, bis die Decke fällt. Danach auf das Auge zielen. {pearl1}
+* h4 | Der große Baum und sein Schüler | Wald-Insel | | pearl1 | pearl2
+? Im Süden feiern kleine Blattwesen, aber einer fehlt.
+- Befrei den Baum von seinen Gästen. => Besieg auf der Wald-Insel die Schleime am Deku-Baum. Hol dann das Deku-Blatt ganz oben. {leaf}
+- Dreh den Wind und flieg. => Flieg mit dem Deku-Blatt bei passendem Wind zum Verbotenen Hain. Drinnen findest du den Bumerang. {boomerang}
+- Schneide, was ihn oben hält. => Kalle Demos: Kapp mit dem Bumerang die Ranken an der Decke, dann schlag das Innere. {pearl2}
+* h5 | Die dritte Perle | Präludien | | pearl2 | pearl3
+? Eine Insel ist zerstört, und ihr Bewohner hat sich in deiner Heimat versteckt.
+- Piraten reden nachts zu laut. => Geh auf Port Monee nachts hinter den Bombenladen, belausch die Piraten und merk dir ihr Passwort. Geh auf ihr Schiff und besteh Nikos Seil-Prüfung. {bombs}
+- Hinter deiner Insel ist eine verschlossene Höhle. => Segle nach Präludien und wirf mit der Bordkanone Bomben auf die Steintür hinter der Insel. Jabun gibt dir Nayrus Perle. {pearl3}
+* h6 | Turm der Götter | Turm der Götter | | pearl1 pearl2 pearl3 | tower
+? Drei Statuen warten auf ihren Schmuck.
+- Drei Inseln, ein Dreieck. => Setz auf den drei Dreiecksinseln die Perlen ein. In der Mitte taucht der Turm auf.
+- Bring die Statuen heim. => Führ im Turm die Statuen mit dem Lied der Lenkung auf ihre Plätze. Du bekommst den Heldenbogen. {bow}
+- Augen in den Händen und im Gesicht. => Godan: Schieß Pfeile in die Augen der Hände und des Kopfes und wirf ihm dann Bomben in den Mund. {tower}
+* h7 | Das Reich unter dem Meer | Schloss Hyrule | | tower | sword:2
+? Unter den Wellen steht die Zeit still.
+- Ein Rätsel aus drei Ecken. => Schieb im Schloss die drei Blöcke zum Triforce auf dem Boden zusammen und geh hinunter. Zieh das Master-Schwert. {sword:2}
+- Jetzt wachen alle auf. => Besieg die Gegner im Schloss und geh zurück zum Boot.
+* h8 | Zurück in die Festung | Verwunschene Festung | | sword:2 | hammer
+? Deine Schwester wartet noch immer.
+- Diesmal hast du ein Schwert. => Besieg im Innenhof Phantom-Ganon: Schlag seine Kugeln zurück. Du bekommst den Stahlhammer. {hammer}
+- Der Vogel trägt einen Helm. => Lock den Helmaroc-König im Turm nach oben. Zertrümmere seine Maske mit dem Hammer, wenn sein Schnabel im Boden steckt.
+* h9 | Feuer und Eis | Das Meer | | hammer | bracelet ironboots
+? Der Sturm hat einen Fahrer, und eine Fee wohnt hinter hohen Wänden.
+- Triff den, der im Wirbelsturm sitzt. => Schieß Kyklos dreimal mit dem Bogen ab, wenn du in einen Wirbelsturm gerätst. Du lernst die Ballade der Stürme. {songstorm}
+- Jetzt kommst du auch von innen auf Inseln. => Reise mit der Ballade zu den Mutter-und-Kind-Inseln. Du bekommst Feuer- und Eispfeile. {bow:2}
+- Kühl den Berg, wärm die Insel. => Schieß einen Eispfeil in den Feuerberg (Krafthandschuhe) und einen Feuerpfeil auf die Eisring-Insel (Eisenstiefel). {bracelet ironboots}
+* h10 | Terra-Tempel | Kopfstein-Insel | | bracelet | sword:3
+? Das Schwert ist müde. Jemand mit einer Harfe kann helfen.
+- Heb der Insel den Kopf ab. => Heb auf der Kopfstein-Insel mit den Krafthandschuhen den großen Kopf an. Lerne das Lied der Erde und spiel es Medli auf Drakonia vor. {songearth}
+- Zu zweit, mit viel Licht. => Führ Medli mit dem Lied der Lenkung durch den Tempel. Ihre Harfe wirft Licht zurück. Du bekommst den Spiegelschild. {shield:2}
+- Das Licht macht ihn greifbar. => Jalhalla: Blend ihn mit Licht, heb ihn hoch und wirf ihn auf die Dornensäulen. {sword:3}
+* h11 | Zephir-Tempel | Zephir-Insel | | ironboots | sword:4
+? Ein kleiner Musiker übt heimlich hinter einem Wasserfall.
+- Der Wind lässt dich nicht hinein, wenn du zu leicht bist. => Geh auf der Zephir-Insel mit den Eisenstiefeln zur Höhle, zerschlag die Statue und lerne die Arie des Windes. Spiel sie Makorus auf der Wald-Insel vor. {songaria}
+- Er pflanzt Bäume, du ziehst dich daran. => Lass Makorus in weiche Erde säen. Du bekommst den Enterhaken. {hookshot}
+- Die Zunge muss raus. => Molgera: Zieh die Zunge mit dem Enterhaken heran und schlag zu. {sword:4}
+* h12 | Die acht Fragmente | Das Meer | | sword:4 | triforce:8
+? Der Weg nach unten braucht etwas, das in acht Stücken auf dem Meer verteilt ist.
+@1 - Acht Karten, und nur einer kann sie lesen. => Sammle acht Triforce-Karten und lass sie von Tingle auf der Tingle-Insel entziffern (je 398 Rubine). Die Seekarte markiert mit einer Hilfskarte, wo sie liegen. {trichart:8}
+@2 - Fünf liegen direkt in Truhen, drei brauchen eine Karte. => Fünf Fragmente findest du an Land in Truhen, für drei brauchst du eine Karte, die Tingle entziffert (je 398 Rubine). {trichart:3}
+- Verstecke sind oft unter Inseln, in U-Booten und auf Schiffen. => Such zum Beispiel auf der Wüsteninsel mit deiner Hütte, im Geisterschiff, auf der Vogelscheuchen-Insel bei Terrys Rätseln und im Labyrinth unter Präludien.
+- Fahr zur Stelle und zieh. => Fahr mit der entzifferten Karte zum Lichtring und zieh das Fragment mit dem Greifhaken herauf. {triforce:8}
+* h13 | Ganons Turm | Schloss Hyrule | | triforce:8 | win
+? Alles ist bereit. Fast.
+- Der Turm fragt dich nach alten Bekannten. => Zerschlag mit dem Master-Schwert die Barriere hinter dem Schloss. Besieg in vier Räumen die alten Endgegner noch einmal.
+- Der Reiter zeigt dir den Weg mit seinem Schwert. => Folg im Labyrinth Phantom-Ganon: Geh immer durch die Tür, auf die der Griff seines Schwertes zeigt. Du bekommst die Lichtpfeile. {bow:3}
+- Der Schwanz, immer der Schwanz. => Puppen-Ganon: Schneide mit dem Bumerang die Fäden durch und triff die blaue Kugel am Schwanz mit Lichtpfeilen.
+- Lass sie zielen. => Ganondorf: Lenk mit dem Spiegelschild Zeldas Lichtpfeil auf ihn und mach dann den Konterschlag. {win}
+
+== neben
+* bienen | Die Bienenbande | Port Monee | ivan bienen killerbienen bande verstecken jungen lehrerin marie schule | | @637:40
+? Eine Lehrerin hat vier Schüler, die nie zuhören, und einen freien Vormittag.
+- Sie fordern dich zum Verstecken heraus. => Sprich mit der Lehrerin Marie auf Port Monee und danach draußen mit Ivan.
+- Vier Verstecke, alle im Freien. => Einer steht hinter dem Busch nahe der Schule, einer hinter dem Grabstein bei Tott, einer hinter dem Bombenladen. Ivan sitzt im Baum beim Briefkasten: Roll dagegen. {@637:40}
++ Herzteil
+* freude | Freude für die Lehrerin | Port Monee | freudenanhänger marie lehrerin geburtstag anhänger hütte urkunde amulett | | @640:4
+? Jemand mag Schmuck in Schmetterlingsform, und zwar viel davon.
+- Der erste hängt im Baum. => Fang die Bienenbande und roll dann gegen den Baum beim Bombenladen. Gib Marie den Freudenanhänger. {@6e4:1}
+- Bokblins tragen sie auch. => Sammle 20 weitere. Mit dem Greifhaken stiehlst du sie Bokblins. Du bekommst die Urkunde für eine Privatinsel. {@640:8}
+@1 - Und noch einmal. => Bring ihr insgesamt 40 für das Heldenamulett. {@640:4}
+@2 - Und noch einmal. => Bring ihr insgesamt 40, dann bekommst du eine Schatzkarte. {@640:4}
+@1 + Eigene Insel und Heldenamulett
+@2 + Eigene Insel und Schatzkarte
+* gefaengnis | Der Mann im grünen Anzug | Port Monee | tingle gefängnis zelle empfänger bildbox schalter labyrinth | | picto
+? Hinter dem tanzenden Mann ist eine Tür, und dahinter jammert jemand.
+- Der Schalter ist gut versteckt. => Öffne im Gefängnis von Port Monee hinter den Krügen den Schalter und lass Tingle frei. {@513:20}
+- Er hat etwas zurückgelassen. => Schieb die Kiste in der Zelle weg und kriech durch das Labyrinth zur Truhe mit der Bildbox. {picto}
++ Geschenke von Tingle und die Bildbox
+* lenzo | Der Fotograf und sein Lehrling | Port Monee | lenzo foto bildbox farbe glühwürmchen lehrling liebesbrief briefkasten | picto | picto:2
+? Ein Meister sucht jemanden, der mit Schwarz-Weiß anfängt.
+- Drei Aufträge, drei Fotos. => Sprich mit der Bildbox mit Lenzo und fotografiere: 1. den Mann, der heimlich einen Brief einwirft (am Briefkasten), 2. den ängstlichen Garrickson im Café, wenn er sich erschrickt, 3. Anton und Linda, wenn sie einander ansehen. {@6e8:6}
+@1 - Für Farbe fehlt ihm Licht. => Fang in der Wald-Insel ein Glühwürmchen in einer Flasche und bring es ihm. {picto:2}
+@2 - Er belohnt fleißige Lehrlinge sofort. => In der HD-Fassung bekommst du die Deluxe-Bildbox direkt als Lehrling. {picto:2}
++ Deluxe-Bildbox (Farbfotos)
+* liebe | Zwei, die sich nicht trauen | Port Monee | linda anton liebe paar foto café | picto:2 | @646:80
+? Auf Port Monee gehen zwei Menschen jeden Tag aneinander vorbei und schauen.
+- Ein Bild sagt mehr als er. => Mach ein Farbfoto von Linda und zeig es Anton.
+- Gib ihnen etwas Zeit. => Warte einen Tag und sprich im Café mit Linda. {@646:80}
++ Herzteil
+* maggie | Post für Maggie | Port Monee | maggie moe moblin brief postbote vater café | hammer |
+? Eine gerettete Tochter vermisst jemanden aus der Festung. Ihr Vater findet das gar nicht gut.
+- Sie braucht einen Boten. => Sprich nach dem zweiten Besuch der Festung mit Maggie im vornehmen Haus und wirf ihren Brief in einen Briefkasten.
+- Der Postbote scheitert am Vater. => Warte einen Tag, lausch bei Maggie und such dann den Postboten im Café. {@68e:2}
+- Du kommst am Vater vorbei. => Bring Maggie den Brief selbst.
++ Herzteil
+* mila | Der Schatten in der Nacht | Port Monee | mila diebin zunari tresor verfolgen nacht reich arm flasche | hammer | @632:8
+? Ein Mädchen, das früher alles hatte, geht nachts mit sehr leisen Schritten.
+- Bleib weit genug weg. => Schleich ihr nachts vom Trankladen aus hinterher. Versteck dich hinter Ecken, wenn sie sich umdreht.
+- Schimpfen hilft nicht, reden schon. => Sprich sie am Tresor bei Zunaris Laden an und sag ihr dann, dass du ihr vergibst und dass Stehlen falsch ist. {@632:8}
++ Leere Flasche
+* zunari | Der Tauschhandel | Port Monee | zunari händler goronen tausch blume statue rüstung laden | bag3 | @68d:40 marmor
+? Ein Händler hat einen neuen Laden und genau eine Sache darin.
+- Nimm seine Ware mit aufs Meer. => Sprich mit Zunari, kauf die Stadtblume und tausch sie bei den drei reisenden Händlern: Großfisch-Insel, Mutter-und-Kind-Inseln und Bomben-Insel. {@68d:40}
+- Tausch dich immer weiter hoch. => Jede neue Ware landet auch bei Zunari. Nach drei neuen Sorten gibt er dir die Magische Rüstung. Ganz am Ende der Kette steht die Statue des Ladengurus. {marmor}
++ Magische Rüstung und ein Herzteil
+* deko | Eine schönere Stadt | Port Monee | sam kamo dekoration blumen stadt schmücken bank | bag3 | @63f:10
+? Ein Mann auf einer Bank findet die Stadt kahl.
+- Alles, was man kaufen und hinstellen kann, zählt. => Sprich mit dem Mann auf der Bank zwischen Zunaris und Lenzos Laden. Du musst Zunaris Handel begonnen haben.
+- Vierzehn Plätze unter freiem Himmel. => Stell überall Blumen oder Figuren auf: an der Bank, vor Zunaris Laden, am Trankladen, gegenüber und sechs auf dem Stadttor. {@63f:10}
++ Herzteil
+* leuchtturm | Das Rad steht still | Port Monee | leuchtturm windmühle riesenrad feuer kreeb licht | bow:2 | @63f:20
+? Oben auf der Insel dreht sich etwas Großes nicht mehr, und nachts ist es dunkler als früher.
+- Wind aus der richtigen Richtung und ein Schalter. => Dreh den Wind nach Norden und schalte bei der Windmühle den Schalter an (Leiter links vom Haus mit der Seeschlacht).
+- Oben fehlt ein Funke. => Fahr nachts auf dem Rad nach oben und schieß einen Feuerpfeil in die Lampe. Sprich danach mit dem Mann davor. {@63f:20}
+- Ein neues Licht zeigt neue Dinge. => Flieg mit dem Deku-Blatt vom Bombenladen zur kleinen Insel mit der Truhe. {@382:4}
++ 2 Herzteile
+* mond | Der Mann, der den Mond liebt | Port Monee | kamo mond vollmond foto nacht | picto:2 | @68d:10
+? Einer schaut nachts traurig in den Himmel, weil die Nächte zu schnell vergehen.
+- Halt ihm den Moment fest. => Mach bei Vollmond ein Farbfoto vom Mond und zeig es nachts Kamo. {@68d:10}
++ Schatzkarte
+* minenco | Miss Port Monee | Port Monee | minenco schönheit foto dame alt | picto:2 | @68d:8
+? Eine ältere Dame erinnert sich gern an ihre Zeit als Schönste der Insel.
+- Sie hätte gern ein Bild. => Zeig Minenco ein schönes Farbfoto von ihr. {@68d:8}
++ Schatzkarte
+* treffen | Heimliches Treffen | Port Monee | lenzo treffen foto gerücht pompie vera klatsch tanten | picto:2 | @68d:4
+? Zwei Tratschtanten glauben, dass ein Fotograf nicht nur wegen der Bilder nachts wach ist.
+- Du musst von oben ins Haus. => Bring die Windmühle zum Laufen, spring vom Rad auf Lenzos Balkon und kriech durch den Tunnel hinter die Treppe.
+- Leise knipsen. => Fotografiere Lenzo und die Frau zusammen und zeig das Bild Pompie und Vera. {@68d:4}
++ Schatzkarte
+* auktion | Zum Ersten, zum Zweiten | Port Monee | auktion haus nacht bieten schatzkarte | | @634:80 @633:1 @634:40 @634:20
+? Nachts klopft in einem Haus auf Port Monee ein Hammer.
+- Warte, bis die anderen nervös werden. => Biete im Auktionshaus erst spät, dafür gleich deutlich mehr. Das erschreckt die anderen.
+@1 - Es gibt mehrere Lose. => Komm mehrmals wieder, bis du alle vier Preise hast. {@634:80 @633:1 @634:40 @634:20}
+@2 - Es gibt mehrere Lose. => Komm mehrmals wieder. In der HD-Fassung gibt es hier auch das Schnelle Segel. {swiftsail}
++ Herzteil und Schatzkarten
+* seeschlacht | Schiffe versenken | Port Monee | seeschlacht kraken oktopus salvatore spiel schießen | | @722:1 @722:2
+? Ein Mann spielt mit Pappfiguren Admiral.
+- Drei Kraken, 24 Schuss. => Spiel im Haus an der Windmühle. Schieß erst ein Muster wie auf einem Schachbrett und dann rund um Treffer. {@722:1}
+- Noch einmal gewinnen. => Gewinn ein zweites Mal für eine Schatzkarte. Unter 20 Schuss gibt es noch eine. {@722:2}
++ Herzteil und Schatzkarten
+* pirat | Nikos zweite Prüfung | Port Monee | niko pirat schiff seil schwingen laternen | bombs | @557:20
+? Ein kleiner Pirat hat aufgerüstet und will dich noch einmal scheitern sehen.
+- Seine Bühne ist unter Deck. => Geh noch einmal auf das Piratenschiff und schwing an den Laternen bis zum Ende. {@557:20}
++ Schatzkarte
+* schleim | Säfte aus Schleim | Port Monee | schleim trank elixier laden doc grün blau | bag1 | @631:2
+? Ein Mann mit bunten Flaschen zahlt für Klebriges.
+- Grün gibt es überall. => Bring 15 grüne Schleimgelees in den Trankladen. {@631:4}
+- Blau ist selten. => Blaue Schleime sitzen auf einzelnen kleinen Inseln. Bring 15 davon. {@631:2}
++ Blaues Elixier
+* ketten | Schmuck für einen Vater | Port Monee | maggie vater totenkopf kette ketten 20 | hammer | @6e9:10
+? Jemand Reiches sammelt auf einmal Schmuck von Moblins.
+- Moblins tragen Totenkopf-Ketten. => Stiehl sie mit dem Greifhaken und bring Maggies Vater 20 Stück. {@6e9:10}
++ Schatzkarte
+* figuren | Carlovs Figuren | Wald-Insel | carlov nintendo galerie figuren foto sammlung | picto:2 | figures:134
+? Auf der Rückseite der Wald-Insel schnitzt einer in einem sehr ruhigen Haus.
+- Der Zugang ist ein Rohr in der Bucht. => Fahr hinter die Wald-Insel, öffne das Loch in der Insel und geh hinunter zur Galerie.
+@1 - Er arbeitet nach Fotos. => Bring ihm Farbfotos von Personen und Gegnern: gerade von vorn und ganz im Bild. Pro Tag schafft er eine Figur.
+@2 - Er arbeitet nach Fotos. => Bring ihm Farbfotos von Personen und Gegnern: gerade von vorn und ganz im Bild. Mit der Deluxe-Bildbox passen 12 in dein Album.
+- Einige Leute siehst du nur einmal. => Manche Gegner gibt es nur im Schloss oder als Endgegner. Vor dem Finale kannst du in Ganons Turm noch einmal üben. {figures:134}
++ Alle 134 Figuren
+* orca | Orcas Geheimnis | Präludien | orca ritterwappen wirbelsturm attacke darknut schwert | | @62f:20|spin
+? Dein Lehrer hat dir nicht alles gezeigt.
+- Ein Zeichen in seinem Haus erinnert ihn. => Sammle 10 Ritterwappen. Schlag Darknuts die Rüstung ab oder stiehl sie mit dem Greifhaken. {crests:10}
+- Er hat Zeit für dich. => Sieh dir das Wappen hinten in Orcas Haus an und zeig ihm deine zehn. {spin}
++ Wirbelsturm-Attacke
+* training | Hundert Treffer | Präludien | orca training treffer 500 rubine | |
+? Dein Lehrer kämpft auch ohne Grund mit dir.
+- Er zählt mit. => Triff Orca im Übungskampf so oft wie möglich, bevor er dich dreimal trifft. Ab 100 Treffern gibt es ein Herzteil.
++ Herzteil und Rubine
+* oma | Großmutters Suppe | Präludien | großmutter oma fee suppe krank | bottle sword:2 |
+? Zu Hause wird jemand nicht mehr von allein gesund.
+- Sie braucht mehr als einen Besuch. => Bring deiner Großmutter nach der ersten Festung eine Fee in einer Flasche.
+- Danach kocht sie wieder. => Hol dir bei ihr jederzeit Suppe. Sie füllt Herzen und Magie und verdoppelt deine Kraft, bis du getroffen wirst.
++ Beste Suppe des Meeres
+* schwein | Das schwarze Beet | Präludien | schwein ferkel mesa rose fangen erde graben | | @397:4
+? Auf deiner Heimatinsel liegt dunkle Erde, und jemand Rosa hat eine gute Nase.
+- Fang sie früh. => Fang am Anfang die Schweine der Familie auf Präludien ein, kriech dich dafür nah heran. Eins wird mit der Zeit riesig.
+- Riesige Nase, riesiger Fund. => Trag das große Schwein zur schwarzen Erde und leg dort Köder aus. {@397:4}
++ Herzteil
+* labyrinth | Das Labyrinth der Verdammten | Präludien | labyrinth savage 50 etagen kopf stein kämpfen | bracelet | @556:10
+? Auf dem Gipfel deiner Heimat liegt ein Kopf, unter dem es sehr lange nach unten geht.
+- Heb ihn an. => Flieg auf dem Gipfel von Präludien zum großen Steinkopf und heb ihn mit den Krafthandschuhen an.
+- Dreißig ist die erste Belohnung. => Kämpf dich bis Etage 30. Dort liegt ein Teil für die Triforce-Suche. {@556:8}
+- Fünfzig ist die zweite. => Nimm Elixiere, Lichtpfeile und Großmutters Suppe mit bis Etage 50. {@556:10}
++ Triforce-Karte oder Fragment und mehr
+* post | Der Sortierer | Drakonia | post sortieren briefe orni baito mutter | bag3 | @64b:1
+? Bei den Vogelmenschen fliegen Briefe schneller als Vögel.
+- Erst zehn, dann mehr. => Sprich in der Poststelle auf Drakonia und sortier 10 Briefe, dann 15, 20 und 25 in 30 Sekunden.
+- Sein Nachfolger ist langsamer. => Komm nach einiger Zeit wieder: Baito arbeitet jetzt dort. Hilf ihm und wirf seinen Brief ein. {@64b:1}
+- Mütter schreiben zurück. => Schau in deine Post: Seine Mutter schickt dir ein Herzteil. {@6d0:3}
++ 2 Herzteile
+* liebhaber | Der Mann auf dem Aussichtspunkt | Drakonia | hoskit orni goldene feder freundin federn | grapple | @6d2:3
+? Ein Wächter mit Flügeln möchte jemandem etwas Goldenes schenken.
+- Große Vögel tragen sie. => Stiehl mit dem Greifhaken 20 goldene Federn bei Kargorocs und bring sie Hoskit auf Drakonia.
+- Sie bedankt sich schriftlich. => Schau später in einen Briefkasten. {@6d2:3}
++ Herzteil
+* koroks | Welkende Wälder | Wald-Insel | koroks deku bäume wasser setzling makorus wald | leaf bottle | @652:20
+? Die Blattwesen sind in alle Winde gezogen, und keinem geht es gut.
+- Ihr Lehrer hat das richtige Wasser. => Sprich nach dem Terra-Tempel mit dem Korok neben dem Deku-Baum und füll dort Waldwasser in eine Flasche. Es hält nur 20 Minuten.
+- Acht Bäume, eine Route. => Gieß alle acht welken Bäume in einem Durchgang: Reise mit der Ballade der Stürme und segle zu den nahen Inseln.
++ Herzteil
+* karte | Der Mann mit dem Pinsel | Das Meer | fischmensch karte köder seekarte quadrant pinsel | bag2 | charts:49
+? Überall springt jemand aus dem Wasser und will gefüttert werden.
+- Er malt für Futter. => Kauf bei Terry Köder und wirf ihn neben den springenden Fischmenschen.
+- Einer pro Feld. => Das geht in jedem der 49 Felder der Seekarte. Sprich ihn später noch einmal an, er gibt dir Hinweise. {charts:49}
++ Ganze Seekarte und Tipps
+* terry | Terrys Treue | Das Meer | terry beedle händler boot punkte mitglied silber gold | bag2 |
+? Ein Mann im Boot singt dir seine Preise zu und zählt, wie oft du kommst.
+- Kaufen lohnt sich doppelt. => Kauf oft bei Terry. Ab 30 Punkten wirst du Silber-Kunde, ab 60 Gold-Kunde, und die Post bringt Gutscheine.
+- Einer der Terrys trägt einen Helm. => Am Felsenturm im Nordwesten verkauft ein anderer sehr teure Dinge, darunter eine Flasche und ein Herzteil.
++ Gutscheine, Flasche, Herzteil
+* geisterschiff | Das Geisterschiff | Das Meer | geisterschiff geist schiff nacht mond karte | bow | @4e9:80
+? In manchen Nächten segelt etwas ohne Mannschaft, jedes Mal woanders.
+- Du siehst es, aber du kommst nicht hinauf. => Hol die Geisterschiff-Karte aus der Höhle auf Diamond Steppe Island (englischer Name). Hinauf kommst du mit dem Enterhaken an den Palmen.
+- Der Mond verrät den Ort. => Such nachts mit der Karte das Feld, das zur Mondphase passt, und fahr mitten ins Schiff hinein.
++ Etwas für die Triforce-Suche
+* feen | Die Großen Feen | Das Meer | große fee feen insel geldbörse köcher bombentasche magie | | wallet:2 quiver:2 bombbag:2
+? Einige Inseln sehen aus wie Muscheln und klingen nachts.
+- Sechs Inseln, eine Himmelsrichtung im Namen. => Such die Feeninseln: Nord, Ost, Süd, West, Außen und Dornen. Bei manchen musst du sprengen oder den Eingang freibrennen.
+- Eine sitzt in einem Kraken. => Besieg den großen Oktopus mit den Augen zwischen den Inseln, dort bekommst du mehr Magie. {magic:2}
++ Größere Geldbörsen, Köcher, Bombentaschen
+* huette | Deine eigene Insel | Das Meer | hütte privatinsel oase urkunde kamin labyrinth | grapple | @531:2
+? Eine Tür auf einer Insel redet nur mit ihrem Besitzer.
+- Die Lehrerin hat, was du brauchst. => Bring Marie 20 Freudenanhänger und zeig der Tür auf der Privatinsel die Urkunde.
+- Unter dem Kamin ist mehr. => Zieh drinnen mit dem Greifhaken am Hebel an der Wand. Der Kamin öffnet sich, darunter liegt ein Labyrinth.
++ Etwas für die Triforce-Suche
+* schaetze | Unter den Wellen | Das Meer | schatzkarte schatz bergen lichtring greifhaken meer | grapple | tcharts:41
+? Kreise aus Licht auf dem Wasser sind kein Zufall.
+- Lichtringe zeigen, wo etwas liegt. => Zieh dort mit dem Greifhaken. Ohne Karte bewegen sich die Ringe weg.
+- Karten machen sie fest. => Such Schatzkarten in Truhen, bei Bewohnern, in U-Booten und auf Wachtürmen und öffne sie auf See. {tcharts:41}
++ Rubine und viele Herzteile

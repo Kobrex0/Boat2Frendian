@@ -1,0 +1,235 @@
+# Ocarina of Time (@1 = N64, @2 = 3DS)
+== haupt
+* h1 | Der Ruf des Deku-Baums | Kokiri-Wald | | | emerald
+? Ein großer Baum möchte dich sprechen, aber jemand steht im Weg.
+- Unbewaffnet kommst du nicht vorbei. => Hol das Kokiri-Schwert: durch das Kriechloch im Trainingsbereich, dem Felsen ausweichen, Truhe öffnen. {ksword}
+- Den Rest gibt es im Laden. => Sammle 40 Rubine und kauf den Deku-Schild. Dann lässt dich Mido durch. {dekushield}
+- Spinnweben halten viel aus, aber keinen Sturz und kein Feuer. => Hol die Feenschleuder. Spring im Deku-Baum von ganz oben auf das Netz in der Mitte und verbrenn das nächste unten mit einem brennenden Deku-Stab. {slingshot}
+- Sie schaut dich an, also schau zurück. => Gohma: Schieß ihr mit der Schleuder ins Auge, wenn es rot ist, und schlag dann zu. {emerald}
+* h2 | Die Prinzessin im Garten | Schloss Hyrule | | emerald | lullaby
+? Jemand im Schloss hat von dir geträumt.
+- Ein Mann schläft dort, wo er nicht schlafen soll. => Sprich nachts vor dem Schloss mit Malon, nimm das Ei und warte, bis es schlüpft. Weck mit dem Huhn Talon am Schlossgraben. {@e1.2}
+- Wer schiebt, kommt hoch. => Kletter vor dem Tor an den Ranken über die Mauer, schieb die Milchkisten ans Wasser und kriech durch das Loch.
+- Schleichen, nicht kämpfen. => Lauf im Garten immer hinter dem Rücken der Wachen zu Zelda. Danach lehrt dich Impa Zeldas Wiegenlied. {lullaby}
+* h3 | Der schlecht gelaunte Fels | Goronia | | lullaby | ruby
+? Auf dem Berg herrscht Hunger, und gute Laune gibt es nur mit der richtigen Musik.
+- Die Wache am Berg will Papier sehen. => Zeig dem Soldaten am Tor in Kakariko Zeldas Brief.
+- Eine Freundin aus dem Wald kennt ein Lied, das ihm gefällt. => Lerne in den Verlorenen Wäldern Salias Lied (folge der Musik bis zur Lichtung im Heiligen Hain). {saria}
+- Spiel es dem Chef vor. => Öffne in Goronia mit Zeldas Wiegenlied die Tür ganz unten und spiel Darunia Salias Lied vor. Er gibt dir das Goronen-Armband. {strength}
+- Jetzt kannst du Blumen pflücken, die knallen. => Wirf eine Bombenblume auf den Felsen vor Dodongos Höhle. Drinnen findest du die Bombentasche. {bombs}
+- Er frisst alles, was in seinen Mund passt. => König Dodongo: Wirf ihm eine Bombe ins Maul, wenn er Luft holt, und schlag dann zu. {ruby}
+* h4 | Die Braut im Fischbauch | Zoras Reich | | ruby | sapphire
+? Eine Prinzessin fehlt, und ihr Haustier hat Bauchweh.
+- Am Wasserfall wird ein Bote der Königsfamilie erwartet. => Spiel oben am Zora-Fluss vor dem Wasserfall Zeldas Wiegenlied.
+- Eine Flasche schwimmt im See. => Gewinn das Tauchspiel der Zoras (Silberschuppe), tauch in Zoras Reich durch den Gang zum Hylia-See und hol unten die Flasche mit dem Brief. {letter|@e3.1}
+- Zeig sie dem König und bring dem großen Fisch einen kleinen. => Zeig König Zora den Brief. Lass dann vor Lord Jabu-Jabu einen Fisch aus der Flasche.
+- Trag sie, auch wenn sie schimpft. => Nimm Ruto mit durch den Bauch und stell sie auf Schalter. Du findest den Bumerang. {boomerang}
+- Erst die Arme, dann der Kern. => Barinade: Kapp mit dem Bumerang die Tentakel, betäube ihn und schlag zu. {sapphire}
+* h5 | Das Tor der Zeit | Hyrule | | emerald ruby sapphire | msword
+? Drei Steine, ein Lied, eine Tür.
+- Vor der Stadt geht alles sehr schnell. => Geh zum Schloss. Zelda wirft beim Fliehen etwas in den Burggraben: Tauch danach. {ootime}
+- Bring alles in die große Kirche. => Spiel in der Zitadelle der Zeit vor dem Altar die Hymne der Zeit und zieh das Schwert. {msword}
+* h6 | Sieben Jahre später | Kakariko | | msword | hookshot
+? Ein alter Mann mit Schaufel arbeitet noch immer, obwohl er tot ist.
+- Ein Fremder in der Zitadelle gibt dir den Rat: Kakariko. => Geh auf den Friedhof von Kakariko und such das Grab, dessen Stein du wegziehen kannst.
+- Er will ein Rennen. => Lauf dem Geist von Boris hinterher, bis du im Ziel den Fanghaken bekommst. {hookshot}
+* h7 | Waldtempel | Heiliger Hain | | hookshot | forestmed
+? Im Wald deiner Kindheit ruft eine Freundin.
+- Der Weg dorthin ist der von früher. => Geh durch die Verlorenen Wälder. Mido lässt dich durch, wenn du Salias Lied spielst. Am Ende lernst du das Menuett des Waldes. {minuet}
+- Vier Lichter fehlen. => Zieh dich am Baum über der Treppe in den Tempel. Besieg die vier Irrlicht-Schwestern, zwei davon versteckt in Bildern (Pfeile). Der Feenbogen liegt hinter den Stalfos. {bow}
+- Nur eins der Bilder kommt auf dich zu. => Phantom-Ganon: Schieß auf den Reiter, der aus dem Bild kommt. Schlag danach seine Kugeln mit dem Schwert zurück. {forestmed}
+* h8 | Feuertempel | Todeskrater | | forestmed|bow | firemed
+? In Goronia rollt nur noch einer.
+- Halt ihn an. => Stopp in Goronia den rollenden Goronen mit einer Bombe und sprich mit ihm. Du bekommst die Goronen-Rüstung. {gtunic}
+- Hinter Darunias Statue geht es heiß weiter. => Zieh in Darunias Zimmer die Statue weg und geh in den Krater. Auf der Brücke lernst du den Bolero des Feuers. {bolero}
+- Befrei die Eingesperrten, einer weiß, wo der Hammer ist. => Im Tempel gibt jeder befreite Gorone einen Schlüssel. Oben liegt der Stahlhammer. {hammer}
+- Schlag zu, sobald er den Kopf zeigt. => Volvagia: Hammer auf den Kopf, wenn er aus dem Loch schaut, danach das Schwert. {firemed}
+* h9 | Die Eishöhle | Zoras Reich | | forestmed|hookshot | ironboots
+? Wo früher gebadet wurde, ist es jetzt sehr still und sehr kalt.
+- Das rote Eis schmilzt nur bei blauem Feuer. => Geh hinter König Zora zur Zora-Quelle und über die Eisschollen in die Eishöhle. Füll blaues Feuer in Flaschen.
+- Am Ende wartet jemand mit einem Lied. => Besieg den weißen Wolf. Du bekommst die Eisenstiefel und die Serenade des Wassers. {ironboots}
+- Einer steckt noch im Eis. => Tau König Zora mit blauem Feuer auf. Er gibt dir die Zora-Rüstung. {ztunic}
+* h10 | Wassertempel | Hylia-See | | ironboots | watermed
+? Der See ist fast leer, aber sein Tempel ist voll.
+- Stiefel an, Tor auf. => Sink mit den Eisenstiefeln zum Tor und triff den Schalter darüber mit dem Fanghaken.
+- Drei Zeichen, drei Wasserstände. => Spiel vor den drei Triforce-Zeichen Zeldas Wiegenlied, um das Wasser zu ändern. Unter dem schwimmenden Block im mittleren Turm liegt ein Schlüssel, den viele übersehen.
+- Dein schwerster Gegner bist du selbst. => Dunkler Link: Hammer, Dins Feuerinferno oder Biggoron-Schwert helfen. Danach bekommst du den Enterhaken. {hookshot:2}
+- Der Kern ist die Schwachstelle. => Morpha: Zieh den roten Kern mit dem Enterhaken heraus und schlag ihn in einer Ecke. {watermed}
+* h11 | Grund des Brunnens | Kakariko | | forestmed firemed watermed|storms | lens
+? In Kakariko ist etwas entkommen, das ein Junge vor sieben Jahren hätte finden können.
+- Ein Lied aus der Zukunft, gespielt in der Vergangenheit. => Lerne als Erwachsener in der Windmühle die Hymne des Sturms. Spiel sie dort als Kind, dann läuft der Brunnen leer. {storms}
+- Trau den Wänden nicht. => Viele Wände und Böden im Brunnen sind falsch. Spiel vor dem Triforce-Zeichen Zeldas Wiegenlied und besieg unten Totenhand. Du bekommst das Auge der Wahrheit. {lens}
+* h12 | Schattentempel | Kakariko | | lens | shadowmed
+? Hinter den Gräbern liegt Hyrules schlechtes Gewissen.
+- Der Eingang ist oberhalb des Friedhofs. => Lerne in Kakariko das Nocturne des Schattens (erst nach Wald, Feuer und Wasser). Zünde am Eingang alle Fackeln auf einmal mit Dins Feuerinferno an. {nocturne}
+@1 - Eine Fee beim Schloss kennt dieses Feuer. => Dins Feuerinferno bekommst du als Kind: Spreng den Felsen am Weg zum Schloss Hyrule und spiel in der Feenquelle Zeldas Wiegenlied. {din}
+@2 - Eine Fee beim Schloss kennt dieses Feuer. => Dins Feuerinferno bekommst du als Kind: Spreng den Felsen am Weg zum Schloss Hyrule und spiel in der Feenquelle Zeldas Wiegenlied. {din}
+- Wer schwebt, fällt nicht. Kurz. => Hol nach Totenhand die Gleitstiefel und lauf damit über Abgründe. Das Auge der Wahrheit zeigt versteckte Plattformen. {hoverboots}
+- Im Takt bleiben. => Bongo Bongo: Schieß beide Hände ab, dann das Auge, wenn er angreift, und schlag zu. Die Gleitstiefel halten dich ruhig auf der Trommel. {shadowmed}
+* h13 | Die Diebinnen im Westen | Gerudotal | | hookshot | gcard
+? Vier Handwerker haben sich die falschen Arbeitgeberinnen ausgesucht.
+- Die Brücke ist kaputt. => Spring mit Epona darüber oder nimm den Enterhaken.
+- Lass dich ruhig einmal fangen. => Befrei in der Gerudo-Festung die vier Zimmerleute. Pfeile betäuben die Wachen. Vor jeder Zelle kämpfst du gegen eine Gerudo. {gcard}
+* h14 | Geistertempel | Wüstenkoloss | | gcard lens | spiritmed
+? Eine Tür für Kleine, eine für Große.
+- Die Wüste führt dich, wenn du richtig hinsiehst. => Folg in der Geisterwüste erst den Fahnen, dann dem Irrlicht (Auge der Wahrheit). Am Tempel lernst du das Requiem der Geister. {requiem}
+- Du bist zu groß. => Leg das Schwert zurück und komm als Kind mit dem Requiem wieder. Hol auf der einen Seite die Krafthandschuhe. {strength:2}
+- Jetzt bist du zu klein. => Komm als Erwachsener zurück und schieb den großen Block. Hol den Spiegelschild. {mshield}
+- Feuer gegen Eis, Eis gegen Feuer. => Birova: Lenk den Strahl der einen Hexe mit dem Spiegelschild auf die andere. Danach drei gleiche Strahlen sammeln. {spiritmed}
+* h15 | Ganons Schloss | Schloss Hyrule | | forestmed firemed watermed shadowmed spiritmed | win
+? Alle Weisen sind wach. Einer wartet noch in der Kirche.
+- Der Fremde hat ein Geheimnis. => Geh in die Zitadelle der Zeit. Du bekommst die Lichtpfeile. {lightarrow}
+- Sechs Sperren, sechs Weise. => Lös im Schloss die sechs Prüfungen und triff am Ende jede Sperre mit einem Lichtpfeil. Für die Schattenprüfung brauchst du die Goldenen Krafthandschuhe von der Fee neben dem Schloss.
+- Tennis kannst du ja schon. => Ganondorf: Schlag seine Lichtkugel zurück, triff ihn mit einem Lichtpfeil, dann das Schwert.
+- Lauf, dann schlag auf den Schwanz. => Flieh mit Zelda vor Ablauf der Zeit. Bei Ganon triffst du nur den Schwanz, am besten mit Hammer oder Biggoron-Schwert und Lichtpfeilen ins Gesicht. {win}
+
+== neben
+* huehner | Anjus Hühner | Kakariko | anju huhn hühner cucco flasche | | @i0.12
+? In Kakariko hat jemand eine Allergie und ein sehr unordentliches Gehege.
+- Sieben sind es, und sie können dich tragen. => Bring als Kind bei Tag alle sieben Hühner ins Gehege. Mit einem Huhn in der Hand kannst du von Dächern segeln. Eins steckt in einer Kiste. {@i0.12}
++ Flasche
+* talon | Superhühner | Lon-Lon-Farm | talon farm hühner milch flasche | @e1.2 | @i0.2
+? Ein Mann, der im Schloss verschlafen hat, spielt zu Hause gern um Milch.
+- Weck ihn zuerst. => Weck Talon am Schlossgraben und besuch ihn danach als Kind in seinem Haus auf der Farm.
+- Drei sehen aus wie alle anderen. => Merk dir die drei Superhühner. Scheuch die anderen in eine Ecke. {@i0.2}
++ Flasche mit Milch
+* epona | Ein Pferd vergisst nicht | Lon-Lon-Farm | epona pferd malon ingo rennen lied | ootime|ocarina | epona @e1.8
+? Ein Mädchen singt auf der Weide etwas, das jemand sich sieben Jahre lang merkt.
+- Hör ihr zu, solange du klein bist. => Sprich als Kind mit Malon auf der Farm und hol die Okarina hervor. {epona}
+- Der neue Chef wettet gern. => Zahl als Erwachsener Ingo 10 Rubine, ruf Epona mit ihrem Lied und reite auf ihr. Sprich ihn im Sattel an und gewinn zweimal.
+- Er schließt das Tor, aber die Mauer ist niedrig. => Spring mit Epona über die Mauer oder das Tor. {@e1.8}
++ Epona
+* masken | Der Maskenhändler | Hyrule-Stadt | maske masken händler fuchs schädel totenkopf geister hasenohren wahrheit verkaufen | zletter | truthmask
+? Ein Laden auf dem Markt öffnet erst, wenn auf dem Berg das Tor aufgeht. Sein Besitzer möchte alle zum Lächeln bringen.
+- Der Soldat am Bergtor sucht ein Geschenk. => Zeig dem Soldaten in Kakariko Zeldas Brief. Dann leih dir im Maskenladen die Fuchs-Maske und verkauf sie ihm. {skullmask}
+- Im Wald tanzt jemand, der gern furchterregend aussähe. => Verkauf die Schädel-Maske dem Horror-Kid in den Verlorenen Wäldern. Es muss dich vorher durch Salias Lied mögen. {spooky}
+- Auf dem Friedhof spielt ein Junge den Gruseligen. => Verkauf die Geister-Maske tagsüber dem Jungen auf dem Friedhof von Kakariko. {bunny}
+- Einer läuft und läuft und läuft. => Verkauf die Hasenohren dem Läufer in der Hylianischen Steppe. Er kommt erst, wenn du alle drei Heiligen Steine hast; tagsüber macht er manchmal Pause. {truthmask}
++ Maske der Wahrheit (Mitleidsteine reden mit dir)
+* deku | Das Theater im Wald | Verlorene Wälder | deku theater bühne maske schädel totenkopf wahrheit stäbe nüsse loch | skullmask | @i1.14 @i1.15
+? Unter einer Wiese im Wald sitzt eine Jury und langweilt sich.
+- Zeig dort dein Gesicht, oder ein anderes. => Fall kurz vor dem Heiligen Hain in das Loch in der Wiese und stell dich mit der Schädel-Maske auf die Bühne. {@i1.14}
+- Sie warten auf die Wahrheit. => Komm mit der Maske der Wahrheit wieder. {@i1.15}
++ Mehr Platz für Deku-Stäbe und Deku-Nüsse
+* biggoron | Das große Schwert | Todesberg | biggoron schwert tausch ei cojiro pilz elixier säge brille frosch augentropfen | msword | bsword
+? Alles beginnt mit einem Ei, und am Ende steht ein sehr großer Schmied mit sehr roten Augen.
+- Die Frau mit den Hühnern gibt wieder eins ab. => Nimm als Erwachsener das Taschen-Ei von Anju in Kakariko, lass es schlüpfen und weck damit Talon in einem Haus in Kakariko. Zeig es Anju: Du bekommst Cojiro. {cojiro}
+- Ein müder Mann sitzt im Wald. => Bring Cojiro dem Mann in den Verlorenen Wäldern (links vom Eingang). Trag seinen Schimmelpilz in 3 Minuten zur alten Hexe hinter dem Trankladen in Kakariko. {oddpotion}
+- Bring ihm die Medizin, auch wenn er nicht mehr da ist. => Bring den Modertrank in den Wald, ein Kokiri-Mädchen gibt dir dafür die Säge des Wilderers. {saw}
+- Der Chef der Zimmerleute sucht sie. => Gib die Säge dem Meister im Zelt im Gerudotal, hinter der Schlucht. {brokensword}
+- Zu groß für jede Tür, und die Augen brennen. => Zeig Biggoron auf dem Gipfel das kaputte Schwert. Bring sein Rezept König Zora. {frog}
+- Frisch halten! => Bring den Frosch in 3 Minuten zum Labor am Hylia-See. Trag die Augentropfen in 4 Minuten auf den Gipfel, ohne Teleportlied. Am besten mit Epona. {claim}
+- Schmieden dauert. => Warte drei Tage (Hymne der Sonne) und hol das Schwert ab. {bsword}
++ Biggoron-Schwert
+* skulltula | Die verfluchte Familie | Kakariko | skulltula spinne gold marken haus fluch familie | | skull:100
+? In einem Haus in Kakariko hängt eine ganze Familie von der Decke.
+- Nachts kratzt es an Hauswänden. => Goldene Skulltulas lassen Marken fallen. Schon ab 10 bekommst du eine Belohnung. {skull:10}
+- Weiche Erde und Käfer passen gut zusammen. => Lass Käfer aus einer Flasche in weiche Erde krabbeln. Die Marken im Item-Tracker zeigen dir, wie viele noch fehlen. {skull:50}
+- Als Erwachsener siehst du manche, die ein Kind nicht erreicht. => Sammle alle 100. {skull:100}
++ Geldbörsen, Bombchus, ein Herzteil und am Ende immer wieder Rubine
+* froesche | Das Konzert am Fluss | Zora-Fluss | frosch frösche okarina konzert fluss lieder | ocarina | @e13.0 @e13.6
+? Auf einem Baumstamm im Fluss sitzt ein sehr musikalisches Publikum.
+- Sie mögen alles, was du als Kind lernst. => Stell dich als Kind auf den Baumstamm am Zora-Fluss und spiel nacheinander alle normalen Lieder. Die Hymne des Sturms bringt ein Herzteil. {@e13.6}
+- Dann wollen sie essen. => Spiel danach die Töne, bei denen die Schmetterlinge über den Fröschen auftauchen, schnell genug nach. {@e13.0}
++ 2 Herzteile und Rubine
+* horror | Der einsame Flötenspieler | Verlorene Wälder | horror kid skull kid flöte salia lied wald memory | saria | @i1.6
+? Auf einem Baumstumpf im Wald traut sich jemand nur zu Kindern.
+- Er kennt ein Lied von einer Freundin. => Stell dich als Kind auf den kleinen Stumpf vor dem Horror-Kid (vom Eingang aus gleich links) und spiel Salias Lied. {@i1.6}
++ Herzteil
+* memory | Musik nachspielen | Verlorene Wälder | horror kids flöte nachspielen okarina memory wald | ocarina | @i1.7
+? Zwei kleine Musiker mit Flöten suchen im Wald einen dritten Mann.
+- Hör zu, dann wiederhole. => Geh als Kind zu den beiden Horror-Kids (vom Eingang aus rechts) und spiel ihnen drei Runden lang nach. {@i1.7}
++ Herzteil
+* ziel | Die Zielscheibe im Baum | Verlorene Wälder | zielscheibe schleuder baum beutel deku kerne | slingshot | @i1.13
+? Im Wald hängt etwas Rundes an einem Ast und wartet auf Volltreffer.
+- Genau in die Mitte, mehrmals. => Triff als Kind mit der Schleuder dreimal hintereinander die Mitte der Scheibe. {@i1.13}
++ Größerer Beutel für Deku-Kerne
+* schiess | Die Schießbuden | Hyrule-Stadt | schießbude schleuder bogen köcher kakariko markt | slingshot | @i0.13 @i0.14
+? Zehn bunte Steine, fünfzehn Schüsse, zweimal im Leben.
+- Als Kind auf dem Markt. => Triff in der Schießbude in Hyrule-Stadt alle zehn Rubine. Du bekommst einen größeren Beutel. {@i0.13}
+- Als Erwachsener in Kakariko. => Triff dort mit dem Bogen alle zehn. {@i0.14}
++ Größerer Beutel und größerer Köcher
+* bowling | Bombchu-Bowling | Hyrule-Stadt | bombchu bowling krabbelminen markt bombentasche | bombs | @i1.1 @i1.2
+? Auf dem Markt rollt man hier nicht mit Kugeln, sondern mit etwas, das selbst laufen kann.
+- Drei Bahnen, und immer steht etwas im Weg. => Du brauchst die Bombentasche. Triff bei allen drei Bahnen das Loch. Achte auf den Preis, er wechselt.
++ Größere Bombentasche und ein Herzteil
+* truhen | Das Truhen-Lotto | Hyrule-Stadt | truhe lotto schlüssel nacht markt spiel auge | | @i1.11
+? Nachts sperrt auf dem Markt jemand Schlüssel in Truhen.
+- Raten kannst du, sehen wäre besser. => Mit dem Auge der Wahrheit siehst du als Kind nachts, in welcher Truhe der Schlüssel liegt (hol es dir im Brunnen von Kakariko).
++ Herzteil
+* hund | Mamamus Hündchen | Hyrule-Stadt | hund richard mamamu fett haus nacht markt | | @n25.1
+? Nachts vermisst in der Seitengasse eine Dame jemand Kleinen, Weißen.
+- Er läuft dir gern nach. => Such als Kind nachts auf dem Markt den weißen Hund, der bei den Ständen herumläuft, und führ ihn ins Haus in der Gasse.
++ Herzteil
+* angeln | Der Angelteich | Hylia-See | angeln fisch teich hylia loach schuppe | | @h2.10 @h2.11
+? Am See verkauft ein Mann Geduld.
+- Klein, aber zehn Pfund. => Fang als Kind einen Fisch ab etwa 10 Pfund. Die großen stehen gern unter Steinen und am Holz. {@h2.10}
+- Größer werden sie auch. => Fang als Erwachsener einen ab etwa 15 Pfund. {@h2.11}
++ Herzteil und Goldene Schuppe
+* tauchen | Das Tauchspiel | Zoras Reich | tauchen zora rubine wasserfall schuppe silber | lullaby | scale|@e3.8
+? Oben am Wasserfall wirft jemand Geld weg und freut sich, wenn du es holst.
+- Merk dir, wohin sie fallen. => Sprich als Kind mit dem Zora über dem Wasserfall und hol alle Rubine in der Zeit herauf. {scale}
++ Silberne Schuppe
+* labor | Tief genug für den Professor | Hylia-See | labor professor tauchen tief schuppe see | scale:2 | @i1.0
+? Ein Forscher glaubt nicht, dass jemand bis auf den Boden seines Beckens kommt.
+- Ohne schwere Schuhe, nur mit Luft. => Tauch als Erwachsener mit der Goldenen Schuppe im Labor am See bis zum Boden. {@i1.0}
++ Herzteil
+* boris | Schatzgraben mit Boris | Kakariko | boris dampe friedhof graben totengräber nacht | | @i1.12
+? Nachts gräbt auf dem Friedhof einer gegen Bezahlung überall da, wo du hinzeigst.
+- Glück und ein paar Rubine. => Lass Boris als Kind nachts für je 10 Rubine auf den Erdstellen graben, bis ein Herzteil kommt. {@i1.12}
++ Herzteil
+* boris2 | Schneller als ein Geist | Kakariko | boris dampe geist rennen grab minute | hookshot | @k72.7
+? Wer einmal gewonnen hat, darf seine Zeit verbessern.
+- Unter einer Minute. => Renn noch einmal gegen den Geist von Boris und bleib unter einer Minute. Kürze die Kurven ab. {@k72.7}
++ Herzteil
+* bogen | Reiten und schießen | Gerudotal | gerudo bogenschießen epona pferd festung köcher punkte | gcard epona bow | @n25.0 @i0.15
+? Diebinnen schätzen gute Schützen, am liebsten im Galopp.
+- Du musst dort willkommen sein. => Geh mit der Gerudo-Mitgliedskarte und Epona hinter die Festung zum Schießplatz.
+- Tausend ist gut. => Schaff 1000 Punkte. {@n25.0}
+- Fünfzehnhundert ist besser. => Schaff 1500 Punkte. Schieß auf die großen Scheiben zweimal. {@i0.15}
++ Herzteil und Köcher
+* training | Das Trainingsgelände | Gerudotal | gerudo training eispfeile schlüssel prüfung | gcard | icearrow
+? Neben der Festung kostet Üben zehn Rubine und viel Geduld.
+- Jeder Raum prüft etwas anderes. => Du brauchst so ziemlich alles: Bogen, Hammer, Enterhaken, Auge der Wahrheit, Silberhandschuhe, Eisenstiefel.
+- Schlüssel sammeln, dann in die Mitte. => Sammle die Schlüssel in den Außenräumen und öffne die Türen im Labyrinth in der Mitte. {icearrow}
++ Eispfeile
+* poes | Zehn große Irrlichter | Hylianische Steppe | irrlicht nachtgeist poe seele händler flasche epona | epona bow | poes:10
+? Ein Mann ohne Gesicht sammelt am Stadttor Seelen und zählt Punkte.
+- Reite schnell, dann erscheinen sie. => Reite nachts oder tags mit Epona durch die Steppe. An zehn festen Stellen taucht ein großes Irrlicht auf.
+- Zwei Pfeile reichen. => Triff es zweimal vom Pferd aus, füll die Seele in eine leere Flasche und bring sie dem Sammler am Eingang der Stadt. {poes:10}
++ Flasche
+* rollgorone | Heiße Fracht | Goronia | gorone hotrodder rollen bombe bombentasche kind | bombs | @n17.14
+? Einer rollt in Goronia im Kreis und fühlt sich unaufhaltsam.
+- Doch, das ist er. => Wirf als Kind eine Bombe so, dass sie ihn im Tunnel trifft, und sprich mit ihm. {@n17.14}
++ Größere Bombentasche
+* krug | Der große Krug | Goronia | krug drehen gesicht goronia fackel bombe | bombs lullaby | @k98.31
+? Ein riesiger Krug mit drei Gesichtern steht in Goronia, und nur eins davon lacht.
+- Feuer bringt ihn in Schwung. => Zünde als Kind mit Deku-Stäben an Darunias Fackel alle Fackeln unten an, dann dreht sich der Krug.
+- Wirf ihm etwas hinein. => Wirf vom oberen Weg eine Bombe hinein. Wenn das lachende Gesicht stehen bleibt, bekommst du das Herzteil. {@k98.31}
++ Herzteil
+* feen | Die Großen Feen | Hyrule | große fee feen quelle magie din farore nayru verteidigung | lullaby bombs | din farore nayru ddef magic:2
+? Hinter manchen rissigen Wänden lacht jemand sehr laut.
+- Zwei wohnen am Berg. => Eine ist auf dem Gipfel des Todesbergs (Magie), eine im Todeskrater (doppelte Magie, Hammer). Spiel immer Zeldas Wiegenlied. {magic:2}
+- Drei schenken dir einen Zauber. => Dins Feuerinferno beim Schloss (Kind), Farores Donnersturm an der Zora-Quelle, Nayrus Umarmung am Wüstenkoloss. {din farore nayru}
+- Die letzte wohnt neben Ganons Schloss. => Heb als Erwachsener mit den Goldenen Krafthandschuhen die Säule neben Ganons Schloss weg. {ddef}
++ Magie, drei Zauber und doppelte Verteidigung
+* bohnen | Zauberbohnen | Hyrule | bohne bohnen händler samen erde fliegen | | beans
+? Am Fluss isst jemand selbst seine beste Kundschaft arm.
+- Er wird mit jeder teurer. => Kauf als Kind beim Bohnenverkäufer am Zora-Fluss. Die erste kostet 10 Rubine, jede weitere 10 mehr. {beans}
+- Pflanz heute, flieg in sieben Jahren. => Pflanz sie als Kind in weiche Erde. Als Erwachsener tragen dich die Blätter zu Herzteilen und Spinnen, etwa am See, im Krater, auf dem Friedhof und am Todesberg.
++ Schwebende Pflanzen
+* bonooru | Die Vogelscheuchen | Hylia-See | vogelscheuche bonooru pierre lied see | ocarina | scarecrow
+? Zwei stehen am See im Feld, und einer davon hat ein sehr gutes Gedächtnis.
+- Er merkt sich deine Musik. => Spiel Bonooru als Kind eine eigene Melodie aus acht Tönen vor und spiel sie ihm als Erwachsener noch einmal. {scarecrow}
+- Er kommt, wenn man ihn ruft. => Spiel sein Lied an Stellen, an denen Navi grün wird. Dann kannst du dich zu ihm hinaufziehen.
++ Lied der Vogelscheuche
+* sonne | Das Geheimnis der Königsgruft | Kakariko | königsgrab gruft friedhof hymne sonne komponisten brüder | lullaby | sun
+? Der größte Grabstein auf dem Friedhof gehört einer Familie, deren Lied du kennst.
+- Spiel es davor. => Spiel als Kind auf dem Triforce-Zeichen vor dem großen Grab Zeldas Wiegenlied und spring hinein.
+- Geh an den Toten vorbei. => Besieg die Fledermäuse, lauf an den Zombies vorbei und lies hinten die Tafel. {sun}
++ Hymne der Sonne
+@2 * bosse | Bosskampf-Modus | Kokiri-Wald | boss herausforderung bett träumen haus | emerald | bosscave
+@2 ? Wer im eigenen Bett schläft, träumt von alten Gegnern.
+@2 - Leg dich hin. => Leg dich als Erwachsener oder Kind in Links Haus ins Bett. Du kannst alle besiegten Endgegner noch einmal bekämpfen.
+@2 - Am Ende alle hintereinander. => Besieg alle einzeln und danach alle in einem Durchgang. {bosscave}
+@2 + Bestzeiten

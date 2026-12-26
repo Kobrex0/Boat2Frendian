@@ -1,0 +1,380 @@
+# Breath of the Wild
+== haupt
+* h1 | Das vergessene Plateau | Plateau | | | glider
+? Eine Stimme weckt dich, und ein alter Mann weiß mehr, als er sagt.
+- Folg der Stimme nach draußen. => Aktivier den Turm und sprich danach mit dem alten Mann. {towers}
+- Vier Schreine, vier Fähigkeiten. => Hol alle vier Module. Gegen Kälte helfen scharfe Speisen oder warme Kleidung. {bombs magnet stasis cryo}
+- Triff ihn im Tempel. => Geh zur Zitadelle der Zeit, du bekommst das Parasegel. {glider}
+* h2 | Impa und die Titanen | Kakariko | | glider | camera
+? Eine sehr alte Freundin wartet in einem Dorf zwischen zwei Bergen.
+- Folg der Straße nach Osten. => Geh zwischen den Zwillingsbergen hindurch, danach nach Norden nach Kakariko. {towers:2}
+- Dein Stein ist kaputt. => Geh nach Hateno ins Institut auf dem Hügel und trag die blaue Flamme hinauf. {camera}
+* h3 | Vah Ruta | Reich der Zoras | | glider | mipha
+? Es regnet am Fluss seit Wochen, und ein Prinz sucht Freiwillige.
+- Halt an der Brücke nach ihm Ausschau. => Folg Prinz Sidon den Fluss hinauf bis zum Reich der Zoras. {zora}
+- Du brauchst 20 besondere Pfeile. => Sammle am Ploymus-Berg Donnerpfeile. Mit dem Leunen dort musst du nicht kämpfen.
+- Reite auf Sidon. => Schwimm die Wasserfälle hinauf und schieß auf die rosa Kugeln. Drinnen steuerst du den Rüssel. {mipha}
+* h4 | Vah Rudania | Todesberg | | glider | daruk
+? Es ist so heiß, dass Holz brennt. Auch deins.
+- Kümmer dich zuerst um die Hitze. => Trink ein Feuerschutz-Elixier oder kauf in Goronia die feuerfeste Rüstung. {fire}
+- Ein junger Gorone sitzt fest. => Rette Yunobo aus dem alten Bergwerk und lauf mit ihm hinauf, ohne dass dich die Flieger sehen.
+- Dreh den Titanen auf die Seite. => Drinnen kippst du ihn über die Karte und zündest Fackeln mit blauem Feuer. {daruk}
+* h5 | Vah Medoh | Dorf der Orni | | glider | revali
+? Um einen hohen Felsen kreist etwas, das kein Vogel ist.
+- Sprich mit dem Ältesten. => Such Teba am Flugplatz im Norden, zieh dich warm an und triff in 3 Minuten fünf Ziele.
+- Vier Kanonen. => Schieß die Kanonen mit Bombenpfeilen ab. Drinnen neigst du die Flügel. {revali}
+* h6 | Vah Naboris | Gerudo-Wüste | | glider | urbosa
+? In eine Stadt darfst du nicht hinein. Einer hat es trotzdem geschafft.
+- Verkleide dich. => Such auf dem Dach in der Oase Kara-Kara die Händlerin, sie verkauft dir das Gewand. {gerudo}
+- Bananen lenken sie ab. => Schleich im Versteck der Yiga an den Wachen vorbei und hol den Donnerhelm. {helm}
+- Bleib im Schutz der Chefin. => Reite auf einer Robbe neben ihr und schieß Bombenpfeile auf die Füße. {urbosa}
+* h7 | Verlorene Erinnerungen | Hyrule | | camera | memories:12
+? Zwölf Fotos und kein einziges Datum.
+- Ein Maler kennt die Gegend. => Frag den Maler Pikango in Ställen und Dörfern nach den Fotos. {memories}
+- Achte auf Landschaft im Hintergrund. => Geh genau an den Ort, von dem aus das Bild gemacht ist. {memories:6}
+- Alle zwölf. => Zeig sie Impa, sie nennt dir den letzten Ort. {memories:12}
+* h8 | Das Master-Schwert | Verlorene Wälder | | hearts|glider | msword
+? Im Norden der Mitte ist ein Wald, der dich immer wieder hinauswirft.
+- Achte auf die Funken. => Nimm eine Fackel und folg der Richtung, in die die Funken wehen.
+- Es prüft dich. => Du brauchst 13 volle Herzen ohne gelbe. Notfalls tauschst du Ausdauer bei der Statue in Hateno. {msword}
+* h9 | Schloss Hyrule | Schloss Hyrule | | glider | win
+? Es stand die ganze Zeit in der Mitte.
+- Du darfst jederzeit. => Vier befreite Titanen nehmen ihm die Hälfte der Kraft. Im Schloss liegen gute Waffen und ein Schild. {castle|hshield}
+- Pariere den Strahl. => Verheerung Ganon: Weich spät aus und schlag viel. Danach zu Pferd auf die leuchtenden Stellen schießen. {win}
+
+== neben
+* maracas | Die verlorenen Rasseln | Kakariko | maronus maracas rasseln krog samen tasche | glider |
+? Am Weg nach Kakariko steht jemand sehr Großes, dem nicht nach Tanzen ist.
+- Gleich nebenan ist ein Lager. => Hol die Rasseln aus der Truhe im Bokblin-Lager nordöstlich der Straße. Gib ihm danach Krog-Samen.
++ Mehr Platz für Waffen, Bögen und Schilde
+* cottla | Verstecken mit Cottla | Kakariko | cottla mädchen spielen verstecken kind | glider |
+? Ein Kind in Kakariko langweilt sich.
+- Es will nur spielen. => Spiel tagsüber mit ihr Verstecken und such sie im Dorf.
++ Kleinigkeit zum Essen
+* fackeln | Pfeile mit Feuer | Kakariko | rola fackeln feuerpfeile göttin statue teich | glider |
+? Rund um eine Statue im Wasser ist es zu dunkel für ein Gebet.
+- Mach alle vier an. => Sprich mit der Bogenverkäuferin und zünd die vier Fackeln um die Göttinnenstatue mit Feuerpfeilen an.
++ Feuerpfeile
+* huehner | Ausgebüxt | Kakariko | cado hühner cucco zaun dorf | glider |
+? Ein Wächter in Kakariko hat mehr Zaun als Hühner.
+- Sieben fehlen. => Such auf Dächern, Balkonen und an den Hängen und trag sie zurück ins Gehege.
++ 50 Rubine
+* koko | Kokos Küche | Kakariko | koko kochen karotte ziegenbutter fleisch honig apfel suppe | glider |
+? Ein Kind steht abends am Kochtopf und hat eine Zutat zu wenig.
+- Viermal hilft viermal. => Bring erst eine Flinkkarotte, dann Ziegenbutter, dann rohes Fleisch.
+- Süßer Abschluss. => Zum Schluss braucht sie Bienenhonig und einen Apfel.
++ Vier Gerichte
+* gluehwuermchen | Lichter im Haus | Kakariko | lasli glühwürmchen nacht haus stealth | glider |
+? Eine junge Frau in Kakariko schläft schlecht und mag kleine Lichter.
+- Hilf erst anderen im Dorf. => Sie fragt dich nachts zu Hause, wenn du Koko, Cottla und dem Hühnerhalter geholfen hast.
+- Fünf Stück. => Fang nachts bei den Bäumen im Dorf fünf Glühwürmchen und lass sie in ihrem Haus frei.
++ 100 Rubine
+* misko | Der große Bandit | Zwillingsberge | misko bandit schatz höhle domidak rätsel | glider |
+? Am Stall bei den Zwillingsbergen verkauft einer Hinweise auf einen Schatz.
+- Bezahl ihn. => Das Rätsel meint eine Höhle an einem kleinen Fluss.
+- Hinter Wasser. => Such südlich der kleinen Zwillingsbrücke den Wasserfall, dahinter lässt sich die Wand sprengen.
++ Truhen, Teil einer Rüstung
+* wildpferd | Wilde Pferde | Zwillingsberge | rensa pferd zähmen stall wild | glider |
+? Ein Mann am Stall glaubt nicht, dass du reiten kannst.
+- Zwei Minuten. => Schleich dich südlich an die Herde heran, beruhig das Pferd und bring es in zwei Minuten zurück.
++ Rubine
+* waffen | Der kleine Waffenkenner | Hateno | nebb waffen junge zeigen dorf | glider |
+? Ein Junge in Hateno hat seinem Opa zu lange zugehört.
+- Zeig ihm, was er nennt. => Er will der Reihe nach Waffen sehen, unter anderem Reisendenschwert, Feuerstab, Moblin-Keule, Doppelbogen und Frostspeer.
+- Zuletzt etwas sehr Altes. => Ein antikes Kurzschwert gibt es im Institut in Akkala.
++ Rubine und ein Diamant
+* robbie | Die blaue Flamme für Robbie | Akkala | robbie purah ofen flamme institut akkala antike waffen | camera |
+? Ganz im Nordosten steht ein Leuchtturm ohne Licht, und darin ein Forscher mit Brille.
+- Sein Ofen ist aus. => Trag eine blaue Flamme aus dem antiken Ofen südwestlich hinauf. Zünd alle Laternen unterwegs an.
++ Antike Pfeile und Rüstung zu kaufen
+* schafe | Schafsräuber | Hateno | koyin schafe strand monster diebe | glider |
+? In Hateno zählt jemand Schafe und kommt jeden Abend auf weniger.
+- Sie wohnen am Strand. => Besieg alle Monster am Strand von Hateno südlich des Dorfs.
++ Frische Milch, Rubine
+* module | Bessere Module | Hateno | purah module sensor bomben stasis schraube schaft kern antike | camera | upgrades
+? Eine sehr junge alte Dame bastelt gern weiter, wenn man ihr Teile bringt.
+- Wächter lassen sie fallen. => Bring Purah je drei antike Schrauben, Schäfte und Kerne. {upgrades}
++ Bomben, Stasis und Sensor verbessert
+* sonnenpilz | Der Pilz und der Sensor | Hateno | symin sonnenpilz sensor foto wald | camera |
+? Purahs Gehilfe möchte sehen, ob du dein Werkzeug verstanden hast.
+- Fotografieren, dann suchen. => Mach das Foto, stell den Sensor darauf ein und bring drei Sonnenpilze aus dem Wald bei Hateno.
++ Ein Gericht
+* haus | Ein Haus zum Schleuderpreis | Hateno | haus bolson hateno kaufen holz 3000 | glider |
+? Am Rand von Hateno wird gerade ein Haus abgerissen. Schade darum.
+- Sprich mit dem Chef. => Frag die Bauleute hinter der Brücke und zahl dann Bolson: 3000 Rubine und 30 Bündel Holz.
+- Mach es schön. => Für je 100 Rubine richtet er es ein, bis zum Schild an der Tür.
++ Eigenes Haus mit Platz für Waffen
+* grillen | Ein Geschenk für sie | Hateno | manny prima grillen geschenk gasthaus verliebt | glider |
+? Ein Mann starrt in Hateno jeden Tag auf dasselbe Gasthaus.
+- Frag sie, was sie mag. => Sprich mit Prima im Gasthaus und bring Manny zehn Grillen aus dem hohen Gras.
++ Silberner Rubin
+* statue | Der Handel der Statue | Hateno | gehörnte statue herz ausdauer tauschen dämon | glider hearts|glider stamina |
+? In Hateno flüstert etwas an einem Teich, das keine Göttin ist.
+- Such es bei einem kleinen Schrein. => Die gehörnte Statue nimmt dir Herz oder Ausdauer und gibt sie als das andere zurück.
++ Herzen und Ausdauer tauschen
+* taburasa | Eine Stadt aus dem Nichts | Akkala | hudson taburasa stadt holz gorone orni gerudo zora hochzeit | glider |
+? Ein Zimmermann verlässt Hateno, um ganz allein eine Stadt zu bauen.
+- Du musst erst dein Haus gekauft haben. => Such ihn auf der Insel im Akkala-See und bring ihm Holz: 10, 20, 30 und 50 Bündel.
+- Nur Namen, die gleich enden. => Such in Goronia, bei den Orni, in Gerudo und bei den Zoras Leute, deren Name wie seiner aufhört.
+- Es fehlt der Priester. => Hol zuletzt den alten Zora für die Hochzeit.
++ Eine neue Stadt mit Läden
+* abendessen | Was gibt es zu essen? | Angelstedt | kiana schnecke ziegenbutter kochen dorf meer kinder | glider |
+? Im Fischerdorf im Südosten steht eine Mutter vor einem leeren Topf.
+- Meeresfrüchte in Butter. => Bring ihr eine Maxi-Schnecke vom Strand und Ziegenbutter.
++ Ein gutes Gericht
+* strand | Holt das Meer zurück | Angelstedt | sebasto strand aris monster fischer | glider |
+? Die Fischer in Angelstedt fahren nicht mehr hinaus.
+- Am Strand sitzt der Grund. => Besieg alle Monster am Aris-Strand westlich des Dorfs.
++ Rubine
+* schatzmeer | Versunkener Schatz | Angelstedt | rozel schatz truhe floß meer magnet | glider |
+? Eine alte Dame in Angelstedt kennt ein Lied über Gold im Wasser.
+- Such zwischen den Felsbögen. => Fahr mit dem Floß südlich hinaus und zieh die Truhe mit dem Magnet-Modul hoch.
++ Rubine
+* blitz | Blitzableiter | Phirone | cima blitz axt dach stall gewitter | magnet|glider |
+? An einem Stall im Regenwald hat eine Frau Angst vor dem eigenen Dach.
+- Da oben liegt Metall. => Nimm am Stall am See die Axt vom Dach.
++ Ein Gericht, Ruhe
+* nachtschatten | Blumen im Dunkeln | Phirone | wabbin perda nachtschwärmer blume tuft liebe | glider |
+? Auf einem Hügel mit Herzteich trauen sich zwei nicht, miteinander zu reden.
+- Er braucht einen Vorwand. => Bring Wabbin am Tuft-Berg eine leuchtende Nachtblume, wie sie Perda mag.
++ Rubine
+* heldenschatz | Der Schatz des Helden | Hateno | kashiwa lied kitano bucht säule truhe barde | glider magnet |
+? Ein Barde an einer Bucht singt von etwas, das er selbst nicht holen kann.
+- Schau vom Barden aus nach Osten. => Segel zur Säule im Wasser und zieh die Truhe mit dem Magnet-Modul heraus.
++ Rubine
+* zimmer | Die Liebe eines Vaters | Akkala | ruli monster kuchen tochter taburasa koch | glider |
+? In Taburasa wünscht sich ein Kind etwas Süßes, das ein bisschen gruselig ist.
+- Dafür brauchst du eine besondere Zutat. => Koch einen Monsterkuchen: Monster-Extrakt, Tabanta-Weizen, Zuckerrohr und Ziegenbutter.
++ Rubine
+* kilton | Ein zwielichtiger Kunde | Akkala | hoz kilton monster laden ballon schädel see nacht foto | camera |
+? Nachts leuchtet an einem See in Schädelform ein sehr seltsamer Ballon.
+- Mach ein Foto. => Geh nachts zum Schädelsee in Akkala, sprich mit Kilton und zeig Hoz am Stall das Bild.
++ Monsterladen, Rubine
+* waechter | Hobby der Reichen | Akkala | hagie wächter ruinen torin taburasa | msword|glider |
+? Ein Reicher in Taburasa würde gern spazieren gehen, wenn da nicht zwei Beinpaare wären.
+- Schick sie weg. => Besieg in den Ruinen im Torin-Moor zwei Wächter. Pariere den Strahl oder nimm antike Pfeile.
++ Rubine
+* libellen | Der Wunsch der kleinen Schwester | Akkala | jana libellen kalt warm blitz stall | glider |
+? An einem Stall in Akkala will jemand kleine Flieger in drei Sorten.
+- Eis, Blitz und Wärme. => Fang eine Kälte-, eine Blitz- und eine Hitzelibelle: im Schnee, bei Regen und in der Wüste.
++ Rubine und Rüstung
+* gourmet | Ein seltener Fund | Zentral-Hyrule | trott fleisch gourmet büffel wolf stall | glider |
+? Vor einem Stall sitzt ein Mann mit großem Hunger und kleinem Bogen.
+- Er will das Beste. => Jag große Tiere wie den Wasserbüffel oder den Maraudo-Wolf und bring ihm rohes Gourmetfleisch.
++ 100 Rubine
+* rezept | Königliches Rezept | Schloss Hyrule | gotter kuchen rezept bibliothek schloss koch | glider |
+? Ein Mann am Stall träumt von einem Kuchen, den es nur bei Königs gab.
+- Das Buch steht noch da. => Lies in der Bibliothek im Schloss die Rezepte, koch den Früchtekuchen und bring ihn.
++ Rubine
+* heldin | Mein Held | Zentral-Hyrule | aliza held schwert stall master-schwert | msword |
+? Eine Frau am Stall wartet auf den Helden aus der Geschichte. Du bist es offenbar nicht. Noch.
+- Beweis es. => Komm mit dem Master-Schwert auf dem Rücken zurück.
++ Ein Dankeschön
+* garde | Waffen der Garde | Schloss Hyrule | parcy königliche garde waffe schloss stall | glider |
+? Eine Schatzsucherin traut sich nicht in das Schloss.
+- Bring ihr ein Stück mit. => Zeig Parcy am Stall eine Waffe der Königlichen Garde aus Schloss Hyrule.
++ Rubine
+* schimmel | Der königliche Schimmel | Zentral-Hyrule | toffa weiß pferd schimmel zelda safula sattel | glider stamina|glider |
+? Ein alter Mann redet von einem weißen Pferd, das einer Prinzessin gehörte.
+- Es hat Nachfahren. => Zähm auf dem Safula-Hügel westlich des Stalls das weiße Pferd und melde es an.
++ Königliches Zaumzeug und Sattel
+* schatzberg | Das Geheimnis des Todesbergs | Todesberg | dugby waffe schatz quelle gorone wand | fire|glider |
+? In den heißen Quellen erzählt ein Kind von seinem Opa und dessen Schatz.
+- Folg dem Text des Opas. => Such am Hang eine rissige Wand und spreng sie.
++ Eine starke Waffe
+* eidechsen | Feuerfeste Eidechsen | Todesberg | kima eidechse feuerfest fangen mine rüstung | glider |
+? Bevor es richtig heiß wird, sucht ein Forscher Tiere, denen das nichts ausmacht.
+- Zehn Stück. => Fang rund um die südliche Mine zehn feuerfeste Eidechsen, heb dafür Steine an.
++ Teil der feuerfesten Rüstung
+* bernstein | Der Schmuckhandel | Todesberg | ramella bernstein edelstein ankauf goronia | fire|glider |
+? Eine Gerudo in Goronia zahlt gut, aber nur für eine Sorte.
+- Zehn davon. => Bring ihr zehn Bernsteine. Danach kauft sie auch andere Steine zu guten Preisen.
++ 500 Rubine
+* respekt | Der Weg zum Respekt | Todesberg | fugo steinblock talus darunia see brüder | fire|glider |
+? Goronen spielen Helden, bis es Ernst wird.
+- Am See steht ein großer Stein. => Besieg den Lava-Iwarok am Darunia-See. Kälte macht ihn begehbar.
++ Rubine
+* ehefrau | Weggespült | Reich der Zoras | fronk mei fischen hylia see frau zora | mipha|glider |
+? Ein Zora macht sich Sorgen: Seine Frau wurde fortgetragen. Sie sieht das anders.
+- Folg dem Fluss ans Ende. => Such Mei bei den Inseln im Hylia-See und sprich mit ihr.
++ Rubine oder ein Fisch
+* tauchen | Tauchen ist schön | Reich der Zoras | gruve wasserfall springen tauchen zora | zora |
+? Oben am Wasserfall steht jemand und ruft dir Mut zu.
+- Runter und wieder rauf. => Spring in den Wasserfall und schwimm mit der Zora-Rüstung wieder hinauf.
++ Rubine
+* froesche | Frösche fangen | Reich der Zoras | tumbo frosch frösche regen eis | glider |
+? Ein Zora-Kind hat gewettet, dass jemand Frösche isst.
+- Fünf Stück. => Fang bei Regen am Ralis-See oder an Teichen fünf Flinkfrösche.
++ Rubine
+* leuchtsteine | Leuchtsteine | Reich der Zoras | ledo leuchtstein diamant boden stein | mipha|glider |
+? Der Boden im Reich der Zoras bröckelt, und der Baumeister braucht Material, das leuchtet.
+- Zehn für den Anfang. => Schlag nachts leuchtende Erzadern auf und bring Ledo zehn Steine.
+- Er nimmt weiter an. => Für je zehn bekommst du wieder einen Diamanten.
++ 2 Diamanten
+* leune | Safari am Berg | Reich der Zoras | laflat leune foto lynel ploymus | camera |
+? Eine Zora möchte ein Bild von etwas, dem sie nie begegnen will.
+- Nicht zu nah. => Fotografier den Leunen am Ploymus-Berg mit Zoom und schleich wieder weg.
++ Zora-Beinschutz
+* truhe | Belohnung im Flussbett | Lanelle | izra truhe magnet fluss stall | magnet |
+? Eine Frau am Stall sieht etwas im Wasser glitzern.
+- Du kannst es ziehen. => Hol die Truhe mit dem Magnet-Modul aus dem Wasser.
++ Rubine
+* flaschenpost | Flaschenpost | Reich der Zoras | finley brief flasche sasan liebe fluss mercay | mipha|glider |
+? Ein Mädchen an der Brücke wirft Briefe ins Wasser und wartet auf Antwort.
+- Folg der Flasche. => Lauf am Ufer mit und halt Monster und Felsen von ihr fern, bis sie bei der Insel unten ankommt.
++ Rubine und Zutaten
+* riese | Der Riese am Teich | Reich der Zoras | torfeau hinox riese ralis teich | glider |
+? Auf dem Weg nach oben schnarcht etwas sehr laut.
+- Ein Auge, eine Schwäche. => Besieg den Hinox am Ralis-Teich mit Pfeilen ins Auge.
++ Rubine
+* tafeln | Zehn Steintafeln | Reich der Zoras | jiahto tafeln denkmal geschichte zora steine | mipha|glider |
+? Ein Zora schreibt Geschichte ab, aber seine Beine wollen nicht mehr.
+- Zehn Tafeln. => Sie stehen am Flussweg zum Reich der Zoras und in dessen Nähe, manche hoch am Hang. Lies jede.
++ Eine Waffe
+* riesenpferd | Das riesige Pferd | Hylia-See | straia riesenpferd groß schwarz taobab | glider stamina|glider |
+? Bei den berittenen Bogenschützen träumt einer von einem Pferd, das keiner reiten kann.
+- Viel Ausdauer mitnehmen. => Zähm das große dunkle Pferd im Taobab-Grasland westlich von dort und melde es an.
++ Ein Riesenpferd
+* reiter | Räuber zu Pferd | Hylia-See | perosa bokblin reiter pferd räuber | glider |
+? Am Hochland-Stall trauen sich die Reisenden nicht mehr auf die Straße.
+- Sie sitzen im Sattel. => Besieg die berittenen Bokblins auf der Straße in der Nähe.
++ Rubine
+* feenrubine | Ein Geschenk für die Fee | Tabanta | toren fee große rubine quelle piper | glider |
+? Ein Mann am Stall traut sich nicht zu einer Dame, die gern Rubine nimmt.
+- Er zahlt die erste Rate. => Weck die Große Fee am Piper-Kamm mit Rubinen und sprich dann wieder mit ihm. Das ist nicht billig.
++ Rubine, Rüstung verbessern
+* curry | Curry gegen alles | Tabanta | lester curry goronen gewürz stall | glider |
+? Einem Reisenden am Stall fehlt der Geschmack der Heimat.
+- Den gibt es im heißesten Laden. => Kauf Goronen-Gewürz in Goronia und bring es ihm.
++ Rubine
+* frost | Der Eisbrocken | Dorf der Orni | gesane frost iwarok talus hebra kalt | warm|glider |
+? Ein Krieger der Orni hat eine Rechnung mit einem Berg offen.
+- Warm anziehen, Feuer mitnehmen. => Besieg den Frost-Iwarok im Hebra-Gebirge, triff das Erz auf dem Rücken.
++ Rubine
+* kheel | Wo ist Kheel? | Dorf der Orni | amali kheel kinder singen nest | glider |
+? Fünf Schwestern, und eine übt lieber allein.
+- Folg der Musik. => Segel zum Singfelsen südlich vom Dorf und sprich mit Kheel.
++ Führt zu einem Schrein
+* bratapfel | Sein Augapfel | Dorf der Orni | juney bratapfel apfel paar | glider |
+? Ein Paar am Fuß des Dorfs streitet über Obst.
+- Er soll heiß sein. => Leg einen Apfel neben ein Feuer und bring den Bratapfel.
++ Kleine Belohnung
+* funke | Der Funke | Dorf der Orni | jogo feuerstein paar feuer romantik | glider |
+? Ein Mann möchte ein Lagerfeuer machen und hat nur Holz.
+- Schlag auf Steine. => Bring ihm einen Feuerstein aus einer Erzader.
++ Rubine
+* eis | Der Eismann | Gerudo-Wüste | guy elixier kühl oase kara hitze | glider |
+? In der Oase liegt jemand im Schatten und hat trotzdem genug von der Sonne.
+- Koch ihm etwas Kühles. => Bring ihm ein kühlendes Elixier.
++ Rubine
+* pferdkauf | Ein ordentliches Pferd | Gerudo-Wüste | zyle pferd verkaufen schlucht | glider |
+? In der Schlucht sucht einer ein Pferd und nimmt nicht jedes.
+- Zeig ihm eines. => Reit mit einem kräftigen Pferd zu ihm in die Gerudo-Schlucht und verkauf es.
++ Rubine
+* molduga | Medizin aus der Wüste | Gerudo-Wüste | malena molduga bauch mann krank medizin | gerudo |
+? In Gerudo-Stadt pflegt eine Frau ihren Mann und bittet um etwas Unappetitliches.
+- Es schwimmt im Sand. => Besieg eine Molduga: Stell dich auf einen Felsen und wirf eine Bombe, wenn sie kommt.
++ 300 Rubine
+* vermisst | Vermisst in der Schlucht | Gerudo-Wüste | sesami vermisst vier schlucht rettung koukot | glider |
+? Ein Händler am Schlucht-Stall ist weggelaufen und schämt sich.
+- Vier warten noch. => Rette die vier auf den Holzstegen oben im Koukot-Plateau vor den Monstern.
++ Rubine
+* pilze | Pilze, Pilze, Pilze | Gerudo-Wüste | pirou pilz flink 55 diamant stall | glider |
+? Ein Mann am Stall liebt Pilze und kann nicht klettern.
+- 55 Stück. => Sammle Flinkpilze an steilen Felswänden, viele wachsen in der Gerudo- und der Tabanta-Schlucht.
++ Diamant
+* heroine | Die achte Heldin | Gerudo-Wüste | bozai foto statue achte heldin schnee stiefel | gerudo camera |
+? Vor der Stadt läuft jemand im Kreis und trägt beneidenswerte Schuhe.
+- Er redet nur mit Damen. => Sprich Bozai in Gerudo-Kleidung an und fotografier die Statue hoch oben in den Gerudo-Bergen.
++ Schneestiefel
+* schwert | Das vergessene Schwert | Gerudo-Wüste | bozai foto schwert gipfel sandstiefel | gerudo camera |
+? Derselbe Mann hat noch einen Wunsch, wenn man ihn nicht verscheucht.
+- Es steckt auf einem Gipfel. => Mach nach der ersten Bitte ein Foto vom Schwert auf dem Gerudo-Gipfel.
++ Sandstiefel
+* wasser | Schmutziges Wasser | Gerudo-Wüste | dalia wasser melone beere quelle gerudo | urbosa |
+? In den Kanälen der Stadt schwimmt Obst.
+- Folg dem Wasser nach oben. => Dort sitzt eine Frau und wirft Melonen weg. Bring ihr zehn Wildbeeren, dann hört sie auf.
++ Rubine
+* barta | Die Suche nach Barta | Gerudo-Wüste | barta soldatin vermisst durian gerippe | urbosa |
+? Eine Soldatin ging allein in den Süden der Wüste und kam nicht wieder.
+- Bei den großen Knochen. => Bring Barta am Riesengerippe im Süden eine Maxi-Durian.
++ Rubine
+* klub | Der geheime Klub | Gerudo-Wüste | greta klub passwort bar laden kleidung | gerudo |
+? Hinter einer Tür in der Gasse wird leise nach einem Wort gefragt.
+- Hör in der Bar zu. => Stell dich an die Wand außen an der Bar und lausch den Frauen drinnen. Sag das Wort dann an der Tür.
++ Laden mit Wüsten- und Leuchtkleidung
+* donnerhelm | Der Donnerhelm | Gerudo-Wüste | riju helm blitz stadt helfen | urbosa |
+? Die junge Chefin leiht dir ihr Erbstück, wenn die Stadt zufrieden ist.
+- Hilf vier Leuten. => Mach das Wasser sauber, find Barta, bring der Schmuckmacherin Feuersteine und der Kranken die Medizin.
+- Dann noch einmal zu ihr. => Sprich mit Riju im Palast.
++ Donnerhelm: Schutz vor Blitzen
+* schmuck | Werkzeug und Steine | Gerudo-Wüste | isha feuerstein schmuck laden diamant | gerudo |
+? Der Schmuckladen hat zu, weil etwas Billiges fehlt.
+- Zehn davon. => Bring Isha zehn Feuersteine.
++ Schmuckladen, ein Stück geschenkt
+* eisstab | Ein kalter Stab | Wald der Krogs | kula eisstab pyromagus stab krog heiß | glider |
+? Einem Krog im großen Wald ist viel zu warm.
+- Es gibt Zauberer dafür. => Nimm einem Eis-Pyromagus den Stab ab und zeig ihn Kula.
++ Rubine
+* moenche | Das Geschenk der Mönche | Vergessener Tempel | mönche 120 schreine rüstung wildnis tempel | shrines | shrines:120
+? Wer alle besucht hat, bekommt Nachricht aus einem Tempel in einer Schlucht.
+- Alle Schreine. => Schließ alle 120 ab. {shrines:60}
+- Drei Truhen warten. => Geh in den Vergessenen Tempel in der Tanagar-Schlucht. Die Wächter dort schießen sofort. {shrines:120}
++ Rüstung der Wildnis
+* ballon | Eine Fahrt mit dem Ballon | Eldin | shamae ballon oktorok fass fliegen stall | glider |
+? Ein Kind am Wald-Stall möchte etwas in die Luft steigen sehen.
+- Lufttaschen helfen. => Befestige zwei Oktorok-Ballons am Fass neben ihr.
++ Zutaten
+* hase | Der leuchtende Hase | Wald der Krogs | peeks hase leuchtend foto legendär krog | camera |
+? Ein Krog glaubt nicht an leuchtende Hasen.
+- Sie sind nachts blau. => Schleich dich in Wäldern oder nahe einer Großen Feenquelle an und fotografier den leuchtenden Hasen.
++ Rubine
+* knochen | Knochen der Riesen | Hebra | akrah leviathan knochen skelett foto brüder stall | camera |
+? Drei Geschwister streiten am Stall, woran die Riesen starben.
+- Drei Orte: heiß, kalt, trocken. => Fotografier das Skelett in Eldin, in Hebra (Höhle hinter einer Tür) und in der Wüste.
++ Rubine
+* raetsel | Fünf Rätsel | Wald der Krogs | walton rätsel krog apfel kürbis pilz forelle huf | glider |
+? Ein Krog stellt Fragen und will die Antwort in der Hand halten.
+- Alles ist essbar, fast. => Er meint nacheinander Apfel, Panzerkürbis und Sonnenpilz.
+- Die letzten zwei sind schwerer. => Dann Blitzforelle und den Huf eines Leunen.
++ Diamant
+* krogpruefung | Die Prüfungen der Krogs | Wald der Krogs | chio krog prüfung drei wald schrein | glider |
+? Der älteste Krog verteilt drei Aufgaben an alle, die sich für mutig halten.
+- Drei Wege, drei Schreine. => Folg dem kleinen Krog heimlich, dem Blick der Bäume und lauf einen Weg ganz ohne Schutz. Danach zurück zu Chio.
++ Drei Schreine, eine Mahlzeit
+* knochenpferd | Ein Pferd aus Knochen | Hebra | juannelle stalpferd foto nacht schnee stall | camera |
+? Am Schneefeld-Stall glaubt niemand einer Geschichte von einem Pferd ohne Fell.
+- Es kommt nur nachts. => Fotografier nachts im Schneefeld nördlich von Tabanta ein Stal-Pferd.
++ Rubine
+* insel | Die Insel, die dich auszieht | Ostmeer | insel eventia prüfung alles weg kugeln schrein | glider stamina|glider |
+? Weit draußen vor der Südostküste liegt eine Insel, von der man ohne Hemd zurückkommt.
+- Segel vom höchsten Punkt. => Dort verlierst du deine Ausrüstung und legst drei Kugeln in drei Sockel. Sammle zuerst Waffen und koch.
++ Ein Schrein
+* labyrinthe | Drei Labyrinthe | Hyrule | labyrinth barbaren rüstung schrein nord wüste akkala | glider | barbar
+? Drei quadratische Bauten liegen am Rand der Karte, und oben laufen Dinge herum.
+- Von oben sieht man mehr. => Eines steht im Meer vor Akkala, eines im Norden von Hebra, eines in der Wüste. {barbar}
++ Barbaren-Set, drei Schreine
+* barde | Lieder des Barden | Hyrule | kashiwa barde lied akkordeon rätsel schrein | glider | squests:42
+? Hörst du ein Akkordeon, ist ein Geheimnis nicht weit.
+- Jedes Lied ist ein Rätsel. => Hör Kashiwa zu und mach genau, was die Strophen sagen, oft geht es um Licht, Schatten oder Mond. {squests:10}
+- Auch andere kennen Schreine. => Insgesamt gibt es 42 Schrein-Quests in Dörfern und Ställen. {squests:42}
++ Versteckte Schreine
+* feen | Vier Große Feen | Hyrule | große fee quelle rüstung verbessern rubine knospe | glider | fairies:4
+? Riesige Knospen sprechen mit dir und haben sehr genaue Preisvorstellungen.
+- Eine blüht bei Kakariko. => Bezahl 100 Rubine, die nächsten kosten 500, 1000 und 10000. {fairies}
+- Die anderen drei. => Such in Akkala, bei Tabanta und in der Gerudo-Wüste beim großen Gerippe. {fairies:4}
++ Rüstung bis 4 Sterne verbessern
+* pferdegott | Der Gott der Pferde | Phirone | pferdegott malanya pferd tot wiederbeleben quelle | glider |
+? Eine Quelle im Süden riecht eindeutig nach Stall.
+- Auch er kostet. => Zahl an der Pferdequelle in Phirone 1000 Rubine. Er weckt tote Pferde und mag bestimmte Gerichte.
++ Pferde zurückholen
+* krogs | Kleine Stimmen | Hyrule | krog krogs samen maronus steine kreis | glider | korok:900
+? Steht ein einzelner Stein an einem seltsamen Ort? Heb ihn hoch.
+- Fehlt etwas im Muster? => Ergänze Steinkreise, triff Ballons, lauf den Blüten nach und tauch in Ringe. {korok:20}
+- Du brauchst nicht alle. => Für alle Taschen genügen 441. {korok:441}
+- Alle 900 bringen Ruhm. => Maronus' Geschenk dafür ist eher symbolisch. {korok:900}
++ Größere Taschen
+* hylia | Der beste Schild | Schloss Hyrule | hylia schild kerker schloss stalhinox | glider | hshield
+? Im Schloss gibt es einen Kerker, und darin schläft etwas aus Knochen.
+- Geh vom Anleger aus. => Besieg im Kerker den Stal-Hinox, triff sein Auge. {hshield}
++ Hylia-Schild

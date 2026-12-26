@@ -1,0 +1,55 @@
+# Freshly-Picked Tingle's Rosy Rupeeland (DS)
+== haupt
+* h1 | Aus dir wird Tingle | Westliche Stadt | | | pirate
+? Ein alter Herr verspricht dir ein Land, in dem du nie wieder arbeiten musst.
+- Alles hat einen Preis. => Wirf dem Turm in der Stadt Rubine hin, dann wächst er und neue Gebiete öffnen sich.
+- Handle immer. => Biet Leuten erst etwas mehr, als dir lieb ist. Zu wenig ist weg, ohne dass du etwas bekommst.
+- Das erste große Versteck. => Heuer Leibwächter an und räum das Piratenversteck am Kap der Schätze aus. {pirate}
+* h2 | Tiefer in den Wald | Deku-Wald | | pirate | deku
+? Unter Bäumen wohnen Leute, die auch gern Rubine nehmen.
+- Nimm einen starken Leibwächter mit. => Kleine öffnen Schlösser, große tragen Schweres, mittlere kämpfen gut.
+- Der Tempel im Wald. => Schaff den Deku-Tempel. {deku}
+* h3 | Durch den Sumpf | Zäher Sumpf | | deku | insect
+? Hier klebt alles, sogar die Preise.
+- Eine Höhle voller Beine. => Schaff die Insekten-Höhle und verstärk im Sumpf deine Okarina. {insect}
+* h4 | Der Berg | Berg Desma | | insect | desma
+? Oben wartet jemand, der viel größer ist als dein Geldbeutel.
+- Koch vor dem Aufstieg. => Nimm Tränke für dich und die Leibwächter mit und schaff das Labyrinth. {desma}
+* h5 | Der Feengarten | Feengarten | | desma | rupeekey
+? Hinter dem Berg wartet jemand, der dir die Wahrheit sagt.
+- Hör ihr zu. => Sprich mit der Großen Fee, sie gibt dir den Schlüssel. {fairy rupeekey}
+* h6 | Auros-Ruinen | Rubin-Schrein | | rupeekey | auros
+? Der letzte Ort auf der Karte ist der älteste.
+- Mit dem Schlüssel hinein. => Schaff die Auros-Ruinen im Rubin-Schrein. {auros}
+* h7 | Onkel Rubin | Westliche Stadt | | auros | win
+? Zeit, dem alten Herrn einen Besuch abzustatten.
+- Geld ist hier dein Leben. => Geh mit vollem Geldbeutel in den Turm und besieg Onkel Rubin. {win}
+
+== neben
+* waren | Dreißig Rubin-Waren | Alle Gebiete | rubin waren sammeln sammlung stücke ende | pirate | goods:30
+? Manche Dinge glänzen wie Rubine, sind aber keine.
+- Schau in jedes Gebiet zweimal. => Rubin-Waren liegen vergraben, in Dungeons und bei Leuten, denen du geholfen hast. {goods:10}
+- Mit allen dreißig endet es schöner. => Sammle sie, bevor du in den Turm gehst. {goods:30}
++ Besseres Ende
+* kochen | Tingle kocht | Westliche Stadt | kochen rezept krug krüge suppe trank zutaten | jar |
+? In deinem Haus steht ein Topf, und Pinkle weiß, wozu.
+- Rezepte sind Ware. => Kauf Rezepte oder tausch sie ein, füll das Ergebnis in leere Krüge und verkauf es teurer.
++ Tränke und Geld
+* karten | Weiße Flecken | Alle Gebiete | karte karten zeichnen verkaufen landkarte | pirate |
+? Jemand in der Stadt bezahlt für Wissen über Orte, an denen er nie war.
+- Zeichne die Umrisse nach. => Mal auf deiner Karte Orte und Dinge ein und verkauf die fertige Karte.
++ Rubine
+* waechter | Dreißig Leibwächter | Alle Gebiete | leibwächter wächter söldner anheuern salon | pirate |
+? In der Bar warten kräftige Herren auf Arbeit, und nicht alle sind schon da.
+- Rede mit jedem. => Neue Leibwächter findest du unterwegs. Triffst du sie, hängen sie danach in der Bar.
+- Lass sie wachsen. => Wer oft mitkommt und Preise bekommt, wird stärker.
++ Bessere Begleiter
+* schaufel | Ein Loch im Boden | Lon-Lon-Wiese | schaufel graben duke vergraben schatz | pirate | shovel
+? Auf der Wiese verkauft einer Werkzeug zu Preisen, die weh tun.
+- 750 Rubine. => Kauf die Schaufel bei Duke auf der Lon-Lon-Wiese. {shovel}
+- Grab, wo es anders aussieht. => Danach findest du überall vergrabene Schätze.
++ Schaufel
+* leute | Kleine Gefallen | Alle Gebiete | leute gefallen aufgabe bitte händler dorf | pirate |
+? Wer dich ansieht und nichts sagt, will Geld. Wer seufzt, will Hilfe.
+- Frag nach jedem Dungeon wieder. => Viele Bewohner haben erst später eine Bitte. Merk dir, wer von einem bestimmten Gegenstand spricht.
++ Rezepte, Rubin-Waren

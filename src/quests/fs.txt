@@ -1,0 +1,35 @@
+# Four Swords
+== haupt
+* h1 | Aus eins mach viele | Hyrule | | | sword
+? Ein altes Schwert steckt im Stein, und Zelda wollte nur kurz nachsehen.
+- Zieh es heraus. => Nimm das Vierschwert. In der Anniversary Edition steuerst du allein zwei Links. {sword}
+* h2 | Drei silberne Schlüssel | Hyrule | | sword | palace
+? Drei Orte, und an jedem wartet eine Große Fee mit einer Aufgabe.
+- Fang dort an, wo du magst. => Schaff das Meer der Bäume, Taluns Höhle und den Todesberg. Wer zusammen drückt, zieht und wirft, kommt weiter. {s1|s2|s3}
+- Rubine zählen. => Sammle in jedem Gebiet genug Rubine, sonst gibt die Fee den Schlüssel nicht her. {s1 s2 s3}
+* h3 | Vaatis Palast | Himmel | | palace | win
+? Der Weg nach oben ist offen, und dort weht ein böser Wind.
+- Teilt euch die Arbeit. => Nimm im Palast den Magnethandschuh und Rocs Umhang mit, wo immer sie liegen.
+- Zieh ihm die Augen zu dir. => Vaati: Hol mit den Items die kleinen Augen weg und schlagt dann gemeinsam in die Mitte. {win}
+
+== neben
+* gold | Goldene Schlüssel | Hyrule | gold schlüssel fee rubine schwer zweiter durchgang | win | g1 g2 g3
+? Die Großen Feen haben noch einen Satz Schlüssel, nur in einer schöneren Farbe.
+- Mehr Rubine als vorher. => Spiel die drei Gebiete nach Vaati noch einmal. Diesmal wollen sie 3000 Rubine. {g1|g2|g3}
+- Alle drei. => Sammelt auch die gefährlichen Truhen ein und verliert nicht: Jeder Sturz kostet Rubine. {g1 g2 g3}
++ Schwertstrahl bei voller Energie
+* helden | Heldenschlüssel | Hyrule | held heldenschlüssel schwer dritter durchgang rubine | g1 g2 g3 | h1 h2 h3
+? Wer Gold hat, bekommt zu hören, dass es noch besser geht.
+- Der dritte Durchgang. => Die Gebiete sind nun noch schwerer, verlangt werden 5000 Rubine. {h1|h2|h3}
+- Alle drei. => Bleibt zusammen und nehmt Vierer-Rubine und große Truhen zuerst. {h1 h2 h3}
++ Stärkeres Schwert
+* medaillen | Medaillen des Mutes | Hyrule | medaille medaillen mut wettbewerb | sword | medal:10
+? Am Ende jeder Runde zählt jemand mit, wer sich am meisten getraut hat.
+- Der Beste bekommt eine. => Wer am Ende einer Stufe die meisten Rubine hat, erhält eine Medaille. {medal}
+- Zehn davon. => Zehn Medaillen öffnen im Spiel zu mehreren neue Fähigkeiten. {medal:10}
++ Neue Fähigkeit
+* erinnerung | Reich der Erinnerungen | Anniversary Edition | erinnerungen alte spiele retro prüfung des helden bonus | win |
+? Nach dem Abspann sehen manche Orte plötzlich sehr alt aus.
+- Nur in der Anniversary Edition. => Dort sind Gebiete im Stil von A Link to the Past, Link's Awakening und dem ersten Zelda.
+- Danach wird es ernst. => Hast du alle, öffnet sich die Prüfung des Helden.
++ Zwei Bonus-Gebiete

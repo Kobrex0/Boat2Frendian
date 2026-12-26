@@ -1,0 +1,124 @@
+# Phantom Hourglass (DS)
+== haupt
+* h1 | Gestrandet | Insel Mercay | | | sword
+? Ein Strand, eine kleine Fee und kein Schiff in Sicht.
+- Der alte Mann hat etwas im Keller. => Sprich mit Oshus und hol sein altes Schwert aus dem Lager. Die Zahl für die Tür ist die Anzahl der Palmen am Strand (7). {sword}
+* h2 | Der Tempel des Meereskönigs | Insel Mercay | | sword | hourglass chart1
+? Drinnen kostet jeder Atemzug Kraft, und einer wartet darauf, dass ihm jemand hilft.
+- Bleib auf den hellen Feldern. => Befrei Linebeck im Tempel. Auf den Schutzfeldern verlierst du keine Kraft. {hourglass}
+- Puste und reib. => Mach die Seekarte frei (Staub wegreiben), dann fährt Linebeck mit dir los. {chart1}
+* h3 | Insel der Glut | Südwest-Meer | | chart1 | spirit1
+? Auf einem Vulkan sitzt eine Wahrsagerin fest.
+- Such erst sie, dann ihren Gehilfen. => Hilf Astrid aus dem Keller, die Inschriften auf der Insel gehören auf deine Karte.
+- Wirf um die Ecke. => Hol im Tempel des Feuers den Bumerang und zeichne seine Bahn. {boomerang}
+- Aus eins mach drei. => Blaaz: Verbinde die drei Teile mit dem Bumerang, dann schlag zu. {spirit1}
+* h4 | Durch den Nebel | Insel Molida | | spirit1 | cannon chart2
+? Im Norden ist dichter Nebel, und nur einer ist je zurückgekommen.
+- Etwas gegen Seeungeheuer wäre gut. => Kauf auf der Kanoneninsel bei Eddo die Kanone (ruf laut ins Mikrofon). {cannon}
+- Sein Vater hat Spuren hinterlassen. => Sprich auf Molida mit Romanos, hol die Schaufel aus der Höhle und grab die Seekarte aus. Folg dem Weg durch den Nebel. {shovel chart2}
+* h5 | Insel des Sturms | Nordwest-Meer | | chart2 | spirit2
+? Hier dreht sich alles, und nicht immer in die richtige Richtung.
+- Stell die Windräder richtig. => Grab auf der Insel die Windräder in der richtigen Reihenfolge frei, bis der Sturm aufhört.
+- Bomben fliegen im Wind mit. => Hol im Tempel des Windes die Bomben. {bombs}
+- Er ist oben, dein Wurf auch. => Cyclok: Wirf Bomben in die Wirbel, damit sie ihn treffen. {spirit2}
+* h6 | Tempel des Mutes | Insel Molida | | spirit2 sunkey|spirit2 bombs | spirit3
+? Eine Tür mit einer Sonne darauf, und der Schlüssel liegt tief im Meer.
+- Schatzkarten zeigen auf den Grund. => Hol im Tempel des Meereskönigs das nächste Stück, danach mit dem Bergungsarm den Sonnenschlüssel vom Grund. {arm sunkey}
+- Pfeile um die Ecke. => Hol den Bogen und triff die drehenden Statuen. {bow}
+- Sie ist unsichtbar, aber du siehst mit ihren Augen. => Crayk: Schau auf den oberen Bildschirm, das ist sein Blick. Schieß ihn, wenn er dich ansieht. {spirit3}
+* h7 | Das Geisterschiff | Nordwest-Meer | | spirit3 | ghostkey
+? Folge dem, was deine Geister sehen.
+- Vier Mädchen rufen dich. => Bring die vier Schwestern zum Raum am Anfang zurück, ohne dass dich die Schattengestalten sehen.
+- Zu nett, um wahr zu sein. => Kubus-Schwestern: Schlag die Kugeln zurück, wenn sie die Farbe wechseln. {ghostkey}
+* h8 | Goronen-Insel | Südost-Meer | | ghostkey|chart3 | metal1
+? Um dazuzugehören, musst du zählen können.
+- Er fragt nach Häusern und Steinen. => Beantworte die sechs Fragen des Ältesten, nachdem du überall auf der Insel warst.
+- Die Mine läuft, wohin du zeichnest. => Hol die Krabbelminen und wechsle mit Gongoron ab. {bombchu}
+- Du bist zu zweit. => Dongorongo: Ramm ihn als Gongoron, wirf ihm als Link Bomben ins Maul. {metal1}
+* h9 | Insel des Frosts | Südost-Meer | | chart3|metal1 | metal2
+? Einer im Dorf ist nicht, wer er sagt.
+- Genau einer lügt. => Rede mit allen Anoukis und notier ihre Aussagen: Der Betrüger ist Aroo.
+- Zieh dich hinüber. => Hol im Tempel des Eises den Greifhaken und spann Seile. {grapple}
+- Zwei Köpfe, ein Seil. => Gleeok: Spann Seile zwischen die Pfähle und lass seine Feuer- und Eiskugeln daran zurückprallen. {metal2}
+* h10 | Insel der Ruinen | Nordost-Meer | | chart4 kingkey|metal2 | metal3
+? Die Insel steht unter Wasser, und eine Tür fehlt noch.
+- Vorher brauchst du die letzte Karte und einen Schlüssel. => Hol die Nordost-Karte im Tempel des Meereskönigs und den Königsschlüssel auf der Insel der Toten. {chart4 kingkey}
+- Vier Ritter senken das Wasser. => Sprich mit den Rittern in den kleinen Pyramiden in der richtigen Reihenfolge.
+- Etwas Schweres hilft. => Hol den Hammer, er schlägt auch weit weg. {hammer}
+- Klopf ihm die Steine ab. => Eox: Lass dich mit dem Hammer hochschleudern und schlag seine Schwachstellen. {metal3}
+* h11 | Das Phantomschwert | Insel von Zauz | | metal1 metal2 metal3 | sword:2
+? Ein Schmied mit viel Bart wartet auf drei Farben.
+- Bring ihm alle drei. => Gib Zauz auf seiner Insel im Nordwesten die Metalle. {blade}
+- Oshus setzt es zusammen. => Bring die Klinge nach Mercay zurück. {sword:2}
+* h12 | Bellum | Insel Mercay | | sword:2 | win
+? Jetzt sind die Phantome dran, wegzulaufen.
+- Triff sie von hinten. => Geh in den Tempel, besieg die Phantome und zeichne unten das Triforce in einem Zug.
+- Drei Kämpfe, einer auf See. => Bellum: Nutz den Zeitstopp (Zeichen: Sanduhr, eine liegende Acht), schieß auf dem Schiff in die Augen und schlag im letzten Kampf zu, wenn Ciela ihn festhält. {win}
+
+== neben
+* steine | Drei Farben für drei Geister | Alle Meere | geistersteine geister macht weisheit mut geistinsel upgrade | spirit1 | gemp:20 gemw:20 gemc:20
+? Auf einer kleinen Insel warten Feen, die gern etwas Glänzendes hätten.
+- Zehn sind schon etwas. => Bring je 10 Steine einer Farbe zur Geisterinsel im Südwesten, dann wird der Geist stärker. {gemp:10|gemw:10|gemc:10}
+- Zwanzig sind mehr. => Hol je 20: in Truhen auf Inseln, im Tempel des Meereskönigs, per Post und als Preise. {gemp:20 gemw:20 gemc:20}
++ Stärkere Geister: mehr Schaden, mehr Schutz, Schwertstrahl
+* meerjungfrau | Die Meerjungfrau von Bannan | Insel Bannan | meerjungfrau wanderer angel fischen bannan jolene | spirit2 | rod
+? Ein alter Wanderer träumt von einer Frau mit Flosse.
+- Eine kennt sich mit Verkleidungen aus. => Sprich mit dem Wanderer auf Bannan und dann mit Joanne in der Höhle auf Molida.
+- Sie kommt zu ihm. => Geh zurück zu seiner Hütte, dafür schenkt er dir die Angel. {rod}
++ Angel
+* fische | Sechs Fische | Alle Meere | fisch fische angeln neptun schwertfisch köder wanderer | rod | fish:6
+? Im Meer bewegen sich Schatten, und einer davon ist sehr groß.
+- Zieh nur, wenn er nicht springt. => Fang die drei gewöhnlichen Sorten und zeig sie dem Wanderer, er gibt dir einen besseren Köder. {fish:3}
+- Der Große kommt zuletzt. => Fang den Schwertfisch und danach den Neptunfisch mit dem anders geformten Schatten. {fish:6}
++ Herzcontainer, Schiffsteile
+* tausch | Handel auf hoher See | Alle Meere | tausch händler schiff jolene krieger held brief zyklon | spirit2 |
+? Auf den vier Meeren treiben kleine Schiffe. Jeder darauf hat etwas zu viel und etwas zu wenig.
+- Fang bei dem an, der alles hat. => Besuch in jedem Meer das Reiseschiff und tausch der Reihe nach, bis das letzte Item beim Mann mit den Kostümen landet.
+- Am Ende gibt es Papier. => Der letzte Tausch bringt eine Belohnung für dein Schiff oder eine Schatzkarte.
++ Schatz oder Schiffsteil
+* held | Der größte Held der Welt | Nordwest-Meer | held kämpfer schiff 100 treffer herz reisender | spirit2 |
+? Auf einem Schiff wohnt jemand, der fest glaubt, die Hauptfigur zu sein.
+- Lass ihn üben. => Triff ihn 100-mal, bevor er dich dreimal trifft. Am besten seitlich anlaufen und sofort zurück.
++ Herzcontainer
+* kanone | Salvatores Kanonenspiel | Insel Bannan | salvatore kanone schießen ziele bombentasche höhle | bombs | bombbag
+? Auf Bannan klingt eine Wand in der Höhle hohl.
+- Dahinter sitzt einer, der Spiele liebt. => Spreng die Wand und spiel bei Salvatore. Rote Ziele kannst du oft treffen.
+- 2500 Punkte. => Schaff 2500 Punkte für eine größere Bombentasche. {bombbag}
++ Bombentasche, Schiffsteile
+* schiessen | Romanos' Schießbude | Insel Molida | romanos schießen bogen köcher geister schießbude | bow spirit3 | quiver
+? Ein Junge auf Molida hat aus dem Haus seines Vaters ein Geschäft gemacht.
+- Nie danebenschießen. => Triff die Geister in Serie und lass die Mädchen in Ruhe. Ab 1700 Punkten gibt es den Köcher. {quiver}
+- 2000 Punkte. => Für 2000 Punkte gibt es einen Herzcontainer.
++ Köcher, Herzcontainer
+* rollen | Gongorons Rennen | Südost-Meer | gongoron gorone rennen rollen insel dee ess minentasche | metal1 | bchubag
+? Post von einem kleinen Freund, der jetzt arbeitet.
+- Eine Insel, geformt wie deine Konsole. => Fahr zur Insel im Südosten und roll die Strecke unter der Zeit. {bchubag}
++ Tasche für Krabbelminen
+* graben | Wettgraben | Südost-Meer | graben harrow schatz rubine schaufel insel | shovel chart3 |
+? Auf einer langen, schmalen Insel verdient man Geld mit einer Schaufel. Oder verliert es.
+- Zehn Mal darfst du. => Grab auf Harrow. Schwarze Rubine kosten Geld, also merk dir die Stellen.
+- Manchmal ist es Papier. => Auch zwei Schatzkarten liegen dort.
++ Rubine, Schatzkarten
+* labyrinth | Das Labyrinth | Nordost-Meer | labyrinth insel spiel zeit herz | hammer|chart4 |
+? Im Nordosten steht ein Irrgarten, der gern Leute testet.
+- Drei Stufen. => Schaff im Labyrinth alle drei Schwierigkeiten unter der Zeit.
++ Herzcontainer
+* schatzkarten | Was am Grund liegt | Alle Meere | schatzkarte schatzkarten bergung arm grund truhe | arm | tmaps:31
+? Jedes Kreuz auf einer nassen Karte steht für etwas Schweres, das jemand verloren hat.
+- Senk den Arm ab. => Fahr zum Kreuz und lenk den Arm zwischen den Minen hindurch.
+- Der Arm hält nicht ewig. => Lass ihn bei Eddo reparieren. Alle Karten zusammen sind 31. {tmaps:31}
++ Schiffsteile, Rubine, Sonnenschlüssel
+* froesche | Goldene Frösche | Alle Meere | frosch frösche zyklon schiefer reisen zeichen wal insel | cannon | cyclone
+? Manchmal hüpft ein goldener Punkt übers Wasser.
+- Erst muss jemand den Wal malen. => Zeichne auf der unbekannten Insel im Nordwesten den Umriss nach, er sieht aus wie ein Wal. Du bekommst den Zyklonschiefer. {cyclone}
+- Schieß sie an. => Triff die goldenen Frösche mit der Kanone, jeder verrät ein Zeichen zum schnellen Reisen.
++ Schnellreise auf dem Meer
+* jolene | Die Piratin mit der Wut | Alle Meere | jolene piratin linebeck joanne schwester | spirit1 |
+? Jemand auf dem Meer verfolgt deinen Kapitän, und er sagt nicht, warum.
+- Er versteckt sich in der Kiste. => Fahr ihr nicht davon, sondern kämpf: weich ihrem Sprung aus und schlag zurück.
+- Ihre Schwester wohnt in der Nähe. => Trag Joannes Brief von ihr zu ihr weiter, wenn er dir geschickt wird.
++ Schätze, ein Stein
+* schiffe | Ein Schiff nach Maß | Alle Meere | schiffsteile teile schiff satz bug anker werft | chart1 |
+? Der Mann in der Werft staunt über jedes fremde Teil.
+- Gleiches gehört zusammen. => Sammle Teile eines Satzes und bau sie in der Werft auf Mercay ein. Ein ganzer Satz bringt mehr Herzen fürs Schiff.
++ Mehr Schiffsherzen

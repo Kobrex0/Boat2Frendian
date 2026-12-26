@@ -1,0 +1,101 @@
+# Oracle of Ages
+== haupt
+* h1 | Die Sängerin | Labrynna | | | sword
+? Eine Sängerin im Wald, und dann singt sie nicht mehr selbst.
+- Hilf der Frau in Not. => Vertreib die Oktoroks und geh mit Impa zu Nayru. Du bekommst danach das Schwert. {sword}
+* h2 | Der Baum, der verschwand | Lynna | | sword | shovel
+? Der Baum war eben noch da.
+- Vor vielen Jahren war er klein. => Geh durch das Zeitportal, hol am Schwarzen Turm die Schaufel und rette den jungen Maku-Baum. {shovel}
+* h3 | Grab der Geister | Yoll-Friedhof | | shovel | e1
+? Auf dem Friedhof spielen Kinder mit etwas, das dir fehlt.
+- Zünd an, was im Weg ist. => Hol beim Maku-Baum den Samenbeutel und verbrenn mit Glutsamen den Baum. Den Friedhofsschlüssel findest du bei den Jungen. {satchel gravekey}
+- Der Kürbis ist nur ein Hut. => Kürbiskopf: Schlag den Körper weg, heb den Kopf auf und triff den Geist. {bracelet e1}
+* h4 | Flügel-Dungeon | Deku-Wald | | e1 | e2
+? In Nayrus Haus steht etwas, worauf sie sonst spielt.
+- Mit Musik durch die Zeit. => Hol im Keller die Harfe und spiel sie vor den Zeitfeldern. {harp}
+- Wirf etwas in die Ohren. => Kopf-Klopf: Wirf Bomben oben hinein, bis das rote Gesicht oben bleibt. {feather e2}
+* h5 | Mondgrotte | Halbmond-Insel | | e2 | e3
+? Ein Floß, ein Sturm und dann fehlt dir alles, was du hattest.
+- Drei Leute bauen ein Boot. => Hol Chevals Seil auf dem Friedhof und Tingles Seekarte und bring sie Rafton. {rope islandchart raft}
+- Die Echsen haben es. => Hol auf der Insel deine Sachen zurück. Einiges gibt es nur im Tausch oder Spiel. {seedling}
+- Schieß über die Ecke. => Schattenhag: Hol den Samenschießer, dreh ihr den Rücken zu und schieß Samen über die Wand. {shooter e3}
+* h6 | Schädel-Dungeon | Talus-Gipfel | | e3 | e4
+? Ein Dorf mit zwei gleichen Hälften, und eine davon bricht auseinander.
+- Bring den Brüdern Frieden. => Hol in Symmetria die zerbrochene Nuss und lass sie auf dem Gipfel von Flick heilen. {crackednut tuninut}
+- Lern das zweite Lied. => Tokkey spielt es dir vor, wenn er deine Harfe hört. {harp:2}
+- Tausch die Plätze. => Eyesoar: Zieh die kleinen Augen mit dem Wechselhaken weg. {hook e4}
+* h7 | Kronen-Dungeon | Rollender Grat | | e4 | e5
+? Nayru ist noch immer nicht sie selbst.
+- Vertreib den Geist. => Hol sie im Palast der Königin mit Rätselsamen und Wechselhaken zurück. Sie lehrt dich das dritte Lied. {harp:3}
+- Ein Gorone steckt im Fels. => Bring die Bombenblume zu den Goronen der Vergangenheit. {bombflower crownkey}
+- Fahr die Farben ab. => Rauchling: Schieß den passenden Samen und gib acht, wenn er sich teilt. {somaria e5}
+* h8 | Meerjungfrau-Höhle | Rollender Grat | | e5 | e6
+? Zwei Eingänge, zwei Zeiten, ein einziger Dungeon.
+- Ein langer Tausch unter Goronen. => Geh vom Tanz zur Schießbude, zur Lore und zum Bombenspiel: Emblem, Saft und Goronade. {emblem goronade|mermaidkey oldmermaid}
+- Tauch tiefer. => Oktogon: Triff ihn hinten, auch unter Wasser. {flippers:2 e6}
+* h9 | Jabu-Jabus Bauch | Zora-Meer | | e6 | e7
+? Ein König ist krank, und zwar in der Vergangenheit.
+- Bring ihm Medizin. => Kauf bei Syrup einen Trank und gib ihn König Zora früher. Hol den Bibliotheksschlüssel. {potion libkey}
+- Mach das Meer sauber. => Tausch das Buch gegen das Feenpulver. {bookseals fairypowder}
+- Zieh sie an den Strand. => Plasmarine: Tausch mit dem langen Haken und lass sie sich gegenseitig treffen. {hook:2 e7}
+* h10 | Uraltes Grab | Meer ohne Wiederkehr | | e7 | e8
+? Im Sturm draußen wartet ein Schiff, das keines mehr sein sollte.
+- Der Kapitän sucht sein Auge. => Hol mit der Zora-Schuppe die Durchfahrt und bring dem Piraten das Tokay-Auge zu dem Steinkopf. {zorascale eyeball}
+- Vier Tafeln. => Ramrock: Schlag Fäuste zurück, wirf Bomben, benutz Somaria-Stab und Samen, je nach Runde. {bracelet:2 e8}
+* h11 | Der Schwarze Turm | Lynna | | e8 | win
+? Er wächst seit Jahren und ist jetzt hoch genug.
+- Hol den Großen Maku-Samen. => Sprich mit dem Maku-Baum und geh in den Turm der Vergangenheit. {makuseed}
+- Sie wechselt Körper wie Kleider. => Veran: Rätselsamen, dann Wechselhaken, dann Schwert. Danach Schildkröte (von unten), Biene und Spinne. {win}
+
+== neben
+* tausch | Von der Poe-Uhr zum Schwert | Labrynna | tausch tauschen uhr papier stinktüte fleisch maske hantel schnurrbart witz buch ruder ukulele schwert | gravekey|e1 | trade:12|sword:2
+? Auf dem Friedhof dreht ein Geist seine Runden und hat genug von seiner Uhr.
+- Pünktlichkeit ist in der Vergangenheit gefragt. => Uhr zum Postboten in Lynna (Vergangenheit), das Papier zur Hand im Klo. {trade:3}
+- Riecht streng? Der Koch freut sich. => Stinktüte zum Tokay-Koch auf der Insel, das Fleisch zum Maskenhändler im Nuun-Hochland. {trade:5}
+- Ein Hund und ein starker Mann. => Hundemaske zu Mamamu Yan, die Hantel zum Mann in Symmetria (Vergangenheit). {trade:7}
+- Lach ihn auf. => Schnurrbart zum Komiker, den Witz zum traurigen Jungen, sein Buch zu Maple. {trade:10}
+- Fast da. => Das Ruder zu Rafton, die Ukulele zum alten Zora im Meer. {trade:12}
+- Es ist zerbrochen. => Lass es auf dem Talus-Gipfel von Flick reparieren: Halt die Monster von ihm fern. {sword:2}
++ Edles Schwert
+* tanz | Tanzstunde bei den Goronen | Rollender Grat | tanz tanzen goronen rhythmus emblem ring | e4 | emblem
+? Am Rollenden Grat bebt der Boden im Takt.
+- Hör auf die drei Töne. => Tanz mit den Goronen in der Gegenwart fehlerfrei. {@d0:80}
+- Früher tanzten sie besser. => Mit dem Empfehlungsbrief tanzt du auch in der Vergangenheit. {@d1:8}
++ Emblem, Ringe, Schlüssel
+* schiessbude | Schießbude der Goronen | Rollender Grat | schießbude schießen ziele bumerang lore | emblem|e5 | boomerang
+? Eine Lore, zwölf Ziele und ein Gorone, der sehr genau zählt.
+- Alle Ziele in einer Fahrt. => Schieß in der Lore alle blauen Ziele ab, die roten nicht. {boomerang}
++ Bumerang
+* tier | Ein Freund fürs Reisen | Labrynna | flöte ricky dimitri moosh tier känguru bär | e1 | flute
+? Einer boxt, einer schwimmt, einer flattert. Einer davon bleibt bei dir.
+- Er steckt in Schwierigkeiten. => Hilf Ricky an der Küste, Moosh auf dem Friedhof und Dimitri auf der Insel.
+- Deine Wahl zählt. => Kaufst du die Flöte im Laden, kommt ein bestimmter. Im Nuun-Hochland triffst du deinen Begleiter. {flute}
++ Tierflöte
+* tokay | Echsen am Herd | Halbmond-Insel | tokay wild fleisch werfen spiel insel | bracelet e3|e3 | @1de:20
+? Auf der Insel haben Echsen Hunger, immer drei auf einmal.
+- Wirf jedem genau eines hin. => Gewinn in der Vergangenheit das Spiel mit den wilden Tokays. {@1de:20}
++ Duftsetzling, später Ring
+* knall | Das große Bombenspiel | Rollender Grat | bomben spiel ausweichen goronade gorone | goronade|e5 | @23e:20
+? Ein Gorone wirft gern mit Bomben und zahlt, wenn du stehen bleibst. Fast.
+- Bring ihm etwas zu trinken. => Gib ihm die Goronade und weich eine Runde lang allen Bomben aus. {@23e:20}
++ Alter Meerjungfrauen-Schlüssel
+* ringe | Vasus Ringe | Lynna | ring ringe vasu schätzen gasha maple | sword | rings:64
+? In Lynna sitzt ein Mann vor lauter runden Dingen und möchte noch mehr sehen.
+- Der erste kostet nichts. => Hol bei Vasu die Kiste. {ringbox|@15:1}
+- Zeig ihm Siege. => Nach vielen besiegten Gegnern, geschätzten Ringen und Rubinen schenkt er dir weitere. {rings:20}
+- 64 insgesamt. => Viele kommen nur im verknüpften Spiel. {rings:64}
++ Ringe mit Wirkung
+* gasha | Weiche Erde | Labrynna | gasha samen erde pflanzen nuss ernten | sword | gasha
+? Es lohnt sich, auf den Boden zu achten, in beiden Zeiten.
+- Lauf darüber. => Pflanz einen Gasha-Samen in weiche Erde, besieg etwa 40 Gegner und ernte. {gasha}
++ Ringe, ein Herzteil
+* passwoerter | Geheimnisse aus dem anderen Land | Labrynna | geheimnis passwort verknüpft holodrum farore | linked |
+? Manche Leute hier warten auf ein Wort aus einem Land, das du schon kennst.
+- Nur im verknüpften Spiel. => Hol das Passwort bei Leuten in Holodrum und sag es hier den richtigen Bewohnern.
+- Farore merkt sich alles. => Bring das Rück-Passwort zu Farore im Maku-Baum.
++ Stärkere Items, Ringe
+* herzteile | Zwölf Herzteile | Labrynna | herzteil herzteile herz | sword | hp:12
+? Eines liegt schon auf dem Weg beim Maku-Baum.
+- Dieselbe Stelle, andere Zeit. => Such Orte, die heute zu sind, in der Vergangenheit ab. {hp:6}
+- Eines hat Maple, eines die Erde. => Weitere liegen am Talus-Gipfel, am Schwarzen Turm, auf dem Friedhof und am Rollenden Grat. {hp:12}
++ 3 Herzen

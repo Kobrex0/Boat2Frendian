@@ -1,0 +1,117 @@
+# Spirit Tracks (DS)
+== haupt
+* h1 | Der Lokführer | Aboda | | | cloth
+? Dein großer Tag, und dein Meister hätte ihn fast verschlafen.
+- Fahr zum Schloss. => Hol Niko und fahr mit Alfonzo nach Schloss Hyrule. Die Prinzessin gibt dir die Urkunde und heimlich einen Zettel.
+- Hilf ihr hinaus. => Lenk die Wachen mit Kieseln ab und bring Zelda aus dem Schloss.
+* h2 | Der Turm der Geister | Turm der Geister | | | rail1 flute
+? Du sprichst mit jemandem, den keiner sonst sieht.
+- Hol dir ein Schwert. => Mach beim Hauptmann im Schloss die Übung. {sword}
+- Ritter in Rüstung können Freunde sein. => Schlag im Turm ein Phantom von hinten, dann kann Zelda hineinschlüpfen. Hol oben die Schienenkarte. {rail1}
+* h3 | Das Wald-Land | Wald | | rail1 | r1
+? Zug fahren hilft, aber zuerst brauchst du Musik.
+- Verirr dich nicht. => Im verlorenen Wald zeigt der Baum mit dem langen Ast die Richtung. Beim vierten Baum nimmst du die andere.
+- Spiel mit dem Alten im Heiligtum. => Lern das Lied von Gleis im Wald-Heiligtum. {duets}
+- Puste das Gift weg. => Hol im Waldtempel den Wirbelwind. {whirl}
+- Er hat hinten ein Auge. => Stagnox: Puste die Giftwolke weg und schlag dann auf das Hinterteil. {r1}
+* h4 | Das Schnee-Land | Schnee | | r1 | r2
+? Im Norden sieht man die eigenen Schienen nicht.
+- Zuerst wieder in den Turm. => Hol die zweite Schienenkarte. Das Phantom geht durch Feuer. {rail2}
+- Der Alte ist nicht daheim. => Hol Eisar in seinem Bahnhof ab und fahr ihn vorsichtig zu seinem Heiligtum. Achte auf die Schilder. {duets:2}
+- Feuer schmilzt Eis, Eis trägt dich. => Schneetempel: Führ den Bumerang durch blaues oder rotes Feuer. {boomerang}
+- Zeig ihm das Gegenteil. => Fraaz: Triff ihn mit der anderen Farbe, wenn er eine frisst. {r2}
+* h5 | Das Meer-Land | Meer | | r2 | r3
+? Die Brücke ist weg, und einer im Laden hat Schulden.
+- Er hat etwas verloren. => Hol dritte Schienenkarte und Brückenbauer. Such für Linebeck III. mit dem Lied der Entdeckung den Ring auf der Insel. {rail3}
+- Vögel tragen dich. => Such in Papuzia nach dem Weisen des Meeres, spiel das Lied der Vögel und bring ihn heim. {duets:3}
+- Schwing dich hinüber. => Hol im Meerestempel die Peitsche. {whip}
+- Zieh ihm die Stacheln. => Phytops: Reiß mit der Peitsche Stacheln heraus, wirf sie ins Auge. {r3}
+* h6 | Das Feuer-Land | Feuer | | r3 | r4
+? Goronen haben ein Problem, das man nur kalt lösen kann.
+- Vierte Karte. => Im Turm verwandeln sich Phantome und warpen. {rail4}
+- Eis aus dem Schnee-Land. => Hol den Güterwagen und bring den Goronen Mega-Eis, es schmilzt unterwegs. Danach duellier dich musikalisch im Feuer-Heiligtum. {freight duets:4}
+- Pfeile, die abprallen. => Hol im Feuertempel den Bogen. {bow}
+- Er ist groß, die Loren sind schnell. => Cragma: Schieß ihm die Steine vom Körper, fahr mit der Lore hoch und triff das Auge auf dem Kopf. {r4}
+* h7 | Verrat im Turm | Turm der Geister | | r4 | rail5
+? Einer der Bösen ist nicht für das Böse gemacht.
+- Neue Stockwerke, neue Rätsel. => Steig weiter und nutz zwei Phantome. Byrne kämpft oben: Halt seine Hand mit dem Phantom fest und schlag zu. {rail5}
+* h8 | Das Sand-Land | Sand | | rail5 | r5
+? Unter dem Sand wartet eine alte Prüfung.
+- Drei Prüfungen, dann der Tempel. => Spiel im Sand-Heiligtum, triff danach mit der Zugkanone alle Augen. {duets:5}
+- Bau dir Boden. => Hol im Sandtempel den Sandstab. {sandwand}
+- Lass ihn auf sich selbst schießen. => Skeldritch: Schick mit dem Sandstab die Kugeln zu den Kanonen zurück und zerbrich Wirbel für Wirbel. {r5}
+* h9 | Die Spitze | Turm der Geister | | r5 | lightbow compass
+? Ganz oben und dann doch wieder ganz nach unten.
+- Alles, was du gelernt hast. => Steig bis zur Spitze und nimm den Lichtbogen. {lightbow}
+- Der Kompass liegt tiefer als erwartet. => Hol unten im Turm den Kompass des Lichts. {compass}
+* h10 | Das Schattenreich | Schattenreich | | lightbow compass | win
+? Fahr in den dunklen Ring, wenn dir der Kompass die Stelle zeigt.
+- Tränen machen dich stark. => Hol auf den Schienen die Lichttränen und ramm damit die gepanzerten Züge.
+- Schütz sie beim Spielen. => Malladus: Erst Cole und seine Ratten, dann die Kugeln abwehren, während Zelda singt. Zum Schluss gemeinsam auf den Kopf. {win}
+
+== neben
+* hasen | Hasen in Not | Alle Länder | hase hasen netz hasenparadies felsen fangen | rail1 cannon | rabbits:50
+? Hinter Felsen neben den Schienen zucken manchmal Ohren.
+- Im Wald gibt es ein Paradies. => Halt am Hasenparadies im Wald-Land und nimm das Netz mit. {net}
+- Schieß auf den Felsen, dann fang. => Fünf Hasen bringen schon einen Herzcontainer. {rabbits:5}
+- Fünfzig gibt es. => Je zehn pro Land. Die im Sand findest du zuletzt. {rabbits:50}
++ Herzcontainer, Schatz, Schwertschriftrolle
+* stempel | Nikos Stempelbuch | Alle Länder | stempel niko buch schild kleidung schwert wirbel | r1 | stamps:20
+? Dein Mitbewohner schreibt an einem Buch und hat selbst keine Lust zu reisen.
+- Nimm das Buch mit. => Hol es bei Niko in Aboda ab. In jedem Ort und Tempel steht ein Stempelkasten.
+- Zehn, fünfzehn, zwanzig. => Zeig Niko das Buch bei 10, 15 und 20 Stempeln. {stamps:10}
+- Einer ist gut versteckt. => Hol auch die in den Heiligtümern, auf dem Meer und im Turm. {stamps:20}
++ Schild der Antike, Lokführer-Kleidung, große Wirbelattacke
+* kraftsteine | Dankbare Reisende | Alle Länder | kraftstein kraftsteine passagier fahrgast gleise fracht auftrag | r1 | gems:20
+? Leute an Bahnhöfen sehen auf die Uhr. Manche haben ein Anliegen.
+- Glück wird zu Kristall. => Hilf Leuten mit Fahrten und Fracht. Jeder Kraftstein baut neue Gleise. {gems}
+- Bahnhöfe nach jedem Tempel neu besuchen. => Sprich nach jedem Tempel in Whittleton, Hyrule-Stadt, Anouki-Dorf, Papuzia und bei den Goronen. {gems:10}
+- Alle zwanzig. => Auch Heiligtümer, das Dunkle-Erz-Bergwerk und die Piraten gehören dazu. {gems:20}
++ Neue Strecken, neue Bahnhöfe
+* anouki | Drei Paar Wächter | Schnee | anouki dorf wache paare zaun wölfe | r1 |
+? Im Schnee-Dorf können sich sechs Leute nicht einigen, wer mit wem arbeitet.
+- Hör jedem genau zu. => Frag im Anouki-Dorf jeden, wen er mag und wen nicht, und bild daraus drei Paare.
+- Danach fehlt noch Holz. => Bring ihnen Holz aus Whittleton für einen Zaun.
++ Kraftsteine
+* whittleton | Die Braut aus dem Wald | Wald | whittleton heirat braut bräutigam frau holz papuzia | r3 |
+? In einem Dorf gibt es nur Frauen, im anderen fast nur Holzfäller.
+- Bring die beiden zusammen. => Sprich in Papuzia mit den Frauen und in Whittleton mit den Männern. Nimm den Richtigen mit und fahr vorsichtig.
++ Kraftstein
+* peitsche | Das Peitschen-Rennen | Wald | peitsche rennen whittleton zeit parcours | whip |
+? Wer eine Peitsche hat, wird im Wald plötzlich ernst genommen.
+- Unter 1:15. => Schwing dich im Rennen in Whittleton unter 1:15 durch die Strecke.
++ Herzcontainer
+* training | Schläge zählen | Schloss Hyrule | training wache schwert treffer schloss übung | r1 |
+? Die Wachen im Schloss üben noch immer, und einer fordert dich heraus.
+- Bleib in Bewegung. => Lande im Übungsspiel über 60 Treffer, ohne getroffen zu werden.
++ Herzcontainer
+* alle | Alle auf einmal | Schloss Hyrule | hyrule stadt kampf turm bosse gerudo stufe | r3 |
+? In der Stadt steht eine Tür, hinter der alte Gegner auf Wiederholung warten.
+- Drei Stufen. => Die erste Stufe bringt den Herzcontainer, die höheren Schwertschriftrolle und Schätze.
++ Herzcontainer, Schriftrolle
+* piraten | Das Piratenversteck | Meer | piraten versteck schießen fässer punkte bogen | r3 bow |
+? Auf dem Meer überfallen sie Züge. Irgendwo müssen sie wohnen.
+- Befrei erst den Gefangenen. => Rette den Mann im Versteck und bring ihn heim. Danach ist das Schießspiel offen.
+- 4000 Punkte. => Schieß im Versteck 4000 Punkte.
++ Kraftstein, Herzcontainer
+* beedle | Beedles Klub | Alle Länder | beedle ballon laden karte punkte mitglied | r1 |
+? Über den Schienen schwebt ein Laden, dessen Kunden Karten sammeln.
+- Kaufen lohnt sich doppelt. => Gib insgesamt 5000 Rubine aus, dann bist du Gold-Mitglied.
++ Herzcontainer, Rabatte
+* huehner | Fünf Hühner für die Wüste | Sand | huhn hühner cucco sand heiligtum forscher | r5|rail5 |
+? Ein Weiser in der Wüste möchte endlich etwas anderes erforschen als Sand.
+- Hyrule-Stadt hat genug davon. => Lad in Hyrule-Stadt fünf Hühner ein und fahr sanft zum Sand-Heiligtum.
++ Kraftstein, Weg zum Stempel
+* schaetze | Züge nach Maß | Alle Länder | zugteile teile zug schatz schätze linebeck laden | r1 | parts:8
+? Ein Mann mit bekanntem Nachnamen nimmt Schätze und gibt Wagen.
+- Tausch bei Linebeck III. => Bring ihm am Handelsposten Schätze gegen Zugteile. {parts}
+- Ein ganzer Satz schützt besser. => Vier Teile eines Satzes geben dem Zug mehr Herzen. {parts:8}
++ Zugteile, mehr Zug-Herzen
+* linkwerk | Am Ende der Welt | Meer | ende welt bahnhof block rätsel | gems:10 sandwand |
+? Ganz am Rand der Karte hält ein Bahnhof, an dem keiner aussteigt.
+- Geduld ist die Prüfung. => Lös dort die Block-Rätsel.
++ Herzcontainer
+* schwertlos | Schriftrollen | Alle Länder | schriftrolle schriftrollen schwert strahl wirbel | rabbits|stamps | scroll:2
+? Ein Schwert kann mehr als schneiden, wenn man es gelesen hat.
+- Zwei Rollen. => Eine gibt es für 20 Stempel bei Niko, die andere als Preis für Kämpfe in Hyrule-Stadt oder für Hasen. {scroll:2}
++ Schwertstrahl und große Wirbelattacke

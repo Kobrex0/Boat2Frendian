@@ -1,0 +1,119 @@
+# The Minish Cap
+== haupt
+* h1 | Das Picori-Fest | Hyrule-Stadt | | | sword
+? Ein Fest, ein Turnier und ein Gewinner, den keiner kennt.
+- Genieß den Tag. => Geh mit Zelda über das Fest und danach mit dem Schwert deines Großvaters zum Schloss. {shield}
+- Der König hat einen Auftrag. => Hol das Schmiedeschwert und geh in den Minish-Wald. {sword}
+* h2 | Ganz klein | Minish-Wald | | sword | jar
+? Im Wald schimpft eine Mütze.
+- Sie will getragen werden. => Rette Ezelo vor den Gegnern. An Baumstümpfen mit Loch schrumpfst du.
+- Niemand versteht dich, bis du etwas isst. => Hol im Minish-Dorf die Sprechfrucht aus dem Haus beim Fass und geh zum Ältesten.
+- Der Schrein ist für dich jetzt riesig. => Dreh im Tiefenwald-Schrein das Fass in der Mitte und hol den Wirbelkrug. {jar}
+* h3 | Tiefenwald-Schrein | Minish-Wald | | jar | earth
+? Hier ist ein ganz gewöhnlicher Schleim ein Riese.
+- Zieh ihm den Boden weg. => Großer grüner Schleim: Saug mit dem Wirbelkrug an seinem Fuß, bis er umkippt, und schlag zu. {earth}
+* h4 | Der Berg Gongol | Berg Gongol | | earth | sword:2|cane
+? Oben auf dem Berg arbeiten die besten Schmiede, die niemand sieht.
+- Du brauchst Halt und Wasser. => Hol dir Bomben und den Kletterring und gieß mit der Flasche das grüne Wasser auf die Bohne. {grip}
+- Gib dein Schwert ab. => Sprich mit Melari in der Mine, er schmiedet dein Schwert neu, während du in die Höhle gehst.
+* h5 | Höhle der Flammen | Berg Gongol | | grip | fire
+? Loren, Lava und ein Stab, der alles auf den Kopf stellt.
+- Dreh um, was im Weg steht. => Hol Paccis Stab: Er dreht Gegner und Loren um und schleudert dich aus Löchern. {cane}
+- Sein Rücken ist hart, bis du ihn drehst. => Glühgurgel: Triff den Panzer mit dem Stab und lauf dann den Hals hinauf auf den Rücken. {fire}
+* h6 | Zwei Links | Schloss Hyrule | | fire | boots
+? Dein Schwert kann etwas Neues, sobald du es richtig ablegst.
+- Hinter dem Schloss gibt es ein stilles Zimmer. => Geh mit beiden Elementen ins Heiligtum hinter dem Schloss. Danach kannst du dich auf den leuchtenden Feldern verdoppeln. {sword:3|sword:2}
+- Jemand schläft auf der Arbeit. => Hol bei der Hexe im Wald den Weckpilz und gib ihn dem schlafenden Schuster in der Stadt. {boots}
+* h7 | Festung der Winde | Ruinen der Winde | | boots | mitts ocarina
+? Im Westen liegt ein Sumpf, durch den du nur rennen kannst.
+- Such im Sumpf nach einem Bogen. => Renn mit den Pegasus-Stiefeln durch den Schlick und hol den Bogen. {bow}
+- Grab dich durch. => Hol in der Festung die Maulwurfshandschuhe. {mitts}
+- Zwei Hände und ein Gesicht. => Mazaal: Schieß in die Augen der Hände, geh klein in den Kopf und zerstör den Kern. Das Element ist nicht hier, dafür bekommst du die Okarina. {ocarina}
+* h8 | Bücher und Flossen | Hyrule-Stadt | | ocarina | flippers
+? In der Bibliothek wohnt jemand hinter den Büchern, und drei davon fehlen.
+- Drei Ausleiher, drei Verstecke. => Hol die drei Bücher in der Stadt zurück: im Haus mit der Katze, bei Doktor Links (Minish-Größe) und bei Bürgermeister Hagens Hütte am See. {books}
+- Der Älteste schickt dich an den See. => Stell die Bücher in die Regale und sprich klein mit dem Ältesten Librari. Such in seiner alten Wohnung die Flossen. {flippers}
+* h9 | Tempel der Tropfen | Hylia-See | | flippers | water
+? Alles ist gefroren, nur du bist so groß wie ein Tropfen.
+- Licht schmilzt Eis. => Lass Sonnenstrahlen auf das Eis fallen und hol die Flammenlaterne. {lantern}
+- Er dreht sich, weil ihm kalt ist. => Großer blauer Schleim: Wie der grüne, aber achte auf Blitz und Eis. {water}
+* h10 | Königstal | Königstal | | water | gravekey
+? Hinter dem Wald ist es dunkel, und jemand hat den Schlüssel fallen lassen.
+- Eine Krähe mag Glänzendes. => Lern im Sumpf, dich zu dritt aufzuteilen, geh durch das Königstal und sprich mit Dampe. Hol den Schlüssel aus dem Baum mit den Krähen. {gravekey}
+- Ein alter König wartet. => Geh durch die Königsgruft bis zu Gustaf. Er gibt dir ein goldenes Bruchstück.
+* h11 | Palast der Winde | Wolkengipfel | | gravekey | wind
+? Über den Wolken wohnt ein Volk, das man lange für ein Märchen hielt.
+- Fünf goldene Teile öffnen den Wirbel. => Such auf den Wolken alle goldenen Bruchstücke und setz sie an den Kreiseln ein.
+- Der Umhang trägt dich. => Hol im Palast Rocs Umhang. {cape}
+- Zwei fliegen, einer ist gefährlich. => Zwillings-Rochen: Spring vom einen zum anderen und schlag mit deinen Kopien alle Augen gleichzeitig. {wind}
+* h12 | Dunkles Schloss Hyrule | Schloss Hyrule | | wind | win
+? Zu Hause sind alle zu Stein geworden.
+- Mach das Schwert fertig. => Leg im Heiligtum alle vier Elemente ein. {sword:5}
+- Drei Glocken. => Nimm im Schloss die kürzesten Wege, vor der letzten Tür läuft die Zeit.
+- Drei Gestalten. => Vaati: Erst die Kugeln, dann die Augen mit Pfeil und Kopien, zuletzt die Arme mit Paccis Stab öffnen und klein hineingehen. {win}
+
+== neben
+* kinstone | Glück zum Zusammensetzen | Hyrule | kinstone bruchstücke fusion fusionen teile glück | sword | fusions:100
+? Fast jeder in Hyrule trägt einen halben Stein mit sich herum.
+- Die Gedankenblase sagt es dir. => Hat jemand eine Blase über dem Kopf, drück L und such das passende Gegenstück. Irgendwo in Hyrule passiert dann etwas. {kinstone fusions}
+- Alle hundert. => Frag auch Tiere, Minish und Leute, mit denen du schon fertig warst. Grüne Teile gehen aus? Schneid Gras oder kauf sie in der Stadt. {fusions:100}
++ Truhen, Herzteile, neue Wege
+* tingle | Tingles Brüder | Hyrule | tingle ankle knuckle david brüder trophäe | sword | tingle
+? Vier Männer in bunten Strampelanzügen stehen an Orten, an denen niemand stehen sollte.
+- Tausch mit jedem. => Tingle steht südlich von Hyrule-Stadt, Ankle auf der Lon-Lon-Farm, Knuckle am Hylia-See und David am Berg Gongol. Fusionier mit allen, bis sie nichts mehr haben. Damit ist das Tor nördlich der Felder offen für den Magischen Bumerang.
+- Erst wenn alles passt. => Hast du alle 100 Fusionen, gibt dir Tingle die Trophäe. {tingle}
++ Magischer Bumerang, Tingle-Trophäe
+* figuren | Carlovs Figuren | Hyrule-Stadt | figuren figur carlov sammeln muscheln geheimnis | earth | medal|figures:130
+? In einem Haus in Hyrule-Stadt stehen alle, die du kennst, und zwar sehr klein.
+- Er nimmt Muscheln. => Gib bei Carlov Muscheln in den Automaten. Je mehr, desto sicherer ist die Figur neu. {figures}
+- Manche kommen erst später. => Schau nach jedem Tempel wieder vorbei und mach sie voll. {medal}
++ Carlov-Medaille, Herzteil
+* techniken | Die Klingenbrüder | Hyrule | technik schwertkunst rolle tiger klingenbrüder wirbelattacke lehrer | sword:2 | skills:8
+? In der Stadt lehrt jemand den richtigen Schwung. Er hat Brüder.
+- Der erste ist leicht zu finden. => Lern im Dojo in Hyrule-Stadt die Wirbelattacke. {skills}
+- Die anderen leben zurückgezogen. => Such am Berg Gongol, auf den Hyrule-Feldern, im Sumpf und auf der Lon-Lon-Farm nach Höhlen hinter Wasserfällen und Felsen. Neue Items öffnen neue Lektionen. {skills:8}
++ 8 Tiger-Schriftrollen
+* goronen | Goronen graben | Lon-Lon-Farm | gorone goronen graben höhle felsen flasche spiegelschild biggoron | fire | goron
+? Bei der Farm klopft es im Berg.
+- Einer allein schafft es nicht. => Fusionier mit Leuten in der Stadt, dann kommt ein Gorone in die Höhle bei der Lon-Lon-Farm. Mit weiteren Fusionen kommen fünf weitere. {goron}
+- Weit oben ist einer hungrig. => Ist das Spiel einmal durch und graben alle sechs, gib dem Riesengoronen am Wolkengipfel deinen Schild. Komm später zurück. {shield:2}
++ Flasche, Spiegelschild
+* falter | Freudenfalter | Hyrule | freudenfalter schmetterling schneller schießen graben schwimmen | mitts | butter1 butter2 butter3
+? Manchmal flattert etwas Helles, und danach geht alles leichter von der Hand.
+- Es sind drei. => Sie erscheinen nach Fusionen: in den Ruinen der Winde, im Königstal und im Hylia-See-Gebiet. {butter1|butter2|butter3}
+- Alle drei. => Nach einer Fusion zeigt dir die Karte die Stelle. Geh einfach hindurch. {butter1 butter2 butter3}
++ Schneller schießen, graben und schwimmen
+* feen | Drei ehrliche Feen | Hyrule | große fee quelle ehrlich axt pfeile bomben geldbörse | bombs | wallet bombbag quiver
+? Hinter manchen Wänden stellt jemand Fragen über Dinge, die du verloren hast.
+- Sei ehrlich. => Wirf oder verlier etwas in der Quelle und sag, dass das Goldene nicht dir gehört.
+- Es sind drei Quellen. => Such am Berg Gongol, im Minish-Wald und im Königstal nach Höhlen, manche öffnet erst eine Fusion. {wallet bombbag quiver}
++ Größere Geldbörse, Bombentasche und Köcher
+* haeuser | Das Haus für die Feen | Hyrule-Stadt | orakel din nayru farore haus wohnen miete eiche | fire |
+? Drei Damen mit ungewöhnlichem Haar suchen in Hyrule-Stadt eine Wohnung.
+- Der Zimmermann wartet auf Aufträge. => Fusionier mit den Handwerkern in der Stadt, dann bauen sie zwei neue Häuser.
+- Es passen nur zwei hinein. => Sprich im Gasthaus mit Din, Nayru oder Farore und lad sie ein. Im Haus gibt jede dir ein Amulett mit einer eigenen Kraft.
++ Amulette mit Angriff, Abwehr oder beidem
+* lichtpfeile | Der Ritter in der Klemme | Hyrule | lichtpfeile gregal geist krank wolkengipfel wind haus | jar cape|jar gravekey | bow:2
+? Über den Wolken liegt jemand krank im Bett, und nicht wegen einer Erkältung.
+- Dein Krug kann mehr als Staub. => Fusionier vor dem Palast der Winde mit dem Himmelsbewohner Strato, dann ist der Weg zu Gregal offen. Saug mit dem Wirbelkrug den Geist von ihm weg.
+- Er bedankt sich spät. => Besuch ihn nach dem Palast noch einmal. {bow:2}
++ Lichtpfeile
+* fernbomben | Ein Bombenleger daheim | Hyrule | fernzünder belari bomben minish wald haus | bombs fire | bombs:2
+? Im Minish-Wald knallt es in einem sehr kleinen Haus.
+- Er bastelt an etwas Neuem. => Fusionier mit dem Dorfältesten Gentari im Minish-Dorf und besuch danach Belari noch einmal. {bombs:2}
+- Du kannst wechseln. => Er tauscht jederzeit zurück, wenn du die alten lieber magst.
++ Fernzünder-Bomben
+* huehner | Anjus Hühner | Hyrule-Stadt | anju huhn hühner cucco fangen zaun minispiel | sword |
+? In der Stadt laufen Vögel frei herum, und ihre Besitzerin zählt laut.
+- Trag sie hinter den Zaun. => Bring Anju in der Zeit die verlangten Hühner. Goldene laufen schneller davon.
+- Zehn Runden. => Nach der letzten Runde bekommst du ein Herzteil.
++ Muscheln, Herzteil
+* simon | Simons Simulation | Hyrule-Stadt | simon simulation kampf truhen spiel laden bett | fire |
+? Ein Mann in der Stadt lässt dich für ein paar Rubine von Kämpfen träumen.
+- Leg dich hin. => Besieg in Simons Simulation alle Gegner in der Zeit.
+- Mehr als einmal lohnt sich. => Eine der Belohnungen ist ein Herzteil.
++ Herzteil
+* goldgegner | Goldene Gegner | Hyrule | goldene gegner oktorok seil moblin gold | fusions |
+? Nach mancher Fusion glänzt irgendwo ein Gegner, den du sonst nicht grüßen würdest.
+- Stark, aber reich. => Auf der Karte zeigt ein Zeichen, wo er wartet. Es gibt neun, jeder lässt viele Rubine fallen.
++ Viele Rubine

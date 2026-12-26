@@ -1,0 +1,58 @@
+# Tri Force Heroes
+== haupt
+* w1 | Wald-Welt | Schattenlande | | | w1:4
+? Eine Prinzessin trägt einen Strampelanzug und kann ihn nicht ausziehen.
+- Zu dritt ist man größer. => Meld dich im Schloss, geh zum Portal und bau in den Leveln Totems: Wer oben steht, trifft auch oben. {w1}
+- Halt durch bis zum Vierten. => Triff im letzten Level das Auge der Blume aus der passenden Totem-Höhe. {w1:4}
+* w2 | Fluss-Welt | Schattenlande | | w1:4 | w2:4
+? Viel Wasser und wenig Geländer.
+- Mach dir selbst Säulen. => Mit dem Wasserstab baust du Säulen, auf denen alle hinüberkommen. {w2:4}
+* w3 | Vulkan-Welt | Schattenlande | | w1:4 | w3:4
+? Hier ist sogar das Seil heiß.
+- Wirf dich gegenseitig. => Mit dem Greifhaken holst du Mitspieler herüber, Bomben gehören nach oben. {w3:4}
+* w4 | Eis-Welt | Schattenlande | | w3:4|w2:4 | w4:4
+? Rutschig, dunkel, und jemand hat das Feuer ausgemacht.
+- Wärm dich auf. => Die Feuerhandschuhe schmelzen Eis, ihre Kugeln hüpfen. {w4:4}
+* w5 | Festungs-Welt | Schattenlande | | w4:4|w3:4 | w5:4
+? Wachen, Kanonen und Türen, die nur einer offen halten kann.
+- Einer hält, zwei gehen. => Überleg vorher, wer welches Item trägt, danach ist es fest. {w5:4}
+* w6 | Dünen-Welt | Schattenlande | | w4:4|w5:4 | w6:4
+? Sand verschluckt alles, auch Prinzen.
+- Haut drauf. => Der Hammer drückt Säulen und Pilze nach unten, der Magische Krug bläst Freunde über Lücken. {w6:4}
+* w7 | Ruinen-Welt | Schattenlande | | w5:4|w6:4 | w7:4
+? Alte Geister spielen mit Licht und Schatten.
+- Farben gehören zusammen. => Kugeln und Gegner in deiner Farbe sind deine Sache, die anderen lass deinen Partnern. {w7:4}
+* w8 | Himmelreich | Schattenlande | | w6:4 w7:4 | win
+? Die Dame mit dem schlechten Geschmack wohnt ganz oben.
+- Drei Runden Mode. => Lady: Weich dem Schirm aus, bau das Totem in der Höhe ihres Schwachpunkts und schlag sie in den Pausen. {win}
+
+== neben
+* kostueme | Der volle Kleiderschrank | Hytopia | kostüm kostüme kleid schneiderin couture nähen | w1 | costumes:38
+? In Hytopia zählt, was man trägt, und eine Dame mit Nadel sieht dir das sofort an.
+- Bring ihr Stoff. => Lass bei Madame Couture Kostüme nähen. Jedes kann etwas, zum Beispiel mehr Pfeile oder weitere Rollen. {costumes}
+- Neue Entwürfe nach jeder Welt. => Sammle alle Kostüme. {costumes:38}
++ Neue Fähigkeiten
+* material | Zutaten für schöne Dinge | Schattenlande | material materialien truhe stoff händler | w1 | materials:70
+? Am Ende jedes Levels stehen drei Truhen, und eine ist immer die bessere.
+- Tauschen hilft. => Beim Straßenhändler in Hytopia wechselt jeden Tag das Angebot. {materials:20}
+- Seltenes liegt bei den Herausforderungen. => Je schwerer die Aufgabe, desto seltener das Material. {materials:70}
++ Material für Kostüme
+* aufgaben | Mit einer Hand auf dem Rücken | Schattenlande | herausforderung herausforderungen level prüfung zeit | w1 | challenge:96
+? Wer ein Level kennt, darf es noch einmal spielen, nur gemeiner.
+- Drei pro Level. => Wähl nach dem ersten Abschluss eine Herausforderung: weniger Herzen, weniger Zeit, kein Schwert. {challenge}
+- 96 insgesamt. => Such vorher das passende Kostüm aus. {challenge:96}
++ Seltene Materialien
+* hoehle | Höhle der Prüfungen | Schattenlande | höhle prüfungen den trials etagen kleid | win | den:8
+? Nach dem Ende geht es noch tiefer.
+- Acht Zonen, vierzig Etagen. => Geh nach dem Abspann durch das Portal in die Höhle. Jede Zone hat fünf Kämpfe. {den}
+- Ohne Pause wird es knapp. => Nimm Kostüme mit extra Herzen. {den:8}
++ Kostüm mit Schwertstrahl
+* arena | Das Kolosseum | Hytopia | kolosseum arena kampf mehrspieler gegner | w1 |
+? Manchmal müssen Freunde auch gegeneinander.
+- Nur mit anderen Spielern. => Kämpf im Kolosseum in den Arenen der Welten, die du schon kennst.
++ Eigene Materialien
+* spieler | Kleine Leute, kleine Bitten | Hytopia | stadt leute lotterie tagesschatz rubine fee ball | w1 |
+? In der Stadt steht jemand vor drei Kisten und lächelt.
+- Einmal am Tag. => Öffne jeden Tag im Haus der Schatzkisten eine Kiste und schau beim Händler vorbei.
+- Ein Ball will oben bleiben. => Auf dem Platz vor dem Portal kannst du Zeit mit einem Ballspiel überbrücken.
++ Materialien
