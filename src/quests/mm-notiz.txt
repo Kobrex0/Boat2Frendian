@@ -1,0 +1,98 @@
+# Bomber-Notizbuch in Majora’s Mask (@1 = N64, @2 = 3DS), Aufbau siehe quests.js. Reihenfolge wie im Spiel.
+# Zeiten und Stellen geprüft am entschlüsselten N64-Spiel (zeldaret/mm: notebook_table.h und die Zeitpläne der Figuren). Die Stellen w66 bis w72 bleiben bei der Hymne der Zeit erhalten.
+* bomber | Die Bomber | Unruh-Stadt | bomber | @w68.3
+? Eine Bande kleiner Leute mit Kopftüchern kennt jeden in der Stadt.
+@1 - 1 2 3 | jederzeit | Nord-Unruh-Stadt | Spiel mit ihnen Verstecken. => Sprich als Mensch mit Jim und fang alle fünf Kinder. Danach kennst du den Code für ihr Versteck. {@w70.5|notebook}
+@2 - 1 2 3 | jederzeit | Nord-Unruh-Stadt | Spiel mit ihnen Verstecken. => Fang alle fünf Kinder. Danach kennst du den Code für ihr Versteck.
+@1 + Bomber-Notizbuch und der Code für das Versteck
+@2 + Der Code für das Versteck
+* anju | Anju | Unruh-Stadt | anju | @w66.0
+? Im Gasthaus ist jemand mit den Gedanken ganz woanders.
+@1 - 1 | 13:50–16:00 | Gasthaus, Empfang | Vielleicht ist ja etwas für dich frei. => Sprich sie als Mensch an und sag, dass du reserviert hast. Du bekommst den Zimmerschlüssel. {@w68.4}
+@2 - 1 | 13:50–16:00 | Gasthaus, Empfang | Vielleicht ist ja etwas frei, für jemand Großes. => Sprich sie als Gorone an und nimm die Reservierung an. Du bekommst den Zimmerschlüssel.
+- 1 | 14:30–20:30 | Gasthaus, Empfang | Zeig ihr ein Gesicht, das sie vermisst. => Sprich sie mit Kafeis Maske an, nachdem der Postbote da war. Sie bestellt dich für die Nacht in die Küche. {@w68.5}
+- 1 | 23:30–6:00 | Gasthaus, Küche | Halte die Verabredung ein. => Komm nachts in die Küche und versprich ihr, Kafei zu suchen. Sie gibt dir einen Brief an ihn. Hinein kommst du mit dem Zimmerschlüssel oder als Deku über den Balkon. {@w68.6|@w68.7}
+- 2 | 16:30–20:30 | Gasthaus, Empfang | Sie braucht ein Zeichen von ihm. => Gib ihr das Pendel der Erinnerung von Kafei. Am 3. Tag geht es auch noch von 6 bis 11:30 Uhr. {@w69.2}
+- 3 | 4:30–6:00 | Gasthaus, oben | Bleib bis zuletzt. => Warte bei ihr, bis Kafei kommt. Das klappt nur, wenn ihr vorher die Sonnenmaske aus Sakons Versteck geholt habt. {@w72.2|couple}
++ Zimmerschlüssel, Brief an Kafei und am Ende die Maske der Liebenden
+* kafei | Kafei | Unruh-Stadt | anju | @w66.1
+? Hinter einer Fuchsmaske versteckt sich jemand, den die halbe Stadt sucht.
+- 2 | 6:00–9:00 | Briefkasten in Unruh-Stadt | Post erreicht ihn auch im Versteck. => Wirf Anjus Brief ein, am besten noch in der 1. Nacht. {@w69.0}
+- 2 | 15:00–22:00 | Waschplatz | Er kommt heraus, wenn die Glocke läutet. => Sei gegen 15 Uhr am Waschplatz. Während er mit dem Postboten beschäftigt ist, geh durch die offene Tür und sprich drinnen mit ihm. Du bekommst das Pendel der Erinnerung. {@w69.1}
+- 3 | 18:00 | Ikana-Canyon, Steintür im Osten | Er beobachtet dort einen Dieb. => Versteck dich bei ihm hinter dem Stein. Wenn Sakon die Tür öffnet, lauft hinein und holt gemeinsam die Sonnenmaske. {@w69.3}
++ Pendel der Erinnerung und am Ende die Maske der Liebenden
+* laden | Der Besitzer des Kuriositätenladens | Unruh-Stadt | anju nacht | @w66.2
+? Ein Händler mit zweifelhafter Ware öffnet erst, wenn andere schließen.
+- 3 | 13:00–22:00 | Hinterzimmer am Waschplatz | Er wartet dort, wo sich sonst ein Freund versteckt. => Geh nach Kafeis Pendel wieder in das Versteck. Er gibt dir die Fuchs-Maske und den Eilbrief an Mama. {@w70.1 @w70.2}
+- 3 | 22:00–6:00 | Kuriositätenladen, West-Unruh-Stadt | Heute liegt etwas Besonderes aus. => Kauf für 500 Rubine die Maske der Nacht. Das geht nur, wenn du in der 1. Nacht den Dieb gestoppt hast. {@w71.5|allnight}
++ Fuchs-Maske, Eilbrief an Mama und zu kaufen die Maske der Nacht
+* dame | Die alte Dame aus dem Bombenladen | Unruh-Stadt | oma | @w66.3
+? Jemand schleppt nachts Ware durch die Stadt, und zwar allein.
+- 1 | 0:00–0:30 | Nord-Unruh-Stadt | Pass auf ihr Gepäck auf. => Schlag Sakon mit dem Schwert, bevor er mit der Tasche entkommt. In diesem Zyklus fällt die Sache mit Anju und Kafei dann aus. {@w72.3|blast}
++ Bomben-Maske
+* romani | Romani | Romani-Ranch | aliens | @w66.4
+? Ein Mädchen auf dem Land glaubt fest an unheimlichen Besuch.
+- 1 | 6:00–18:00 | Romani-Ranch | Üb mit ihr und versprich etwas. => Spreng den Felsen auf der Milchstraße mit einem Pulverfass. Mach auf der Ranch die Übung mit den Ballons mit und sag ihr deine Hilfe zu. {@w69.4|@w69.5}
+- 1 | 2:30–5:15 | Romani-Ranch, Scheune | Lass niemanden an die Kühe. => Sei vor 2:30 Uhr da und schieß bis 5:15 Uhr alle Aliens mit Pfeilen ab. {@w69.5}
++ Eponas Lied und eine Flasche mit Milch
+* cremia | Cremia | Romani-Ranch | cremia | @w66.5
+? Eine große Schwester muss am Abend noch einmal los.
+- 2 | 18:00 | Romani-Ranch | Fahr mit. => Rette in der 1. Nacht die Kühe, steig auf den Wagen und halte die maskierten Reiter mit Pfeilen fern, bis er durch ist. {@w69.7}
++ Romanis Maske
+* dotour | Bürgermeister Dotour | Unruh-Stadt | rathaus | @w66.6
+? Ein wichtiger Mann soll entscheiden und traut sich nicht.
+- 1 2 | 10:00–20:00 | Rathaus, linke Tür | Erinnere ihn daran, was zählt. => Setz im Streit die Maske der Liebenden auf und sprich mit ihm. {@w70.6}
++ Herzteil
+* aroma | Madame Aroma | Unruh-Stadt | aroma anju | @w66.7
+? Eine vornehme Frau sucht jemanden aus ihrer Familie.
+- 1 2 | 10:00–20:00 | Rathaus, rechte Tür | Biete ihr deine Hilfe an. => Sprich mit ihr und nimm den Auftrag an, ihren Sohn zu suchen. {@w71.4|kafei}
+- 3 | 18:00–6:00 | Milchbar | Sie wartet auf Nachricht. => Bring ihr selbst den Eilbrief an Mama. Hinein kommst du mit Romanis Maske. Im selben Zyklus bekommst du dann die Postboten-Mütze nicht. {@w70.3}
++ Kafeis Maske und eine Flasche Chateau Romani
+* toto | Toto | Unruh-Stadt | gorman | @w67.0
+? In einem Lokal ist die Bühne aufgebaut, aber es fehlen die Musiker.
+- 1 2 | 22:00–5:00 | Milchbar | Hilf ihm bei der Tonprobe. => Geh mit Romanis Maske hinein, sprich mit ihm und spiel auf der Bühne als Mensch, Deku, Gorone und Zora die gezeigten Noten. {@w72.0|circus}
++ Nichts von ihm selbst, aber jemand am Tresen hört zu
+* gorman | Gorman, der Zirkusdirektor | Unruh-Stadt | gorman | @w67.1
+? Ein Künstler hat gerade seinen Auftritt verloren und lässt es alle spüren.
+- 1 2 | 22:00–5:00 | Milchbar | Musik erreicht ihn eher als Worte. => Spiel mit Toto die ganze Tonprobe, während er am Tresen sitzt. {@w72.0|circus}
++ Maske des Zirkusdirektors
+* postbote | Der Postbote | Unruh-Stadt | zehn postbote | @w67.2
+? Einer hier lebt ganz nach der Uhr.
+- 1 2 | 15:00–24:00 | Post, West-Unruh-Stadt | Miss dich mit ihm. => Zähl für 2 Rubine genau 10 Sekunden ab. Mit den Hasenohren bleibt die Uhr sichtbar. Hat er am 2. Tag Post für Kafei, ist er erst ab 17 Uhr da. {@w71.3}
+- 3 | 18:00–24:00 | Post, West-Unruh-Stadt | Er würde gern fliehen, aber es steht nicht im Plan. => Gib ihm den Eilbrief an Mama, folge ihm zur Milchbar und sprich ihn danach draußen an. {@w72.1|postman}
++ Herzteil und die Postboten-Mütze
+* rosa | Die Rosa-Schwestern | Unruh-Stadt | rosa | @w67.3
+? Zwei Künstlerinnen üben abends im Freien und kommen nicht weiter.
+- 1 2 | 18:00–6:00 | West-Unruh-Stadt | Zeig ihnen neue Schritte. => Setz Kamaros Maske auf und tanz direkt vor ihnen. {@w70.7}
++ Herzteil
+* hand | ??? | Unruh-Stadt | klo | @w67.4
+? Wer das ist, weiß niemand. Man sieht auch nur einen Teil.
+- 1 2 3 | 0:00–6:00 | Gasthaus, Toilette im Erdgeschoss | Hilf aus der Not. => Gib der Hand etwas aus Papier, also eine Besitzurkunde oder einen Brief. {@w71.0}
++ Herzteil
+* oma | Anjus Großmutter | Unruh-Stadt | grossmutter | @w67.5
+? Eine alte Frau erzählt gern, und bisher blieb niemand wach.
+- 1 2 | 8:00–18:00 | Gasthaus, Zimmer im Erdgeschoss | Hör dir die kurze Geschichte an. => Trag die Maske der Nacht, wähl die Geschichte vom Karneval und beantworte danach ihre Frage. Von 12 bis 12:15 Uhr isst sie. {@w71.1}
+- 1 2 | 8:00–18:00 | Gasthaus, Zimmer im Erdgeschoss | Hör dir auch die lange an. => Trag die Maske der Nacht und wähl die Geschichte von den vier Riesen. Sie dauert bis zum nächsten Morgen. {@w71.2}
++ 2 Herzteile
+* kamaro | Kamaro | Ebene von Termina | kamaro | @w67.6
+? Jemand tanzt dort, wo ihn keiner sieht.
+- 1 2 3 | 0:00–6:00 | Pilzförmiger Felsen im Norden der Ebene | Er sucht Ruhe. => Kletter hinauf und spiel ihm das Lied der Befreiung vor. {@w72.4|kamaro}
++ Kamaros Maske
+* grog | Grog | Romani-Ranch | kueken | @w67.7
+? Ein stiller Mann sorgt sich um seine Kleinen.
+- 1 2 3 | tagsüber | Hühnerstall auf der Romani-Ranch | Er möchte sie noch groß sehen. => Marschier mit der Bremer Maske an allen zehn Küken vorbei, bis sie mitlaufen. Am 1. und 2. Tag brauchst du für den Weg ein Pulverfass. {@w71.6|bunny}
++ Hasenohren
+* brueder | Die Gorman-Brüder | Milchstraße | | @w68.0
+? Zwei Reiter nehmen den Mund ziemlich voll.
+- 1 2 3 | 6:00–18:00 | Rennbahn an der Milchstraße | Nimm die Wette an. => Schlag sie mit Epona beim Pferderennen. Es kostet 10 Rubine. {@w71.7|garo}
++ Garos Maske
+@1 * shiro | Shiro | Ikana | shiro | @w68.1
+@2 * shiro | Shiro | Schädelküste | shiro |
+? Einer winkt und ruft seit Ewigkeiten, und keiner bemerkt ihn.
+@1 - 1 2 3 | jederzeit | Steinkreis auf dem Weg nach Ikana | Du musst ihn erst einmal sehen. => Benutz das Auge der Wahrheit und gib ihm ein rotes oder blaues Elixier. {@w72.5|stone}
+@2 - 1 2 3 | jederzeit | Piratenfestung | Du musst ihn erst einmal sehen. => Benutz im Hof das Auge der Wahrheit und gib ihm ein rotes oder blaues Elixier.
++ Felsmaske
+* guru | Guru-Guru | Unruh-Stadt | guru | @w68.2
+? Jemand macht nachts Musik, weil er drinnen niemanden schlafen lässt.
+- 1 2 | 18:00–6:00 | Waschplatz | Leih ihm dein Ohr. => Hör seine Geschichte bis zum Ende an. {@w72.6|bremen}
++ Bremer Maske

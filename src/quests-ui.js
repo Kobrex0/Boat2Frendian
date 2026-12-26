@@ -27,7 +27,7 @@
 
   function klein(s) { return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’'`]/g, ""); }
   function fenster(name, X) {
-    var L = X.liste, S = X.stand, live = X.live, HAUPT = L.filter(function (q) { return q.haupt; }), NEBEN = L.filter(function (q) { return !q.haupt; }), wo = { v: "liste" }, such = "", pos = 0, fertigAuf = false;
+    var L = X.liste, NB = X.notiz || [], S = X.stand, live = X.live, HAUPT = L.filter(function (q) { return q.haupt; }), NEBEN = L.filter(function (q) { return !q.haupt; }), wo = { v: "liste" }, such = "", pos = 0, fertigAuf = false;
     var bg = el("div", "zlvdlg"), box = el("div", "zlvbox questbox"); bg.setAttribute("role", "dialog"); bg.setAttribute("aria-modal", "true"); bg.setAttribute("aria-label", "Quest-Helfer " + name);
     function U(q) { return S.q[q.id] || {}; } function A(q) { return S.auto[q.id] || {}; }
     function fertig(q) { var u = U(q); return u.d !== undefined ? !!u.d : !!A(q).d; }
@@ -49,6 +49,7 @@
       kopf("Quest-Helfer", name + (live ? " · liest gerade mit" : ""));
       if (HAUPT.length) { var k = kapitel(), n = k ? HAUPT.indexOf(k) + 1 : 0; box.appendChild(el("h3", null, "Main-Quest"));
         box.appendChild(k ? opt("Kapitel " + n + " von " + HAUPT.length, "Hier geht es weiter", function () { geh({ v: "haupt", von: wo }); }, "haupt") : el("p", "note", "Geschafft!")); }
+      if (NB.length) { box.appendChild(el("h3", null, "Bomber-Notizbuch")); box.appendChild(opt("Personen und Termine", NB.filter(nFertig).length + " von " + NB.length + " erledigt", function () { geh({ v: "notiz", von: wo }); }, "notiz")); }
       if (NEBEN.length) {
         var zu = NEBEN.filter(function (q) { return !offen(q); }), auf = NEBEN.filter(function (q) { return offen(q) && !fertig(q); }), fe = NEBEN.filter(fertig);
         box.appendChild(el("h3", null, "Nebenquests"));
@@ -108,13 +109,58 @@
       if (q) { if (!((U(q).a || 0) > 1 || A(q).s)) knopf(u, "search", "Titel zeigen", function () { setz(q, { a: 2 }); }); if (!U(q).l) knopf(u, "book", "Ganze Lösung", function () { setz(q, { l: 1 }); }); knopf(u, "check", "Kapitel geschafft", function () { setz(q, { d: 1, l: 0 }); }); }
       if (n) knopf(u, "refresh", "Ein Kapitel zurück", function () { setz(HAUPT[n - 1], { d: 0 }); });
     }
+    // ---------- Bomber-Notizbuch: Personen verdeckt, dann Name und Termine, dann Tipps je Termin ----------
+    function nBits(p) { return (U(p).s || 0) | (A(p).s || 0); }
+    function nFertig(p) { return nBits(p) === (1 << p.termine.length) - 1; }
+    function nOffen(p) { return (U(p).a || 0) > 1 || !!A(p).a || !!nBits(p); }
+    function nNaechster(p) { for (var i = 0; i < p.termine.length; i++) if (!(nBits(p) >> i & 1)) return i; return -1; }
+    function nTag(t) { return t.tage.length === 3 ? "Jeden Tag" : t.tage.length > 1 ? "Tag 1 oder 2" : "Tag " + t.tage[0]; }
+    function nZeit(t) { return t.zeit + (/\d/.test(t.zeit) ? " Uhr" : ""); }
+    function nStart(t) { var h = parseInt(t.zeit, 10); return isNaN(h) ? 6 : (h < 6 ? h + 24 : h) + (/^\d+:30/.test(t.zeit) ? .5 : 0); } // ein Tag geht von 6 bis 6 Uhr
+    function maleNotiz() {
+      kopf("Bomber-Notizbuch", NB.filter(nFertig).length + " von " + NB.length + " erledigt");
+      if (/3D$/.test(name)) box.appendChild(el("p", "note", "Zeigt die 20 Einträge der Originalfassung. Auf dem 3DS stehen im Notizbuch noch weitere, und einzelne Zeiten können abweichen."));
+      knopf(reihe(), "cal", "Terminplan", function () { geh({ v: "plan", von: wo }); }).disabled = !NB.some(function (p) { return nOffen(p) && !nFertig(p); });
+      var gruppe = function (t, G) { if (!G.length) return; box.appendChild(el("h3", null, t)); G.forEach(function (p) { var o = nOffen(p), n = 0; p.termine.forEach(function (x, i) { n += nBits(p) >> i & 1; });
+        box.appendChild(opt(o ? p.n : "Unbekannte Person", !o ? (U(p).a ? p.spur : p.o) : nFertig(p) ? "Erledigt" : p.termine.length > 1 ? n + " von " + p.termine.length + " Terminen erledigt" : p.o, function () { geh({ v: "person", p: p, von: wo }); if (!o && !U(p).a) setz(p, { a: 1 }); }, p.id)); }); };
+      gruppe("Bekannt", NB.filter(function (p) { return nOffen(p) && !nFertig(p); })); gruppe("Noch verdeckt", NB.filter(function (p) { return !nOffen(p); })); gruppe("Erledigt", NB.filter(nFertig));
+      knopf(reihe(true), "left", "Zurück", back);
+    }
+    function malePerson() {
+      var p = wo.p, u = U(p), b = nBits(p);
+      if (!nOffen(p)) { kopf("Unbekannte Person", p.o); box.appendChild(text("qspur", "", p.spur)); knopf(reihe(), "search", "Person zeigen", function () { setz(p, { a: 2 }); }); knopf(reihe(true), "left", "Zurück", back); return; }
+      kopf(p.n, p.o); var nx = nNaechster(p), mehr = 0;
+      p.termine.forEach(function (t, i) {
+        var bit = 1 << i, da = !!(b & bit); if (!da && i !== nx && !u.b) { mehr++; return; }
+        box.appendChild(text(da ? "qweg" : "qtermin", nTag(t) + ", " + nZeit(t) + ":", t.ort + (da ? " (erledigt)" : "")));
+        if (da || u.t & bit) box.appendChild(text(da ? "qweg" : "qtipp", da ? "" : "Tipp:", da ? t.l : t.t)); if (!da && u.l & bit) box.appendChild(text("qgenau", "Genau:", t.l));
+        var r = el("div", "row"), k = function (ic, s, fn) { knopf(r, ic, s, fn).dataset.k = s + i; }, mit = function (f, an) { var o = {}; o[f] = an ? (u[f] || 0) | bit : (u[f] || 0) & ~bit; setz(p, o); };
+        if (!da && !(u.t & bit)) k("info", "Was tun?", function () { mit("t", 1); }); else if (!da && !(u.l & bit)) k("info", "Genauer", function () { mit("l", 1); });
+        if (!da) k("check", "Erledigt", function () { mit("s", 1); }); else if (!((A(p).s || 0) & bit)) k("left", "Doch nicht erledigt", function () { mit("s", 0); });
+        if (r.firstChild) box.appendChild(r);
+      });
+      if (mehr) knopf(reihe(), "info", mehr === 1 ? "Noch 1 weiterer Termin" : "Noch " + mehr + " weitere Termine", function () { setz(p, { b: 1 }); }).dataset.k = "mehr";
+      if (nFertig(p) || u.d) box.appendChild(text("qweg", "Belohnung:", p.lohn)); else knopf(reihe(), "star", "Belohnung zeigen", function () { setz(p, { d: 1 }); });
+      var Q = NEBEN.filter(function (q) { return p.quests.indexOf(q.id) >= 0 && !fertig(q); });
+      if (Q.length) { box.appendChild(el("h3", null, "Schritt für Schritt")); Q.forEach(function (q) { box.appendChild(opt(offen(q) ? q.n : "Passende Nebenquest aufdecken", "", function () { geh({ v: "quest", q: q, von: wo }); if (!offen(q)) setz(q, { a: 2 }); }, "q-" + q.id)); }); }
+      knopf(reihe(true), "left", "Zurück", back);
+    }
+    // Nur die nächsten Termine der Personen, die man schon kennt
+    function malePlan() {
+      kopf("Terminplan", "nur bekannte Personen"); var M = []; NB.forEach(function (p) { if (nOffen(p)) p.termine.forEach(function (t, i) { if (!(nBits(p) >> i & 1) && (U(p).b || i === nNaechster(p))) M.push({ p: p, t: t }); }); });
+      if (!M.length) box.appendChild(el("p", "note", "Gerade steht nichts an."));
+      M.sort(function (a, b) { return nStart(a.t) - nStart(b.t); });
+      [1, 2, 3].forEach(function (d) { var T = M.filter(function (m) { return m.t.tage.indexOf(d) >= 0; }); if (!T.length) return; box.appendChild(el("h3", null, "Tag " + d));
+        T.forEach(function (m, i) { box.appendChild(opt(nZeit(m.t) + ": " + m.p.n, m.t.ort, function () { geh({ v: "person", p: m.p, von: wo }); }, "t-" + d + "-" + m.p.id + "-" + i)); }); });
+      knopf(reihe(true), "left", "Zurück", back);
+    }
     function maleFrage() { kopf(wo.t); box.appendChild(el("p", "note", wo.s)); var r = reihe(); knopf(r, "left", "Abbrechen", back); knopf(r, "check", "Ja", async function () { await zurueck(wo.was); back(); }); }
     function back() { var v = wo.von || { v: "liste" }; wo = v; male(true, v.v === "liste" ? pos : 0); }
     // neu: andere Ansicht (oben anfangen), sonst bleiben Stelle und Markierung
     function male(neu, wohin) {
       var a = document.activeElement, pc = window.padCur || (typeof padCur !== "undefined" ? padCur : null), h = [a, pc].find(function (e) { return e && box.contains(e) && e.dataset.k; }), k = !neu && h ? h.dataset.k : null, sel = k === "such" && a.selectionStart, s = box.scrollTop;
-      box.innerHTML = ""; ({ liste: maleListe, gegend: maleGegend, spur: maleSpur, quest: maleQuest, haupt: maleHaupt, frage: maleFrage })[wo.v](); box.scrollTop = neu ? wohin || 0 : s;
-      var f = k && [].find.call(box.querySelectorAll("[data-k]"), function (e) { return e.dataset.k === k && !e.disabled; }) || (wo.v === "gegend" || wo.v === "liste" ? box.querySelector(".zlvopt") : null) || box.querySelector("button:not(:disabled)");
+      box.innerHTML = ""; ({ liste: maleListe, gegend: maleGegend, spur: maleSpur, quest: maleQuest, haupt: maleHaupt, notiz: maleNotiz, person: malePerson, plan: malePlan, frage: maleFrage })[wo.v](); box.scrollTop = neu ? wohin || 0 : s;
+      var f = k && [].find.call(box.querySelectorAll("[data-k]"), function (e) { return e.dataset.k === k && !e.disabled; }) || (wo.v === "gegend" || wo.v === "liste" || wo.v === "notiz" || wo.v === "plan" ? box.querySelector(".zlvopt") : null) || box.querySelector("button:not(:disabled)");
       if (f) { if (document.documentElement.classList.contains("padnav") && window.padMark) padMark(f); else f.focus({ preventScroll: true }); if (k === "such" && f.setSelectionRange) f.setSelectionRange(sel, sel); }
     }
     function close() { document.removeEventListener("keydown", onKey, true); bg.remove(); window.__vdlg = null; OFFEN = null; }
