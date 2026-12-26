@@ -4,7 +4,7 @@
 // Klappt etwas nicht oder startet die neue Version nicht, kommt die alte zurück. Test: ZL_UPDATE_API, ZL_UPDATE_DIR
 const { app, ipcMain } = require("electron");
 const fs = require("original-fs"), fsp = fs.promises, path = require("path"), crypto = require("crypto"), { execFile } = require("child_process");
-const REPO = "Kobrex0/Zelda-Launcher", TEST = process.env.ZL_UPDATE_API || "", API = TEST || "https://api.github.com/repos/" + REPO + "/releases/latest";
+const REPO = "Kobrex0/Boat2Frendian", TEST = process.env.ZL_UPDATE_API || "", API = TEST || "https://api.github.com/repos/" + REPO + "/releases/latest";
 const DIR = process.env.ZL_UPDATE_DIR || path.dirname(process.execPath), EXE = process.env.ZL_UPDATE_DIR ? "Boat2Frendian.exe" : path.basename(process.execPath);
 const WORK = path.join(DIR, ".update"), NEU = path.join(WORK, "neu"), ALT = path.join(WORK, "alt");
 let C, STATE, rel = null, phase = "", busy = null, started = false; // phase: "" | "laden" | "bereit" | "neustart"
@@ -20,7 +20,7 @@ async function check() {
   if (!r.ok) throw new Error("HTTP " + r.status);
   const j = await r.json(), v = parse(j.tag_name), a = (j.assets || []).find(x => /^Boat2Frendian-[\d.]+\.zip$/.test(x.name)), h = a && /^sha256:([0-9a-f]{64})$/i.exec(a.digest || "");
   if (!v || !a || !h || !newer(v, C.version.split(".").map(Number))) return null;
-  if (!TEST && !a.browser_download_url.toLowerCase().startsWith("https://github.com/" + REPO.toLowerCase() + "/releases/download/")) return null;
+  if (!TEST && !/^https:\/\/github\.com\/Kobrex0\/[\w.-]+\/releases\/download\//i.test(a.browser_download_url)) return null; // Name des Repos egal, falls es wieder umbenannt wird
   return { show: String(j.tag_name).replace(/^v/, ""), url: a.browser_download_url, size: a.size, sha: h[1].toLowerCase(), notes: String(j.body || "") };
 }
 // Meldung nach einem Update, nur einmal
