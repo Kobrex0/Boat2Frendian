@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld("api", {
   state: inv("state"), install: inv("install"), addDir: inv("add-dir"), rmDir: inv("rm-dir"), scan: inv("scan"),
   pickFile: inv("pick-file"), pickCustom: inv("pick-custom"), clearCustom: inv("clear-custom"),
   open: inv("open"), launch: inv("launch"), covers: inv("covers"), openCovers: inv("open-covers"), openDir: inv("open-dir"),
+  updateInfo: inv("update-info"), updateGet: inv("update-get"), updateGo: inv("update-go"), onUpdate: cb => ipcRenderer.on("update-progress", (_, d) => cb(d)),
   quit: inv("quit"), full: inv("full"), gbaOpen: inv("gba-open"), gbaClose: inv("gba-close"), roomReset: inv("room-reset"), roomSaves: inv("room-saves"), saveList: inv("save-list"), saveRestore: (t, rel, name, s) => ipcRenderer.invoke("save-restore", t, rel, name, s), mmMasks: inv("mm-masks"), ootMasks: inv("oot-masks"), shipPad: inv("ship-pad"), shipTempo: inv("ship-tempo"), roomSavesDel: inv("room-saves-del"), clip: inv("clip"), setFile: (k, p) => ipcRenderer.invoke("set-file", k, p), setLang: (t, l) => ipcRenderer.invoke("set-lang", t, l),
   patchInfo: inv("patch-info"), patchAdd: inv("patch-add"), patchRun: inv("patch-run"), onPatch: cb => ipcRenderer.on("patch-progress", (_, d) => cb(d)),
   randoInfo: () => ipcRenderer.invoke("rando-info"), randoZora: (r) => ipcRenderer.invoke("rando-zora", r),
