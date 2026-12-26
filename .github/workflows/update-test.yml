@@ -1,0 +1,44 @@
+name: Update-Test (vorübergehend)
+on:
+  push:
+    branches: [claude/project-thread-ikkb68]
+permissions:
+  contents: read
+jobs:
+  bauen:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - shell: bash
+        run: |
+          npm ci
+          export CSC_IDENTITY_AUTO_DISCOVERY=false; mkdir aus
+          npx electron-builder --win zip --x64 --publish never -c.compression=store && mv dist/*.zip aus/alt.zip && rm -rf dist
+          sed -i 's/"version": "2.0.1"/"version": "9.0.1"/' package.json; npx electron-builder --win zip --x64 --publish never -c.compression=store && mv dist/*.zip aus/neu.zip && rm -rf dist
+          sed -i 's/"version": "9.0.1"/"version": "2.0.0"/' package.json; npx electron-builder --win zip --x64 --publish never -c.compression=store && mv dist/*.zip aus/alt200.zip
+          cp aus/neu.zip aus/kaputt.zip; mkdir -p k/resources x; echo '{"name":"x","version":"9.0.1","main":"m.js"}' > x/package.json; echo 'require("electron").app.exit(1)' > x/m.js
+          npx asar pack x k/resources/app.asar; cd k; ../node_modules/7zip-bin/win/x64/7za.exe u ../aus/kaputt.zip resources/app.asar
+      - uses: actions/upload-artifact@v4
+        with: { name: aus, path: aus, compression-level: 0, retention-days: 1 }
+  tausch:
+    needs: bauen
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { fall: gut, alt: alt, neu: neu }
+          - { fall: gesperrt, alt: alt, neu: neu }
+          - { fall: kaputt, alt: alt, neu: kaputt }
+          - { fall: fenster, alt: alt, neu: neu }
+          - { fall: github, alt: alt200, neu: neu }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: aus, path: aus }
+      - shell: cmd
+        run: |
+          mkdir lauf & cd lauf & npm init -y >nul & set PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1& call npm i playwright 7zip-bin >nul & copy ..\tests\tmp-update\w.js . & node w.js ${{ matrix.fall }} ..\aus\${{ matrix.alt }}.zip ..\aus\${{ matrix.neu }}.zip
