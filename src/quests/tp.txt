@@ -1,0 +1,193 @@
+# Twilight Princess (@1 = GameCube/Wii, @2 = HD)
+== haupt
+* h1 | Alltag in Ordon | Ordon | | | crystal|shield|sword:2
+? Drei ruhige Tage auf dem Land. Genieß sie.
+- Kleine Gefallen führen zu großen Geschenken. => Fang für die Verkäuferin Sera einen Fisch, damit ihre Katze heimkommt: Du brauchst dafür die Angel. Die gibt es, wenn du einer Schwangeren den Korb bringst. {rod}
+- Die Kinder wollen Vorführungen. => Kauf bei Sera die Schleuder und zeig den Kindern Schleuder und Holzschwert. {slingshot}
+- Ein Affe hat jemanden entführt. => Folg Taro in den Phirone-Wald, hol bei Colin die Laterne und befrei ihn. {lantern}
+* h2 | Vier Pfoten | Schloss Hyrule | | lantern | tears|sword:2 shield
+? Die Welt ist grau, und du siehst sie von weiter unten.
+- Eine Stimme auf deinem Rücken weiß den Weg. => Brich im Kerker die Kiste, grab dich unter dem Gitter durch und folg Midna durch die Kanalisation und über die Dächer.
+- Zurück ins Dorf, aber heimlich. => Hol als Wolf in Ordon Schwert und Schild aus den Häusern (grab dich hinein oder nimm das Fenster). {sword:2 shield}
+* h3 | Licht für Phirone | Phirone | | sword:2 shield | tears
+? Etwas Kleines hat das Licht gefressen.
+- Deine Nase und deine Sinne finden sie. => Such mit den Wolfssinnen alle Schattenkäfer im Phirone-Wald. Jeder gibt dir einen Lichttropfen. {tears}
+* h4 | Waldschrein | Phirone | | tears | forest1
+? Im Wald sind Affen eingesperrt, und einer hat einen neuen Hut.
+- Viele Affen, eine lange Kette. => Befrei im Waldschrein die Affen. Der Anführer Ook lässt danach den Sturmbumerang fallen. {galeboom}
+- Der Bumerang kann mehr tragen als sich selbst. => Diababa: Schick mit dem Bumerang erst eine Bombe und dann das Maul an. {forest1}
+* h5 | Licht für Eldin | Kakariko | | forest1 | tears:2
+? In einem Dorf ohne Menschen sitzen Kinder und haben Angst.
+- Wieder als Wolf. => Such alle Schattenkäfer in Kakariko und am Todesberg, auch in Häusern und Kaminen. {tears:2}
+* h6 | Der Weg auf den Berg | Todesberg | | tears:2 | gorons
+? Die Goronen rollen jeden wieder hinunter. Dein Bürgermeister hatte früher einen Trick.
+- Erst ein Pferd, dann ein König auf einem Eber. => Zähme Epona in der Steppe und rette Colin auf der Brücke.
+- Gewicht entscheidet. => Lern in Ordon beim Bürgermeister das Ringen, er gibt dir die Eisenstiefel. Zieh sie beim Zusammenstoß mit Goronen an. {boots}
+- Einer wartet oben noch auf dich. => Besieg den Goronen im Ringkampf mit den Eisenstiefeln an. {gorons}
+* h7 | Goronen-Minen | Todesberg | | gorons | fire2
+? Der Anführer der Goronen ist nicht mehr er selbst.
+- Magnete halten dich an der Decke. => Lauf mit den Eisenstiefeln an magnetischen Wänden. Die drei Ältesten geben dir Teile des Schlüssels. Unterwegs bekommst du den Heldenbogen. {bow}
+- Triff den Stein und dann die Ketten. => Fyrus: Schieß auf den Kristall auf der Stirn, zieh ihn mit den Eisenstiefeln an der Kette um. {fire2}
+* h8 | Licht für Ranelle | Hylia-See | | fire2 | tears:3
+? Das Wasser fehlt, und oben ist etwas eingefroren.
+- Geh der Spur der Kinder nach. => Folg in Hyrule-Stadt als Wolf Ilias Geruch zu Telmas Bar und geh zum See.
+- Bring das Eis zum Schmelzen. => Flieg den Fluss hinauf zu Zoras Reich und warp mit Midna den heißen Felsen vom Todesberg dorthin.
+- Der letzte Käfer ist größer. => Such alle Schattenkäfer in Ranelle. Der letzte wartet auf dem See. {tears:3}
+* h9 | Der kranke Prinz | Hyrule-Stadt | | tears:3 | zarmor
+? Ein Wagen, ein Fieber, viele Gegner mit Feuerpfeilen.
+- Fahr den Wagen nach Kakariko. => Besieg auf der Brücke den Eberreiter und lösch mit dem Bumerang das Feuer am Wagen.
+- Eine Königin bedankt sich. => Folg dem Geist von Rutela auf dem Friedhof von Kakariko. Du bekommst die Zora-Rüstung. {zarmor}
+* h10 | Seeschrein | Hylia-See | | zarmor | water3
+? Tief unten im See dreht sich eine große Treppe.
+- Kauf vorher etwas, das unter Wasser knallt. => Hol bei Barnes in Kakariko Wasserbomben und spreng den Eingang am Seegrund. {bombs}
+- Wasser von oben bewegt Räder unten. => Dreh die Treppe in der Mitte und leite Wasser von beiden Seiten. Du bekommst den Greifhaken. {clawshot}
+- Das Auge wandert. => Okubol: Zieh das Auge mit dem Greifhaken aus dem Tentakel und stich zu. In der zweiten Runde hältst du dich auf seinem Rücken fest. {water3}
+* h11 | Das heilige Schwert | Heiliger Hain | | water3 | sword:3
+? Du bist wieder auf vier Pfoten, und diesmal geht es nicht von allein weg.
+- Bring Midna zur Prinzessin. => Lauf als Wolf durch Hyrule-Stadt, durch Telmas Bar und die Kanalisation ins Schloss.
+- Ein Kind mit Trompete versteckt sich im Wald. => Folg dem Horror-Kid im Heiligen Hain. Heul am Stein und lös das Rätsel mit den springenden Wächtern: Sie bewegen sich spiegelverkehrt zueinander. {sword:3}
+* h12 | Wüstenburg | Gerudo-Wüste | | sword:3 | spinner mirror
+? Hinter der Wüste stand einmal ein Gefängnis. Einige Insassen sind noch da.
+- Ein alter Freund am See kennt eine Kanone. => Sprich am Hylia-See mit Auru auf dem Turm und gib Falbi (der Mann mit der Kanone) seine Notiz. {memo}
+- Vier Geister tragen das Licht weg. => Such in der Burg als Wolf die vier Irrlichter mit der Nase. Danach bekommst du den Gleiter. {spinner}
+- Er steht wieder auf. => Stallord: Fahr mit dem Gleiter gegen seine Wirbel. Danach springst du zwischen den Schienen hin und her und rammst den Kopf. {mirror}
+* h13 | Bergruine | Schneegipfel | | mirror | mirror:2
+? Es riecht nach Fisch, und zwar nach einem ganz bestimmten.
+- Ein Prinz trauert in Kakariko. => Sprich in Telmas Bar und in Zoras Reich mit Ashei. Zeig das Bild Prinz Ralis am Grab, dann bekommst du den Korall-Ohrring. {earring}
+- Riech an dem, was du fängst. => Angle mit dem Ohrring in Zoras Reich einen Reekfisch. Folg als Wolf seinem Geruch durch den Schneesturm und rutsch auf einem Blatt hinunter.
+- Hausherr kocht, Hausherrin sucht Schlüssel. => Bring Yeto Kürbis und Käse für die Suppe. Du findest unterwegs den Morgenstern. {ballchain}
+- Sie sieht im Spiegel jemand anderen. => Frostina (Yeta): Zerschlag mit dem Morgenstern das Eis um sie. {mirror:2}
+* h14 | Zeitschrein | Heiliger Hain | | mirror:2 | mirror:3
+? Eine Tür im Wald führt nirgendwohin, außer du kennst die richtige Zeit.
+- Lauf dorthin, wo das Schwert steckte. => Geh in den Heiligen Hain und stoß das Master-Schwert in den Sockel. Geh dann durch die Tür.
+- Eine Statue will nach Hause gebracht werden. => Hol den Kopierstab und führ die große Statue den ganzen Weg zurück nach unten. {dominion}
+- Die Decke gehört ihr. => Armogohma: Schieß ins Auge auf dem Rücken und schlag sie dann mit den Statuen. {mirror:3}
+* h15 | Ilias Erinnerung | Kakariko | | mirror:3 | skybook
+? Jemand hat vergessen, wer du bist.
+- Ein Brief geht durch viele Hände. => Bring Renados Brief zu Telma, dann dem Arzt die Rechnung. Folg als Wolf dem Geruch der Holzstatue, die ein Skelett in der Steppe gestohlen hat (nachts, südlich der Stadt). {letter}
+- Ein Dorf, das man nur findet, wenn man es sucht. => Zeig Ilia die Statue. Geh zum Verborgenen Dorf an der Brücke von Eldin und besieg dort alle 20 Bogenschützen. {letter|@812:80}
+- Zeig ihr das Amulett. => Bring Ilia, was Impaz dir gibt. Du bekommst die Pferdepfeife. Hol danach bei Impaz das Himmelsbuch. {flute}
+* h16 | Die Schrift des Himmels | Hyrule | | skybook | skychars:6
+? Eulen aus Stein sitzen an seltsamen Orten.
+- Der Mann im Keller weiß mehr. => Zeig Shad im Keller von Renados Haus das Himmelsbuch. Er gibt dem Kopierstab seine Kraft zurück. {dominion:2}
+- Sechs Eulen, sechs Zeichen. => Verschieb mit dem Kopierstab sechs Eulenstatuen in Hyrule. Shads Karte zeigt, wo sie stehen. {skychars:6}
+* h17 | Kumula, die Stadt in den Wolken | Himmel | | skychars:6 | mirror:4
+? Eine Kanone im Keller wartet auf Reisende.
+- Sie muss erst repariert werden. => Zeig Shad das volle Buch und lass Midna die Kanone zu Falbi am Hylia-See warpen (300 Rubine).
+- Von Ranke zu Ranke. => Nutz Hühner und Ventilatoren. Hol den Doppelgreifhaken. {clawshot:2}
+- Zieh ihn herunter. => Argorok: Zieh mit den Eisenstiefeln am Schwanz. Danach mit dem Doppelgreifhaken um ihn herum auf den Rücken. {mirror:4}
+* h18 | Palast der Schatten | Schattenreich | | mirror:4 | sword:4 sols
+? Durch den Spiegel, zu dem Mann mit dem Fischhelm.
+- Zwei Sonnen, zwei Hände, die sie wiederhaben wollen. => Hol in beiden Flügeln die Sols. Triff die Hand, wenn sie die Kugel klaut. Dein Schwert wird zum Lichtschwert. {sword:4}
+- Er kopiert deine alten Gegner. => Zanto: Er wechselt durch die Räume früherer Endgegner. Nimm jedes Mal das Item von dort.
+* h19 | Schloss Hyrule | Schloss Hyrule | | sword:4 sols | win
+? Es regnet, und in der Mitte der Stadt steht noch immer eine goldene Wand.
+- Freunde helfen dir. => Geh durch das Schloss nach oben. Auf dem Friedhof und in den Höfen liegen Schlüssel.
+- Vier Runden. => Zelda: Schlag die Kugeln zurück. Ganon als Bestie: Triff die Stirn mit Pfeilen und fang ihn als Wolf. Zu Pferd: Hilf Zelda beim Zielen. Zum Schluss Schwert gegen Schwert, der Fangstoß beendet es. {win}
+
+== neben
+* kaefer | Agithas Ball | Hyrule-Stadt | agitha käfer insekten prinzessin golden ball gold | bow | bugs:24
+? Eine selbst ernannte Prinzessin wartet auf vierundzwanzig sehr kleine Gäste.
+- Sie glitzern. => Goldene Käfer funkeln und klingen. Fang sie mit der Hand oder hol sie mit Bumerang oder Greifhaken herunter. Bring den ersten zu Agitha in Hyrule-Stadt. {wallet}
+- Immer zu zweit. => Von jeder Art gibt es ein Männchen und ein Weibchen, meist in derselben Gegend. Welche dir fehlen, siehst du im Inventar. {bugs:12}
+- Fast alle da. => Sammle alle 24 für die größte Geldbörse. {bugs:24}
++ Große und riesige Geldbörse
+* seelen | Der Mann aus Gold | Hyrule-Stadt | jovani gold katze gengle seele geister poe irrlicht irrlichter | clawshot|sword:3 | souls:60|@828:20
+? In einem verschlossenen Haus sitzt jemand auf seinem Reichtum fest, im wahrsten Sinn.
+- Grab dich hinein. => Komm als Wolf durch das Loch an der Seite ins Haus von Jovani in Hyrule-Stadt, südlicher Teil. Er schickt dich nach Geister-Seelen.
+- Nachts, mit den richtigen Augen. => Die meisten Geister erscheinen nachts. Sieh mit den Wolfssinnen hin und beiß die Seele heraus. Bring ihm 20. {souls:20}
+- Sechzig sind es. => Sammle alle 60, auch in Tempeln und in der Höhle der Prüfungen. {@828:20|souls:60}
++ Flasche, danach regelmäßig Rubine
+* wolf | Der goldene Wolf | Hyrule | heulstein goldener wolf fertigkeit skelett ritter held technik | tears:2 | skills:7
+? Steine mit Löchern pfeifen im Wind eine Melodie. Jemand hört zu.
+- Heul mit. => Heul als Wolf am Stein die Melodie nach. Ein goldener Wolf wartet dann irgendwo auf deiner Karte.
+- Als Mensch weckst du ihn. => Sprich ihn als Mensch an und zeig, was du gelernt hast. Steine stehen am Todesberg, am oberen Zora-Fluss, im Phirone-Wald, am Hylia-See, am Schneegipfel und im Verborgenen Dorf. {skills:7}
++ 7 Verborgene Fertigkeiten
+* malo | Ein Laden für alle | Kakariko | malo laden spenden brücke rubine goronen markt hyrule stadt rüstung | tears:2 | marmor|@31e:8
+? Ein sehr kleiner Geschäftsmann in Kakariko hat sehr große Pläne.
+- Zuerst eine Brücke. => Spende in Malos Laden in Kakariko für die Reparatur der Brücke (1000 Rubine). {malo}
+- Dann eine Filiale. => Spende danach noch einmal: Es fehlen 2000, aber mit dem heißen Quellwasser für den Goronen an der Brücke wird es viel billiger (200).
+- Heißes Wasser hält nicht lang. => Trag das Fass von Kakariko zum Goronen an der Osttor-Brücke, ohne getroffen zu werden. {@2cb:1}
+- Der Laden in der Stadt wird umgetauft. => Kauf jetzt in Hyrule-Stadt günstig ein, darunter die Magische Rüstung. {marmor}
++ Billiger Laden, Herzteil, Magische Rüstung
+* schuetze | Taro der Scharfschütze | Kakariko | taro talo schießen turm ziele pfeile pfahl | bow | @7f9:20
+? Ein Junge auf dem Ausguck in Kakariko will sehen, wie weit du triffst.
+- Drei Ziele, weit weg. => Sprich mit ihm nach den Goronen-Minen auf dem Turm und triff vom Turm aus die Pfähle. Das Falkenauge aus dem Laden hilft. {@7f9:20}
++ Herzteil
+* ziegen | Ziegen treiben | Ordon | ziege ziegen hüten fado ranch pferd | tears:2 | @832:40
+? Daheim auf der Ranch ist alles beim Alten, nur sind es mehr geworden.
+- Je größer die Herde, desto größer der Dank. => Hilf Fado auf der Ranch in Ordon mit Epona, alle Ziegen unter 3 Minuten in den Stall zu treiben. {@832:40}
++ Herzteil
+* stern | Das Sternenspiel | Hyrule-Stadt | stern star zelt spiel kugeln greifhaken köcher purlo | clawshot | @813:8 @813:1
+? In einem Zelt in Hyrule-Stadt lacht ein Mann über alle, die es bisher versucht haben.
+- Er rechnet nicht mit deinem Haken. => Sammle mit dem Greifhaken am Gitter alle Kugeln in der Zeit. {@813:8}
+- Noch höher. => Komm nach der Stadt in den Wolken mit dem Doppelgreifhaken wieder. {@813:1}
++ Köcher für 60 und für 100
+* iza | Izas Wildwasser | Zora-Fluss | iza kanu boot fluss bomben krüge felsen | bombs bow | bombbig
+? Am oberen Fluss liegt alles voller Steine, und eine Bootsverleiherin hat keine Hand frei.
+- Räum für sie auf. => Hilf Iza, spreng mit Bombenpfeilen die Felsen auf der Fahrt flussabwärts. Du bekommst eine Bombentasche. {@7fb:1}
+- Dann nur zum Spaß. => Fahr noch einmal und triff Krüge: Gelb 1 Punkt, Rot 2, Wände kosten Punkte. Ab 25 gewinnst du. {bombbig}
++ Bombentasche und größere Taschen
+* fluggras | Pflaumenvogel | Hylia-See | plumm vogel ballon frucht see fliegen heulen gras | tears:3 | @813:80
+? Am See wächst Gras, das wie eine Pfeife aussieht, und jemand Buntes hört darauf.
+- Heul es an. => Heul als Wolf beim Habichtsgras am Hylia-See.
+- Immer dieselbe Frucht. => Triff viele gleiche Früchte hintereinander, am besten Erdbeeren, bis du 10000 Punkte hast. {@813:80}
++ Herzteil
+* huhnflug | Flug mit Huhn | Hylia-See | huhn hühner falbi fliegen see plattform insel | tears:3 | @270:2
+? Oben am See verleiht einer Hühner. Für 20 Rubine darfst du dich hinunterstürzen.
+- Unten dreht sich etwas. => Segel vom Haus über dem See auf die Plattformen. In einer Truhe weiter oben liegt ein Herzteil.
+- Stiefel helfen beim Landen. => Zieh kurz vor der Plattform die Eisenstiefel an, dann fällst du genau darauf.
++ Herzteil
+* angeln | Henas Angelteich | Zora-Fluss | hena angeln fisch teich hechte barsch rollgolf | rod | @36b:1
+? Ein Ort, an dem immer eine andere Jahreszeit ist.
+- Etwas Glitzerndes hängt fest. => Angle im Teich das Herzteil am Felsen im Wasser mit der einfachen Angel. {@36b:1}
+- Im Wasser liegt auch Müll. => Zieh beim Bootssteg die leere Flasche heraus. {@829:8}
+- Drinnen steht ein kleines Spiel. => Spiel in Henas Hütte Rollgolf bis Bahn 8, dann bekommst du den Froschköder.
++ Herzteil, Flasche, besondere Köder
+* rodeln | Rodeln mit den Yetis | Schneegipfel | yeto yeta rodeln schlitten rennen blatt schnee | mirror:2 | @82b:10
+? Auf dem Gipfel hat ein Paar wieder Lust auf Bewegung.
+- Er zuerst, dann sie. => Besieg nach der Bergruine erst Yeto, dann Yeta im Rodeln.
+- Der Weg über die Bäume. => Spring auf der Schanze über die Baumwipfel und nimm danach den Weg über den Schneewall.
++ Herzteil
+* charlo | Der Mann mit dem Becher | Hyrule-Stadt | charlo spende beten priester 1000 rubine | tears:3 | @814:80
+? In Hyrule-Stadt bittet jemand um Geld für die Götter, und er meint es ernst.
+- Er zählt mit. => Spende ihm insgesamt 1000 Rubine, am schnellsten in 50ern. {@814:80}
++ Herzteil
+* katzen | Die Katzen im Verborgenen Dorf | Eldin | katze katzen verborgenes dorf huhn cucco verstecken | flute | @26a:8
+? Ein leeres Dorf ist voller Augen.
+- Ein Huhn mit Plan spricht nur mit Tieren. => Komm nach Ilias Erinnerung ins Verborgene Dorf zurück und sprich als Wolf mit dem Anführer der Hühner.
+- Zwanzig Stück. => Sprich als Wolf alle 20 Katzen an, auch auf Dächern und in Häusern. {@26a:8}
++ Herzteil
+* katze1 | Seras Katze | Ordon | sera katze fisch laden flasche milch angel | rod | @804:8
+? Die Ladenbesitzerin ist traurig, weil ihr jemand auf Samtpfoten nicht verzeiht.
+- Sie sitzt am Bach und starrt. => Angle am Bach in Ordon zwei Fische, bis sich die Katze einen schnappt. {@804:8}
++ Flasche mit Milch
+* prinz | Der Ohrring und der Teich | Kakariko | ralis zora prinz grab ohrring | zarmor | earring
+? An einem Grab steht jemand Junges, der seine Mutter vermisst.
+- Er braucht nur einen Anstoß. => Zeig Ralis am Grab hinter dem Friedhof von Kakariko Asheis Zeichnung. {earring}
++ Korall-Ohrring
+* pruefungen | Die Höhle der Prüfungen | Gerudo-Wüste | höhle prüfungen 50 etagen feen tränen wüste | clawshot:2 | @523:4
+? Mitten in der Wüste geht es fünfzig Stockwerke tief hinunter.
+- Der Eingang ist ein Loch im Hochplateau. => Mit einem Brückenstück, das Midna warpt, und dem Greifhaken kommst du hin. Bring Tränke, Pfeile und einen vollen Beutel für Bombenpfeile mit.
+- Alle zehn Etagen wartet eine Fee. => Kämpf dich bis Etage 50. Der Morgenstern und die Wirbelattacke helfen sehr. {@523:4}
++ Tränen der Großen Fee, Feen in den Quellen
+* tasche | Goronen im Fels | Zoras Reich | gorone unterwasser zora reich bombentasche felsen | bombs zarmor | @819:20
+? Auf dem Grund von Zoras Reich sitzt jemand Schweres im Stein.
+- Nur etwas, das unter Wasser zündet. => Spreng mit Wasserbomben den Felsen am Grund vor dem Thronsaal in Zoras Reich. {@819:20}
++ Bombentasche
+* arzt | Tränke, Geruch, Rechnung | Hyrule-Stadt | arzt praxis balkon truhe doktor | flute|letter | @313:2
+? Ein Arzt in Hyrule-Stadt hat oben einen Balkon, den er nie benutzt.
+- Durch das obere Stockwerk. => Schieb in der Praxis die Kiste zur Seite und kletter als Wolf hinauf auf den Balkon zur Truhe. {@313:2}
++ Herzteil
+* kinder | Pumus Suppe | Phirone | pumu coro lampenöl flasche wald laterne | lantern | @80a:8
+? Ein Mann mit einem Vogelnest auf dem Kopf kocht im Wald und verkauft Licht.
+- Einmal hingehen lohnt sich. => Sprich nach dem Waldschrein mit Pumu am Eingang des Phirone-Walds und kauf Lampenöl mit Flasche. {@80a:8}
++ Flasche mit Lampenöl
+@2 * stempel | Mitras Stempel | Hyrule | stempel miiverse truhe sammeln | | stamps:50
+@2 ? In vielen Truhen liegen seltsame kleine Zeichen.
+@2 - Sie liegen in Truhen überall. => Öffne in Tempeln und auf den Feldern jede Truhe. Die Geisterlaterne und die Karte zeigen dir, was fehlt. {stamps:50}
+@2 + 50 Stempel
+@2 * laterne | Licht für Geister | Hyrule | geisterlaterne geister seelen laterne gefängnis | clawshot | ghostlantern
+@2 ? Hinter einem Kiosk am Westtor klagen drei Gefangene.
+@2 - Geh in die alte Zelle. => Besieg die Geister im Gefängnis vor Hyrule-Stadt (Westseite). Du bekommst die Geisterlaterne: Sie leuchtet in Gebieten, in denen noch Seelen fehlen. {ghostlantern}
+@2 + Geisterlaterne

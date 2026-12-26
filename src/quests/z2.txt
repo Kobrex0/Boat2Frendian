@@ -1,0 +1,68 @@
+# Zelda II: The Adventure of Link
+== haupt
+* h1 | Die schlafende Prinzessin | Nordschloss | | | shield
+? Sie schläft seit sehr langer Zeit, und auf deiner Hand ist ein Zeichen.
+- Geh in die erste Stadt. => In Rauru lehrt dich der Weise den Schild. {shield}
+* h2 | Parapa-Palast | Tantari-Wüste | | shield | p1
+? Der erste Palast steht im Sand, der zweite Zauber hinter einem Diebstahl.
+- Hol zurück, was gestohlen wurde. => Hol die Statue aus der Höhle bei Ruto, der Weise dort lehrt dich den Sprung. {trophy jump}
+- Licht ins Dunkel. => Hol im Palast die Kerze. {candle}
+- Spring und schlag oben. => Pferdekopf: Spring und triff den Kopf. {p1}
+* h3 | Midoro-Palast | Moruge-Sumpf | | p1 jump | p2
+? Hinter Saria hört die Straße auf, und einer will einen Brief sehen.
+- Schau unter den Tisch. => Gib in Saria den Spiegel zurück, dann lernst du Leben. Der Brückenwärter lässt dich durch, wenn du mit Bagu im Wald gesprochen hast. {mirror life}
+- Ein Hammer liegt im Süden. => Geh durch die Höhlen am Todesberg zum Hammer. {hammer}
+- Nimm ihm den Helm. => Helmkopf: Spring und schlag auf den Kopf, die Helme fliegen dann umher. {glove p2}
+* h4 | Insel-Palast | Südwesten | | p2 hammer | p3
+? Ein Friedhof, ein König und ein Hinweis, der nach Süden zeigt.
+- Bring ihr Medizin. => Hol das heilige Wasser und lern in Mido die Fee. {medicine fairy}
+- Beim Königsgrab geht es hinunter. => Fall südlich vom Grab des Königs in das Loch. Hol das Floß. {raft}
+- Er kommt zu Pferd. => Rebonack: Spring und stich nach unten, bis er absteigt. {p3}
+* h5 | Labyrinth-Insel | Ost-Hyrule | | raft | p4
+? Drüben ist alles größer, auch die Gegner.
+- Ein Kind ist weggelaufen. => Finde es auf der Labyrinth-Insel, der Weise von Darunia dankt mit Reflexion. {child reflect}
+- Schick ihm alles zurück. => Karock: Reflexion an und in die Hocke. {boots p4}
+* h6 | Palast im Meer | Ost-Hyrule | | p4 boots | p5
+? Mit den richtigen Stiefeln ist Wasser manchmal fest.
+- Lauf östlich von Nabooru über das Meer. => Lern vorher in Nabooru das Feuer und hol im Palast die Flöte. {fire flute}
+- Spring auf den Kopf. => Gooma: Weich der Kette aus und schlag zu, wenn er wirft. {p5}
+* h7 | Drei-Augen-Fels | Süd-Ost | | p5 flute | p6
+? Drei Felsen, und genau in der Mitte ist nichts. Noch nicht.
+- Spiel ihm etwas vor. => Die Spinne auf dem Weg weicht der Flöte. Spiel sie danach zwischen den drei Felsen.
+- Eine Stadt im Wald. => Fäll südöstlich den Wald mit dem Hammer, bis du Neu-Kasuto findest. {spell key}
+- Schlag in der Lava nur den Kopf. => Barba: Er taucht an drei Stellen auf, Sprung und Schwert. {cross p6}
+* h8 | Der Große Palast | Tal des Todes | | p6 cross|p6 | win
+? Der letzte Weg ist voller Augen, die man ohne Kreuz nicht sieht.
+- Hol zuerst den Donner. => Lern in Alt-Kasuto den Donner. {thunder}
+- Fall durch falsche Böden. => Donnervogel: Donner, dann Schild und Sprung, immer auf den Kopf.
+- Er kann alles, was du kannst. => Dunkler Link: Hock dich in die linke Ecke und stich, er läuft hinein. {win}
+
+== neben
+* stiche | Zwei Ritter, zwei Stiche | Städte | stich abwärtsstoß aufwärtsstoß ritter kirche kamin mido darunia | jump | downstab upstab
+? In zwei Städten wartet jemand hinter einem Eingang, der keine Tür ist.
+- Hoch hinaus in Mido. => Spring mit dem Sprung-Zauber in die Kirche. {downstab}
+- Durch den Kamin in Darunia. => Spring mit dem Zauber aufs Dach und fall hinein. {upstab}
++ Abwärtsstoß, Aufwärtsstoß
+* herzen | Vier Herzen | Oberwelt | herz herzcontainer herzen wald höhle meer | shield | hc:4
+? Manche Stellen auf der Karte sehen aus wie alle anderen. Eben.
+- Nordwest zuerst. => Eines liegt in einer Höhle nahe dem Nordschloss, eines im Süden in Strandnähe. {hc:2}
+- Drüben noch zwei. => Lauf mit den Stiefeln über das Wasser am Ostrand und schau südlich beim Drei-Augen-Fels in Lücken. {hc:4}
++ 4 Herzbehälter
+* magie | Vier Flaschen | Oberwelt | magie flasche magiebehälter container zauber | shield | mc:4
+? Wer viel zaubern will, braucht mehr Platz dafür.
+- Höhlen und eine Stadt. => Eine steht in einer Höhle im Norden, eine am Todesberg unter einem Felsen. {mc:2}
+- Neu-Kasuto spart sie auf. => Eine liegt auf der Labyrinth-Insel, die letzte bekommst du in Neu-Kasuto mit genügend Magie. {mc:4}
++ 4 Magiebehälter
+* schluessel | Ein Schlüssel für alles | Neu-Kasuto | schlüssel zauberschlüssel turm verwandlung kasuto | spell | key
+? Am Ende der versteckten Stadt fehlt ein Haus.
+- Sag das Zauberwort. => Zauber am Stadtende Verwandlung, dann steigt ein Gebäude auf. {key}
++ Zauberschlüssel
+* stufen | Stark werden | Hyrule | stufe level erfahrung angriff leben magie punkte | shield | atk:8 mag:8 lif:8
+? Der Tod kostet hier mehr als nur ein Leben.
+- Angriff zuerst. => Steck die ersten Punkte in Angriff und Leben. Kämpf in der Nähe einer Stadt. {atk:4}
+- Kristalle schenken Stufen. => Setz einen Kristall ein, wenn dir viel bis zur nächsten Stufe fehlt. {atk:8 mag:8 lif:8}
++ Alles auf Stufe 8
+* puppen | Kleine Link-Puppen | Hyrule | puppe leben extra versuch link | shield |
+? Hier und da steht jemand herum, der aussieht wie du, nur kleiner.
+- Spar sie auf. => Die Puppen geben ein Leben und kommen nicht wieder. Lass die im letzten Palast stehen, bis du sicher zum Ende kommst.
++ Extra-Leben

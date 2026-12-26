@@ -1,0 +1,112 @@
+# A Link Between Worlds
+== haupt
+* h1 | Zu spät zur Arbeit | Schloss Hyrule | | | bracelet
+? Verschlafen, und jetzt braucht jemand Wichtiges sein Schwert.
+- Bring es ihm nach. => Trag das Schwert zum Hauptmann ins Heiligtum. Dort kannst du es behalten. {sword}
+- Ein Fremder im Hasenkostüm zieht bei dir ein. => Geh ins Schloss und lass Ravio bei dir wohnen. Trag seinen Armreif. {bracelet}
+* h2 | Der Ostpalast | Ost-Hyrule | | bracelet | pend1
+? Du brauchst etwas zum Schießen, und zu Hause gibt es jetzt einen Laden.
+- Leih es dir. => Leih den Bogen bei Ravio und triff im Palast die Schalter. {bow}
+- Flach wie ein Bild. => Yuga: Triff ihn mit Pfeilen. Danach kannst du dich als Bild an Wände drücken. {pend1}
+* h3 | Haus der Winde | Hylia-See | | pend1 | pend2
+? Auf einer Insel im See weht es nach oben.
+- Die Zoras sind in Aufruhr. => Hol der Zora-Königin ihren Edelstein zurück. Der Ladenbesitzer in Kakariko hat ihn. {flippers}
+- Der Wirbelstab trägt dich. => Leih den Wirbelstab. Margomill: Puste ihn aus der Mitte und triff das Auge. {pend2}
+* h4 | Turm des Hera | Todesberg | | pend1 | pend3
+? Oben auf dem Berg klopft es.
+- Ein Bergmann leiht dir Kraft. => Besuch Rosso westlich vom Berg, er gibt dir den Krafthandschuh. Der Hammer schießt dich in die Höhe. {glove}
+- Schon wieder rund und rutschig. => Moldorm: Schlag auf das Ende. {pend3}
+* h5 | Durch den Spalt | Schloss Hyrule | | pend1 pend2 pend3 | sages
+? Ein Schwert, das du schon kennst, und eine Wand, die nicht dicht ist.
+- Folg dem echten Geist. => Geh in den Verlorenen Wäldern dem richtigen Irrlicht nach und zieh das Master-Schwert. {sword:2}
+- Folg Yuga ins Bild. => Steig im Schloss nach oben und schlag ihn zweimal, dann geht es durch den Spalt nach Lorule. {sages}
+* h6 | Sieben Bilder | Lorule | | sages | sage:7
+? Sieben Freunde hängen an der Wand. Fang an, wo du willst.
+- Jeder Tempel verlangt ein Item. => Palast der Finsternis: Bomben. Sumpfpalast: Enterhaken. Skelettpalast und Eisruine: Feuerstab. Schildkrötenfels: Eisstab. {sage}
+- Eine Diebin kommt mit. => Im Diebesversteck folgt dir ein Mädchen, lass sie auf Schalter stehen. {sage:3}
+- Erst einer im Diebesversteck, dann die Wüste. => Den Sandstab gibt es, wenn du Osfala befreit hast. Der Wüstenpalast beginnt in Hyrule. {osfala}
+- Alle sieben. => Der Titanhandschuh aus der Wüste, die Blaue Rüstung und der Hylia-Schild liegen in großen Truhen. {sage:7}
+* h7 | Schloss Lorule | Lorule | | sage:7 | win
+? Die Prinzessin wartet, aber nicht so, wie du denkst.
+- Vier Räume, vier alte Gegner. => Öffne im Schloss das Tor mit den vier Lichtern. Die Lampe verstärken lohnt sich.
+- Malen kannst du auch. => Yuga-Ganon: Schlag seine Kugeln zurück. Zeldas Bogen wirkt, wenn du in der Wand steckst. {lightbow win}
+
+== neben
+* maiamai | Hundert verlorene Kinder | Hyrule | maiamai mutter tintenfisch schnecke höhle hylia quieken super | bracelet | maiamai:100
+? In einer Höhle am See sitzt eine sehr große Mutter und zählt.
+- Hör hin. => Kleine quiekende Wesen kleben an Bäumen, Wänden und unter Steinen. Sprich zuerst mit der Mutter am Hylia-See. {maiamai}
+- Zehn für ein Super-Item. => Für je zehn verstärkt sie ein Item, das dir gehört, nicht geliehen. {maiamai:50}
+- Alle hundert, in beiden Welten. => Die Karte zeigt, wie viele in jeder Gegend fehlen. {maiamai:100}
++ Super-Items, größere Wirbelattacke
+* erz | Vier Stücke Meistererz | Hyrule | erz meistererz schmied schwert verbessern | sword:2 | sword:4
+? Ein Schmied gibt zu, dass er noch nie an so einem Schwert gearbeitet hat.
+- Zwei für den Ersten. => Bring dem Schmied in Hyrule zwei Stücke. Sie liegen in großen Truhen in den Palästen von Lorule. {sword:3}
+- Zwei für den Zweiten. => Den Rest macht der Schmied in Lorule, südlich vom Schloss. {sword:4}
++ Master-Schwert Stufe 3
+* flaschen | Fünf Flaschen | Hyrule | flasche flaschen milch vogel brief kneipe dose | bracelet | bottle:5
+? Wer Feen fangen will, sollte etwas zum Hineintun haben.
+- Eine kostet Geld. => Kauf die erste beim Händler in Kakariko. {bottle}
+- Eine liegt am Wasser mit Post darin. => Bring den Brief in der Flasche zur Milchbar. Trag danach die Milch zum müden Mann auf dem Todesberg. {@v947}
+- Die übrigen. => Besuch in den Ruinen im Osten jemanden, der Vögel mag, und in Lorule die Fee, die Rubine liebt. {bottle:5}
++ 5 Flaschen
+* biene | Der Bienenmann | Kakariko | biene bienen netz honig gold abzeichen sammler | bottle | net|@v912
+? In einem Haus in Kakariko summt es, und der Mann darin findet das wunderbar.
+- Zeig, dass du sammeln kannst. => Sprich mit ihm, wenn du eine leere Flasche hast. {net|@g2.48}
+- Eine glänzt. => Bring ihm eine goldene Biene. {@v912}
++ Schmetterlingsnetz, Bienen-Abzeichen
+* irene | Die Hexe auf dem Besen | Ost-Hyrule | irene hexe glocke besen fliegen reisen | bracelet | bell
+? Eine junge Hexe hat ein Horoskop bekommen, und du spielst darin eine Rolle.
+- Sprich mit ihr und ihrer Oma. => Triff sie bei der Hexenhütte im Osten, dann schenkt sie dir die Glocke. {bell}
++ Schnellreise mit der Glocke
+* baum | Der singende Baumstumpf | Schloss Hyrule | hain stumpf tasche item beutel | bracelet | pouch
+? Südlich vom Schloss murmelt etwas in einem Hain.
+- Schau dir den Stumpf genau an. => Sprich mit dem Wesen im Baumstumpf im Hain. {pouch}
++ Item-Tasche, ein zweiter Knopf für Items
+* rosso | Steine zerschlagen | Verlorene Wälder | rosso steine handschuh bergmann haus | pend1 | @g2.142
+? Ein Mann mit vielen Muskeln hat auch viele Steine vor der Tür.
+- Mach ihm die Arbeit. => Nimm seinen Krafthandschuh und räum die Steine vor Rossos Haus weg. {@g2.142}
++ Rubine
+* mode | Die Dame mit Geschmack | Kakariko | dame stil haus geheimnis wand herz | bracelet | @v974
+? In Kakariko wohnt eine Dame, die sich gern ansehen lässt, und zwar von allen Seiten.
+- Man kommt nur flach hinein. => Drück dich an die Hauswand und such den Riss hinten am Haus. {@v974}
++ Herzteil
+* huhn | Hühner-Hagel | Kakariko | huhn hühner cucco farm ausweichen überleben | bracelet | @v972
+? Auf der Hühnerfarm darfst du dich bewerfen lassen, und zahlst sogar dafür.
+- Nicht lange stehen bleiben. => Lauf im Kreis am Rand. Schaff die schweren Stufen und den Endlos-Modus. {@v972}
++ Rubine, Herzteil
+* rubinrausch | Rubin-Rausch | Hyrule | rubinrausch rubine zeit laufen labyrinth genau | bow|hammer | @v980
+? Ein Feld voller Rubine, und eine Uhr, die man nicht sieht.
+- Zähl selbst mit. => Hör genau rechtzeitig auf, am besten bei 30 Sekunden, und bring mindestens 100 Rubine mit. {@v980}
+- Drüben gibt es das auch. => In Lorule brauchst du 150. {@v987}
++ Zwei Herzteile
+* lauf | Durch Hyrule in 75 Sekunden | Hyrule | rennen hyrule hetzjagd lauf zeit stiefel | bracelet | @v969
+? Einer am Schloss stoppt die Zeit, der andere wartet im Wald.
+- 75 Sekunden sind der Anfang. => Mit den Stiefeln schaffst du auch 65. Die Stiefel verliert der flinke Junge in Kakariko: Fang ihn als Wandbild. {boots}
+- 65 Sekunden. => Renn auf geradem Weg und spar dir Sprünge. {@v969}
++ Pegasus-Stiefel, Herzteil
+* derby | Okto-Ball | Lorule | oktoball derby schlagen baseball ball krake | sages | @g1.255
+? In Lorule spuckt ein Krake Bälle, und das nennt man dort Sport.
+- Triff die Krüge und Vögel. => Schlag etwas früher für links, später für rechts. Schaff 100 Punkte. {@g1.255}
++ Herzteil
+* turm | Der tückische Turm | Todesberg | turm prüfung etagen rubine gegner lorule | sages bombs|sages hammer |
+? Auf dem dunklen Berg steht ein Turm, der Geld für Kämpfe gibt.
+- Erst kurz, dann lang. => Schaff die leichte und mittlere Stufe, dann öffnet sich die schwere mit 50 Etagen.
+- Alles auf der Schwersten. => Nimm Super-Wirbelstab, Tränke und Feen mit. Beim ersten und zweiten Mal gibt es bessere Lampe und besseres Netz. {lamp:2 net:2}
++ Super-Lampe, Super-Netz
+* rubinfee | Die Fee, die Geld mag | Lorule | fee rubine 3000 höhle große rubinfee | sages | @v948
+? In einer Höhle in Lorule sitzt eine Fee, die nie genug bekommt.
+- Wirf alles hinein. => Gib ihr insgesamt 3000 Rubine, sie merkt sich, was du schon gezahlt hast. {@v948}
++ Flasche
+* steinfeld | Der Mann ohne Schlaf | Todesberg | müde milch berg mann flasche bouldering | bottle glove | @v947
+? Am Berg sitzt jemand, dem etwas Weißes aus der Bar fehlt.
+- Die Bar schenkt nur nach Post aus. => Zeig in der Milchbar in Kakariko den Brief aus der Flasche, dann bekommst du Premium-Milch. {@v947}
++ Flasche, freier Weg
+* items | Ravios ganzer Laden | Schloss Hyrule | ravio kaufen leihen laden items hase | pend1 sages |
+? Leihen ist billig, bis man einmal umfällt.
+- Spar dein Geld. => In Lorule kannst du die Items auch kaufen. Nur gekaufte kann Mutter Maiamai verstärken.
++ Items für immer
+* herzen | Herzteile | Hyrule | herzteil herzteile herz sammeln | bracelet | hp:28
+? Flach an der Wand siehst du Wege, die es sonst nicht gibt.
+- Lauf Wände ab. => Viele Teile liegen auf Vorsprüngen, die du nur als Bild oder über Lorule erreichst. {hp:12}
+- Alle 28. => Den Rest geben Minispiele und Höhlen hinter Rissen. {hp:28}
++ 7 Herzen

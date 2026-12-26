@@ -1,0 +1,98 @@
+# Link's Awakening (Game Boy und DX)
+== haupt
+* h1 | Der Schild am Strand | Mövendorf | | | tailkey
+? Du bist nicht zu Hause, aber jemand hier kennt deinen Namen vom Schild.
+- Schieb dich durch die Stacheln. => Lauf mit dem Schild nach Süden an den Strand und nimm dein Schwert. {sword}
+- Eine Hexe braut etwas gegen Waschbären. => Hol im Wald den Schimmelpilz, bring ihn zur Hexe und streu das Pulver auf den Waschbären. Hol dann den Schlüssel. {powder tailkey}
+* h2 | Schwanzhöhle | Süden | | tailkey | i1
+? Der Schlüssel hat die Form eines Schwanzes. Such also einen.
+- Springen will gelernt sein. => Hol in Level 1 südlich vom Dorf die Feder. {feather}
+- Nur hinten ist er weich. => Moldorm: Schlag auf das letzte Stück. {i1}
+* h3 | Der entführte Hund | Goponga-Sumpf | | i1 feather | i2
+? Ein Hund ist weg, und Blumen fressen kann nur er.
+- Er wurde nach Norden gebracht. => Räum die Moblin-Höhle beim Tal-Tal-Gebirge aus und führ Bowwow zum Sumpf. {bowwow}
+- Wirf die Flasche. => Flaschengeist: Hol das Kraftarmband. Heb die Flasche auf, wenn er drin ist, und wirf sie gegen die Wand. {bracelet i2}
+* h4 | Schloss Kanalet | Ukuku-Prärie | | i2 bracelet | i3
+? Ein Prinz hat sein Schloss verloren und vermisst vor allem das Laub.
+- Fünf goldene Blätter. => Sprich mit Richard in seiner Villa. Ein Affe baut dir die Brücke, wenn du ihm Bananen gibst. {leaves:5}
+- Er tauscht. => Hol den Schlüssel im Blumenfeld hinter seiner Villa (graben). {slimekey}
+- Trenn sie. => Schleimauge: Hol die Stiefel, renn dagegen und schlag in die Mitte, bis es zwei sind. {boots i3}
+* h5 | Marins Lied | Yarna-Wüste | | i3 | anglerkey
+? Ein Walross schläft vor einer Wüste und liebt schöne Stimmen.
+- Sie steht am Strand. => Such Marin am Strand, nachdem du das dritte Instrument hast, und nimm sie mit zum Walross. {marin|anglerkey}
+- Unter dem Sand. => Lanmola: Schlag auf den Kopf. Den Schlüssel musst du im Loch darunter aufheben. {anglerkey}
+* h6 | Anglerhöhle | Tal-Tal-Gebirge | | anglerkey | i4
+? Der Schlüssel gehört dorthin, wo Wasser von oben kommt.
+- Vier Glitzersteine zeigen den Weg nach unten. => Schließ den Wasserfall auf und spring hinein. Hol die Flossen. {flippers}
+- Schwimm nach oben. => Anglerfisch: Triff die Laterne und weich den Steinen aus. {i4}
+* h7 | Der Geist | Marthas Bucht | | i4 | i5
+? Etwas folgt dir und möchte nach Hause.
+- Er zeigt auf das Haus an der Bucht. => Bring ihn erst in sein altes Haus, dann an sein Grab.
+- Der Weg geht unter Wasser. => Tauch in der Bucht unter und hol den Enterhaken bei den flüchtenden Skeletten. {hookshot}
+- Zieh ihn aus der Wand. => Schleimaal: Enterhaken auf den Kopf, dann Schwert auf das Herz. {i5}
+* h8 | Schrein der Gesichter | Süden | | i5 | i6
+? Eine Wand in den Ruinen erzählt dir etwas, das du lieber nicht wüsstest.
+- Weck den Ritter. => Hol den Schlüssel in den südlichen Ruinen. {facekey}
+- Bomben für den Mund. => Fassade: Leg Bomben neben Augen und Mund, sonst fällt der Boden weg. {bracelet:2 i6}
+* h9 | Adlerturm | Tal-Tal-Gebirge | | i6 | i7
+? Ein Vogel, der eigentlich nicht mehr fliegen sollte.
+- Schieb den Wetterhahn. => Spiel darunter das Froschlied der Seele. Der Hahn trägt dich zum Schlüssel. {frogsong rooster birdkey}
+- Bring den Turm zum Einsturz. => Trag die Eisenkugel zu allen vier Säulen. Hol den Spiegelschild, der hilft gegen seinen Wind. {shield:2 i7}
+* h10 | Schildkrötenfels | Tal-Tal-Gebirge | | i7 | i8
+? Ganz im Westen schläft ein Fels mit Augen.
+- Musik weckt nicht nur Tiere. => Spiel vor dem Kopf das Froschlied und schlag ihn. Hol den Feuerstab. {rod}
+- Kälte gegen Hitze? Nein. => Heißkopf: Feuerstab, bis die Haut bricht, dann weiter. {i8}
+* h11 | Das Ei des Windfischs | Tamaranch-Berg | | i8 ballad|i8 | win
+? Acht Instrumente, ein Lied und dann das Aufwachen.
+- Der Weg im Ei steht in einem Buch. => Lies mit der Lupe in der Bibliothek von Mövendorf das dunkle Buch. {toadstool ballad}
+- Er nimmt viele Formen an. => Schattenalptraum: Pulver, Kugel zurückschlagen, Schwert, Stiefel oder Bumerang. Zuletzt über die Arme springen und ins Auge schießen. {win}
+
+== neben
+* tausch | Vom Stofftier zur Lupe | Cocolint | tausch tauschen yoshi puppe schleife hundefutter banane stock honig ananas hibiskus brief besen angelhaken kette schuppe lupe | sword | trade:14|toadstool
+? In einem Laden mit Greifarm liegt ein Stofftier. Irgendjemand hätte es bestimmt gern.
+- Ein Baby freut sich. => Angel im Modeladen (Kranspiel) die Yoshi-Puppe und gib sie der Mutter in Mövendorf. {trade:2}
+- Eitel ist auch ein Hund. => Gib die Schleife dem kleinen Kettenhund neben Bowwow, dann das Futter dem Krokodil am Strand. {trade:4}
+- Affen, Bienen, Bären. => Bananen dem Affen am Schloss Kanalet, mit dem Stock zu Tarin in die Prärie, den Honig dem Koch im Tierdorf. {trade:7}
+- Hunger auf dem Berg. => Ananas dem Verirrten im Tal-Tal-Gebirge, Hibiskus der Ziege im Tierdorf, ihren Brief Herrn Write im Norden beim Wald. {trade:10}
+- Sauber machen und fischen. => Besen der Oma im Tierdorf oder Mövendorf, Haken dem Angler unter der Brücke in der Bucht. {trade:12}
+- Die Letzte wohnt im Wasser. => Kette der Meerjungfrau in der Bucht, ihre Schuppe steckst du an die Statue im Süden. {trade:14|toadstool}
++ Lupe: Unsichtbares sehen, Weg durch das Ei
+* bumerang | Der Unsichtbare am Strand | Strand | bumerang strand höhle tauschen schaufel goriya | toadstool|trade:14 | boomerang
+? Eine Höhle am Strand sieht leer aus. Sieht.
+- Du brauchst andere Augen. => Spreng die Wand am Strand auf und geh mit der Lupe hinein. Tausch Schaufel oder etwas anderes gegen den Bumerang. {boomerang}
++ Bumerang
+* muscheln | Geheime Muscheln | Cocolint | muschel muscheln muschelhaus schwert graben 20 | sword | shell:20
+? Ein schönes Haus wartet auf jemanden, der gern sammelt.
+- Schüttle Bäume, schneid Büsche, grab. => Geh mit genau 5 und 10 Muscheln ins Muschelhaus, dann gibt es noch eine dazu. {shell:10}
+- Zwanzig genügen. => Bring 20 ins Muschelhaus in der Prärie. {shell:20|sword:2}
++ Stärkeres Schwert mit Strahl
+* farben | Eine Höhle in Farbe | Friedhof | farbe farben friedhof tunika rot blau dx grab | bracelet feather | tunic
+? Auf dem Friedhof haben fünf Grabsteine eine Reihenfolge, und ein Buch verrät sie.
+- Nur in der DX-Fassung. => Lies in der Bibliothek das Buch, das du mit den Stiefeln herunterholst, und schieb die Grabsteine danach.
+- Rot oder blau. => Besieg die Höhle und wähl: Rot schlägt stärker, Blau schützt besser. {tunic}
++ Rote oder Blaue Tunika
+* fotos | Die Maus mit der Kamera | Cocolint | foto fotos maus kamera bilder album | sword | photos:12
+? Hinter Büschen klickt es manchmal. Es ist kein Gegner.
+- Nur in der DX-Fassung. => Besuch die Maus in ihrem Laden nördlich der Prärie, danach taucht sie überall auf. {photos}
+- Zwölf Bilder. => Lauf mit Marin herum, stiehl einmal im Laden und schau vor dem Schloss, auf der Brücke und im Gebirge vorbei. {photos:12}
++ Volles Album
+* lieder | Drei Lieder | Cocolint | lied lieder okarina ballade manbo frosch mamu marin fisch | ocarina|i2 | ballad mambo frogsong
+? Ein Instrument kann erst etwas, wenn man auch ein Lied kennt.
+- Die Okarina schläft im Traum. => Schlaf im Traumschrein in Mövendorf und hol sie dort. {ocarina}
+- Sie singt es dir vor. => Lern bei Marin im Dorf die Ballade. {ballad}
+- Ein Fisch und ein Frosch. => Tauch im Teich bei der Anglerhöhle zu Manbo und zahl Mamu im Schilder-Labyrinth 300 Rubine. {mambo frogsong}
++ Ballade, Manbos Mambo, Froschlied
+* fledermaus | Drei verrückte Fledermäuse | Cocolint | fledermaus pulver altar tasche mehr pfeile bomben | powder | bagup:3
+? In manchen Kellern steht ein Altar, der leicht staubig wirkt. Er könnte noch staubiger sein.
+- Streu etwas darauf. => Sie verflucht dich mit mehr Platz in der Tasche. {bagup}
+- Es gibt drei. => Such im Wald, in der Bucht und im Tal-Tal-Gebirge. {bagup:3}
++ Mehr Pulver, Bomben und Pfeile
+* angeln | Der Angelteich | Mövendorf | angeln fisch teich mövendorf herzteil | sword | @2b1:10
+? Im Dorf gibt es einen Teich und einen Mann, der Fische nur anschaut.
+- Der Große zählt. => Lass die kleinen vorbei und fang den großen unten. {@2b1:10}
++ Herzteil, Rubine
+* herzteile | Zwölf Teile | Cocolint | herzteil herzteile herz brunnen | sword | hp:12
+? In einem Brunnen, unter einer Brücke, hinter einem Riss: Es sind zwölf.
+- Eines liegt im Dorf. => Spring im Dorf in den Brunnen. {hp:3}
+- Flossen und Haken öffnen viel. => Such Seen, Klippen und die Höhlen im Gebirge noch einmal ab. {hp:12}
++ 3 Herzen

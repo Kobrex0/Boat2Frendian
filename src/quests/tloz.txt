@@ -1,0 +1,80 @@
+# The Legend of Zelda
+== haupt
+* h1 | Es ist gefährlich, allein zu gehen | Hyrule | | | sword
+? Gleich neben dir ist ein dunkler Eingang.
+- Geh hinein. => Nimm im Startbild die Höhle oben links. {sword}
+* h2 | Level 1: Der Adler | Osten | | sword | t1
+? Auf einer kleinen Insel steht ein Baum mit Tür.
+- Halt dich rechts und nach oben. => Vom Start nach rechts, dann nach oben zur Brücke, der Eingang liegt westlich davon. Der Bogen liegt unter einem Block. {bow}
+- Er spuckt, du weichst aus. => Aquamentus: Bleib schräg zu ihm und triff das Horn. {t1}
+* h3 | Level 2: Der Mond | Osten | | t1 | t2
+? Weit rechts oben steht ein Fels mit zwei Köpfen im Keller.
+- Besorg dir Bomben. => Der Eingang liegt nordöstlich, zwei Bilder vor dem rechten Rand. {bombs}
+- Gib ihm etwas zu essen. => Dodongo: Zwei Bomben direkt vor das Maul. {t2}
+* h4 | Level 3: Der Manji | Südwesten | | t2 | t3
+? Südwestlich im grünen Teil, und drinnen glänzt alles.
+- Ohne Wasser geht es weiter. => Hol dort das Floß. {raft}
+- Vier Arme, vier Mäuler. => Manhandla: Eine Bombe in die Mitte. {t3}
+* h5 | Level 4: Die Schlange | See | | raft | t4
+? Auf einer Insel, für die man ein Floß braucht.
+- Fahr vom Steg im Süden ab. => Setz vom Steg nach Norden über und hol die Leiter. Eine Kerze hilft in dunklen Räumen. {ladder}
+- Zwei Köpfe. => Gleeok: Schlag einen nach dem anderen ab und achte auf den fliegenden. {t4}
+* h6 | Level 5: Die Eidechse | Nordosten | | ladder | t5
+? Die Berge oben rechts wiederholen sich, bis du oft genug hinaufgehst.
+- Geh viermal nach oben. => In den Verlorenen Hügeln viermal nach Norden. Hol die Blockflöte. {flute}
+- Musik macht ihn klein. => Digdogger: Spiel die Flöte und schlag dann zu. {t5}
+* h7 | Level 6: Der Drache | Nordwesten | | flute|ladder | t6
+? Zauberer in Kutten sind schlimmer als alles bisher.
+- Nimm einen besseren Schild mit. => Der Eingang liegt oben links, östlich vom Friedhof. Hol den Zauberstab. {wand}
+- Ziel genau. => Gohma: Pfeil in das offene Auge. {t6}
+* h8 | Level 7: Der Dämon | Westen | | flute | t7
+? Ein Teich ohne Feen sieht verdächtig aus.
+- Lass das Wasser weg. => Spiel die Flöte am leeren Teich im Westen. Nimm einen Köder mit, einer dort hat Hunger. {bait}
+- Schon mal gesehen. => Aquamentus wartet noch einmal. Hol die Rote Kerze. {candle:2 t7}
+* h9 | Level 8: Der Löwe | Südosten | | candle | t8
+? Ein einzelner Busch steht genau in der Mitte des Wegs.
+- Zünd ihn an. => Der Busch steht im Südosten in Küstennähe. Hol Buch und Zauberschlüssel. {key}
+- Mehr Köpfe als beim letzten Mal. => Gleeok mit vier Köpfen: Bleib unten und triff geduldig. {t8}
+* h10 | Level 9: Todesberg | Norden | | t1 t2 t3 t4 t5 t6 t7 t8 | win
+? Alle Teile zusammen, dann lässt dich der alte Mann durch.
+- Zwei Felsen mit Brillen. => Spreng auf dem Todesberg die Wand links am linken Fels auf. {l9}
+- Hol erst den Pfeil. => Silberpfeil und Roter Ring liegen in Level 9. {arrow:2}
+- Er ist unsichtbar. => Ganon: Schlag um dich, bis er braun wird, dann schieß den Silberpfeil. {win}
+
+== neben
+* weiss | Das Weiße Schwert | Nordosten | schwert weiß weißes wasserfall herzen | sword | sword:2
+? Oben am Wasserfall wohnt jemand, der nur Geübten etwas gibt.
+- Fünf Herzen. => Sammle zwei Herzcontainer und geh zur Höhle oben beim Wasserfall. {sword:2}
++ Weißes Schwert
+* magisch | Das Magische Schwert | Friedhof | schwert magisch friedhof grab grabstein herzen | sword:2|hc:5 | sword:3
+? Auf dem Friedhof stimmt mit einem Stein etwas nicht.
+- Zwölf Herzen. => Schieb auf dem Friedhof die Grabsteine, einer gibt eine Treppe frei. {sword:3}
++ Magisches Schwert
+* brief | Ein Brief für die Alte | Nordosten | brief alte frau trank medizin herzen | sword | letter
+? Alte Frauen in Höhlen schweigen dich an. Vielleicht erwarten sie Post.
+- Einer verteilt Briefe. => Hol den Brief in einer Höhle im Nordosten und zeig ihn in den Höhlen der alten Frauen. {letter}
++ Heiltränke zu kaufen
+* ring | Der Blaue Ring | Osten | ring blau laden 250 statue rubine | sword | ring
+? Ein Laden, den niemand ausschildert, verkauft das Teuerste im Land.
+- Unter einem steinernen Kämpfer. => Berühr die Statuen im Osten, unter einer liegt der Laden. Er kostet 250 Rubine. {ring}
++ Halber Schaden
+* armband | Kraft im Stein | Norden | armband kraftarmband statue felsen abkürzung treppe | sword | bracelet
+? Auch am Nordrand bewachen Steinfiguren mehr als sich selbst.
+- Weck sie auf. => Berühr die Statue am Nordrand westlich vom Todesberg, dann nimm das Armband. {bracelet}
+- Schieb Felsen weg. => Damit öffnest du vier Abkürzungen quer durchs Land.
++ Kraftarmband, Abkürzungen
+* herzen | Fünf Herzen im Freien | Hyrule | herz herzcontainer herzen insel dock | sword | hc:13
+? Fünf Herzen warten draußen, und keines trägt ein Schild.
+- Bomben, Feuer, Floß, Leiter. => Eines an der Ostküste brauchst du die Leiter, eines am See das Floß. Andere sind hinter Wänden und unter einem Busch. {hc:9}
+- Nimm das Herz, nicht den Trank. => In den Höhlen mit zwei Angeboten ist das Herz besser. {hc:13}
++ 5 Herzcontainer
+* geld | Pst, das ist unser Geheimnis | Hyrule | rubine geld geheimnis moblin höhle busch wand | bombs|candle |
+? Nicht jeder Moblin will kämpfen. Manche bezahlen dafür, dass du den Mund hältst.
+- Verbrenn Büsche, spreng Wände. => Einsame Büsche und glatte Felswände in der Nähe von Wegen sind gute Kandidaten.
+- Manche schicken dir eine Rechnung. => Hinter einigen Türen musst du die Tür bezahlen.
++ 10 bis 100 Rubine
+* quest2 | Zweite Quest | Hyrule | zweite quest zelda name neu schwerer | win | quest2
+? Wer Zelda heißt, hat es gleich schwerer.
+- Alles liegt anders. => Nach dem Abspann beginnt die zweite Quest. Mit dem Namen ZELDA startest du sie sofort. {quest2}
+- Durch Wände gehen. => Dort lassen sich manche Wände in den Leveln einfach durchlaufen, und die Flöte öffnet mehr.
++ Neue Level

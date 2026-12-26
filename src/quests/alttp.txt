@@ -1,0 +1,120 @@
+# A Link to the Past
+== haupt
+* h1 | Eine Stimme im Regen | Schloss Hyrule | | | boots|pendant1|bow|@410:80
+? Jemand ruft dich nachts, und dein Onkel ist schon weg.
+- Der Busch neben dem Schloss ist nicht festgewachsen. => Heb den Busch östlich am Schloss hoch und fall hinein. Dein Onkel gibt dir Schwert und Schild. {sword shield}
+- Der Weg hinaus ist dunkel. => Befrei Zelda und schieb im Thronsaal das Wappen zur Seite. Mit der Lampe geht es zur Kirche. {lamp}
+* h2 | Der Ostpalast | Ost-Hyrule | | sword | pendant1
+? Ein alter Mann versteckt sich, und sein Dorf sagt nicht, wo.
+- Im Osten stehen Ruinen. => Sahasrahla sitzt in der Hütte vor dem Ostpalast. Hol im Palast den Bogen. {bow}
+- Pfeile, wenn sie kommen. => Armos-Ritter: Schieß jeden dreimal. Der letzte wird rot und springt. {pendant1}
+* h3 | Der Wüstenpalast | Wüste | | pendant1 | pendant2
+? Steht da etwas auf dem Stein? Lesen müsste man können.
+- Renn gegen das Regal. => Sahasrahla gibt dir die Stiefel. Ramm in der Bibliothek das Regal, dann fällt das Buch herunter. {boots book}
+- Unter dem Sand rumpelt es. => Hol im Palast den Krafthandschuh. Lanmolas: Schlag auf den Kopf, sobald er auftaucht. {glove pendant2}
+* h4 | Turm des Hera | Todesberg | | glove | pendant3
+? Auf dem Berg irrt ein alter Mann ohne Licht umher.
+- Geh mit ihm. => Bring ihn durch die dunkle Höhle nach Hause, er schenkt dir den Spiegel. {mirror}
+- Rund und rutschig. => Hol im Turm die Mondperle. Moldorm: Schlag auf das Ende und fall nicht herunter. {moonpearl pendant3}
+* h5 | Das Schwert im Wald | Verlorene Wälder | | pendant1 pendant2 pendant3 | sword:2
+? Im Nebel stehen viele Schwerter. Eines davon ist echt.
+- Drei Amulette genügen. => Geh im Nordwesten der Wälder zur Lichtung und zieh das Master-Schwert. {sword:2}
+* h6 | Agahnim | Schloss Hyrule | | sword:2 | agahnim
+? Ein Zauberer sitzt auf einem Stuhl, der ihm nicht gehört.
+- Das Schwert schneidet auch Magie. => Zerschlag die Barriere am Schlossturm und schlag ihm seine Kugeln zurück. {agahnim}
+* h7 | Palast der Finsternis | Schattenwelt | | agahnim moonpearl | hammer
+? Eine andere Welt, und ein Affe, der gern bezahlt wird.
+- Er kostet 110 Rubine. => Bezahl Kiki zweimal, dann öffnet er den Palast. Hol den Hammer. {hammer}
+- Klopf ihm die Maske ab. => Helmasaurus-König: Hammer oder Bomben auf die Maske, danach Schwert oder Pfeile.
+* h8 | Sumpfpalast | Schattenwelt | | hammer flippers|hammer | hookshot
+? Kein Wasser drinnen. Vielleicht ist zu Hause der Stöpsel noch drin.
+- Öffne den Damm in der Lichtwelt. => Zieh im Dammhaus am Sumpf den Hebel und geh mit dem Spiegel hinüber. Ohne Flossen geht es nicht. {flippers hookshot}
+- Zieh ihm den Pelz ab. => Arrghus: Hol die Puschel einzeln mit dem Enterhaken.
+* h9 | Skelettwald und Diebesversteck | Schattenwelt | | hookshot | glove:2
+? Ein Wald mit vielen Eingängen und ein Dorf, dessen Statue eine Klappe hat.
+- Verbrenn den letzten Eingang. => Hol im Skelettwald den Feuerstab, damit öffnest du den großen Schädel. {firerod}
+- Sie mag kein Licht. => Zieh im Dorf an der Heugabel der Statue. Bring das Mädchen ins Helle, dann zeigt Blind sein Gesicht. {glove:2}
+* h10 | Eispalast und Sumpf des Elends | Schattenwelt | | glove:2 firerod | somaria
+? Ein Palast im See, und einer, der nur bei schlechtem Wetter aufgeht.
+- Feuer gegen Eis. => Heb am See der Lichtwelt den dunklen Stein und geh hinüber. Kholdstare schmilzt mit Feuerstab oder Bombos. {armor}
+- Ein Zauber öffnet die Tür. => Hol auf dem Todesberg das Äther-Medaillon mit Schwert und Buch und nutz es vor dem Eingang. Drinnen liegt der Somaria-Stab. {ether somaria}
+* h11 | Schildkrötenfels | Schattenwelt | | somaria quake|somaria | crystal:7
+? Oben auf dem Berg schläft etwas mit dickem Panzer.
+- Wirf etwas in den See der Schatten. => Der Wels im Steinkreis gibt dir das Beben-Medaillon. Nutz es auf dem Schildkrötenkopf. {quake}
+- Rot, blau, weiß. => Trinexx: Feuer auf den blauen Kopf, Eis auf den roten, dann das Schwert. {crystal:7}
+* h12 | Ganon | Schattenwelt | | crystal:7 | win
+? Sieben Kristalle, ein Turm und ein sehr tiefes Loch in der Pyramide.
+- Alte Bekannte im Turm. => Steig Ganons Turm hoch und besieg Agahnim noch einmal.
+- Mach das Licht wieder an. => Ganon: Zünd die Fackeln an, triff mit dem Schwert und schieß dann mit Silberpfeilen. {win}
+
+== neben
+* krank | Der kranke Junge | Kakariko | kranker junge netz flasche insekten bett | bottle | net
+? In Kakariko hustet ein Kind und hat etwas, das es gerade nicht braucht.
+- Er will sehen, dass du etwas Leeres dabei hast. => Zeig ihm eine Flasche. {net}
++ Schmetterlingsnetz
+* pilz | Die Hexe und der Pilz | Ost-Hyrule | hexe pilz magiepulver pulver wald trank | sword | powder
+? Es riecht seltsam im Wald, und jemand am Fluss rührt in einem Topf.
+- Bring ihr den Geruch. => Hol den Pilz in den Verlorenen Wäldern. {mushroom}
+- Gib ihr Zeit. => Gib ihn der Hexe, geh ein wenig weg und hol das Pulver in ihrer Hütte. {powder}
++ Magiepulver
+* fledermaus | Die beleidigte Fledermaus | Kakariko | fledermaus altar magie halb höhle schmiede zaubermantel | powder hammer|powder | halfmagic
+? Neben der Schmiede liegt eine Höhle mit einem Altar, der nach Gewürz verlangt.
+- Der Eingang liegt unter Pfählen. => Klopf sie mit dem Hammer weg oder geh mit dem Zaubermantel darüber. Streu Pulver auf den Altar. {halfmagic}
++ Halber Magieverbrauch
+* schmied | Der verschwundene Schmied | Kakariko | schmied zwerg frosch bruder schwert gehärtet | glove:2 agahnim | sword:3
+? In der Schmiede arbeitet nur einer, und die Arbeit reicht für zwei.
+- Er hüpft jetzt. => Such in der Schattenwelt am selben Ort den Frosch hinter den dunklen Steinen und bring ihn mit dem Spiegel zurück. {@411:4}
+- Zehn Rubine und etwas Geduld. => Lass dein Schwert härten und hol es später ab. {sword:3}
++ Gehärtetes Schwert
+* truhe | Die violette Truhe | Schattenwelt | truhe lila violett mann wüste schloss flasche dieb | glove:2 | @3c9:10
+? Dort, wo daheim ein Schmied wohnt, steht eine Truhe, die niemand aufbekommt.
+- Sie will getragen werden. => Nimm sie mit und lauf ohne Umweg. Ein Mann beim Schild am Eingang der Wüste kann mit Schlössern umgehen. {@3c9:10}
++ Flasche
+* floete | Der Junge mit der Flöte | Kakariko | flöte junge hain schaufel vogel graben baum | moonpearl agahnim | flute2
+? In einem Hain spielt jemand für Tiere. Kommst du näher, ist niemand da.
+- Drüben sitzt er noch. => Sprich in der Schattenwelt am selben Ort mit dem Wesen und nimm die Schaufel. {shovel}
+- Grab, wo er saß. => Grab im Hain bei den Blumen, geh damit zurück und spiel sie ihm vor. {shovel:2}
+- Weck den Hahn. => Spiel sie vor der Statue in Kakariko. {flute2}
++ Flöte mit Schnellreise
+* flaschen | Vier Flaschen | Hyrule | flasche flaschen händler brücke camper kneipe | sword | bottle:4
+? Eine verkauft jemand auf der Straße, eine liegt da, wo man trinkt.
+- Eine kostet 100 Rubine. => Kauf sie beim Händler in Kakariko, die nächste liegt hinten im Gasthaus. {bottle:2}
+- Zwei sind schwerer. => Schwimm unter die Brücke im Osten zum Camper und kümmer dich um die violette Truhe in der Schattenwelt. {bottle:4}
++ 4 Flaschen
+* superbombe | Die dicke Fee | Schattenwelt | bombe riesenbombe pyramide fee silberpfeile goldenes schwert | crystal:5|crystal:7 | sword:4 bow:2
+? Die Pyramide hat einen Riss, der für normale Bomben zu groß ist.
+- Der Bombenladen hat etwas Neues. => Kauf nach Kristall 5 und 6 die Riesenbombe und lauf damit vorsichtig zur Pyramide. {bigbomb|@22c:10}
+- Wirf etwas hinein. => Wirf dort Schwert und Bogen in die Quelle und sag die Wahrheit. {sword:4 bow:2}
++ Goldenes Schwert, Silberpfeile
+* zora | Zoras teure Flossen | Zora-Fluss | zora könig flossen 500 wasserfall schwimmen | glove | flippers
+? Oben am Fluss sitzt jemand Großes und handelt nicht.
+- Er nennt einen Preis. => Geh den Fluss hinauf bis zum Ende und zahl 500 Rubine. {flippers}
+- Schwimm zurück und schau hinter Wasser. => Im Wasserfall bei seinem Reich wohnt eine Fee, die Schild und Bumerang verbessert. {shield:2|boomerang:2}
++ Flossen, Feuerschild, Magischer Bumerang
+* medaillons | Zwei alte Steintafeln | Hyrule | medaillon bombos äther tafel buch schwert wüste | book sword:2 | bombos ether
+? Zwei Steine tragen eine Schrift, die nicht jeder lesen kann.
+- Halt dein Buch hoch. => Eine steht am Todesberg links vom Turm. {ether}
+- Die andere erreichst du von drüben. => Geh in der Schattenwelt südlich der Wüste an dieselbe Stelle und nutz den Spiegel. {bombos}
++ Äther und Bombos
+* mantel | Das Grab des Königs | Friedhof | grab friedhof mantel zaubermantel unsichtbar stein | glove:2 boots | cape
+? Ein Grab auf dem Friedhof ist schwerer bewacht als die anderen.
+- Ein dunkler Stein liegt davor. => Heb die dunklen Steine mit dem Titanhandschuh und renn gegen den Grabstein. {cape}
++ Zaubermantel
+* byrna | Der blaue Stab | Schattenwelt | byrna stab stacheln höhle todesberg | hammer glove:2|cape hammer | byrna
+? Ein Gang voller Stacheln. Wer hier durchgeht, will wirklich etwas.
+- Mach dich unangreifbar. => Geh auf dem dunklen Todesberg mit dem Zaubermantel oder viel Medizin durch die Stachelhöhle. {byrna}
++ Byrna-Stab
+* eis | Der kalte Stab | Hylia-See | eisstab stab höhle see bombe wand | bombs|sword | icerod
+? Am See ist eine Wand dünner als die anderen.
+- Such östlich vom See. => Spreng die Wand neben der Höhle im Südosten und öffne die Truhe. {icerod}
++ Eisstab
+* herz | Herzen in Stücken | Hyrule | herzteil herzteile herz sammeln | sword | hp:24
+? Hinter Bäumen, auf Klippen, in Brunnen: Viele kleine Dinge ergeben ein großes.
+- Der Spiegel bringt dich auf Klippen. => Siehst du ein Teil, das du nicht erreichst, such die Stelle in der Schattenwelt und nutz dort den Spiegel. {hp:8}
+- Spiele zahlen aus. => Auch das Wettrennen bei Kakariko, das Grab-Spiel und die Truhen im Dorf der Diebe bringen je eines. {hp:16}
+- Alle 24. => Vergiss den Brunnen in Kakariko, die Bibliothek-Umgebung und die Pyramide nicht. {hp:24}
++ 6 Herzen
+* teich | Der Teich des Glücks | Hylia-See | teich glück rubine fee pfeile bomben insel mehr | flippers | bombcap:4|arrowcap:4
+? Mitten im See kann man Geld ins Wasser werfen, und das ist gar nicht dumm.
+- Jeweils 100 Rubine. => Wirf in der Höhle auf der Insel Rubine hinein und wähl zwischen mehr Bomben und mehr Pfeilen. {bombcap|arrowcap}
++ Mehr Bomben und Pfeile

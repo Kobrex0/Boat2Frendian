@@ -539,6 +539,12 @@ kbd{display:inline-block;min-width:20px;padding:1px 6px;border:1px solid var(--b
 .padvals{font:12px ui-monospace,monospace;color:var(--tx2);text-align:center;margin:2px 0 8px;white-space:pre-wrap}.padraw summary{cursor:pointer;font-size:12px;color:var(--tx2);margin:4px 0}
 .zlvdlg{position:fixed;inset:0;z-index:950;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
 .zlvbox{background:var(--surf);border:1px solid var(--bd);border-radius:14px;padding:18px 20px;width:min(520px,92vw);max-height:88vh;overflow-y:auto;box-shadow:var(--shadow)}
+.zlvbox.questbox{width:min(720px,94vw);max-width:none;height:min(820px,90vh);max-height:90vh;overflow-y:auto;display:flex;flex-direction:column}
+.questbox>*{flex:none}.questbox h2{display:flex;align-items:center;gap:10px}.questbox h2 small{font-size:12px;font-weight:400;color:var(--tx3)}
+.questbox h3{margin:18px 0 0;font-size:14px;color:var(--tx2)}.questbox .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.questbox .row.unten{margin-top:auto;padding-top:18px}
+.questbox input[type=search]{margin-top:12px;width:100%;box-sizing:border-box}
+.qspur,.qtipp,.qgenau,.qweg{margin:12px 0 0;padding:12px 14px;border-radius:10px;border:1px solid var(--bd);line-height:1.5;font-size:14.5px}
+.qspur{font-style:italic}.qtipp{border-left:4px solid var(--acc)}.qgenau{border-left:4px solid #e2b23a}.qweg{color:var(--tx3);font-size:13px;padding:8px 14px}
 .manbg{flex-direction:column;align-items:stretch;justify-content:flex-start;background:rgba(0,0,0,.88)}
 .manhead,.manfoot{display:flex;align-items:center;gap:12px;padding:10px 16px;color:#eee}.manhead span{opacity:.75;flex:1}.manfoot{justify-content:center}.mannum{min-width:70px;text-align:center}
 .manstage{flex:1;min-height:0;overflow:auto;display:flex;padding:12px;outline:none;cursor:pointer;perspective:1800px}.manpage{margin:auto;flex:none;background:#fff;box-shadow:0 8px 40px rgba(0,0,0,.6)}
@@ -1640,6 +1646,7 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 <script src="tracker-defs.js"></script>
 <script src="tracker-icons.js"></script>
 <script src="tracker-ui.js"></script>
+<script src="quests-ui.js"></script>
 <script src="masks-ui.js"></script>
 <script src="steuerung-ui.js"></script>
 <script src="anleitung-ui.js"></script>

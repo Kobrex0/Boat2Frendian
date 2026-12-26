@@ -3,7 +3,7 @@
 // und schickt über „UAT“ (kleine WebSocket-Verbindung auf diesem PC, PopTracker verbindet sich von selbst) mit, was trackerread.js im Spiel liest.
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), crypto = require("crypto"), fsp = fs.promises, { ipcMain } = require("electron");
-const T = require("./tracker-defs.js"), READ = require("./trackerread.js"), LIVE = require("./trackerlive.js"), LAGE = require("./trackerlage.js"), RACEW = require("./racewatch.js"), SAVES = require("./saves.js"), ROMID = require("./romid.js"), { POP, download } = require("./ap.js"), KARTEN = require("./karten.js"), BILDER = require("./tracker-bilder.js");
+const T = require("./tracker-defs.js"), QUESTS = require("./quests.js"), READ = require("./trackerread.js"), LIVE = require("./trackerlive.js"), LAGE = require("./trackerlage.js"), RACEW = require("./racewatch.js"), SAVES = require("./saves.js"), ROMID = require("./romid.js"), { POP, download } = require("./ap.js"), KARTEN = require("./karten.js"), BILDER = require("./tracker-bilder.js");
 
 let H; // Helfer aus main.js: cfg(), save(), win(), hint(title, msg), log(text), memwatch(), mesenFile(exe), keepRestore(o, fn), dataDir
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -173,16 +173,19 @@ async function karten(name, key) {
   catch (e) { H.log("Item-Tracker: Karten nicht geladen (" + name + "): " + e.message); return "Die Karten konnten nicht geladen werden (" + e.message + "). Der Tracker startet ohne den Reiter „Karte“, beim nächsten Mal wird es wieder versucht."; }
 }
 async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mods), custom, saves }
-  const title = o.g.t, name = T.name(title, o.slot); if (!isOn(title) || !T.all[name]) return null;
+  const title = o.g.t, name = T.name(title, o.slot), mit = isOn(title), quest = QUESTS.an(title) && !!QUESTS.DATEI[name]; if (!mit && !quest || !T.all[name]) return null; // quest: der Quest-Helfer will auch ohne Tracker mitlesen
   stopReading();
-  if (fehlt(name)) { // z. B. nach einem Update: kurz auf Symbole und Karte warten, sonst zeigt der erste Start noch die gezeichneten. Dauert es länger, lädt es im Hintergrund weiter
+  if (mit && fehlt(name)) { // z. B. nach einem Update: kurz auf Symbole und Karte warten, sonst zeigt der erste Start noch die gezeichneten. Dauert es länger, lädt es im Hintergrund weiter
     const key = "tracker#" + title, laden = karten(name, key).then(m => { const w = H.win(); if (w && !w.isDestroyed()) w.webContents.send("ap-progress", { key, msg: m, pct: null }); }); // zum Schluss die Fortschrittszeile leeren
     await Promise.race([laden, wait(LADEN_MAX)]);
   }
-  let fresh; try { fresh = await open(name, o.variant); } catch (e) { H.hint(title, "Item-Tracker: " + e.message); return null; }
+  let fresh = false; if (mit) try { fresh = await open(name, o.variant); } catch (e) { H.hint(title, "Item-Tracker: " + e.message); return null; }
+  const zeig = v => { if (mit) setVars(v); };
   const R = o.custom ? null : reading(title, name, o.g.emu), run = { args: [] }, end = []; let watch = null;
-  const lage = LAGEN[name] && LAGE.lauf(LAGEN[name], path.join(H.dataDir, "tracker", "lage-" + T.slug(name) + ".json")), wo = (orte, ort) => { try { return lage ? lage(orte, ort) : ""; } catch (e) { return ""; } };
-  const on = r => setVars({ live: "an", items: items(r), orte: r.orte || "", pos: wo(r.orte || "", r.ort) }), dir = path.dirname(o.exe), L = STELLEN[name], ml = H.mitlesen();
+  const lage = mit && LAGEN[name] && LAGE.lauf(LAGEN[name], path.join(H.dataDir, "tracker", "lage-" + T.slug(name) + ".json")), wo = (orte, ort) => { try { return lage ? lage(orte, ort) : ""; } catch (e) { return ""; } };
+  const on = r => { if (quest) try { QUESTS.gelesen(name, r); } catch (e) { H.log("Quest-Helfer: " + e.message); } const orte = (r.orte || "").split(" ").filter(x => !/^-?q/.test(x)).join(" "); zeig({ live: "an", items: items(r), orte, pos: wo(orte, r.ort) }); };
+  let QL = []; if (quest) try { QL = QUESTS.stellen(name); } catch (e) { H.log("Quest-Helfer: " + e.message); }
+  const dir = path.dirname(o.exe), L = QL.length ? (STELLEN[name] || []).concat(QL) : STELLEN[name], ml = H.mitlesen();
   try {
     if (R && R.how === "mesen") {
       const d = path.join(H.dataDir, "tracker"), sf = H.mesenFile(o.exe); fs.mkdirSync(d, { recursive: true });
@@ -197,18 +200,18 @@ async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mo
     else if (R && R.how === "dolphin") {
       const id = ROMID.discId(o.rom), mw = H.memwatch(), live = ml && id && LIVE.DOL[title] && LIVE.DOL[title].id === id.slice(0, 4);
       if (live) watch = ch => LIVE.watchDolphin(ml, ch.pid, title, id, on, H.log, L);
-      else if (id && READ.DOL[title] && READ.DOL[title](id) && mw) watch = ch => { let stop = null; const t = setTimeout(() => { stop = READ.watchDolphin(mw, ch.pid, title, id, on, H.log, L); }, 3000), stop2 = ml && lage && LIVE.watchOrt(ml, ch.pid, title, id, ort => setVars({ pos: wo(undefined, ort) }), H.log); return () => { clearTimeout(t); if (stop) stop(); if (stop2) stop2(); }; };
+      else if (id && READ.DOL[title] && READ.DOL[title](id) && mw) watch = ch => { let stop = null; const t = setTimeout(() => { stop = READ.watchDolphin(mw, ch.pid, title, id, on, H.log, L); }, 3000), stop2 = ml && lage && LIVE.watchOrt(ml, ch.pid, title, id, ort => zeig({ pos: wo(undefined, ort) }), H.log); return () => { clearTimeout(t); if (stop) stop(); if (stop2) stop2(); }; };
       else H.log("Item-Tracker: diese Fassung kann nicht mitgelesen werden (" + (id || "keine Kennung") + ")");
     }
   } catch (e) { H.log("Item-Tracker: Mitlesen nicht möglich: " + e.message); watch = null; }
-  setVars({ live: watch ? "warten" : "aus", items: "", orte: "", pos: "" });
+  zeig({ live: watch ? "warten" : "aus", items: "", orte: "", pos: "" });
   if (fresh) { // erst PopTracker, dann das Spiel: So liegt am Ende das Spiel vorn und bekommt den Controller
     const t0 = Date.now(); while (!socks.size && Date.now() - t0 < 5000 && POP.alive(CUR && CUR.ch)) await wait(100);
     H.log("Item-Tracker: " + (socks.size ? "PopTracker verbunden nach " : "PopTracker nicht verbunden, gewartet ") + (Date.now() - t0) + " ms");
     const w = H.win(); if (w && !w.isDestroyed()) w.focus();
   }
   const mine = CUR; let done = false;
-  const finish = () => { if (done) return; done = true; end.forEach(f => f()); if (READER && READER.run === run) stopReading(); if (fresh && CUR === mine) POP.close(mine.ch).catch(() => {}); };
+  const finish = () => { if (done) return; done = true; if (quest) QUESTS.ende(name); end.forEach(f => f()); if (READER && READER.run === run) stopReading(); if (fresh && CUR === mine) POP.close(mine.ch).catch(() => {}); };
   run.failed = finish;
   run.started = ch => { READER = { run, stop: watch ? watch(ch) : null }; ch.once("exit", () => setTimeout(finish, 1200)); ch.once("error", finish); }; // kurz warten: der letzte Spielstand soll noch ankommen
   return run;
@@ -221,6 +224,7 @@ const alle = title => [...new Set([0, 1, 2, 3].filter(i => T.get(title, i)).map(
 function init(h) {
   H = h; KARTEN.init({ dir: () => path.join(POP.dir(), "b2f-karten"), download }); BILDER.init({ dir: () => path.join(POP.dir(), "b2f-symbole"), download, quelle: KARTEN.quelle });
   const on = (n, f) => ipcMain.handle(n, (_, ...a) => f(...a));
+  QUESTS.init({ cfg: H.cfg, save: H.save, win: H.win, file: path.join(H.dataDir, "quests.json"), how: (title, name, emu) => { const R = !(H.cfg().custom || {})[title] && reading(title, name, emu); return R ? R.how : null; } });
   on("tracker-info", (title, emu) => {
     const G = T.get(String(title), 0); if (!G) return null; const R = reading(title, T.name(title, 0), emu);
     return { on: isOn(title), pop: POP.ok(), karte: KARTEN.hat(T.name(title, 0)), fehlt: G ? alle(title).some(fehlt) : false, quelle: KARTEN.quelle(T.name(title, 0)), version: POP.version(), how: (H.cfg().custom || {})[title] ? null : R && HOW[R.how] };

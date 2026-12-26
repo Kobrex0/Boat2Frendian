@@ -1,0 +1,106 @@
+# Oracle of Seasons
+== haupt
+* h1 | Die Tänzerin | Holodrum | | | sword
+? Eine Tänzerin wird entführt, und plötzlich schneit es im Sommer.
+- Im Dorf weiß man mehr. => Geh nach Horon und weiter zur Heldenhöhle im Westen. {sword}
+* h2 | Knorrige Wurzel | Nord-Horon | | sword | e1
+? Ein Baum schläft im Dorf und braucht einen Stups.
+- Schneid die Blase. => Der Maku-Baum gibt dir den Schlüssel für Level 1. {gnarledkey}
+- Hol den Samenbeutel. => Aquamentus: Bleib in Bewegung und triff das Horn. {satchel e1}
+* h3 | Unter der Erde | Subrosia | | e1 | rod
+? Jemand unter einer Kapuze hat es eilig. Folg ihr nicht zu offensichtlich.
+- Sie führt dich in ein anderes Land. => Folg Rosa östlich vom Dorf bis zum Portal. Hol im Tempel den Stab. {rod winter}
+* h4 | Schlangenreste | Wälder des Winters | | rod | e2
+? Schnee ist manchmal eine Treppe.
+- Zünd Bäume an. => Nimm Glutsamen mit und geh nach Osten in die verschneiten Wälder. {bracelet}
+- Räum ihn um. => Dodongo: Wirf ihm Bomben ins Maul und schieb ihn in die Stacheln. {e2}
+* h5 | Höhle der Giftmotte | Spulen-Sumpf | | e2 | e3
+? Der Sumpf braucht einen Schlüssel, und seine Besitzerin hat ihn verlegt.
+- Schau im Haus im Sumpf. => Öffne das Schleusentor mit dem Schlüssel des Wärters. {floodkey}
+- Eine Verabredung in Subrosia. => Grab für Rosa das Sternen-Erz am Strand aus und tausch es gegen die Schleife. Sie öffnet dir viele Türen. {starore summer}
+- Sie hat etwas gegen offenes Feuer. => Hol die Feder. Mothula: Nicht in die Löcher fallen, Samen helfen. {feather e3}
+* h6 | Drachentanz | Berg Cucco | | e3 | e4
+? Eine Stadt im See, und ein Lehrer, der nur Taucher ernst nimmt.
+- Gewinn die Plakette zurück. => Tauch schneller als der Lehrer, er lehrt dich schwimmen. {plaque|flippers}
+- Ein Bär mag Bananen. => Hol mit dem Frühling die Banane, dann hilft dir Moosh zum Schlüssel. {spring dragonkey}
+- Auge auf, Pfeil rein. => Gohma: Zerschlag die Schere, dann schieß mit der Schleuder ins Auge. {slingshot e4}
+* h7 | Einhornhöhle | Brillensee | | e4 | e5
+? Ein See wie eine Brille. Im Herbst sieht man besser.
+- Hol die vierte Jahreszeit. => Den Turm des Herbstes erreichst du in Subrosia mit Feder und Bomben. {autumn}
+- Nord und Süd. => Digdogger: Schwing mit den Magnethandschuhen die Stachelkugel gegen ihn. {magnet e5}
+* h8 | Uralte Ruinen | Tarm-Ruinen | | e5 | e6
+? Vier Juwelen öffnen ein Tor, und der Wald dahinter kennt nur eine Reihenfolge.
+- Such sie im Sumpf, am Damm und in der Moblin-Burg. => Rund, Pyramide, Quadrat und X. {jewels|jewel1 jewel2 jewel3 jewel4}
+- Winter, Herbst, Frühling, Sommer. => So geht es im Verlorenen Wald nach Westen weiter. Manhandla: Wirf den Magischen Bumerang in die offenen Köpfe. {boomerang:2 e6}
+* h9 | Gruft des Entdeckers | Westküste | | e6 | e7
+? Piraten sitzen auf dem Trockenen und suchen eine Glocke.
+- Sie liegt im Sand. => Hol die rostige Glocke in der Samasa-Wüste, lass sie in Subrosia putzen und bring sie dem Kapitän. {rustybell piratebell}
+- Spring weiter. => Gleeok: Schlag beide Köpfe kurz nacheinander ab. {feather:2 e7}
+* h10 | Schwert-und-Schild-Labyrinth | Tempelreste | | e7 | e8
+? Über Lava, zwischen Vulkanen, in einem Tempel aus zwei Hälften.
+- Wechsel oft zwischen oben und unten. => Leg eine Bombe in Subrosia in den Vulkan und geh über die Portale weiter.
+- Heiß und kalt. => Medusakopf: Blende ihn mit Samen aus der Hyper-Schleuder. {slingshot:2 e8}
+* h11 | Schloss Onox | Norden | | e8 | win
+? Der Baum hat aus acht Dingen ein einziges gemacht.
+- Hol den Großen Maku-Samen. => Sprich mit dem Maku-Baum und geh nach Norden. {makuseed}
+- Schlag nicht die Tänzerin. => Onox: Nutz den Stab, wenn er Din vor sich hält. Als Drache triffst du ihn nur auf dem Kopf, wenn du über seine Hände springst. {win}
+
+== neben
+* tausch | Vom Vogelbuch zum Edlen Schwert | Holodrum | tausch tauschen buch ei puppe topf suppe vase fisch megafon pilz vogel fett grammofon schwert | sword | trade:12|sword:2
+? Ein gelehrter Mann in Horon gibt gern Bücher her. Damit fängt es an.
+- Wer mag Hühner? => Buch zu Malon im Norden, ihr Ei zu Maple (stoß mit ihr zusammen). {trade:3}
+- Gruseliges für die eine, Geschirr für den anderen. => Puppe zu Frau Ruul in der Ebene, Topf zum Koch in Subrosia, die Suppe zu Biggoron auf den Berg. {trade:6}
+- Sammler und Fischer. => Vase zu Ingo in der versunkenen Stadt, den Fisch zum Mann mit der Katze auf dem Baum. {trade:8}
+- Weck ihn auf. => Megafon zu Talon in der Höhle am Berg Cucco, den Pilz zu Syrup, den Vogel zum Uhrmacher in Horon. {trade:11}
+- Es dreht sich. => Fett zu Guru-Guru an der Windmühle. Spiel das Grammofon vor dem Deku-Kratzer im Verlorenen Wald, er sagt dir den Weg. {trade:12}
+- Der Weg. => Geh mit den Jahreszeiten, die er nennt, und zieh das Schwert. {sword:2}
++ Edles Schwert
+* goldtiere | Vier goldene Gegner | Holodrum | gold golden goldene bestien gegner alter mann ring | rod | @411:20
+? Ein alter Mann im Norden von Horon spricht von vier Tieren, je eines pro Jahreszeit.
+- Eines pro Jahreszeit. => Oktorok im Sommer, Moblin im Herbst, Leune im Winter, Eisenritter im Frühling.
+- Geh nicht unvorbereitet. => Such im Südwesten des Spulen-Sumpfs, bei den Schlangenresten, in den Tarm-Ruinen und an der Westküste. {@411:20}
++ Roter Ring (doppelter Schaden)
+* tanz | Tanzen in Subrosia | Subrosia | tanz tanzen disco bumerang rhythmus subrosia | rod | @295:20
+? Unter der Erde gibt es eine Tanzfläche, und keiner sieht dabei aus wie du.
+- Ein Schritt nach dem anderen. => Mach die Schritte im Takt nach. Beim ersten Sieg gibt es den Bumerang oder ein anderes Geschenk. {@295:20}
++ Bumerang
+* tier | Ein Freund fürs Reisen | Holodrum | flöte ricky dimitri moosh tier känguru dodongo bär | e1 | flute
+? Ein Boxer mit Beutel, ein Schwimmer mit Zähnen und ein Bär mit Flügeln.
+- Kauf keine Flöte, wenn du Ricky willst. => Kaufst du sie im Laden, wird es Dimitri. Holst du sie beim Tanzen, wird es Moosh. Sonst wird es Ricky.
+- Hilf zuerst Ricky. => Bring ihm seine Handschuhe aus Subrosia wieder. {gloves flute}
++ Tierflöte
+* schmied | Zwei Erze | Subrosia | erz erze schmied schild rot blau hartes schmelzofen | feather magnet|feather bracelet | shield:2
+? In Subrosia glüht ein Ofen, und zwei farbige Steine liegen weit auseinander.
+- Bring sie zusammen. => Such das Rote und das Blaue Erz und gib sie in den Schmelzofen. {redore blueore}
+- Der Schmied macht den Rest. => Trag das harte Erz mit deinem Holzschild zu ihm. {hardore shield:2}
++ Eisenschild
+* karte | Der Laden im Hinterzimmer | Horon | mitgliedskarte geheim laden schatzkarte ringkiste gasha | feather | jmap|card
+? Der Laden in Horon hat einen Keller, von dem der Verkäufer erst redet, wenn du dazugehörst.
+- Die Karte gibt es woanders. => Kauf sie auf dem Markt in Subrosia. {card}
+- Er zeigt, was fehlt. => Kauf im Keller die Schatzkarte für die Juwelen. {jmap}
++ Schatzkarte, Herzteil
+* ringe | Vasus Ringe | Horon | ring ringe vasu schätzen gasha maple | e1|satchel | rings:64
+? In Horon schätzt jemand alles, was rund ist.
+- Der erste kostet nichts. => Hol bei Vasu die Kiste und lass jeden Ring schätzen. {ringbox}
+- Pflanzen, kämpfen, fallen lassen. => Ringe kommen aus Gasha-Nüssen, von Maple, aus Truhen und Spielen. {rings:20}
+- Viele gibt es nur im verknüpften Spiel. => 64 sind es insgesamt. {rings:64}
++ Ringe mit Wirkung
+* gasha | Weiche Erde | Holodrum | gasha samen erde pflanzen nuss ernten | sword | gasha
+? Manche Erde ist weicher als andere und wartet nur auf einen Samen.
+- Lauf darüber. => Pflanz einen Gasha-Samen in weiche Erde und besieg etwa 40 Gegner.
+- Selten gepflückt, besser gefüllt. => Komm zurück und ernte. Einmal ist ein Herzteil darin. {gasha}
++ Ringe, ein Herzteil
+* boxen | Blainos Boxring | Holodrum-Ebene | blaino boxen ring kampf ricky handschuh | bracelet|e2 | @2b4:20
+? In der Ebene steht eine kleine Halle, und dort zählen nur Fäuste.
+- Schlag ihn aus dem Ring. => Weich aus, triff ihn von der Seite und dräng ihn hinaus. {@2b4:20}
++ Ricky-Ring, später Rubine
+* passwoerter | Geheimnisse aus dem anderen Land | Holodrum | geheimnis passwort verknüpft link labrynna farore | linked |
+? Manche Leute hier warten auf ein Wort aus einem Land, das du schon kennst.
+- Nur im verknüpften Spiel. => Hol dir ein Passwort bei Leuten in Labrynna und sag es hier dem passenden Bewohner.
+- Farore merkt sich alles. => Der Uhrmacher, der Schmied, die Taucher und Biggoron belohnen dich. Bring das Rück-Passwort zu Farore im Maku-Baum.
++ Stärkere Items, Ringe, Biggorons Schwert
+* herzteile | Zwölf Herzteile | Holodrum | herzteil herzteile herz | sword | hp:12
+? Unter einem kleinen Baum im Dorf liegt schon das erste.
+- Jahreszeiten legen Wege frei. => Schau an dieselbe Stelle in allen vier Jahreszeiten: Schnee, Pilze, Ranken und Blätter öffnen etwas anderes. {hp:6}
+- Eines hat Maple, eines die Erde. => Dazu kommen Subrosias Markt, die Moblin-Burg, der Friedhof und die Tempelreste. {hp:12}
++ 3 Herzen

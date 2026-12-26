@@ -1,0 +1,31 @@
+# Tingle's Balloon Trip of Love (DS)
+== haupt
+* h1 | In ein Buch gefallen | Das Buch | | | kakashi
+? Eigentlich wolltest du nur lesen, wie man bei Damen gut ankommt.
+- Tipp alles an. => Untersuch jedes Bild gründlich und kombiniere Dinge aus der Tasche mit Dingen im Bild.
+- Auf dem Feld steht jemand. => Hilf Kakashi, der Vogelscheuche, dann kommt er mit. {kakashi}
+* h2 | Der Mann aus Blech | Das Buch | | kakashi | buriki
+? Einer ohne Herz, sagt man. Er ist ganz nett.
+- Er steckt fest. => Hilf Buriki, dem Blechroboter. Er ist gut bei kniffligen Rätseln. {buriki}
+* h3 | Der Löwe ohne Mut | Das Buch | | buriki | lion
+? Groß, stark und unter dem Tisch.
+- Nimm ihm die Angst. => Hilf Lion. Er hebt, was für euch zu schwer ist. {lion}
+* h4 | Ans Ende des Buchs | Das Buch | | kakashi buriki lion | win
+? Vier Freunde, ein gelber Weg und eine letzte Seite.
+- Jeder kann etwas anderes. => Zieh die Freunde an die Stelle, die zu ihnen passt: eng, knifflig oder schwer.
+- Geh zum Ball. => Lad vor der letzten Seite eine Dame ein, deren Herz du gewonnen hast. {ladies win}
+
+== neben
+* damen | Herzen gewinnen | Das Buch | dame damen herz geschenk liebe reden | kakashi | ladies
+? In jedem Kapitel wohnt eine Dame, die nicht auf Tingle gewartet hat.
+- Hör zu, bevor du schenkst. => Sie verraten im Gespräch, was sie mögen. Das richtige Geschenk zählt mehr als ein teures. {ladies}
+- Bleib einer treu. => Willst du ein bestimmtes Ende, gib vor allem ihr Geschenke.
++ Verschiedene Enden
+* dungeon | Das Spiel im Spiel | Das Buch | dungeon spiel laden steuerkreuz 1000 rubine | kakashi | pad
+? Im Laden liegt etwas für den Daumen, und keiner weiß, wofür.
+- Es kostet 1000 Rubine. => Kauf das Steuerkreuz, dann kannst du das Dungeon-Spiel spielen. {pad}
++ Ein kleines Extra-Spiel
+* rubine | Rubine im Bild | Das Buch | rubine geld suchen antippen verstecke | kakashi |
+? Wer nur das Offensichtliche antippt, bleibt arm.
+- Tipp auf alles zweimal. => Büsche, Fenster, Laternen und Wolken lassen Rubine fallen. Schau auf dem Rückweg noch einmal.
++ Rubine für den Laden

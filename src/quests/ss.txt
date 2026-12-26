@@ -1,0 +1,158 @@
+# Skyward Sword (Wii)
+== haupt
+* h1 | Das Ritual der Vögel | Wolkenhort | | | cloth
+? Heute ist dein großer Tag, nur dein Vogel weiß nichts davon.
+- Jemand hat ihn versteckt. => Rede mit den Schülern an der Akademie. Hol dir in der Übungshalle ein Schwert und geh durch die Höhle beim Wasserfall. Zerschlag dort die Seile vor dem roten Vogel. {sword}
+- Schnapp dir die Figur. => Flieg beim Rennen von oben auf den goldenen Vogel hinab und greif zu. {cloth}
+* h2 | Eine Stimme in der Nacht | Wolkenhort | | cloth | sword:2
+? Jemand Blaues will, dass du ihm folgst.
+- Schlaf ist heute nicht. => Folg der Gestalt zur Statue der Göttin und zieh das Schwert. Streck es danach nach oben, um es aufzuladen. {sword:2}
+* h3 | Hinab in den Wald | Phirone | | sword:2 | slingshot
+? Unter den Wolken ist angeblich nichts. Ein grüner Lichtstrahl sieht das anders.
+- Die alte Frau schickt dich weiter. => Spring in das grüne Licht, geh durch den versiegelten Hain und den Tempel dort in den Wald.
+- Kleine, dicke Waldbewohner verstecken sich vor dir. => Such für den Ältesten der Kikwis seine verlorenen Freunde. Die Suchfunktion des Schwerts hilft. Er gibt dir die Schleuder. {slingshot}
+* h4 | Tempel des Himmelsblicks | Phirone | | slingshot | t1
+? Türen mit Augen starren dich an, solange du dein Schwert bewegst.
+- Mach das Auge schwindlig. => Beweg die Schwertspitze im Kreis, bis das Auge umkippt. Unterwegs findest du den Käfer. {beetle}
+- Er schaut genau, wo dein Schwert ist. => Ghirahim: Halt das Schwert auf eine Seite und schlag dann schnell von der anderen. {t1}
+* h5 | Tempel der Erde | Eldin | | t1 | t2
+? Ein roter Strahl, viel Lava und gesprächige Maulwürfe.
+- Der Eingang ist in Teile zerbrochen. => Hol mit den Grabhandschuhen die fünf Teile des Schlüssels aus dem Boden. {mitts}
+- Ein Ball ist hier das beste Boot. => Roll auf der Statue über die Lava und hol die Bombentasche. {bombs}
+- Er schluckt gern. => Belga: Wirf ihm Bomben ins Maul, wenn er einatmet, und schlag auf das Auge. {t2}
+* h6 | Die Mine von Ranelle | Ranelle | | t2 | t3
+? In der Wüste liegen blaue Steine, unter denen alles wieder jung ist.
+- Drei Schalter, eine Tür. => Schlag Zeitsteine an, schick den Käfer zu den Stromknoten und schalte sie ein. Lass dir unterwegs den Greifkäfer geben. {beetle:2}
+- Puste den Sand weg. => Hol den Magischen Krug und leg damit Schalter und Türen frei. {bellows}
+- Hinten hat er Augen. => Moldarach: Schlag die Augen in den Scheren in der richtigen Richtung, dann das Auge in der Mitte. {t3}
+* h7 | Das Tor schließt sich | Versiegelter Hain | | t3 | song1
+? Du warst fast da. Jetzt ist der Weg zu.
+- Sie lässt dir etwas zum Spielen da. => Folg nach der Mine Impa und Zelda zum Tempel der Zeit. Du bekommst die Harfe. {harp}
+- Etwas sehr Großes hat sehr weiße Zehen. => Der Verbannte: Schlag ihm die Zehen ab, bis er umfällt, dann den Pfahl auf dem Kopf hineinschlagen. Lass ihn nicht nach oben kommen.
+- Ein Lied der Zeltstadt öffnet den Himmel. => Rede in der Kneipe auf der Kürbisinsel über die Gewitterwolke und spiel im Turm in der Mitte von Wolkenhort, nachdem du beide Windräder ausgerichtet hast. {song1}
+* h8 | Farores Mut und die Zisterne | Phirone | | song1 | flame1
+? Ohne Schwert, ohne Schild, nur mit deinen Füßen.
+- Lies die Steine auf der Liederinsel. => Dreh die Brücken auf der Insel in der Gewitterwolke richtig und lern das Lied. {song2}
+- Lauf, wenn sie aufwachen. => Prüfung in Phirone: Sammle alle 15 Tropfen. Jeder hält die Wächter 90 Sekunden still. Du bekommst die Schuppe des Wasserdrachen. {scale}
+- Unten ist es weniger hübsch als oben. => Alte Zisterne: Fahr mit der Peitsche Hebel und die Statue in der Mitte. {whip}
+- Nimm ihm die Arme und dann sein Schwert. => Koloktos: Reiß mit der Peitsche die Arme ab, heb sein großes Schwert auf und schlag zu. {flame1}
+* h9 | Nayrus Weisheit und das Sandschiff | Ranelle | | flame1 | flame2
+? Ein Schiff ist verschwunden, mitsamt dem Meer, auf dem es fuhr.
+- Wieder eine Prüfung, wieder ein Lied. => Lern auf der Liederinsel das zweite Lied und besteh die Prüfung in Ranelle. Du bekommst die Greifhaken. {clawshot}
+- Man sieht es nicht, aber es fährt. => Fahr mit dem Boot durch das Sandmeer, hol an drei Orten die Seekarte und such das unsichtbare Schiff mit dem Schwert. Beschieß es mit der Kanone.
+- Oben am Mast sitzt der Stein. => Hol auf dem Sandschiff den Bogen und triff den Zeitstein am Mast. {bow}
+- Ein großes Auge, viele Arme. => Tentalus: Schlag die Arme mit Himmelsstrahlen ab und schieß ins Auge. {flame2}
+* h10 | Dins Kraft und das Feuerheiligtum | Eldin | | flame2 | flame3
+? Es ist zu heiß, um auch nur zu atmen.
+- Die dritte Prüfung. => Lern das dritte Lied und besteh die Prüfung in Eldin. Du bekommst die Feuerschutz-Ohrringe. {earrings}
+- Wasser in Blasen. => Lösch auf dem Gipfel mit Wasserpflanzen und dem Becken die Flammen am Eingang. In der Anlage bekommst du die Mogma-Handschuhe. {goldmitts}
+- Er ist wütender als beim ersten Mal. => Ghirahim: Triff auf der Plattform immer dorthin, wo die Hände nicht sind, und stoß ihn hinunter. {flame3}
+* h11 | Der Verbannte kommt wieder | Versiegelter Hain | | flame3 | songhero
+? Der Hain bebt, und einer aus Wolkenhort hat ein Katapult gebaut.
+- Hilf mit dem Katapult. => Schieß Groose auf den Verbannten, wenn er klettert oder fliegt. Danach geht es durch das zweite Zeittor.
+- Der große Wal ist krank. => Hol in Wolkenhort den Kürbissuppen-Topf und bring ihn mit Scrapper in die Gewitterwolke. Schieß Levias die Augen des Parasiten weg.
+- Drei Drachen, drei Strophen. => Sammle im überfluteten Wald die Noten ein, hol am Vulkan deine Ausrüstung zurück und zieh für den Donnerdrachen einen Lebensbaum. Der Setzling wächst in der Vergangenheit im versiegelten Tempel. {songhero}
+* h12 | Die Prüfung in Wolkenhort | Wolkenhort | | songhero | stonetrial
+? Die letzte Prüfung findet dort statt, wo du wohnst.
+- Du kennst hier jeden Winkel. => Spiel das Lied des Helden in Wolkenhort und such alle Tropfen. Leg den Stein danach in das Auge an der Vogelstatue. {stonetrial}
+* h13 | Das Himmelsschloss | Wolkenhort | | stonetrial | triforce:3
+? Räume, die sich verschieben lassen wie ein Spielzeug.
+- Denk in Kacheln. => Verschieb an den Schalttafeln die Räume so, dass die Ausgänge zueinander passen. In drei Räumen liegt ein Teil des Triforce. {triforce:3}
+* h14 | Todbringer | Versiegelter Hain | | triforce:3 | win
+? Das Ende liegt am Anfang.
+- Erst seine Armee, dann er. => Kämpf dich den Hain hinunter, besieg Ghirahim dreimal und folg ihm in die Vergangenheit.
+- Fang den Blitz. => Todbringer: Heb das Schwert bei Gewitter nach oben, bis der Blitz einschlägt, und schick ihm den Strahl. {win}
+
+== neben
+* kristalle | Das Ungeheuer unter der Stadt | Wolkenhort | batreaux dämon kristalle dankbarkeit mädchen kukiel friedhof nacht | t2|tablets:2 | crystals:80|@28:40
+? Ein Kind ist weg, und nachts bewegt sich auf dem Friedhof ein Grabstein.
+- Frag den Säufer im Basar. => Geh nachts zum Friedhof, schlag den leuchtenden Grabstein an und schieb ihn weg. Die Tür am Schuppen ist jetzt offen. Unten wohnt Batreaux. {crystals}
+- Er möchte ein Mensch werden. => Hilf den Leuten in Wolkenhort, jede gute Tat gibt 5 Kristalle. Nachts liegen außerdem 15 einzelne herum. {crystals:30}
+- Achtzig Stück. => Bring Batreaux alle 80 Kristalle. {@28:40|crystals:80}
++ Größere Geldbörsen, ein Herzteil, die größte Geldbörse
+* orielle | Der verletzte Vogel | Der Himmel | orielle parrow vogel medizin insel schwester sporen | t2|tablets:2 | @35:4
+? Ein Bruder wartet auf dem Platz auf jemanden, der nicht zurückkommt.
+- Eine Insel im Südwesten. => Sprich mit Parrow und flieg zur kleinen Insel, auf der Orielle mit ihrem Vogel sitzt.
+- Sie braucht etwas in einer Flasche. => Hol bei Parrow die Pilzsporen und bring sie ihr. {@35:2}
+- Er würde es gern hören. => Sag Parrow Bescheid. {@35:4}
++ 10 Kristalle, eine Flasche
+* wryna | Frühjahrsputz | Wolkenhort | mallara staub putzen haus pipit mutter besen | bellows | @40:40
+? In einem Haus liegt der Staub so hoch, dass man Betten darin machen könnte.
+- Kein Besen, aber du hast etwas Besseres. => Hilf Mallara, Pipits Mutter, und blas mit dem Magischen Krug den Staub aus dem ganzen Haus, auch an den Wänden. {@40:40}
++ 5 Kristalle, 20 Rubine
+* fledge | Fledge will stark werden | Wolkenhort | fledge training ausdauer trank kürbis bogenschießen liegestütze akademie | t3 | @34:10
+? Nachts schnauft jemand in der Akademie.
+- Er braucht etwas aus dem Basar. => Besuch Fledge nachts in seinem Zimmer und bring ihm einen Ausdauertrank.
+- Gib ihm Zeit. => Komm später wieder, dann ist er dankbar und stellt sein Schießspiel auf. {@34:10}
+- Triff viele hintereinander. => Schaff beim Kürbisschießen 600 Punkte: Fehlschüsse setzen die Serie zurück. {@28:20}
++ 5 Kristalle, Herzteil
+* liebesbrief | Der Brief | Wolkenhort | brief cawlin karane hand toilette papier liebe | song1 |
+? Nachts ruft auf der Akademie-Toilette jemand um Hilfe. Und tags sucht einer einen Boten.
+- Cawlin schreibt nicht gern über Gefühle. => Nimm in der Akademie unten Cawlins Brief an.
+- Du entscheidest. => Entweder gibst du den Brief Karane (und erzählst Pipit davon) oder nachts der Hand in der Toilette. Beides gibt Kristalle.
++ 5 Kristalle
+* rad | Dodohs Glücksrad | Der Himmel | dodoh rad glücksinsel fun fallschirm springen scrapper bunte insel | song1 | @36:1
+? Auf einer bunten Insel weint ein Mann, weil seinem Spiel das Wichtigste fehlt.
+- Es ist durch die Wolken gefallen. => Such das Rad in der Wüste von Ranelle, nicht weit vom Eingang, und weck den Zeitstein, um hinaufzukommen. Scrapper trägt es. {@36:1}
+- Jetzt darfst du springen. => Fall durch alle fünf Ringe und land auf dem besten Feld. {@253:8}
++ 5 Kristalle, Herzteil
+* peatrice | Das Mädchen an der Garderobe | Wolkenhort | peatrice peater basar taschen liebe lager theke | t3 |
+? Jemand im Basar seufzt immer lauter, je öfter du kommst.
+- Komm einfach oft vorbei. => Gib im Basar öfter etwas bei Peatrice ab, bis sie dich nachts zu sich bittet.
+- Sag ihr die Wahrheit, oder was sie hören will. => Beide Antworten bringen Kristalle. Bei einem Nein gibt sie dir am nächsten Abend ihr Vater.
++ 5 Kristalle
+* bertie | Die Rassel im Vogelnest | Wolkenhort | bertie baby rassel nest trank vater basar | t3 | @35:20
+? Im Trankladen ist ein Vater sehr, sehr müde.
+- Etwas ist weg, das klappert. => Sprich abends mit dem müden Vater. Such das Vogelnest auf dem Dach der Windmühle mit Käfer oder Greifhaken ab. {rattle}
+- Gib sie zurück. => Bring ihm abends im Haus die Babyrassel. {@35:20}
++ 5 Kristalle
+* kugel | Die gesprungene Kugel | Wolkenhort | sparrot wahrsager kristallkugel eldin basar | flame1 | @2a:8
+? Der Wahrsager sieht nichts mehr.
+- Ohne Kugel keine Zukunft. => Sprich mit Sparrot in seinem Haus. Eine Ersatzkugel liegt in Eldin im Tempel der Erde, Scrapper trägt sie. {@2a:8}
++ 5 Kristalle
+* kuerbis | Der zerbrochene Leuchter | Der Himmel | kürbis kneipe pumm kronleuchter schulden suppe harfe kina | t1 | @25:4
+? In der Kneipe am Himmel hängt etwas Schönes an der Decke. Noch.
+- Lehn dich oben an. => Roll im Obergeschoss gegen das Geländer, bis der Leuchter fällt. Das Herzteil ist deins, die Rechnung auch. {@254:80}
+- Arbeite es ab. => Bring die Suppe heiß nach Wolkenhort, trag die Kürbisse und spiel zuletzt mit der Harfe zu Kinas Gesang. {@25:4}
++ Herzteil, danach Kristalle
+* kina | Der Acker der Kina | Der Himmel | kina gärtner mogma guld kürbis beet pflug eldin | goldmitts|flame3|earrings | @36:10
+? Die Tochter des Wirts hat einen großen Acker und keine Lust auf Unkraut.
+- Wer gräbt gern? => Frag am Vulkan den Mogma Guld, ob er arbeiten möchte, und lass ihn von Scrapper hinauftragen. {@36:10}
++ 5 Kristalle
+* beedle | Beedles seltener Käfer | Der Himmel | beedle insekt hornkäfer insel strich nachts laden | clawshot|net | @39:2
+? Nachts schläft der fliegende Laden auf einer Insel, und sein Besitzer weint um ein Haustier.
+- Schlaf an Bord. => Leg dich in Beedles Bett schlafen, dann landet er auf seiner Insel. Er vermisst seinen gehörnten Käfer.
+- Einer an der Akademie sammelt so etwas. => Sprich nachts mit Strich in der Akademie und gewinn seine Käferjagd, dann bekommst du den Käfer. Bring ihn Beedle. {@39:2}
++ 5 Kristalle
+* owlan | Eine Pflanze für den Lehrer | Wolkenhort | owlan pflanze kikwi oolo baum forscher | scale|flame1 | @39:40
+? Ein Lehrer züchtet Seltenes und hätte gern etwas noch Selteneres.
+- Es kann laufen. => Such in Phirone den wandernden Kikwi Oolo beim großen Baum. Er möchte gern woanders wohnen, Scrapper trägt ihn hinauf. {@39:40}
++ 5 Kristalle
+* wuerfel | Würfel und Truhen | Der Himmel | göttinnenwürfel würfel truhen kisten strahl insel gorko | sword:2 beetle | cubes:27
+? Unter den Wolken stehen Blöcke mit einem Zeichen. Oben gehen dafür Dinge auf.
+- Schlag sie mit Licht. => Triff jeden Würfel mit einem Himmelsstrahl. Auf der Karte des Himmels erscheint dann eine Truhe. {cubes}
+- Ein Gorone reist ihnen hinterher. => Gorko weiß mehr über sie. Schau in jeder Gegend noch einmal, wenn du Greifhaken, Schuppe und Mogma-Handschuhe hast. {cubes:27}
++ Herzteile, Medaillen, Taschen
+* bambus | Bambus schneiden | Der Himmel | bambus peater schneiden schwert insel minispiel | t2 |
+? Auf einer kleinen Insel steht ein sehr hohes Rohr und ein Mann mit Stoppuhr.
+- Schnell und quer. => Schneid auf der Bambusinsel den Stamm so oft wie möglich, bevor er fällt. Ab 28 Schnitten gibt es das Beste.
++ Seltene Schätze
+* lore | Die wackelige Bahn | Ranelle | lore achterbahn bahn kurven sandmeer rickety | flame2 | @46:2
+? Am Rand des Sandmeers steht eine Achterbahn, der ein Teil fehlt.
+- Scrapper hilft. => Bring dem Roboter auf seiner Insel im Sandmeer das fehlende Teil zurück, dann darfst du fahren.
+- Lehn dich in die Kurven. => Fahr die schwere Strecke in weniger als 1:05. {@46:2}
++ Herzteil
+* kaefer | Strichs Käferinsel | Der Himmel | strich käfer insekten fangen insel zeit | net song1 | bugs:12
+? In der Gewitterwolke hat einer sein Paradies gefunden. Es summt.
+- Bring ein Netz mit. => Kauf bei Beedle das Käfernetz und fang bei Strich die gefragten Insekten in der Zeit.
+- Zwölf Arten gibt es insgesamt. => Fang jede Art mindestens einmal. Viele kommen nur bei Tag, manche nur an Bäumen oder im Sand. {bugs:12}
++ Schätze, volle Sammlung
+* bossrausch | Der Donnerdrache fordert dich | Ranelle | donnerdrache boss bosse kampf hylia schild stille | songhero | shield:4
+? Der alte Drache langweilt sich und hat ein gutes Gedächtnis.
+- Alte Bekannte. => Nimm nach seinem Lied die Herausforderung an und besieg Bosse hintereinander. Nach vier kannst du ein Herzteil nehmen.
+- Hör nicht auf. => Gewinn acht Kämpfe in Folge für den Hylia-Schild. {shield:4}
++ Herzteil, Hylia-Schild
+* roboter | Der gefangene Roboter | Ranelle | roboter käfig wüste raubstein golo gorone | beetle:2 | @17:80
+? In der Wüste ruft es blechern um Hilfe.
+- Weck ihn zuerst. => Schlag den Zeitstein in der Nähe an und besieg die Gegner, dann bedankt sich der Roboter. {@17:80}
++ Belohnung vom Roboter
