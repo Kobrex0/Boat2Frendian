@@ -115,6 +115,7 @@
     ["GameBanana: Ocarina of Time", "Mods für Ship of Harkinian", "https://gamebanana.com/games/16121"],
     ["GameBanana: Majora’s Mask", "Mods für 2 Ship 2 Harkinian", "https://gamebanana.com/games/20371"],
     ["GameBanana: Dusklight", "Mods für Twilight Princess", "https://gamebanana.com/games/24774"],
+    ["xdelta3", "Vorlage für das Lesen von gepackten .xdelta-Patches", GH + "jmacd/xdelta"],
     ["ROMhacking.net", "ROM-Hacks für die älteren Spiele", "https://www.romhacking.net/"],
     ["UKMM", "Mod-Manager für Breath of the Wild", GH + "NiceneNerd/UKMM"],
     ["Team Tingle", "Englische Übersetzung von Tingle’s Balloon Trip of Love", "https://tingletranslation.blogspot.com/"]

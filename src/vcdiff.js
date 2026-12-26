@@ -1,7 +1,8 @@
 // Wendet xdelta-Patches an (VCDIFF, RFC 3284, mit der Prüfsummen-Erweiterung von xdelta3).
 // Gelesen und geschrieben wird abschnittsweise: Die Quelldatei bleibt unverändert, jeder Abschnitt wird gegen seine Prüfsumme geprüft.
-// Nicht unterstützt: zusätzlich komprimierte Patches (xdelta3 -S djw/lzma/fgk) und eigene Code-Tabellen. Beides wird gemeldet.
-const fs = require("fs");
+// Zusätzlich komprimierte Patches (bei xdelta3 der Normalfall) entpackt xdzwei.js.
+// Nicht unterstützt: das seltene Verfahren FGK und eigene Code-Tabellen. Beides wird gemeldet.
+const fs = require("fs"), ZWEI = require("./xdzwei.js");
 
 class PatchError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 
@@ -36,7 +37,7 @@ function isPatch(b) { return b.length > 5 && b[0] === 0xD6 && b[1] === 0xC3 && b
 function windows(patch) {
   if (!isPatch(patch)) throw new PatchError("bad", "Das ist keine xdelta-Patch-Datei.");
   const r = new Reader(patch, 4), hdr = r.byte();
-  if (hdr & 1) throw new PatchError("unsupported", "Dieser Patch ist zusätzlich komprimiert. Das kann der Launcher nicht lesen.");
+  const sec = hdr & 1 ? r.byte() : 0;
   if (hdr & 2) throw new PatchError("unsupported", "Dieser Patch nutzt eine eigene Code-Tabelle. Das kann der Launcher nicht lesen.");
   if (hdr & 4) r.part(r.int());
   const out = []; let at = 0;
@@ -45,13 +46,19 @@ function windows(patch) {
     if (w.src === 3) throw new PatchError("bad", "Die Patch-Datei ist beschädigt.");
     if (w.src) { w.segLen = r.int(); w.segPos = r.int(); }
     const d = r.part(r.int());
-    w.size = d.int(); if (d.byte()) throw new PatchError("unsupported", "Dieser Patch ist zusätzlich komprimiert. Das kann der Launcher nicht lesen.");
+    w.size = d.int(); w.comp = d.byte(); if (w.comp && sec !== 1 && sec !== 2) throw new PatchError("unsupported", "Dieser Patch ist mit einem Verfahren komprimiert, das der Launcher nicht lesen kann.");
     const nd = d.int(), ni = d.int(), na = d.int();
     if (ind & 4) { w.adler = 0; for (let i = 0; i < 4; i++) w.adler = (w.adler * 256 + d.byte()) >>> 0; }
     w.data = d.part(nd); w.inst = d.part(ni); w.addr = d.part(na);
     out.push(w); at += w.size;
   }
-  return out;
+  out.sec = sec; return out;
+}
+// Zusätzlich komprimierte Teile eines Abschnitts entpacken. Die Abschnitte müssen der Reihe nach kommen.
+function unpacker(W) {
+  const K = ["data", "inst", "addr"], S = K.map((k, i) => { let n = 0; for (const w of W) if (w.comp & 1 << i) n += new Reader(w[k].b, w[k].p, w[k].end).int(); return n ? ZWEI.make(W.sec, n) : null; });
+  return w => { if (!w.comp) return w; const o = Object.assign({}, w); K.forEach((k, i) => { if (!(w.comp & 1 << i)) return; const r = new Reader(w[k].b, w[k].p, w[k].end), n = r.int();
+    try { o[k] = new Reader(S[i].read(r.b.subarray(r.p, r.end), n)); } catch (e) { throw new PatchError("bad", "Die Patch-Datei ist beschädigt."); } }); return o; };
 }
 
 function decode(w, seg) {
@@ -89,12 +96,12 @@ const breathe = () => new Promise(r => setImmediate(r)); // zwischen den Abschni
 // patch: Buffer, src/dst: Dateipfade. dst darf nicht src sein. Bei einem Fehler wird dst wieder entfernt.
 async function apply(patch, src, dst, onPct) {
   const W = windows(patch), total = W.reduce((n, w) => n + w.size, 0) || 1;
-  const fi = fs.openSync(src, "r"); let fo = null;
+  const open = unpacker(W), fi = fs.openSync(src, "r"); let fo = null;
   try {
     fo = fs.openSync(dst, "w+");
     for (const w of W) {
       const seg = w.src === 1 ? readFull(fi, w.segLen, w.segPos) : w.src === 2 ? readFull(fo, w.segLen, w.segPos) : Buffer.alloc(0);
-      const out = decode(w, seg);
+      const out = decode(open(w), seg);
       if (w.adler !== null && adler32(out) !== w.adler) throw new PatchError("source", "Die Spieldatei passt nicht zu diesem Patch.");
       let n = 0; while (n < out.length) n += fs.writeSync(fo, out, n, out.length - n, w.at + n);
       if (onPct) onPct(Math.round((w.at + w.size) / total * 100));

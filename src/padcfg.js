@@ -31,6 +31,10 @@ function setSection(text, name, lines) {
   if (!done) { if (out.length) out.push(""); out.push("[" + name + "]", ...lines); }
   return out.join("\r\n") + "\r\n";
 }
+function sectionLines(text, name) {
+  const out = []; let on = false; for (const l of text.split(/\r?\n/)) { const m = l.match(/^\s*\[(.+)\]\s*$/); if (m) on = m[1] === name; else if (on) out.push(l); }
+  return out;
+}
 function getKey(text, section, key) {
   let inS = false; for (const l of text.split(/\r?\n/)) { const m = l.match(/^\s*\[(.+)\]\s*$/); if (m) { inS = m[1] === section; continue; } if (inS) { const k = l.match(/^\s*([^=]+?)\s*=\s*(.*)$/); if (k && k[1] === key) return k[2]; } }
   return null;
@@ -93,7 +97,21 @@ function mgbaFile(exe, env) {
 }
 function writeMgba(exe, cfg, env) {
   const file = mgbaFile(exe, env || {});
-  const T = (cfg.padInfo && (cfg.padInfo.kind === "ps" || cfg.padInfo.kind === "nx")) ? SDLB.hid : SDLB.xbox;
+  const hid = !!(cfg.padInfo && (cfg.padInfo.kind === "ps" || cfg.padInfo.kind === "nx")); let text = setSection(readIni(file), "gba.input.SDLB", mgbaKeys(cfg, hid ? SDLB.hid : SDLB.xbox));
+  // mGBA sichert beim Schließen die Belegung zusätzlich pro Controller-Name, und die hat danach Vorrang. Für manche Namen bringt es auch eine eigene,
+  // veraltete Belegung mit (InputProfile.cpp). Damit die Einstellung aus dem Launcher gilt, steht sie deshalb auch dort.
+  const P = "gba.input-profile.", names = new Set(MGBA_NAMES);
+  for (const m of text.matchAll(/^\s*\[gba\.input-profile\.(.+)\]\s*$/gm)) names.add(m[1]);
+  for (const n of names) {
+    if (MGBA_OWN.test(n)) continue;
+    const h = /xinput|xbox|x-box/i.test(n) ? false : /ps[345]|dual ?s|wireless controller|switch|nintendo/i.test(n) ? true : hid, rest = sectionLines(text, P + n).filter(l => !/^\s*(key|axis|hat)/.test(l) && l.trim());
+    text = setSection(text, P + n, mgbaKeys(cfg, h ? SDLB.hid : SDLB.xbox).concat(rest));
+  }
+  fs.writeFileSync(file, text);
+}
+// „Wireless Controller“ (PlayStation ohne SDLs eigenen Treiber) zählt die Tasten anders, dafür passt mGBAs eigene Belegung
+const MGBA_NAMES = ["XInput Controller #1", "XInput Controller #2", "XInput Controller #3", "XInput Controller #4"], MGBA_OWN = /^(Sony Computer Entertainment )?Wireless Controller$/;
+function mgbaKeys(cfg, T) {
   const m = mapFor(cfg, "gba"), KEYS = { A: 0, B: 1, Select: 2, Start: 3, Rechts: 4, Links: 5, Hoch: 6, Runter: 7, R: 8, L: 9 };
   const NAME = { A: "A", B: "B", Select: "Select", Start: "Start", Rechts: "Right", Links: "Left", Hoch: "Up", Runter: "Down", R: "R", L: "L" };
   const HAT = { up: "Up", down: "Down", left: "Left", right: "Right" };
@@ -106,7 +124,7 @@ function writeMgba(exe, cfg, env) {
   });
   // Linker Stick bewegt zusätzlich immer das Steuerkreuz
   [["Up", "-1"], ["Down", "+1"], ["Left", "-0"], ["Right", "+0"]].forEach(([n, a]) => { if (!axisUsed[n]) lines.push("axis" + n + "Axis=" + a, "axis" + n + "Value=" + (a[0] === "-" ? -16384 : 16384)); });
-  fs.writeFileSync(file, setSection(readIni(file), "gba.input.SDLB", lines));
+  return lines;
 }
 
 // ---------- Cemu (Wii U GamePad über XInput) ----------

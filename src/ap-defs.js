@@ -78,7 +78,7 @@ const DEFS = {
   },
   "The Wind Waker#0": {
     game: "The Wind Waker", ext: ".aptww", flow: "disc", emu: "dolphin", client: "The Wind Waker Client", clientArgs: true, tool: "wwap", prep: "ww",
-    rom: { text: "GameCube-Version USA, vollständiges Abbild (.iso oder .gcm)", disc: /^GZLE01/, ext: [".iso", ".gcm"] },
+    rom: { text: "GameCube-Version USA (.iso, .gcm oder .ciso)", disc: /^GZLE01/, ext: [".iso", ".gcm", ".ciso"] },
     pack: { uid: "ap_windwaker", variant: "standard", src: "versions", url: RAW + "Mysteryem/ww-poptracker/main/versions.json", home: "https://github.com/Mysteryem/ww-poptracker" },
     prepLabel: "ISO erstellen", steps: ["„ISO erstellen“ öffnet den Wind Waker AP Randomizer, alles ist schon eingetragen. Klick dort auf „Randomize“.", "Ist die ISO fertig, startet „Spielen“ Dolphin, den Client und PopTracker zusammen."]
   },
@@ -98,7 +98,7 @@ const DEFS = {
   },
   "Four Swords Adventures#0": {
     game: "The Legend of Zelda: Four Swords Adventures", flow: "disc", emu: "dolphin", client: "Zelda Four Swords Adventures Client", tool: "fsaap", prep: "fsa",
-    rom: { text: "GameCube-Version USA (.iso)", disc: /^G4SE01/, ext: [".iso", ".gcm"] },
+    rom: { text: "GameCube-Version USA (.iso, .gcm oder .ciso)", disc: /^G4SE01/, ext: [".iso", ".gcm", ".ciso"] },
     world: { id: "ZeldaFSA", file: "ZeldaFSA.apworld", gh: "Drogebot/Archipelago-zfsa", asset: /\.apworld$/i, home: "https://github.com/Drogebot/Archipelago-zfsa" },
     pack: { uid: "zfsa_ap", variant: "Map Tracker", src: "rel", gh: "Drogebot/zfsa-poptracker", asset: /\.zip$/i, home: "https://github.com/Drogebot/zfsa-poptracker" },
     prepLabel: "ISO vorbereiten", steps: ["Die ISO wird nur einmal angepasst und passt danach für jeden Raum. Eine Patch-Datei gibt es bei diesem Spiel nicht.", "Leg im Spiel eine neue Datei an und klick im Client einmal auf „Connect“. Die Adresse ist schon eingetragen."]

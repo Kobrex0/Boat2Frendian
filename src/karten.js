@@ -3,7 +3,7 @@
 // und liegen nur auf dem PC des Benutzers. Bei uns stehen je Fundort nur die nötigen Items (tools/karten/ erzeugt diese Dateien).
 "use strict";
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), fsp = fs.promises;
-const ZIP = require("./zip.js"), EIGEN = require("./karten-eigen.js");
+const ZIP = require("./zip.js"), EIGEN = require("./karten-eigen.js"), NEU = require("./karten-neu.js");
 
 // Welches Spiel benutzt welche Karten (die Neuauflagen haben dieselben Orte wie das Original)
 const SPIELE = {
@@ -133,7 +133,7 @@ function fuer(name) {
   const W = EIGEN.web[name]; if (W) { if (!da(W)) return EIGEN.karte(name); const K = W.karte(f => fs.readFileSync(path.join(ordner(W), f), "utf8")); K.quelle = W.quelle; K.zeichnen.kacheln = K.zeichnen.kacheln.map(f => path.join(ordner(W), f)); return K; }
   if (EIGEN.all[name]) return EIGEN.karte(name);
   const D = daten(name); if (!D || !da(D)) return null; const o = ordner(D);
-  const K = umbauen(D, f => fs.readFileSync(path.join(o, f), "utf8")); K.dateien = K.bilder.map(([a, b]) => [path.join(o, a), b]); K.quelle = D.quelle; return K;
+  const K = umbauen(NEU.anders(name, D), f => fs.readFileSync(path.join(o, f), "utf8")); K.dateien = K.bilder.map(([a, b]) => [path.join(o, a), b]); K.quelle = D.quelle; return K;
 }
 const quelle = name => { const D = paket(name); return D ? D.quelle : null; };
 function init(h) { H = h; }

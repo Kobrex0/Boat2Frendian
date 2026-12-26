@@ -8,9 +8,10 @@
   };
   var NAMES = { xbox: "Xbox-Controller", ps: "PlayStation-Controller", nx: "Switch-Pro-Controller", gen: "Controller" };
   function kind(id) { id = (id || "").toLowerCase();
+    if (/045e|xbox|xinput/.test(id)) return "xbox"; // zuerst: „Xbox Wireless Controller“ enthält auch den Namen des PlayStation-Controllers
     if (/054c|dualsense|dualshock|playstation|wireless controller/.test(id)) return "ps";
     if (/057e|pro controller|nintendo|joy-con/.test(id)) return "nx";
-    if (/xbox|xinput|045e/.test(id)) return "xbox"; return "gen"; }
+    return "gen"; }
   function lbl(k, i) { var L = LBL[k]; return L && L[i] != null ? L[i] : "B" + i; }
   var ACTS = [["a", "Auswählen / Öffnen"], ["b", "Zurück"], ["x", "Spiel sofort starten"], ["lb", "Seite zurück (Verlauf)"], ["rb", "Seite vor (Verlauf)"], ["start", "Spiel starten / Weiterspielen"], ["up", "Hoch"], ["down", "Runter"], ["left", "Links"], ["right", "Rechts"]];
   var EMUHINT = {
@@ -109,10 +110,20 @@
     }).map(function (g) { return g.s || g.t; });
   }
   function catMap(c) { var o = {}; c.inputs.forEach(function (x) { o[x[0]] = x[1]; }); var u = (st.pads || {})[c.id] || {}; Object.keys(u).forEach(function (k) { o[k] = u[k]; }); return o; }
-  function curInfo() { var ps = pads(), g = ps.find(function (x) { return !st.padOnly || x.id === st.padOnly; }) || ps[0]; return g ? { kind: kind(g.id), id: g.id } : (st.padInfo || null); }
+  function known(x) { var i = D && D.cfg.padInfo; return !!i && x.id.slice(0, 200) === i.id && kind(x.id) === i.kind; }
+  function curInfo() { var ps = pads(), g = ps.find(function (x) { return st.padOnly && x.id === st.padOnly; }) || ps.find(known) || ps[0]; return g ? { kind: kind(g.id), id: g.id } : (st.padInfo || null); }
+  /* Läuft bei jedem Bild mit (renderer.js): merkt sich, welcher Controller benutzt wird, damit die Emulatoren beim Start den richtigen bekommen.
+     Gewechselt wird erst, wenn der neue ein paar Bilder lang allein gedrückt ist: Manche Controller melden sich doppelt an. */
+  var useId = "", useN = 0;
+  window.padUse = function (list) {
+    if (!D || !D.cfg || !list.length) return; var down = function (g) { return g.buttons.some(function (b) { return b.pressed; }); };
+    var now = list.find(known), g = list.find(down); if (!g || (now && down(now))) { useN = 0; return; }
+    if (now) { useN = useId === g.id ? useN + 1 : 1; useId = g.id; if (useN < 3) return; }
+    useN = 0; var info = { kind: kind(g.id), id: g.id.slice(0, 200) }; D.cfg.padInfo = st.padInfo = info; save(); api.padInfo(info).catch(function () {});
+  };
   function push(silent, cat) {
     var info = curInfo(); if (info) st.padInfo = info; save();
-    return api.padsSave(st.pads || {}, info).then(function (n) { D.cfg.pads = st.pads; if (!silent) toast(cat === "wiiu" && info && (info.kind === "ps" || info.kind === "nx") ? "Gespeichert. Cemu übernimmt sie nur mit Xbox-Controllern, deinen Controller stellst du einmal in Cemu ein (Optionen → Eingabeeinstellungen)." : n.length ? "Belegung in " + n.join(" und ") + " gespeichert." : "Gespeichert. Sie wird beim nächsten Start übernommen, sobald der Emulator installiert ist."); });
+    return api.padsSave(st.pads || {}, info).then(function (n) { D.cfg.pads = st.pads; if (info) D.cfg.padInfo = { kind: info.kind, id: info.id.slice(0, 200) }; if (!silent) toast(cat === "wiiu" && info && (info.kind === "ps" || info.kind === "nx") ? "Gespeichert. Cemu übernimmt sie nur mit Xbox-Controllern, deinen Controller stellst du einmal in Cemu ein (Optionen → Eingabeeinstellungen)." : n.length ? "Belegung in " + n.join(" und ") + " gespeichert." : "Gespeichert. Sie wird beim nächsten Start übernommen, sobald der Emulator installiert ist."); });
   }
   function drawCats(box, k0) {
     box.appendChild(el("h3", "set-h", "Controller in den Spielen"));

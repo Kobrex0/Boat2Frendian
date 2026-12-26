@@ -19,9 +19,12 @@ const SIDE = /^\.(sav|srm|ss\d|ml\d+|cht)$/i; // Begleitdateien, die mit der Spi
 const IGNORE = /^(desktop\.ini|thumbs\.db|\.ds_store|liesmich\.txt)$|\.(crdownload|part|partial|opdownload|download|aria2|tmp)$/i;
 // 7za kann kein .rar. Dafür nimmt der Launcher das tar, das bei Windows dabei ist.
 function unpack(sevenZip, file, to) {
-  const run = (exe, args) => new Promise((ok, no) => execFile(exe, args, { maxBuffer: 64 * 1024 * 1024 }, err => err ? no(err) : ok()));
+  const run = (exe, args, opt) => new Promise((ok, no) => execFile(exe, args, Object.assign({ maxBuffer: 64 * 1024 * 1024 }, opt), err => err ? no(err) : ok()));
   if (!/\.rar$/i.test(file)) return run(sevenZip, ["x", "-y", "-o" + to, file]);
-  fs.mkdirSync(to, { recursive: true }); return run(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe"), ["-xf", file, "-C", to]);
+  // tar.exe öffnet keine Pfade mit Zeichen außerhalb der Windows-Codepage (z. B. Japanisch): darum im Zielordner unter einfachem Namen
+  fs.mkdirSync(to, { recursive: true }); const n = "boat2frendian.rar.tmp", t = path.join(to, n);
+  try { fs.rmSync(t, { force: true }); fs.linkSync(file, t); } catch (e) { fs.copyFileSync(file, t); }
+  return run(process.platform === "win32" || process.env.SystemRoot ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "bsdtar", ["-xf", n, "-C", "."], { cwd: to }).finally(() => fsp.rm(t, { force: true }).catch(() => {}));
 }
 
 // Welche Spiele (Schlüssel "Titel#Slot") passen zu einer Datei? Erst am Inhalt, dann am Dateinamen.
@@ -197,4 +200,4 @@ function pickFor(cands, want) {
   return best ? { p: best.p, ok: bs < 100, reg: best.reg || null } : null;
 }
 
-module.exports = { sortAll, matchKeys, pickFor, folderName, SUB, isUnit };
+module.exports = { sortAll, unpack, matchKeys, pickFor, folderName, SUB, isUnit };
