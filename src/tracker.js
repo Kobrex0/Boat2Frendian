@@ -183,7 +183,7 @@ async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mo
   const zeig = v => { if (mit) setVars(v); };
   const R = o.custom ? null : reading(title, name, o.g.emu), run = { args: [] }, end = []; let watch = null;
   const lage = mit && LAGEN[name] && LAGE.lauf(LAGEN[name], path.join(H.dataDir, "tracker", "lage-" + T.slug(name) + ".json")), wo = (orte, ort) => { try { return lage ? lage(orte, ort) : ""; } catch (e) { return ""; } };
-  const on = r => { if (quest) try { QUESTS.gelesen(name, r); } catch (e) { H.log("Quest-Helfer: " + e.message); } const orte = (r.orte || "").split(" ").filter(x => x[0] !== "q").join(" "); zeig({ live: "an", items: items(r), orte, pos: wo(orte, r.ort) }); };
+  const on = r => { if (quest) try { QUESTS.gelesen(name, r); } catch (e) { H.log("Quest-Helfer: " + e.message); } const orte = (r.orte || "").split(" ").filter(x => !/^-?q/.test(x)).join(" "); zeig({ live: "an", items: items(r), orte, pos: wo(orte, r.ort) }); };
   let QL = []; if (quest) try { QL = QUESTS.stellen(name); } catch (e) { H.log("Quest-Helfer: " + e.message); }
   const dir = path.dirname(o.exe), L = QL.length ? (STELLEN[name] || []).concat(QL) : STELLEN[name], ml = H.mitlesen();
   try {
