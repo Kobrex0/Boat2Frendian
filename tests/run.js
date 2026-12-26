@@ -5,7 +5,7 @@ const fs = require("fs"), path = require("path"), cp = require("child_process");
 const REPO = path.resolve(__dirname, ".."), P = process.env.ZL_TESTS || "/mnt/project-files/zelda-launcher", FEST = "/home/user/zelda-launcher";
 const AREAS = ["grund", "mods", "archipelago", "randomizer", "online", "tracker"], LOGS = "/tmp/zltest", MM = process.env.MM || "/tmp/mm.n64";
 // Bekannte Fehler: diese Zeile zählt nicht (Name des Laufs -> Muster der Fehlerzeile)
-const BEKANNT = { "lab/t room.js a": /FAIL/ }, BEKANNT_MAX = { "lab/t room.js a": 1 };
+const BEKANNT = {}, BEKANNT_MAX = {};
 const die = m => { console.log(m); process.exit(2); };
 const sh = (cmd, cwd) => { try { cp.execSync(cmd, { cwd, stdio: "pipe", maxBuffer: 1 << 26 }); } catch (e) { die("Aufbau fehlgeschlagen: " + cmd + "\n" + String(e.stderr || e.stdout).slice(-600)); } };
 

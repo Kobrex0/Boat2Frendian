@@ -47,7 +47,8 @@ function parseTemplate(text) {
   const L = text.replace(/^\uFEFF/, "").split(/\r?\n/), out = { game: "", groups: [] }; let on = false, grp = null, o = null;
   const end = () => {
     if (!o) return; const x = o; o = null; const min = x.doc.map(d => /^Minimum value is (-?\d+)$/.exec(d)).find(Boolean), max = x.doc.map(d => /^Maximum value is (-?\d+)$/.exec(d)).find(Boolean);
-    const best = x.vals.slice().sort((a, b) => b[1] - a[1])[0]; if (!best || best[1] <= 0) return; // Listen und freie Texte bleiben bei der Voreinstellung
+    // Eine Auswahl hat genau eine Voreinstellung. Listen, freie Texte und Tabellen (z. B. Gewichte für Füll-Gegenstände) bleiben, wie sie sind
+    const on = x.vals.filter(v => v[1] > 0), best = on[0]; if (on.length !== 1) return;
     const doc = x.doc.filter(d => !/^(Minimum|Maximum) value is |^You can define additional values/.test(d)).join("\n").trim(), r = { k: x.k, doc, def: best[0] };
     if (min && max) { r.min = +min[1]; r.max = +max[1]; r.named = x.vals.filter(v => !/^random/.test(v[0]) && !/^-?\d+$/.test(v[0])).map(v => [v[0], (/equivalent to (-?\d+)/.exec(v[2] || "") || [])[1] || ""]); }
     else { r.vals = x.vals.map(v => v[0]); if (r.vals.length < 2) return; }
@@ -101,11 +102,19 @@ function genError(out, keys) {
   return "Archipelago konnte die Spiele nicht mischen" + (names.length === 1 ? ", es lag an „" + names[0] + "“" : "") + "." + (why ? " Meldung: " + why : "");
 }
 const nameOf = key => key === "Oracle of Seasons & Oracle of Ages#0" ? "Oracle of Seasons" : key === "Oracle of Seasons & Oracle of Ages#1" ? "Oracle of Ages" : MW.titleOf(key) + (DEFS[key].label ? " (" + DEFS[key].label + ")" : "");
+// Fehler in der Spielwelt von Skyward Sword: Liegt dort ein Gegenstand aus Ocarina of Time (Ship of Harkinian), bricht das Mischen
+// fast immer ab („cannot represent an object“), weil dessen Namen dort ein eigener Texttyp sind. Eine Zeile mehr behebt das.
+async function fixSS(file) {
+  if (!exists(file)) return false; const b = await fsp.readFile(file), n = "ss/Utils.py", x = ZIP.read(b, n), t = x && x.toString("utf8"); if (!t || !/^class CounterDumper\b/m.test(t) || t.includes("Boat2Frendian")) return false;
+  const neu = t.replace(/\s*$/, "") + "\n\n# Boat2Frendian: Namen aus anderen Spielwelten als normalen Text schreiben\nCounterDumper.add_multi_representer(str, lambda dumper, data: dumper.represent_str(str.__str__(data)))\n";
+  const tmp = file + ".neu"; await fsp.writeFile(tmp, ZIP.replace(b, n, Buffer.from(neu, "utf8"))); await fsp.rename(tmp, file); return true;
+}
 async function create(o) {
   const keys = [...new Set(o && o.keys || [])]; keys.forEach(MW.def); if (keys.length < 2) throw new Error("Wähle mindestens zwei Spiele.");
   const roms = {}; for (const k of keys) { const r = await MW.romState(k); if (r.state !== "ok") throw new Error(nameOf(k) + ": " + MW.romError(r)); roms[k] = r.file; }
   for (const k of keys) if (needed(k).length) { say(nameOf(k) + " wird eingerichtet …", null); await MW.setup(k, false, true); const m = needed(k); if (m.length) throw new Error(nameOf(k) + ": Es fehlt noch " + m.map(p => p.name).join(", ") + "."); }
   for (const k of keys) await MW.writeHost(k, roms[k], true); // manche Spiele braucht Archipelago schon beim Mischen
+  if (keys.includes("Skyward Sword#0")) await fixSS(path.join(MW.apDir(), "custom_worlds", "ss.apworld")).catch(e => H.log("Skyward-Sword-Welt nicht angepasst: " + e.message));
   const sel = o.opts || {}, tpl = keys.some(k => sel[k] && Object.keys(sel[k]).length) ? await templates() : {};
   const tmp = path.join(MW.worldDir("Neu")); await fsp.rm(tmp, { recursive: true, force: true }); await fsp.mkdir(path.join(tmp, "Einstellungen"), { recursive: true }); await fsp.mkdir(path.join(tmp, "Ausgabe"));
   try {
@@ -128,7 +137,9 @@ async function create(o) {
       const n = path.basename(x.name.replace(/\\/g, "/")); await fsp.mkdir(path.join(tmp, "Patches"), { recursive: true }); await fsp.writeFile(path.join(tmp, "Patches", n), ZIP.read(b, x)); g.patch = path.join(dir, "Patches", n);
     }
     await fsp.rename(path.join(tmp, "Ausgabe", zip), path.join(tmp, zip)); await fsp.rm(path.join(tmp, "Ausgabe"), { recursive: true, force: true });
-    await fsp.rm(dir, { recursive: true, force: true }); await fsp.rename(tmp, dir);
+    await fsp.rm(dir, { recursive: true, force: true });
+    // Windows sperrt frisch geschriebene Dateien kurz (Virenscanner). Dann kopieren, sonst wäre das ganze Mischen umsonst
+    await fsp.rename(tmp, dir).catch(() => fsp.cp(tmp, dir, { recursive: true }));
     // Die umgebaute ISO von Four Swords Adventures passt für jeden Raum
     const fsa = "Four Swords Adventures#0"; if (games[fsa]) { const c = ((H.cfg().ap || {}).conn || {})[fsa]; if (c && exists(c.iso)) games[fsa].iso = c.iso; }
     M().worlds[id] = { id, seed, name: String(o.name || "").trim().slice(0, 40) || "Multiworld " + (Object.keys(M().worlds).length + 1), created: new Date().toISOString(), zip, games }; await H.save();
@@ -171,9 +182,11 @@ function watch(S, w, g, no) {
   ws.onclose = () => { S.socks.delete(ws); if (S.dead) return; setTimeout(() => { if (S.dead) return; if (!S.ch && no > 5) { S.dead = true; if (SRV === S) SRV = null; push(); } else watch(S, w, g, (no || 0) + 1); }, 2000); };
   ws.onopen = () => { no = 0; };
 }
+// Läuft noch ein Spiel der verbundenen Welt? (Ein anderes Fenster kann die Welt inzwischen gelöscht haben)
+const playing = () => { const w = SRV && M().worlds[SRV.id]; return !!w && Object.keys(w.games).some(k => MW.running(k, SRV.id)); };
 async function serve(id) {
   const w = world(id); if (up(id)) return SRV;
-  if (SRV) { if (Object.keys(world(SRV.id).games).some(k => MW.running(k, SRV.id))) throw new Error("Aus „" + world(SRV.id).name + "“ ist noch ein Spiel offen. Schließ es zuerst."); await stop(); }
+  if (SRV) { if (playing()) throw new Error("Aus „" + world(SRV.id).name + "“ ist noch ein Spiel offen. Schließ es zuerst."); await stop(); }
   if (!MW.apDir()) throw new Error("Archipelago ist nicht mehr installiert."); const data = path.join(MW.worldDir(id), w.zip); if (!exists(data)) throw new Error("Die Datei dieser Multiworld fehlt: " + w.zip);
   const S = { id, port: w.port || 0, ch: null, socks: new Set(), slots: {}, feed: readFeed(id), dead: false }, setPort = async p => { S.port = w.port = p; };
   if (!(S.port && !await free(S.port) && await seedAt(S.port) === w.seed)) { // sonst läuft er schon in einem anderen Launcher-Fenster
@@ -228,7 +241,7 @@ function init(h) {
   on("mw-create", o => MW.exclusive("mw", () => create(o)));
   on("mw-start", (id, key) => { MW.def(key); world(id); return MW.exclusive(key, () => start(id, key)); });
   on("mw-serve", id => MW.exclusive("mw", async () => { await serve(id); say("", null); return true; }));
-  on("mw-stop", async () => { await keep(); if (SRV && Object.keys(world(SRV.id).games).some(k => MW.running(k, SRV.id))) throw new Error("Schließ zuerst die Spiele dieser Multiworld."); await stop(); return true; });
+  on("mw-stop", async () => { await keep(); if (playing()) throw new Error("Schließ zuerst die Spiele dieser Multiworld."); await stop(); return true; });
   on("mw-prep", (id, key) => { MW.def(key); world(id); return MW.exclusive(key, () => MW.inWorld(id, () => MW.prep(key))); });
   on("mw-track", async (id, key) => { MW.def(key); await serve(id); return MW.inWorld(id, () => MW.track(key)); });
   on("mw-rename", async (id, name) => { const n = String(name || "").trim().slice(0, 40); if (n) { world(id).name = n; await H.save(); } return true; });
@@ -240,4 +253,4 @@ function init(h) {
   // Beim Beenden den Server sauber schließen, sonst fehlen die letzten Funde
   let bye = false; app.on("before-quit", e => { if (bye || !SRV) return; e.preventDefault(); bye = true; keep().catch(() => {}).then(stop).catch(() => {}).then(() => app.quit()); });
 }
-module.exports = { init, _test: { parseTemplate, pick, yaml, genError, slotOf, SLOT, info, serve, stop, live } };
+module.exports = { init, _test: { fixSS, parseTemplate, pick, yaml, genError, slotOf, SLOT, info, serve, stop, live } };
