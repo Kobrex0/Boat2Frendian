@@ -55,6 +55,22 @@ async function check(p, list) {
   return hit ? { p, ok: true, ver: hit[0], mq: /MQ/.test(hit[0]), sha } : { p, why: "Version wird nicht unterstützt", sha };
 }
 function haveArchive(id, dir) { return ARCHIVES[id].some(n => fs.existsSync(path.join(dir, n))); }
+// Der Ordner „assets“ (über 20.000 kleine Dateien, eine Liste pro Spielversion) wird nur gebraucht, um die .o2r zu erstellen. Ihn mit zu entpacken dauert
+// unter Windows Minuten. Den Ordner selbst muss es geben, sonst beendet sich das Spiel (OTRGlobals::RunExtract), darum bleibt assets/config.yml immer dabei.
+const LISTS = ["ntsc_*", "pal_*"];
+const big = p => { try { return fs.statSync(p).size >= 1024 * 1024; } catch (e) { return false; } };
+// Schalter für 7-Zip: Listen weglassen, wenn die .o2r zur Version „data“ schon da ist oder gleich vom normalen Programm übernommen wird
+function skipData(id, dir, paths, data) {
+  if (!data || !ARCHIVES[id]) return [];
+  const ver = x => String(x && x.version || "").replace(/^v/i, "").split(" ")[0], n = paths[base(id)];
+  const own = ver(paths[id]) === data && ARCHIVES[id].some(f => big(path.join(dir, f))), from = n && ver(n) === data && ARCHIVES[id].some(f => big(path.join(path.dirname(n.exe), f)));
+  return own || from ? LISTS.map(l => "-x!assets/" + l) : [];
+}
+// Fehlen .o2r und Listen (z. B. .o2r von Hand gelöscht), muss das Programm mit den Listen neu entpackt werden
+function dataGone(id, dir) {
+  if (base(id) !== "soh" || ARCHIVES[id].some(f => big(path.join(dir, f)))) return false;
+  try { return fs.existsSync(path.join(dir, "assets", "config.yml")) && !fs.readdirSync(path.join(dir, "assets")).some(n => /^(ntsc|pal)_/.test(n)); } catch (e) { return false; }
+}
 // abgebrochene Erstellung: winzige .o2r beiseitelegen (nicht löschen), damit sie neu erstellt wird
 function brokenAway(id, dir) {
   for (const n of ARCHIVES[id]) { const f = path.join(dir, n); try { const st = fs.statSync(f); if (st.isFile() && st.size < 1024 * 1024) fs.renameSync(f, f + ".unvollstaendig-" + Date.now()); } catch (e) {} }
@@ -90,4 +106,4 @@ async function prepare(id, exe, cands, cfg, save) {
 }
 async function cleanup(out) { for (const q of (out && out.tmp) || []) { try { await fsp.unlink(q); } catch (e) {} } }
 
-module.exports = { prepare, cleanup, haveArchive, toZ64, check, HASHES, ARCHIVES };
+module.exports = { prepare, cleanup, haveArchive, skipData, dataGone, toZ64, check, HASHES, ARCHIVES };

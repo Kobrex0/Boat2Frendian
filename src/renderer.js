@@ -355,7 +355,8 @@ async function install(id, pi, pm) {
   catch (e) { var m = String(e.message || e).replace(/^.*Error: /, ""); if (me.pm) me.pm.textContent = "Fehler: " + m; toast(D.emus[id].name + ": " + m); throw e; }
   finally { window._inst[id].busy = 0; }
 }
-api.onProgress(function (d) { var x = window._inst && window._inst[d.id]; if (x && x.pi) { x.pi.style.width = d.pct + "%"; x.pi.parentNode.style.display = ""; } if (x && x.pm) x.pm.textContent = d.msg; });
+api.onProgress(function (d) { var x = window._inst && window._inst[d.id]; if (x && x.pi) { x.pi.style.width = d.pct + "%"; x.pi.parentNode.style.display = ""; } if (x && x.pm) x.pm.textContent = d.msg;
+  if (!x || !x.busy) toast(D.emus[d.id].name + (d.pct < 100 ? " wird eingerichtet, bitte den Launcher offen lassen. " : ": ") + d.msg); }); // beim Spielstart eingerichtet: Dort gibt es sonst keine Anzeige
 api.onRun(function (d) {
   if (d.on) RUN[d.title] = 1; else { delete RUN[d.title]; if (d.play) D.cfg.play[d.title] = d.play; }
   refreshTabs(); if (view === "lib") drawGrid(); if (view === "game" && curGame && curGame.t === d.title) drawGame(curGame);
