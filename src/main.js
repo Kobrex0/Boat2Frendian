@@ -715,7 +715,7 @@ function azaharUsername(exe, name) {
   } catch (e) { return { ok: false, why: e.message }; }
 }
 // Azahar: Multiplayer-Felder (Direktverbindung / Raum erstellen) vorausfüllen. Azahar liest sie beim Start aus qt-config.ini.
-function azaharMultiplayer(exe, mp) { return azaharIni(exe, "Multiplayer", mp); }
+function azaharMultiplayer(exe, mp) { return azaharIni(exe, "UI", Object.fromEntries(Object.keys(mp).map(k => ["Multiplayer\\" + k, mp[k]]))); } // Azahar liest die Felder unter [UI] als Multiplayer\<Name>, nicht aus [Multiplayer]
 function azaharIni(exe, sec, mp) {
   try {
     const f = path.join(SAVES.azaharUserDir(exe, padEnv()), "config", "qt-config.ini"); fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -1140,6 +1140,7 @@ async function launchNow(title, slot, mode, np) {
     if (sv.after) { try { sv.after(); } catch (y) { console.error(y); } }
     throw new Error("Das Programm ließ sich nicht starten: " + x.message);
   }
+  if (tfhNet && ch.pid) try { const os = require("os"); os.setPriority(ch.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch (x) { console.warn("Azahar-Vorrang:", x.message); } // sonst bremsen andere Programme Azahar im Hintergrund
   if (/^soh/.test(g.emu) && !cfg.custom[g.t] && STEU.wahl(cfg, "soh") === "maus") require("./mausfang.js").fang(ch.pid);
   ROOMS.track(rr, rrun, ch, e.exe);
   KONSOLE.add(ch, { title, embed: kons, online: !!rr || coop || !!race });
