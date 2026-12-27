@@ -23,7 +23,7 @@ index c5ed2863d..edf2e061b 100644
    public:
      using GuiWindow::GuiWindow;
 diff --git a/soh/soh/Network/Anchor/DummyPlayer.cpp b/soh/soh/Network/Anchor/DummyPlayer.cpp
-index b647a913c..8adebf5c5 100644
+index b647a913c..2ea27afc3 100644
 --- a/soh/soh/Network/Anchor/DummyPlayer.cpp
 +++ b/soh/soh/Network/Anchor/DummyPlayer.cpp
 @@ -63,6 +63,9 @@ constexpr s16 HIT_COOLDOWN_FRAMES = 20;
@@ -58,7 +58,7 @@ index b647a913c..8adebf5c5 100644
  }
  
  // The flames of a burning player are only drawn in their own game, so show some here
-@@ -108,30 +111,86 @@ static void SpawnFlames(Player* player, PlayState* play) {
+@@ -108,30 +111,87 @@ static void SpawnFlames(Player* player, PlayState* play) {
      }
  }
  
@@ -85,6 +85,7 @@ index b647a913c..8adebf5c5 100644
 +                return static_cast<s16>(attacker->world.rot.y + 0x8000);
 +            case ACTOR_PLAYER:
 +            case ACTOR_ARMS_HOOK:
++            case ACTOR_EN_M_FIRE1: // Flash of a Deku Nut, can also be behind the player it hits
 +                break;
 +            default:
 +                return Actor_WorldYawTowardActor(&player->actor, const_cast<Actor*>(attacker));
@@ -147,7 +148,7 @@ index b647a913c..8adebf5c5 100644
      bool isNutStun = damageEffect == DUMMY_PLAYER_HIT_RESPONSE_NUT_STUN;
      if (isNutStun || damageEffect == DUMMY_PLAYER_HIT_RESPONSE_STUN) {
          if (stunCooldowns[clientId] > 0) {
-@@ -139,10 +198,10 @@ static void ProcessHits(Player* player, uint32_t clientId, PlayState* play) {
+@@ -139,10 +199,10 @@ static void ProcessHits(Player* player, uint32_t clientId, PlayState* play) {
          }
          s16 duration = isNutStun ? ANCHOR_NUT_STUN_FRAMES : ANCHOR_STUN_FRAMES;
          stunCooldowns[clientId] = duration + ANCHOR_IMMUNITY_FRAMES;
@@ -160,7 +161,7 @@ index b647a913c..8adebf5c5 100644
          player->actor.colorFilterTimer = 0; // A hit ends the stun
          if (damageEffect == DUMMY_PLAYER_HIT_RESPONSE_FIRE) {
              SpawnFlames(player, play);
-@@ -253,6 +312,8 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
+@@ -253,6 +313,8 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
      player->invincibilityTimer = client.invincibilityTimer;
      s16& stunCooldown = stunCooldowns[clientId];
      DECR(stunCooldown);
@@ -169,7 +170,7 @@ index b647a913c..8adebf5c5 100644
      s16& hitCooldown = hitCooldowns[clientId];
      if (hitCooldown > 0 && --hitCooldown > 0 && player->invincibilityTimer == 0) {
          player->invincibilityTimer = static_cast<s8>(hitCooldown);
-@@ -283,6 +344,7 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
+@@ -283,6 +345,7 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
           client.teamId == CVarGetString(CVAR_REMOTE_ANCHOR("TeamId"), "default"))) {
          // Can be targeted like any friendly character
          actor->flags &= ~ACTOR_FLAG_HOSTILE;
@@ -177,7 +178,7 @@ index b647a913c..8adebf5c5 100644
          return;
      }
  
-@@ -290,6 +352,15 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
+@@ -290,6 +353,15 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
  
      ProcessHits(player, clientId, play);
  
