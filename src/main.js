@@ -157,16 +157,22 @@ function install(id) {
 }
 // Läuft das Programm noch? Windows sperrt die .exe dann gegen Schreiben.
 function exeBusy(f) { try { fs.closeSync(fs.openSync(f, "r+")); return false; } catch (e) { return /EBUSY|EPERM|EACCES|ETXTBSY/.test(e.code || ""); } }
+// Leerer Ordner zum Entpacken. Reste einer abgebrochenen Einrichtung können tausende Dateien haben: nur umbenennen und nebenbei löschen, statt darauf zu warten.
+async function freshTmp(dest) {
+  const dir = path.dirname(dest), old = path.basename(dest) + ".alt-"; let tmp = dest + ".neu";
+  if (fs.existsSync(tmp)) try { await fsp.rename(tmp, path.join(dir, old + Date.now())); } catch (x) { tmp += "-" + Date.now(); } // noch gesperrt
+  try { for (const n of await fsp.readdir(dir)) if (n.startsWith(old) || (n.startsWith(path.basename(dest) + ".neu-") && path.join(dir, n) !== tmp)) fsp.rm(path.join(dir, n), { recursive: true, force: true }).catch(() => {}); } catch (x) {}
+  return tmp;
+}
 async function installNow(id) {
   const e = EMU[id], send = (msg, pct) => { if (win && !win.isDestroyed()) win.webContents.send("emu-progress", { id, msg, pct }); };
   const cur = cfg.emuPaths[id] && cfg.emuPaths[id].exe;
   if (cur && fs.existsSync(cur) && exeBusy(cur)) throw new Error(e.name + " läuft gerade. Bitte schließen und nochmal versuchen.");
-  send("Suche neueste Version …", 0);
+  send(e.bundle ? "Bereite vor …" : "Suche neueste Version …", 0);
   const d = e.bundle ? { version: e.ver } : await findDownload(id);
   // Erst in einen leeren Ordner entpacken und dann über den alten kopieren: Einstellungen, Schlüssel,
   // portable Benutzerordner und Spielstand-Verknüpfungen im Emulator-Ordner bleiben beim Update erhalten
-  const dest = path.join(DIRS.get("emus"), id), tmp = dest + ".neu";
-  await fsp.rm(tmp, { recursive: true, force: true });
+  const dest = path.join(DIRS.get("emus"), id), tmp = await freshTmp(dest);
   await fsp.mkdir(tmp, { recursive: true });
   // Mitgeliefertes Programm: liegt schon als Archiv im Launcher
   const file = e.bundle ? path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", e.bundle) : path.join(DIRS.get("emus"), d.name);
@@ -184,16 +190,22 @@ async function installNow(id) {
     throw new Error(x.code === "ENOSPC" ? "Auf dem Laufwerk ist kein Platz mehr." : "Der Download wurde unterbrochen. Bitte nochmal versuchen.");
   }
   }
-  send("Entpacke …", 92);
-  try { await new Promise((res, rej) => execFile(sevenZip(), ["x", "-y", "-o" + tmp, file], { maxBuffer: 64 * 1024 * 1024 }, err => err ? rej(err) : res())); }
+  send("Entpacke …", e.bundle ? 0 : 92);
+  try { await new Promise((res, rej) => {
+    const c = execFile(sevenZip(), ["x", "-y", "-bsp1", "-o" + tmp, file].concat(e.bundle ? SHIP.skipData(id, dest, cfg.emuPaths, e.data) : []), { maxBuffer: 64 * 1024 * 1024 }, err => err ? rej(err) : res()); let last = -1;
+    c.stdout.on("data", t => { const m = String(t).match(/(\d+)%/g), p = m ? parseInt(m.pop(), 10) : -1; if (p > last) { last = p; send("Entpacke … " + p + " %", e.bundle ? Math.round(p * .9) : 92); } });
+  }); }
   catch (x) { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); if (!e.bundle) await fsp.rm(file, { force: true }).catch(() => {}); console.error(x); throw new Error(e.name + " ließ sich nicht entpacken. Bitte nochmal versuchen."); }
   if (!e.bundle) await fsp.rm(file, { force: true });
   const exeTmp = await findExe(tmp, e.exe);
   if (!exeTmp) { await fsp.rm(tmp, { recursive: true, force: true }); throw new Error("Programmdatei nach dem Entpacken nicht gefunden."); }
   await fsp.mkdir(dest, { recursive: true });
-  try { await fsp.cp(tmp, dest, { recursive: true, force: true }); }
+  // Beim ersten Mal nur umbenennen, das geht auch bei tausenden Dateien sofort. Klappt es nicht (z. B. prüft der Virenschutz gerade), wird kopiert.
+  const first = !(await fsp.readdir(dest)).length && await fsp.rmdir(dest).then(() => fsp.rename(tmp, dest)).then(() => true, () => false);
+  if (!first) send("Kopiere …", 95);
+  if (!first) try { await fsp.mkdir(dest, { recursive: true }); await fsp.cp(tmp, dest, { recursive: true, force: true }); }
   catch (x) { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); throw new Error(/EBUSY|EPERM|EACCES/.test(x.code || x.message) ? e.name + " läuft gerade oder eine Datei ist gesperrt. Bitte schließen und nochmal versuchen." : x.message); }
-  await fsp.rm(tmp, { recursive: true, force: true });
+  if (!first) await freshTmp(dest);
   // Die neue Programmdatei nehmen, nicht eine alte aus einem anders benannten Unterordner
   const exe = path.join(dest, path.relative(tmp, exeTmp));
   // Liegt die neue Version in einem anderen Unterordner (z. B. Cemu_2.6 -> Cemu_2.7), die Benutzerdaten mitnehmen
@@ -923,10 +935,12 @@ async function windowExe(id, exe) {
   const from = path.dirname(exe), to = path.join(DIRS.get("emus"), id + "-fenster" + INSTANCE), out = path.join(to, path.basename(exe)), own = /\.(json|ini|log)$/i;
   if (exeRuns(out)) throw new Error(EMU[id].name + " läuft noch. Bitte zuerst schließen.");
   const same = (a, b) => { try { const x = fs.statSync(a), y = fs.statSync(b); return x.size === y.size && Math.abs(x.mtimeMs - y.mtimeMs) < 2000; } catch (e) { return false; } };
+  const noLists = /^soh/.test(id) && SHIP.haveArchive(id, from); // nur zum Erstellen der .o2r nötig, siehe SHIP.skipData
   await (async function go(rel) {
     await fsp.mkdir(path.join(to, rel), { recursive: true });
     for (const f of await fsp.readdir(path.join(from, rel), { withFileTypes: true })) {
       const a = path.join(from, rel, f.name), b = path.join(to, rel, f.name);
+      if (rel === "assets" && f.isDirectory() && noLists) continue;
       if (f.isDirectory()) { if (rel || !/^(Save|saves|mods|logs|Randomizer|debug)$/i.test(f.name)) await go(path.join(rel, f.name)); continue; }
       if (!f.isFile() || (own.test(f.name) ? fs.existsSync(b) : same(a, b))) continue;
       await fsp.rm(b, { force: true });
@@ -962,7 +976,7 @@ async function launchNow(title, slot, mode, np) {
   // „soh“ und „sohmasks“ teilen sich die Einstellungen, also nie beide gleichzeitig
   if (g0.emu === "soh" && !cfg.custom[g0.t] && !coop) for (const id of masks ? ["soh", "sohmasks"] : ["sohmasks"]) if (shipCh[id] && alive(shipCh[id])) throw new Error(EMU[id].name + " läuft noch. Bitte zuerst schließen.");
   // Koop und Majora-Masken: eigenes Programm aus dem Launcher, wird bei Bedarf eingerichtet oder erneuert
-  if ((coop || masks) && EMU[g.emu].bundle && !(cfg.emuPaths[g.emu] && cfg.emuPaths[g.emu].version === EMU[g.emu].ver && fs.existsSync(cfg.emuPaths[g.emu].exe))) {
+  if ((coop || masks) && EMU[g.emu].bundle && !(cfg.emuPaths[g.emu] && cfg.emuPaths[g.emu].version === EMU[g.emu].ver && fs.existsSync(cfg.emuPaths[g.emu].exe) && !SHIP.dataGone(g.emu, path.dirname(cfg.emuPaths[g.emu].exe)))) {
     if (shipCh[g.emu] && alive(shipCh[g.emu])) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
     await install(g.emu);
     // Steuerung und Grafik beim ersten Mal vom normalen Programm übernehmen
