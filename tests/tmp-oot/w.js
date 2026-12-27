@@ -8,7 +8,7 @@ const kill = n => { try { cp.execSync("taskkill /F /T /IM " + n, { stdio: "ignor
 const x7 = (to, slim) => cp.execFileSync(Z, ["x", "-y", "-o" + to, path.join(NEU, "tools/soh-koop.7z")].concat(slim ? ["-x!assets/ntsc_*", "-x!assets/pal_*"] : []), { stdio: "ignore", maxBuffer: 1e8 });
 function heim(n) {
   const d = path.join(B, n), E = path.join(d, "emulators"), p = {}; for (const [id, v] of [["soh", "9.3.3"], ["sohkoop", "9.3.3 Koop 4"], ["sohmasks", "9.3.3 Koop 7"]]) {
-    x7(path.join(E, id), id === "soh"); fs.writeFileSync(path.join(E, id, "oot.o2r"), Buffer.alloc(2 << 20, 7)); fs.writeFileSync(path.join(E, id, "enemy.patch"), "alt"); fs.writeFileSync(path.join(E, id, "mm-masken.bin"), "x"); p[id] = { exe: path.join(E, id, "soh.exe"), version: v }; }
+    x7(path.join(E, id), id === "soh"); fs.copyFileSync(path.join(E, id, "soh.o2r"), path.join(E, id, "oot.o2r")); /* trägt die richtige Version, sonst löscht das Spiel sie selbst */ fs.writeFileSync(path.join(E, id, "enemy.patch"), "alt"); fs.writeFileSync(path.join(E, id, "mm-masken.bin"), "x"); p[id] = { exe: path.join(E, id, "soh.exe"), version: v }; }
   fs.writeFileSync(path.join(d, "config.json"), JSON.stringify({ root: path.join(d, "Daten"), dirs: { emus: E }, romDirs: [], files: {}, cands: {}, lang: {}, custom: {}, emuPaths: p, play: {}, ootMasks: true, konsole: false })); return { d, E };
 }
 async function los(R, h) { const app = await _electron.launch({ executablePath: EXE, args: ["--no-sandbox", "--user-data-dir=" + h.d, R], env: { ...process.env, ZL_KEINE_ERSTEINRICHTUNG: "1" } });
@@ -23,7 +23,7 @@ const KO = ["coop", { room: "ABC234", name: "Test", seat: 0, opt: {} }], ver = (
   A = await los(ALT, b); A.start(...KO).catch(() => {}); await sl(2500); kill("electron.exe"); await sl(1500); console.log("nach dem Abbruch: " + fs.readdirSync(b.E) + ", soh.exe in .neu: " + fs.existsSync(path.join(b.E, "sohkoop.neu/soh.exe")) + ", Version " + ver(b, "sohkoop"));
   // neu: Koop, normal mit Masken, normal ohne
   const N = await los(NEU, b); r = await N.start(...KO); const pf = await until(ps, 8000); ok(r.r === "gestartet" && neu(b, "sohkoop") && /sohkoop/.test(pf), "NEU Koop nach Abbruch: " + r.r + " nach " + r.ms + " ms, läuft: " + pf);
-  const T = await N.w.evaluate(() => __t); ok(T.some(m => /wird eingerichtet, bitte den Launcher offen lassen/.test(m)), "Anzeige: " + T.join(" | ").slice(0, 300)); ok(fs.statSync(path.join(b.E, "sohkoop/oot.o2r")).size === 2 << 20, ".o2r bleibt"); kill("soh.exe"); await sl(2500);
+  const T = await N.w.evaluate(() => __t); ok(T.some(m => /wird eingerichtet, bitte den Launcher offen lassen/.test(m)), "Anzeige: " + T.join(" | ").slice(0, 300)); ok(fs.statSync(path.join(b.E, "sohkoop/oot.o2r")).size > 4e6, ".o2r bleibt"); kill("soh.exe"); await sl(2500);
   r = await N.start(); const p2 = await until(ps, 8000); ok(r.r === "gestartet" && neu(b, "sohmasks") && /sohmasks/.test(p2), "NEU normal mit Masken: " + r.r + " nach " + r.ms + " ms, läuft: " + p2); kill("soh.exe"); await sl(2500);
   await N.w.evaluate(() => api.ootMasks(false)); r = await N.start(); const p3 = await until(ps, 8000); ok(r.r === "gestartet" && /\\soh\\soh\.exe/.test(p3), "NEU normal ohne Masken: " + r.r + " nach " + r.ms + " ms, läuft: " + p3); kill("soh.exe"); await sl(2500);
   r = await N.start(...KO); ok(r.r === "gestartet", "NEU Koop nochmal: " + r.r + " nach " + r.ms + " ms"); kill("soh.exe"); await sl(2000);
