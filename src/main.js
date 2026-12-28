@@ -297,7 +297,7 @@ function padEnv() { const e = {}; try { e.documents = app.getPath("documents"); 
 function applyPads(id) { const e = cfg.emuPaths[id]; try { return e ? PADS.apply(id, e.exe, cfg, padEnv()) : false; } catch (x) { console.error(x); return false; } }
 ipcMain.handle("pads-save", async (_, pads, info) => {
   cfg.pads = pads && typeof pads === "object" ? pads : {}; if (info && typeof info === "object") cfg.padInfo = { kind: String(info.kind || ""), id: String(info.id || "").slice(0, 200) };
-  await save(); return ["dolphin", "mgba", "cemu"].filter(applyPads).map(id => EMU[id].name);
+  await save(); return ["dolphin", "mgba", "cemu", "melonds", "azahar"].filter(applyPads).map(id => EMU[id].name);
 });
 // Mit welchem Controller gerade gespielt wird. Emulatoren brauchen je nach Art einen anderen Gerätenamen, geschrieben wird er beim Spielstart.
 ipcMain.handle("pad-info", async (_, info) => { cfg.padInfo = { kind: String(info && info.kind || ""), id: String(info && info.id || "").slice(0, 200) }; await save(); return cfg.padInfo; });

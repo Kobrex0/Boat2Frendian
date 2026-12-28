@@ -137,7 +137,7 @@
     h.appendChild(el("span", "badge " + (c.auto ? "ok" : "man"), c.auto ? "Automatisch" : "Im Emulator")); card.appendChild(h);
     var emuNames = c.emus.map(function (id) { return D.emus[id] ? D.emus[id].name : id; }).join(", ");
     card.appendChild(el("div", "pid", (emuNames ? "Emulator: " + emuNames + " · " : "") + "Spiele: " + (catGames(c).join(", ") || "—")));
-    if (!c.auto) card.appendChild(el("p", "note", MANUAL[c.id] || ""));
+    if (MANUAL[c.id]) card.appendChild(el("p", "note", MANUAL[c.id]));
     var M = catMap(c);
     c.inputs.forEach(function (x) {
       var row = el("div", "maprow"); row.appendChild(el("span", "lbl2", x[0]));
@@ -156,8 +156,8 @@
     snes: "Mesen speichert die Tasten in einem eigenen Format. Öffne Mesen → Einstellungen → Eingabe → SNES und stell sie einmal so ein.",
     gb: "Mesen speichert die Tasten in einem eigenen Format. Öffne Mesen → Einstellungen → Eingabe → Game Boy und stell sie einmal so ein.",
     n64: "Ship of Harkinian und 2Ship erkennen deinen Controller selbst. Ändern kannst du die Tasten im Spiel: F1 (SoH) bzw. Esc (2Ship) → Settings → Controller. Mit „Neue Steuerung“ (auf der Spielseite) liegen die C-Tasten auf dem Steuerkreuz und der rechte Stick bewegt die Kamera.",
-    ds: "melonDS: Config → Input and hotkeys. Dort einmal so belegen wie hier.",
-    "3ds": "Azahar: Emulation → Konfigurieren → Steuerung. Dort einmal so belegen wie hier."
+    ds: "Was du in melonDS selbst belegt hast, bleibt so (Config → Input and hotkeys). Ohne Controller: Pfeiltasten, X = A, Y = B, S = X, A = Y, Q = L, W = R, Enter = Start, Rücktaste = Select.",
+    "3ds": "Was du in Azahar selbst belegt hast, bleibt so (Emulation → Konfigurieren → Steuerung). Der Launcher trägt nur Tasten ein, die dort noch auf der Standard-Tastatur liegen."
   };
   function recordIn(c, name, b) {
     if (window.__padRec) return; window.__padRec = true; b.classList.add("rec"); b.textContent = "Taste oder Stick …";
