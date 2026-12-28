@@ -214,7 +214,7 @@ function ctrStick(d) {
 }
 function ctrFree(code, code0) {
   return c => { if (c == null || !params(c)) return true; const v = params(c);
-    return code ? v === "code:" + code + ",engine:keyboard" : /engine:analog_from_button/.test(v) && code0.every(n => v.includes("code$0" + n)); };
+    return code ? v === "code:" + code + ",engine:keyboard" : /engine:analog_from_button/.test(v) && !/engine[^,]*?(sdl|gcpad|cemuhook)/i.test(v.replace(/\$1/g, ",")) && code0.every(n => v.includes("code$0" + n)); };
 }
 // Azahars eigene Erkennung vertauscht am C-Stick die Achsen: hoch/runter liegt auf Achse 2 (rechts X), links/rechts auf Achse 3 (rechts Y)
 function ctrTwisted(c) {
