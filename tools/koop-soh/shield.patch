@@ -1,0 +1,295 @@
+diff --git a/soh/soh/Network/Anchor/Anchor.h b/soh/soh/Network/Anchor/Anchor.h
+index c5ed2863d..edf2e061b 100644
+--- a/soh/soh/Network/Anchor/Anchor.h
++++ b/soh/soh/Network/Anchor/Anchor.h
+@@ -183,7 +183,7 @@ class Anchor : public Network {
+     void ProcessTunicColor();
+ 
+     void SendPacket_ClearTeamState(std::string teamId);
+-    void SendPacket_DamagePlayer(u32 clientId, u8 damageEffect, u8 damage);
++    void SendPacket_DamagePlayer(u32 clientId, u8 damageEffect, u8 damage, s16 yawToAttacker, bool isBlocked);
+     void SendPacket_EntranceDiscovered(u16 entranceIndex);
+     void SendPacket_GameComplete();
+     void SendPacket_GiveItem(u16 modId, s16 getItemId);
+@@ -219,6 +219,10 @@ typedef enum {
+     DUMMY_PLAYER_HIT_RESPONSE_NUT_STUN,
+ } DummyPlayerDamageResponseType;
+ 
++// Whether the player holds up the shield towards something in this direction
++bool Anchor_IsShieldFacing(Player* player, s16 yawToAttacker);
++void Anchor_SpawnBlockEffect(Player* player, PlayState* play);
++
+ class AnchorRoomWindow : public Ship::GuiWindow {
+   public:
+     using GuiWindow::GuiWindow;
+diff --git a/soh/soh/Network/Anchor/DummyPlayer.cpp b/soh/soh/Network/Anchor/DummyPlayer.cpp
+index b647a913c..2ea27afc3 100644
+--- a/soh/soh/Network/Anchor/DummyPlayer.cpp
++++ b/soh/soh/Network/Anchor/DummyPlayer.cpp
+@@ -63,6 +63,9 @@ constexpr s16 HIT_COOLDOWN_FRAMES = 20;
+ // them several times.
+ static std::unordered_map<uint32_t, s16> hitCooldowns;
+ static std::unordered_map<uint32_t, s16> stunCooldowns;
++// The same for blocked hits, without the red flashing of an invincible player
++constexpr s16 BLOCK_COOLDOWN_FRAMES = 8;
++static std::unordered_map<uint32_t, s16> blockCooldowns;
+ 
+ // The explosion of a bomb another client placed. They already hit everyone with the original.
+ static bool IsExplosionOfOtherClient(const Actor* attacker) {
+@@ -80,7 +83,7 @@ static bool IsExplosionOfOtherClient(const Actor* attacker) {
+ 
+ // Rocks can't hurt anyone in the original game, so unlike pots and crates they have no attack collider. Only the client
+ // that threw the rock runs its flight, so nobody else reports the same hit.
+-static bool IsHitByThrownRock(Player* player, PlayState* play) {
++static const Actor* FindThrownRock(Player* player, PlayState* play) {
+     const Cylinder16& body = player->cylinder.dim;
+ 
+     for (Actor* actor = play->actorCtx.actorLists[ACTORCAT_PROP].head; actor != NULL; actor = actor->next) {
+@@ -95,10 +98,10 @@ static bool IsHitByThrownRock(Player* player, PlayState* play) {
+             rockBottom < bodyBottom + body.height && bodyBottom < rockBottom + rock.height) {
+             // Breaks on its next update, as if it had hit a wall
+             actor->bgCheckFlags |= BGCHECKFLAG_WALL;
+-            return true;
++            return actor;
+         }
+     }
+-    return false;
++    return nullptr;
+ }
+ 
+ // The flames of a burning player are only drawn in their own game, so show some here
+@@ -108,30 +111,87 @@ static void SpawnFlames(Player* player, PlayState* play) {
+     }
+ }
+ 
++static bool IsStunned(uint32_t clientId) {
++    return stunCooldowns[clientId] > ANCHOR_IMMUNITY_FRAMES;
++}
++
++// Enemies hit the shield as well, but their attacks belong to the client that gets attacked. Only the weapons of players
++// have a single damage type. Two shields touching each other are no attack.
++static bool IsPlayerWeapon(const ColliderInfo* attack) {
++    if (attack == nullptr) {
++        return false;
++    }
++    u32 flags = attack->toucher.dmgFlags;
++    return flags != 0 && (flags & (flags - 1)) == 0 && !(flags & (DMG_SHIELD | DMG_MIR_RAY));
++}
++
++// Direction from the player to where the hit comes from
++static s16 GetYawToAttack(Player* player, const Actor* attacker, PlayState* play) {
++    if (attacker != nullptr) {
++        switch (attacker->id) {
++            case ACTOR_EN_ARROW: // Also seeds and Deku Nuts
++            case ACTOR_EN_BOOM:
++                return static_cast<s16>(attacker->world.rot.y + 0x8000);
++            case ACTOR_PLAYER:
++            case ACTOR_ARMS_HOOK:
++            case ACTOR_EN_M_FIRE1: // Flash of a Deku Nut, can also be behind the player it hits
++                break;
++            default:
++                return Actor_WorldYawTowardActor(&player->actor, const_cast<Actor*>(attacker));
++        }
++    }
++    return Actor_WorldYawTowardActor(&player->actor, &GET_PLAYER(play)->actor);
++}
++
+ static void ProcessHits(Player* player, uint32_t clientId, PlayState* play) {
+-    if (player->invincibilityTimer != 0 || (player->stateFlags2 & PLAYER_STATE2_FROZEN) ||
++    if (blockCooldowns[clientId] > 0 || player->invincibilityTimer != 0 || (player->stateFlags2 & PLAYER_STATE2_FROZEN) ||
+         (player->stateFlags1 & (PLAYER_STATE1_DEAD | PLAYER_STATE1_IN_ITEM_CS | PLAYER_STATE1_IN_CUTSCENE))) {
+         return;
+     }
+ 
+     u8 damageEffect = player->actor.colChkInfo.damageEffect;
+     u8 damage = player->actor.colChkInfo.damage;
++    s16 yawToAttack;
++
++    // Like in the original, the shield wins if a hit reaches both it and the body
++    if ((player->shieldQuad.base.acFlags & AC_BOUNCED) && IsPlayerWeapon(player->shieldQuad.info.acHitInfo) &&
++        !IsExplosionOfOtherClient(player->shieldQuad.base.ac)) {
++        bool isFire = (player->shieldQuad.info.acHitInfo->toucher.dmgFlags & DMG_FIRE) != 0;
++        blockCooldowns[clientId] = BLOCK_COOLDOWN_FRAMES;
++        Anchor::Instance->SendPacket_DamagePlayer(
++            clientId, isFire ? DUMMY_PLAYER_HIT_RESPONSE_FIRE : DUMMY_PLAYER_HIT_RESPONSE_NORMAL, 0,
++            GetYawToAttack(player, player->shieldQuad.base.ac, play), true);
++        return;
++    }
+ 
+     if (player->cylinder.base.acFlags & AC_HIT) {
+         const Actor* attacker = player->cylinder.base.ac;
++        if (!IsPlayerWeapon(player->cylinder.info.acHitInfo)) {
++            return;
++        }
+         if (IsExplosionOfOtherClient(attacker)) {
+             return;
+         }
+         if (attacker != nullptr && (attacker->id == ACTOR_OBJ_TSUBO || attacker->id == ACTOR_OBJ_KIBAKO)) {
+             damage = THROWN_OBJECT_DAMAGE;
+         }
+-    } else if (IsHitByThrownRock(player, play)) {
++        yawToAttack = GetYawToAttack(player, attacker, play);
++    } else if (const Actor* rock = FindThrownRock(player, play)) {
+         damageEffect = DUMMY_PLAYER_HIT_RESPONSE_NORMAL;
+         damage = THROWN_OBJECT_DAMAGE;
++        yawToAttack = GetYawToAttack(player, rock, play);
+     } else {
+         return;
+     }
+ 
++    // The blow passed the edge of the shield
++    if (!IsStunned(clientId) && Anchor_IsShieldFacing(player, yawToAttack)) {
++        blockCooldowns[clientId] = BLOCK_COOLDOWN_FRAMES;
++        Anchor::Instance->SendPacket_DamagePlayer(clientId, damageEffect, 0, yawToAttack, true);
++        Anchor_SpawnBlockEffect(player, play);
++        return;
++    }
++
+     bool isNutStun = damageEffect == DUMMY_PLAYER_HIT_RESPONSE_NUT_STUN;
+     if (isNutStun || damageEffect == DUMMY_PLAYER_HIT_RESPONSE_STUN) {
+         if (stunCooldowns[clientId] > 0) {
+@@ -139,10 +199,10 @@ static void ProcessHits(Player* player, uint32_t clientId, PlayState* play) {
+         }
+         s16 duration = isNutStun ? ANCHOR_NUT_STUN_FRAMES : ANCHOR_STUN_FRAMES;
+         stunCooldowns[clientId] = duration + ANCHOR_IMMUNITY_FRAMES;
+-        Anchor::Instance->SendPacket_DamagePlayer(clientId, damageEffect, damage);
++        Anchor::Instance->SendPacket_DamagePlayer(clientId, damageEffect, damage, yawToAttack, false);
+         Actor_SetColorFilter(&player->actor, 0, 0xFF, 0, duration);
+     } else {
+-        Anchor::Instance->SendPacket_DamagePlayer(clientId, damageEffect, damage);
++        Anchor::Instance->SendPacket_DamagePlayer(clientId, damageEffect, damage, yawToAttack, false);
+         player->actor.colorFilterTimer = 0; // A hit ends the stun
+         if (damageEffect == DUMMY_PLAYER_HIT_RESPONSE_FIRE) {
+             SpawnFlames(player, play);
+@@ -253,6 +313,8 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
+     player->invincibilityTimer = client.invincibilityTimer;
+     s16& stunCooldown = stunCooldowns[clientId];
+     DECR(stunCooldown);
++    s16& blockCooldown = blockCooldowns[clientId];
++    DECR(blockCooldown);
+     s16& hitCooldown = hitCooldowns[clientId];
+     if (hitCooldown > 0 && --hitCooldown > 0 && player->invincibilityTimer == 0) {
+         player->invincibilityTimer = static_cast<s8>(hitCooldown);
+@@ -283,6 +345,7 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
+          client.teamId == CVarGetString(CVAR_REMOTE_ANCHOR("TeamId"), "default"))) {
+         // Can be targeted like any friendly character
+         actor->flags &= ~ACTOR_FLAG_HOSTILE;
++        player->shieldQuad.base.acFlags &= ~AC_TYPE_PLAYER;
+         return;
+     }
+ 
+@@ -290,6 +353,15 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
+ 
+     ProcessHits(player, clientId, play);
+ 
++    // The weapons of the players bounce off the shield, unless its owner is stunned. It is only set up again while drawing
++    // a player who holds it up.
++    if (IsStunned(clientId)) {
++        player->shieldQuad.base.acFlags &= ~AC_TYPE_PLAYER;
++    } else {
++        player->shieldQuad.base.acFlags |= AC_TYPE_PLAYER;
++    }
++    Collider_ResetQuadAC(play, &player->shieldQuad.base);
++
+     Collider_UpdateCylinder(&player->actor, &player->cylinder);
+ 
+     if (!(player->stateFlags2 & PLAYER_STATE2_FROZEN)) {
+diff --git a/soh/soh/Network/Anchor/Packets/DamagePlayer.cpp b/soh/soh/Network/Anchor/Packets/DamagePlayer.cpp
+index 0b10db4c9..5b449f5f7 100644
+--- a/soh/soh/Network/Anchor/Packets/DamagePlayer.cpp
++++ b/soh/soh/Network/Anchor/Packets/DamagePlayer.cpp
+@@ -10,13 +10,14 @@ extern "C" {
+ #include "variables.h"
+ extern PlayState* gPlayState;
+ void func_80838280(Player* player);
++void Player_BlockHit(u8 isFire);
+ }
+ 
+ /**
+  * DAMAGE_PLAYER
+  */
+ 
+-void Anchor::SendPacket_DamagePlayer(u32 clientId, u8 damageEffect, u8 damage) {
++void Anchor::SendPacket_DamagePlayer(u32 clientId, u8 damageEffect, u8 damage, s16 yawToAttacker, bool isBlocked) {
+     if (!IsSaveLoaded()) {
+         return;
+     }
+@@ -26,10 +27,30 @@ void Anchor::SendPacket_DamagePlayer(u32 clientId, u8 damageEffect, u8 damage) {
+     payload["targetClientId"] = clientId;
+     payload["damageEffect"] = damageEffect;
+     payload["damage"] = damage;
++    payload["yaw"] = yawToAttacker;
++    payload["blocked"] = isBlocked;
+ 
+     SendJsonToRemote(payload);
+ }
+ 
++bool Anchor_IsShieldFacing(Player* player, s16 yawToAttacker) {
++    if (!(player->stateFlags1 & PLAYER_STATE1_SHIELDING)) {
++        return false;
++    }
++    s16 yawDiff = static_cast<s16>(yawToAttacker - player->actor.shape.rot.y);
++    return ABS(yawDiff) < 0x3000;
++}
++
++// Sparks or splinters and the sound of a shield that gets hit
++void Anchor_SpawnBlockEffect(Player* player, PlayState* play) {
++    Vec3f* pos = &player->bodyPartsPos[PLAYER_BODYPART_R_HAND];
++    if (player->shieldQuad.base.colType == COLTYPE_WOOD) {
++        CollisionCheck_SpawnShieldParticlesWood(play, pos, &player->actor.projectedPos);
++    } else {
++        CollisionCheck_SpawnShieldParticlesMetalSound(play, pos, &player->actor.projectedPos);
++    }
++}
++
+ // Period of the current scene in which the player was stunned or frozen
+ struct Incapacitation {
+     s16 scene = SCENE_ID_MAX;
+@@ -75,6 +96,14 @@ void Anchor::HandlePacket_DamagePlayer(nlohmann::json payload) {
+     u8 damageEffect = payload.at("damageEffect").get<u8>();
+     u8 damage = payload.at("damage").get<u8>();
+ 
++    // The attacker sees the shield a moment later, so what counts is that it's up here
++    if (payload.value("blocked", false) ||
++        (!stun.IsActive(0) && Anchor_IsShieldFacing(self, payload.value("yaw", (s16)0)))) {
++        Anchor_SpawnBlockEffect(self, gPlayState);
++        Player_BlockHit(damageEffect == DUMMY_PLAYER_HIT_RESPONSE_FIRE);
++        return;
++    }
++
+     if (damageEffect == DUMMY_PLAYER_HIT_RESPONSE_STUN || damageEffect == DUMMY_PLAYER_HIT_RESPONSE_NUT_STUN) {
+         if (stun.IsActive(ANCHOR_IMMUNITY_FRAMES)) {
+             return;
+diff --git a/soh/src/overlays/actors/ovl_player_actor/z_player.c b/soh/src/overlays/actors/ovl_player_actor/z_player.c
+index 9a46b44b3..9a81dffe6 100644
+--- a/soh/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/soh/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -12273,6 +12273,15 @@ static Vec3f sDogSpawnOffset = { 0.0f, 0.0f, -30.0f };
+ 
+ s32 Player_UpdateNoclip(Player* this, PlayState* play);
+ 
++// Koop: another player hit the shield in their own game. Link reacts on his next update like to any other blocked hit.
++static ColliderInfo sBlockedHit;
++static u8 sHasBlockedHit = false;
++
++void Player_BlockHit(u8 isFire) {
++    sBlockedHit.toucher.effect = isFire ? HIT_SPECIAL_EFFECT_FIRE : HIT_SPECIAL_EFFECT_NONE;
++    sHasBlockedHit = true;
++}
++
+ void Player_Update(Actor* thisx, PlayState* play) {
+     static Vec3f sDogSpawnPos;
+     Player* this = (Player*)thisx;
+@@ -12280,6 +12289,12 @@ void Player_Update(Actor* thisx, PlayState* play) {
+     s32 pad;
+     Input input;
+ 
++    if (sHasBlockedHit) {
++        sHasBlockedHit = false;
++        this->shieldQuad.base.acFlags |= AC_BOUNCED;
++        this->shieldQuad.info.acHitInfo = &sBlockedHit;
++    }
++
+     if (Player_UpdateNoclip(this, play)) {
+         if (gSaveContext.dogParams < 0) {
+             // Disable object dependency to prevent losing dog in scenes other than market

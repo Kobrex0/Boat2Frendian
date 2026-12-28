@@ -62,10 +62,10 @@ index f044631c..2465c8ec 100644
      inline static const std::string GIVE_ITEM = "GIVE_ITEM";
 diff --git a/soh/soh/Network/Anchor/EnemySync.cpp b/soh/soh/Network/Anchor/EnemySync.cpp
 new file mode 100644
-index 00000000..4bfcd403
+index 00000000..d5afed25
 --- /dev/null
 +++ b/soh/soh/Network/Anchor/EnemySync.cpp
-@@ -0,0 +1,2052 @@
+@@ -0,0 +1,2079 @@
 +#include "Anchor.h"
 +#include "ActorMirror.h"
 +#include "JsonConversions.hpp"
@@ -265,6 +265,7 @@ index 00000000..4bfcd403
 +constexpr s16 MAX_AHEAD_FRAMES = 12;
 +constexpr s16 GUESS_FRAMES = 40;
 +constexpr s16 FAREWELL_FRAMES = 6;
++constexpr s16 LARVA_ABSENT_FRAMES = 20;
 +constexpr s16 IGNORE_FRAMES = 200;
 +constexpr s16 IGNORE_ABSENT_FRAMES = 1200;
 +
@@ -830,7 +831,33 @@ index 00000000..4bfcd403
 +    }
 +}
 +
++// Gohma counts how many of her larvae are still alive. If one dies in a world that doesn't control her, that can get lost
++// when she changes hands. She would wait for it on the ceiling forever, with her eye closed.
++void CountLarvae(BossGoma* goma) {
++    static s16 absentFrames[ARRAY_COUNT(goma->childrenGohmaState)];
++    uint64_t id = ActorMirror::GetId(&goma->actor);
++
++    for (s16 i = 0; i < (s16)ARRAY_COUNT(absentFrames); i++) {
++        bool isThere = goma->childrenGohmaState[i] <= 0;
++        for (auto& [actor, enemy] : enemies) {
++            isThere |= enemy.actorId == ACTOR_EN_GOMA && enemy.params == i && !enemy.isGone && actor->update != NULL &&
++                       ActorMirror::GetParentId(actor) == id;
++        }
++        for (auto& [larvaId, item] : missing) {
++            isThere |= item.actorId == ACTOR_EN_GOMA && item.params == i && item.parent == id;
++        }
++        absentFrames[i] = isThere ? 0 : absentFrames[i] + 1;
++        if (absentFrames[i] > LARVA_ABSENT_FRAMES) {
++            goma->childrenGohmaState[i] = -1;
++            absentFrames[i] = 0;
++        }
++    }
++}
++
 +void RunOriginal(Actor* actor, Enemy& enemy, PlayState* play) {
++    if (actor->id == ACTOR_BOSS_GOMA) {
++        CountLarvae((BossGoma*)actor);
++    }
 +    if (!enemy.hits.empty()) {
 +        InjectHits(actor, enemy);
 +    }

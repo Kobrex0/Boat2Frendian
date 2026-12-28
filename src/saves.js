@@ -417,4 +417,4 @@ function moveSaves(from, to, names) {
 }
 // Neueste Änderung an den eigenen Dateien eines Ordners, 0 = noch kein Spielstand
 function newestSave(d) { let m = 0; own(d).forEach(n => { const p = path.join(d, n); try { m = Math.max(m, fs.statSync(p).isDirectory() ? newest(p) : fs.statSync(p).mtimeMs); } catch (e) {} }); return m; }
-module.exports = { copyTree, moveTree, moveSaves, OLDS, newestSave, onlineCopy, firstCopy, hasSaves, setRandoTag, setWindow, MASKS, dolphinOnline, relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, setCoopTag, mesenSettings, plainFile, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, cemuPaths, ctrDataDir, ctrInstalled };
+module.exports = { copyTree, moveTree, moveSaves, OLDS, newestSave, onlineCopy, firstCopy, hasSaves, setRandoTag, setWindow, MASKS, dolphinOnline, relinkAll, prepare, gameDir, folderName, setRaceTag, setApTag, setCoopTag, mesenSettings, plainFile, setToml, linkDir, migrateAll, azaharUserDir: azaharUser, melonToml, cemuPaths, ctrDataDir, ctrInstalled };
