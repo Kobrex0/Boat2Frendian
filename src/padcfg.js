@@ -216,6 +216,11 @@ function ctrFree(code, code0) {
   return c => { if (c == null || !params(c)) return true; const v = params(c);
     return code ? v === "code:" + code + ",engine:keyboard" : /engine:analog_from_button/.test(v) && code0.every(n => v.includes("code$0" + n)); };
 }
+// Azahars eigene Erkennung vertauscht am C-Stick die Achsen: hoch/runter liegt auf Achse 2 (rechts X), links/rechts auf Achse 3 (rechts Y)
+function ctrTwisted(c) {
+  const v = {}; String(c || "").trim().replace(/^"|"$/g, "").split(",").forEach(x => { const i = x.indexOf(":"); v[x.slice(0, i)] = x.slice(i + 1).replace(/\$0/g, ":").replace(/\$1/g, ",").replace(/\$2/g, "$").split(","); });
+  return [["up", 2, "-"], ["down", 2, "+"], ["left", 3, "-"], ["right", 3, "+"]].every(([d, a, s]) => v[d] && ["engine:sdl", "axis:" + a, "direction:" + s].every(x => v[d].includes(x)));
+}
 function writeAzahar(exe, cfg, env) {
   if (!(cfg.padInfo && cfg.padInfo.kind)) return false;
   const user = require("./saves.js").azaharUserDir(exe, env || {}); if (!fs.existsSync(user)) return false; // noch nie gestartet
@@ -225,7 +230,13 @@ function writeAzahar(exe, cfg, env) {
   const d = CTR_PAD.map(n => m[n]); want.circle_pad = { v: ctrStick(d), p: d.join(" ") }; free.circle_pad = ctrFree(0, [16777235, 16777237, 16777234, 16777236]);
   want.c_stick = { v: ctrStick(["ry-", "ry+", "rx-", "rx+"]), p: "" }; free.c_stick = ctrFree(0, [73, 75, 74, 76]); // C-Stick (New 3DS): rechter Stick
   fs.mkdirSync(path.dirname(f), { recursive: true });
-  const note = readNote(f), set = pickKeys(note[pre] = note[pre] || {}, want, k => getKey(old, "Controls", pre + k), (k, c) => free[k](c), (a, b) => params(a) === params(b));
+  const note = readNote(f), cs = getKey(old, "Controls", pre + "c_stick");
+  // Einmalig richten, vorher die ganze Datei sichern. Wer es danach selbst wieder so einstellt, behält es.
+  if (!note.cstick && ctrTwisted(cs)) {
+    fs.copyFileSync(f, path.join(path.dirname(f), "qt-config-vor-c-stick.ini"));
+    note[pre] = Object.assign({}, note[pre], { c_stick: { v: cs, p: "" } }); note.cstick = 1;
+  }
+  const set = pickKeys(note[pre] = note[pre] || {}, want, k => getKey(old, "Controls", pre + k), (k, c) => free[k](c), (a, b) => params(a) === params(b));
   if (Object.keys(set).length) {
     const kv = {}; Object.entries(set).forEach(([k, v]) => { kv[pre + k + "\\default"] = "false"; kv[pre + k] = '"' + v + '"'; });
     if (getKey(old, "Controls", "profiles\\size") == null) Object.assign(kv, { "profile\\default": "true", profile: "0", [pre + "name\\default"]: "true", [pre + "name"]: "default", "profiles\\size": "1" });
