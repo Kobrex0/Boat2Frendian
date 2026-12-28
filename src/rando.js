@@ -165,6 +165,7 @@ async function install(title, sevenZip) {
   } else if (d.tool === "oracles") {
     await fromZipUrl(key, ORACLES_URL, dest, sevenZip, "Oracles Randomizer");
     const exe = await findFile(dest, n => /^oracles-randomizer.*\.exe$/i.test(n)); if (!exe) throw new Error("oracles-randomizer.exe nicht gefunden.");
+    await fixOraclesExe(exe);
     cfg.randoTools.oracles = { exe, version: "4.2.0" };
   } else {
     send(key, "Suche Version …", 2);
@@ -446,6 +447,26 @@ async function makeAlttp(key, S) {
     return { file: f };
   });
 }
+// Die Windows-Datei von Version 4.2.0 hat im Programmkopf eine Lücke zwischen .xdata und .idata, Windows startet sie deshalb nicht (EFTYPE).
+// Die Größe von .xdata im Speicher wird bis zum nächsten Abschnitt verlängert. Ohne genau diese Lücke kommt null zurück.
+function closeXdataGap(b) {
+  if (b.length < 64 || b.readUInt16LE(0) !== 0x5a4d) return null;
+  const pe = b.readUInt32LE(60); if (pe + 88 > b.length || b.readUInt32LE(pe) !== 0x4550) return null;
+  const n = b.readUInt16LE(pe + 6), tab = pe + 24 + b.readUInt16LE(pe + 20), align = b.readUInt32LE(pe + 56);
+  if (!align || tab + 40 * n > b.length) return null;
+  const name = o => b.toString("latin1", o, o + 8).replace(/\0+$/, "");
+  for (let i = 0; i + 1 < n; i++) {
+    const o = tab + 40 * i, next = o + 40; if (name(o) !== ".xdata" || name(next) !== ".idata") continue;
+    const size = b.readUInt32LE(o + 8), va = b.readUInt32LE(o + 12), nextVa = b.readUInt32LE(next + 12);
+    if (va + Math.ceil(size / align) * align >= nextVa) return null;
+    const out = Buffer.from(b); out.writeUInt32LE(nextVa - va, o + 8); return out;
+  }
+  return null;
+}
+async function fixOraclesExe(exe) {
+  const b = closeXdataGap(await fsp.readFile(exe)); if (!b) return;
+  await fsp.writeFile(exe + ".neu", b); await fsp.rename(exe + ".neu", exe);
+}
 // Oracle of Seasons / Ages: klassischer Oracles Randomizer (Kommandozeile)
 async function makeOracles(key, S) {
   const t = cfg.randoTools && cfg.randoTools.oracles; if (!t || !fs.existsSync(t.exe)) throw new Error("Der Oracles Randomizer ist noch nicht installiert.");
@@ -454,9 +475,12 @@ async function makeOracles(key, S) {
   const args = ["-noui"]; ["hard", "dungeons", "treewarp", "race"].forEach(k => { if (S[k]) args.push("-" + k); });
   if (seasons && S.portals) args.push("-portals");
   const sd = String(S.seed || "").replace(/[^0-9a-fA-F]/g, "").slice(0, 8) || require("crypto").randomBytes(4).toString("hex"); args.push("-seed", sd);
-  args.push(base, out);
+  // Das Programm trennt Pfade am Komma („Legend of Zelda, The …“). Darum Spieldatei ohne Komma und nur Pfade ab dem Spielordner übergeben.
+  const dir = gameDir(key), rom = path.join(dir, "Basis", (seasons ? "Seasons" : "Ages") + ".gbc"); await fsp.copyFile(base, rom);
+  args.push(path.relative(dir, rom), path.relative(dir, out));
+  await fixOraclesExe(t.exe); // auch bei früher installierten Kopien
   send(key, "Oracles Randomizer erstellt deinen Seed …", 10);
-  const r = await runLog(t.exe, args, { cwd: path.dirname(t.exe) }, key, "\n");
+  const r = await runLog(t.exe, args, { cwd: dir }, key, "\n");
   if (!fs.existsSync(out)) throw new Error("Oracles Randomizer ist fehlgeschlagen: " + why(r.log));
   return { file: out, seed: sd };
 }

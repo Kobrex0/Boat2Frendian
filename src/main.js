@@ -1084,8 +1084,9 @@ async function launchNow(title, slot, mode, np) {
     olog("Launcher", "Dolphin startet für Netplay (" + (np.tun === "host" ? "Host über Tunnel, Port " + TUN_PORT.dolphin : np.tun === "guest" ? "Mitspieler über Tunnel" : "Traversal-Server") + ")");
   }
   // Dolphin: Warnung bei NKit-Abbildern und die Frage nach Nutzungsdaten überspringen, beides hält den Start an.
+  // Ein leerer UpdateTrack schaltet das Update-Fenster ab, das sonst bei jedem Start vor dem Spiel liegt.
   // Gilt nur für diesen Start, Nutzungsdaten bleiben dabei aus.
-  if (g.emu === "dolphin" && !cfg.custom[g.t]) args = ["-C", "Dolphin.Interface.SkipNKitWarning=True", "-C", "Dolphin.Analytics.PermissionAsked=True"].concat(args);
+  if (g.emu === "dolphin" && !cfg.custom[g.t]) args = ["-C", "Dolphin.Interface.SkipNKitWarning=True", "-C", "Dolphin.Analytics.PermissionAsked=True", "-C", "Dolphin.AutoUpdate.UpdateTrack="].concat(args);
   if (mode === "ap" && !cfg.custom[g.t]) {
     // Die Archipelago-Clients lesen den Speicher des Emulators: Übertaktung und geänderte Speichergröße stören dabei
     if (g.emu === "dolphin") args = ["-C", "Dolphin.Core.OverclockEnable=False", "-C", "Dolphin.Core.RAMOverrideEnable=False"].concat(args);
