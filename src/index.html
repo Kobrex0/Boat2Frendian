@@ -1119,6 +1119,14 @@ label.hasn .tnote{display:block}
 .stt b{font-size:20px;line-height:1.2;color:var(--tx);font-variant-numeric:tabular-nums}
 .stt span{font-size:12.5px;color:var(--tx2)}
 .stt small{font-size:11.5px;color:var(--tx3)}
+/* Hyrule-Chronik */
+.chcard{padding:12px}.chcard.chdone{border-color:color-mix(in srgb,var(--gold-m) 45%,var(--div))}
+.chtop{display:flex;align-items:center;gap:10px;width:100%;padding:0;border:0;background:none;color:var(--tx);font:inherit;text-align:left;cursor:pointer}.chtop:hover b{color:var(--acc-tx)}
+.chtop img{width:72px;height:48px;object-fit:cover;border-radius:6px;flex:none}.chtx{display:flex;flex-direction:column;min-width:0}.chtx b{font-size:14px;line-height:1.3}.chtx small,.chsm{font-size:11.5px;color:var(--tx3)}
+.chcard .btn span:empty{display:none}.chcard .btn:has(span:empty){gap:0}.chcard .row{gap:5px}
+.chbar{margin:10px 0 3px}.chcard .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chdone .chd{border-color:var(--gold-m);color:var(--gold)}
+.chshots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}.chshots button{position:relative;padding:0;border:0;border-radius:6px;overflow:hidden;aspect-ratio:16/9;background:var(--track);cursor:pointer}.chshots img{width:100%;height:100%;object-fit:cover;display:block}.chshots span{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#fff;font-weight:600}
+.zlvbox.chach{width:min(720px,94vw)}.chach .row{margin-top:14px}.zlvbox.chbild{width:auto;max-width:94vw;max-height:94vh}.chbild img{display:block;max-width:100%;max-height:78vh;margin:0 auto;border-radius:8px}.chbild .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
 .stcard{padding:14px 16px;border:1px solid var(--div);border-radius:var(--r-m);background:var(--surf);margin-bottom:14px}
 .stch{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:10px}
 .stch h3{margin:0;font-size:15px;color:var(--tx)}
@@ -1633,6 +1641,7 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
  <section id="emusec" class="hide"></section>
  <section id="onsec" class="hide"></section>
  <section id="mwsec" class="hide"></section>
+ <section id="chsec" class="hide"></section>
 </main>
 <nav id="tabs" aria-label="Spiele"></nav>
 </div>
@@ -1658,5 +1667,6 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 <script src="slots-ui.js"></script>
 <script src="konsole-ui.js"></script>
 <script src="update-ui.js"></script>
+<script src="chronik-ui.js"></script>
 </body>
 </html>

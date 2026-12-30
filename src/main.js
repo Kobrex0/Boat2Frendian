@@ -1158,6 +1158,7 @@ async function launchNow(title, slot, mode, np) {
   if (tfhNet && ch.pid) try { const os = require("os"); os.setPriority(ch.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch (x) { console.warn("Azahar-Vorrang:", x.message); } // sonst bremsen andere Programme Azahar im Hintergrund
   if (/^soh/.test(g.emu) && !cfg.custom[g.t] && STEU.wahl(cfg, "soh") === "maus") require("./mausfang.js").fang(ch.pid);
   ROOMS.track(rr, rrun, ch, e.exe);
+  CHRONIK.run(ch, title);
   KONSOLE.add(ch, { title, embed: kons, online: !!rr || coop || !!race });
   if (kons && voll) ch.on("exit", () => setTimeout(() => KONSOLE.fullOff(g.emu), 500));
   if (trk) trk.started(ch);
@@ -1182,7 +1183,7 @@ async function launchNow(title, slot, mode, np) {
 // ---- Archipelago (Multiworld) mit PopTracker ----
 require("./ap.js").init({ cfg: () => cfg, save, reload: reloadCfg, EMU, sevenZip, win: () => win, install, launch: (t, s, o) => launchGame(t, s, "ap", o), runs: exe => exeRuns(exe), backup: d => SICHER.soon(d), log: t => olog("Archipelago", t),
   dotnet: (key, ver) => RANDO.ensureDotnet(key, sevenZip, ver),
-  played: (title, ch) => { const t0 = Date.now(), p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save(); if (ch) KONSOLE.add(ch, { title, embed: false }); if (ch) ch.on("exit", () => { const q = cfg.play[title] = cfg.play[title] || { min: 0 }; q.min = (q.min || 0) + (Date.now() - t0) / 60000; save(); }); } });
+  played: (title, ch) => { const t0 = Date.now(), p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save(); if (ch) { KONSOLE.add(ch, { title, embed: false }); CHRONIK.run(ch, title); } if (ch) ch.on("exit", () => { const q = cfg.play[title] = cfg.play[title] || { min: 0 }; q.min = (q.min || 0) + (Date.now() - t0) / 60000; save(); }); } });
 
 // ---- Multiworld für einen Spieler: mehrere Spiele zu einem Randomizer verbunden ----
 require("./multi.js").init({ cfg: () => cfg, save, reload: reloadCfg, win: () => win, log: t => olog("Multiworld", t) });
@@ -1194,6 +1195,10 @@ TRACK.init({ cfg: () => cfg, save, win: () => win, log: t => console.log(t), dat
   memwatch: () => { const f = process.env.ZL_MEMWATCH || path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "race", "memwatch.exe"); return fs.existsSync(f) ? f : null; },
   mitlesen: () => { const f = process.env.ZL_MITLESEN || path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "mitlesen", "mitlesen.exe"); return fs.existsSync(f) ? f : null; },
   azaharRpc: exe => { azaharIni(exe, "Debugging", { enable_rpc_server: "true" }); return keepRestore({ how: "azahar", exe }, null); } });
+
+// ---- Hyrule-Chronik: Zeitleiste mit Abschluss, Erfolgen und Screenshots ----
+const CHRONIK = require("./chronik.js");
+CHRONIK.init({ win: () => win, file: path.join(DATA, "chronik.json"), titles: () => ZELDA.flatMap(s => s.g).map(g => g.t) });
 
 // ---- Rangliste als eigenes großes Fenster (lässt sich z. B. auf einen zweiten Bildschirm ziehen) ----
 let rankWin = null, rankData = null;

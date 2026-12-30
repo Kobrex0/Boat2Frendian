@@ -105,4 +105,11 @@ function init(h) {
     const r = stand(name); sichern(); return r; });
 }
 const fertig = (u, a) => (u.d !== undefined ? !!u.d : !!a.d);
-module.exports = { init, an, stellen, gelesen, ende, DATEI, _test: { lies, liste, werte, oder, notiz, werteNotiz } };
+// Für die Chronik: je Titel [erledigt, alle] der Main-Quest und der Nebenquests. Liest nur, legt nichts an
+function summen(titel) {
+  let s; try { s = JSON.parse(fs.readFileSync(H.file, "utf8")) || {}; } catch (e) { s = {}; }
+  const out = {}; titel.forEach(t => { const N = [...new Set([0, 1, 2, 3].map(i => T.name(t, i)).filter(n => DATEI[n]))]; if (!N.length) return; const r = out[t] = { haupt: [0, 0], neben: [0, 0] };
+    N.forEach(n => { const x = s[n] || {}; liste(n).forEach(q => { const z = r[q.haupt ? "haupt" : "neben"]; z[1]++; if (fertig((x.q || {})[q.id] || {}, (x.auto || {})[q.id] || {})) z[0]++; }); }); });
+  return out;
+}
+module.exports = { summen, init, an, stellen, gelesen, ende, DATEI, _test: { lies, liste, werte, oder, notiz, werteNotiz } };
