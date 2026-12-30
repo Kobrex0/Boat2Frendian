@@ -550,6 +550,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 6px;border:1px solid var(--b
 .manstage{flex:1;min-height:0;overflow:auto;display:flex;padding:12px;outline:none;cursor:pointer;perspective:1800px}.manpage{margin:auto;flex:none;background:#fff;box-shadow:0 8px 40px rgba(0,0,0,.6)}
 .mnext{animation:mnext .22s ease-out;transform-origin:left}.mprev{animation:mprev .22s ease-out;transform-origin:right}@keyframes mnext{from{transform:rotateY(35deg);opacity:.2}}@keyframes mprev{from{transform:rotateY(-35deg);opacity:.2}}@media (prefers-reduced-motion:reduce){.manpage{animation:none}}
 .zlvbox h2{margin:0 0 4px;font-size:18px}.zlvopt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;margin:8px 0 0;padding:10px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);cursor:pointer}
+.chkrow{display:flex;align-items:center;gap:12px;margin:8px 0 0;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg)}.chkrow .chkic{flex:none;display:flex;color:var(--tx3)}.chkrow .chktx{flex:1;min-width:0}.chkrow .chktx b,.chkrow .chktx small{display:block}.chkrow .chktx small{color:var(--tx3);overflow-wrap:anywhere}.chkrow .btn{flex:none}.chkrow.run{border-color:var(--acc)}.chkrow.ok .chkic,.chkrow.fix .chkic{color:#3fa66b}.chkrow.warn .chkic{color:#d9a13b}.chkrow.bad .chkic{color:#d9534f}.chkrow.bad{border-color:#d9534f}
 .zlvopt:hover{background:var(--hover)}.zlvopt.cur{border-color:var(--acc)}.zlvopt small{color:var(--tx3);word-break:break-all}
 .pwarn{display:block;font-size:11.5px;color:var(--err);font-weight:400}.emsg.warn{color:var(--err)}.pwarn.pinfo{color:var(--tx3)}.pwarn.pinfo.pgood{color:var(--acc-tx)}.emsg.okmsg{color:var(--acc-tx)}.coopset{margin:14px 0 4px;font-size:13px}.racefold{margin:8px 0}.racefold>summary{cursor:pointer;font-weight:600;font-size:13px;padding:6px 0}.racefold .rrow{flex-wrap:wrap;gap:4px 10px;padding:6px 8px}.racefold .rrow select,.racefold .rrow input[type=text],.racefold .rrow input[type=number]{min-width:0;max-width:100%;flex:1 1 140px}
 #splash .unoff{margin:6px 0 0;font-size:12px;letter-spacing:.04em;color:var(--sp-hint);opacity:.8;animation:sp-in .9s var(--ease) .3s both}
@@ -1666,6 +1667,8 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 <script src="anleitung-ui.js"></script>
 <script src="slots-ui.js"></script>
 <script src="konsole-ui.js"></script>
+<script src="abgleich-ui.js"></script>
+<script src="pruefen-ui.js"></script>
 <script src="update-ui.js"></script>
 <script src="chronik-ui.js"></script>
 </body>

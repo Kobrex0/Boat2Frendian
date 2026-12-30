@@ -28,6 +28,8 @@ Goal of this file: spend as few tokens as possible. Keep it short; fix a line wh
 | Game list / emulator list | games.js / emulators.js |
 | ROM detection / sorting / BIOS / folders | romid.js / sorter.js / bios.js / dirs.js |
 | Saves per game and start mode (own folder each) / automatic backups | saves.js / sicherung.js |
+| Save sync between devices through a folder (one file per device and save, counters, conflicts): logic / UI | abgleich.js / abgleich-ui.js |
+| "Alles prüfen" button (game file, emulator, controller, saves, connection): checks / window | pruefen.js / pruefen-ui.js |
 | Controller UI / mappings written to emulators | pads.js / padcfg.js |
 | Online rooms: host, guest, races, room UI | room.js |
 | Room connection (MQTT) / UDP tunnel for Dolphin and Azahar / ENet | relay.js / tunnel.js / enetproxy.js |
