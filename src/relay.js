@@ -77,9 +77,10 @@
 
   /* ZLRelay.open(code, onMessage(msg), onStatus(anzahlVerbundeneServer)) -> Promise<{ id, send(msg), close(), servers() }> */
   window.ZLRelay = {
+    servers: function () { return (window.__zlRelays && window.__zlRelays.length) ? window.__zlRelays : (window.api && api.relays && api.relays.length) ? api.relays : DEFAULT; },
     open: async function (code, onMsg, onStatus) {
       var k = await keys(code), me = rnd(8), seen = new Map(), newest = new Map(), conns = [], closed = false, inQ = Promise.resolve(), outQ = Promise.resolve(), bye = null;
-      var urls = (window.__zlRelays && window.__zlRelays.length) ? window.__zlRelays : (window.api && api.relays && api.relays.length) ? api.relays : DEFAULT;
+      var urls = window.ZLRelay.servers();
       function count() { return conns.filter(function (c) { return c.up; }).length; }
       // Nacheinander ent- und verschlüsseln, damit die Reihenfolge der Nachrichten erhalten bleibt
       function onData(bytes) { inQ = inQ.then(function () { return take(bytes); }).catch(function () {}); }
