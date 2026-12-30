@@ -49,6 +49,6 @@
   var orig = drawGame;
   drawGame = function (g) {
     orig(g); var p = $("playBtn"); if (!p || $("checkBtn")) return;
-    var b = btn("checks", "Alles prüfen", "", function () { checkAll(g); }); b.id = "checkBtn"; b.disabled = !!RUN[g.t]; b.title = "Prüft Spieldatei, Emulator, Controller, Spielstände und Verbindung und repariert, was geht"; p.insertAdjacentElement("afterend", b);
+    var b = btn("checks", "Alles prüfen", "", function () { checkAll(g); }); b.id = "checkBtn"; b.disabled = !!RUN[g.t]; b.title = "Prüft Spieldatei, Emulator, Controller, Spielstände und Verbindung und repariert, was geht"; (p.closest(".slotbtns") || p).insertAdjacentElement("afterend", b); // zwei Spiele auf einer Seite: hinter beide Startknöpfe
   };
 })();
