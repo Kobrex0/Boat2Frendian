@@ -93,9 +93,11 @@ const an = title => (H && (H.cfg().quest || {})[title]) === true;
 function init(h) {
   H = h; const on = (n, f) => ipcMain.handle(n, (_, ...a) => f(...a)), namen = title => [...new Set([0, 1, 2, 3].map(i => T.name(title, i)).filter(n => DATEI[n]))];
   on("quest-info", (title, emu) => { title = String(title); const N = namen(title); return N.length ? { namen: N, on: an(title), gefragt: (H.cfg().quest || {})[title] !== undefined, how: H.how(title, N[0], emu) } : null; });
-  on("quest-open", (name, title, emu) => { name = String(name); title = String(title); const L = liste(name); if (!L) throw new Error("Für dieses Spiel gibt es keinen Quest-Helfer."); S = null;
-    if (LIVE !== name && an(title) && namen(title).includes(name)) try { const r = H.jetzt(title, name, emu, stand(name).ab); if (r) gelesen(name, r, true); } catch (e) { console.error("Quest-Helfer: " + e.message); }
-    S = null; return { liste: L, notiz: notiz(name), stand: stand(name), live: LIVE === name }; });
+  const frisch = (name, title, emu) => { S = null; if (LIVE !== name && an(title) && namen(title).includes(name)) try { const r = H.jetzt(title, name, emu, stand(name).ab); if (r) gelesen(name, r, true); } catch (e) { console.error("Quest-Helfer: " + e.message); } S = null; };
+  on("quest-open", (name, title, emu) => { name = String(name); title = String(title); const L = liste(name); if (!L) throw new Error("Für dieses Spiel gibt es keinen Quest-Helfer.");
+    frisch(name, title, emu); return { liste: L, notiz: notiz(name), stand: stand(name), live: LIVE === name }; });
+  // Startseite: woran man gerade ist. Namen nur, wenn sie im Quest-Helfer schon aufgedeckt sind; da = es gibt überhaupt einen Fortschritt
+  on("quest-now", (title, emu) => { title = String(title); return namen(title).map(name => { frisch(name, title, emu); return { name, ...jetzt(liste(name), stand(name)) }; }); });
   on("quest-on", async (title, v) => { title = String(title); if (!namen(title).length) return; const c = H.cfg(); c.quest = c.quest || {}; c.quest[title] = !!v; await H.save(); });
   // p: { a: 1 Spur gesehen, 2 aufgedeckt; t: Tippstufe; s: Schritt; d: fertig; l: ganze Lösung }; im Notizbuch sind s (erledigt), t (Tipp) und l (genau) Bits je Termin, d = Belohnung, b = alle Termine
   on("quest-set", (name, id, p) => { name = String(name); if (![...(liste(name) || []), ...notiz(name)].some(q => q.id === id) || !p) return null; S = null; const x = stand(name), q = x.q[id] = x.q[id] || {}; ["a", "t", "s", "d", "l", "b"].forEach(k => { if (Number.isInteger(p[k])) q[k] = p[k]; }); sichern(); return x; });
@@ -112,4 +114,9 @@ function summen(titel) {
     N.forEach(n => { const x = s[n] || {}; liste(n).forEach(q => { const z = r[q.haupt ? "haupt" : "neben"]; z[1]++; if (fertig((x.q || {})[q.id] || {}, (x.auto || {})[q.id] || {})) z[0]++; }); }); });
   return out;
 }
-module.exports = { summen, init, an, stellen, gelesen, ende, DATEI, _test: { lies, liste, werte, oder, notiz, werteNotiz } };
+function jetzt(L, x) {
+  const u = q => x.q[q.id] || {}, a = q => x.auto[q.id] || {}, auf = q => (u(q).a || 0) > 1 || !!a(q).s, z = q => ({ id: q.id, n: q.n, s: Math.min(q.schritte.length, Math.max(u(q).s || 0, a(q).s || 0) + 1), von: q.schritte.length });
+  const H = L.filter(q => q.haupt), i = H.findIndex(q => !fertig(u(q), a(q)));
+  return { da: !!x.gelesen || Object.keys(x.q).length > 0, haupt: H.length ? i < 0 ? { fertig: true, von: H.length } : { kap: i + 1, von: H.length, n: auf(H[i]) ? H[i].n : "" } : null, neben: L.filter(q => !q.haupt && auf(q) && !fertig(u(q), a(q))).map(z) };
+}
+module.exports = { summen, init, an, stellen, gelesen, ende, DATEI, _test: { jetzt, lies, liste, werte, oder, notiz, werteNotiz } };

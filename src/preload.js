@@ -23,7 +23,7 @@ contextBridge.exposeInMainWorld("api", {
   apPrep: inv("ap-prep"), apStart: inv("ap-start"), apTrack: inv("ap-track"), apTool: inv("ap-tool"), apFolder: inv("ap-folder"), onAp: cb => ipcRenderer.on("ap-progress", (_, d) => cb(d)),
   mwInfo: inv("mw-info"), mwOptions: inv("mw-options"), mwSetup: inv("mw-setup"), mwCreate: inv("mw-create"), mwStart: inv("mw-start"), mwServe: inv("mw-serve"), mwStop: inv("mw-stop"), mwPrep: inv("mw-prep"),
   mwTrack: inv("mw-track"), mwRename: inv("mw-rename"), mwSpoiler: inv("mw-spoiler"), mwFolder: inv("mw-folder"), mwDelete: inv("mw-delete"), onMw: cb => ipcRenderer.on("mw-state", (_, d) => cb(d)),
-  questInfo: inv("quest-info"), questOpen: inv("quest-open"), questOn: inv("quest-on"), questSet: inv("quest-set"), questReset: inv("quest-reset"), onQuest: cb => ipcRenderer.on("quest-live", (_, d) => cb(d)),
+  questInfo: inv("quest-info"), questOpen: inv("quest-open"), questNow: inv("quest-now"), questOn: inv("quest-on"), questSet: inv("quest-set"), questReset: inv("quest-reset"), onQuest: cb => ipcRenderer.on("quest-live", (_, d) => cb(d)),
   chronikInfo: inv("chronik-info"), chronikDone: inv("chronik-done"), chronikAdd: inv("chronik-add"), chronikOpen: inv("chronik-open"), chronikDel: inv("chronik-del"), onChronik: cb => ipcRenderer.on("chronik", (_, d) => cb(d)),
   manualInfo: inv("manual-info"), manualGet: inv("manual-get"), manualAdd: inv("manual-add"),
   modsInfo: inv("mods-info"), modsAdd: inv("mods-add"), modsSet: inv("mods-set"), modsDel: inv("mods-del"), modsOpen: inv("mods-open"),

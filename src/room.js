@@ -130,7 +130,7 @@
   function inGame() { return !!(R.started || (R.race && R.race.phase === "done")); }
   function roomName() { var s = R ? (R.role === "host" ? 0 : R.seat) : -1, m = R && R.members.find(function (x) { return x.seat === s; }); return (m && m.name) || myName(); }
   function addChat(from, text, sys) { if (!R) return; LG((sys ? "Hinweis: " : "Chat " + from + ": ") + text); R.chat.push({ from: from, text: text, sys: !!sys }); if (R.chat.length > 100) R.chat.shift(); redraw(); }
-  function redraw() { rankPush(); if (view === "on") drawOnline(); }
+  function redraw() { rankPush(); if (view === "on") drawOnline(); else if (view === "home" && window.homeRooms) homeRooms(); }
   function leave(silent) {
     if (!R) return; var r = R; R = null;
     clearInterval(r.timer); clearTimeout(r.to); clearTimeout(r.helloT); clearInterval(r.clipT);
@@ -273,7 +273,7 @@
       return;
     }
     if (m.t === "welcome" && R.connecting) {
-      R.hostId = m._f; R.connecting = false; clearTimeout(R.to); clearTimeout(R.helloT); R.seat = Number(m.seat); R.last = Date.now(); apply(m.state); R.rev = Number(m.state && m.state.rev) || 0; resetCheck();
+      R.hostId = m._f; R.connecting = false; clearTimeout(R.to); clearTimeout(R.helloT); R.seat = Number(m.seat); R.last = Date.now(); apply(m.state); R.rev = Number(m.state && m.state.rev) || 0; resetCheck(); merken(R.code);
       R.timer = setInterval(guestTick, HEART);
       addChat("", "Du bist im Raum " + fmtCode(R.code) + " als Spieler " + (R.seat + 1) + ".", true);
       if (R.game === "race") { raceAfterState(); return; }
@@ -1296,7 +1296,22 @@
     var c0 = card("info", "So funktioniert’s"); c0.appendChild(list(["Einer erstellt den Raum und ist der Host. Er wählt das Spiel und die Einstellungen.", "Er schickt den Raum-Code an die anderen, die geben ihn unter „Raum beitreten“ ein.", "Alle drücken auf „Bereit“, dann startet der Host. Das Spiel öffnet sich bei allen von selbst.", "Der Raum läuft verschlüsselt über mehrere Online-Server, eine Portfreigabe ist nicht nötig."])); g.appendChild(c0);
     MENU.forEach(function (S) { S.k.forEach(function (k) { var A = ABOUT[k], c = card(k === "race" ? "timer" : "sword", GAMES[k]); c.appendChild(el("p", null, A.d)); c.appendChild(el("p", "emsg", "2 bis " + maxPlayers(k) + " Spieler. " + A.need + ".")); g.appendChild(c); }); });
   }
-  window.__room = { create: create, resetAll: resetAll, coopSet: coopSet, join: join, leave: leave, now: function () { return R; }, raceMeta: function () { return loadRaceMeta(true); }, chat: function (t) { if (!R) return; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); }, ready: function (on) { toHost({ t: "ready", on: on, info: myInfo() }); }, dolphin: function (c) { R.dolphinCode = c; send({ t: "dolphin", code: c }); sync(); } };
+  /* ----- Startseite: Räume, in denen man im letzten Tag war. Ein Verzeichnis aller Räume gibt es nicht, der Code bleibt unter den Mitspielern. ----- */
+  var TAG = 864e5;
+  function gemerkt() { return (Array.isArray(st.rooms) ? st.rooms : []).filter(function (x) { return x && /^[A-Z0-9]{6}$/.test(x.c) && Date.now() - x.at < TAG; }); }
+  function merken(code) { st.rooms = [{ c: code, at: Date.now() }].concat(gemerkt().filter(function (x) { return x.c !== code; })).slice(0, 4); save(); }
+  function kurz(s) { return { game: GAMES[s.game] ? s.game : "", players: Number(s.players) || 0, n: (s.members || []).length, started: !!s.started, host: clean(((s.members || []).find(function (m) { return m && m.host; }) || {}).name, 24) }; }
+  // Nur zuhören: Ein offener Raum meldet sich alle paar Sekunden von selbst
+  function lausche(code) {
+    return new Promise(function (ok) {
+      var ch = null, done = false, to = setTimeout(function () { fin(null); }, 11000);
+      function fin(v) { if (done) return; done = true; clearTimeout(to); if (ch) ch.close(); ok(v); }
+      ZLRelay.open(code, function (m) { if (m && m.t === "closed") fin(null); else if (m && m.t === "state" && m.state && GAMES[m.state.game]) fin(Object.assign({ code: code }, kurz(m.state))); }, function () {}).then(function (c) { if (done) c.close(); else ch = c; }, function () { fin(null); });
+    });
+  }
+  function offene() { return Promise.all(gemerkt().filter(function (x) { return !R || x.c !== R.code; }).map(function (x) { return lausche(x.c); })).then(function (L) { return L.filter(Boolean); }); }
+  function meiner() { return R && !R.connecting ? Object.assign({ code: R.code, mine: true }, kurz(R)) : null; }
+  window.__room = { offene: offene, meiner: meiner, spiel: function (k) { return GAMES[k] || ""; }, fmt: fmtCode, create: create, resetAll: resetAll, coopSet: coopSet, join: join, leave: leave, now: function () { return R; }, raceMeta: function () { return loadRaceMeta(true); }, chat: function (t) { if (!R) return; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); }, ready: function (on) { toHost({ t: "ready", on: on, info: myInfo() }); }, dolphin: function (c) { R.dolphinCode = c; send({ t: "dolphin", code: c }); sync(); } };
   api.onGbaClosed(function () { if (R) addChat("", "Four-Swords-Fenster geschlossen.", true); });
   window.addEventListener("beforeunload", function () { leave(true); });
 })();

@@ -4,7 +4,7 @@
   function lib() { return LIB || (LIB = import("./pdf/pdf.min.mjs").then(function (m) { m.GlobalWorkerOptions.workerSrc = new URL("pdf/pdf.worker.min.mjs", location.href).href; return m; }).catch(function (e) { LIB = null; throw e; })); }
   drawGame = function (g) {
     orig(g); var grid = document.querySelector("#gvsec .lgrid"); if (!grid) return;
-    var c = card("book", "Anleitung"), row = el("div", "row"), hint = el("p", null, ""); c.classList.add("mancard"); c.appendChild(hint); c.appendChild(row); grid.appendChild(c);
+    var c = card("book", "Anleitung"), row = el("div", "row"), hint = el("p", null, ""); c.classList.add("mancard"); c.dataset.tab = "help"; c.appendChild(hint); c.appendChild(row); grid.appendChild(c);
     function fill(L) {
       row.innerHTML = ""; (row._hint = function () { hint.textContent = !L.length ? "Für dieses Spiel gibt es keine von Nintendo. Du kannst eine eigene PDF hinzufügen." : L.some(function (x) { return !x.have; }) ? "Wird beim ersten Öffnen von Nintendo geladen." : "Zum Durchblättern."; })();
       L.forEach(function (x) { var b = btn("book", x.name, "sm", function () { open(g, x, b); }); b.dataset.k = "man-" + x.file; row.appendChild(b); });

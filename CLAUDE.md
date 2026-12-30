@@ -24,6 +24,7 @@ Goal of this file: spend as few tokens as possible. Keep it short; fix a line wh
 | Main process, IPC, game start (`launchGame`), installs, folders | main.js |
 | IPC bridge to the UI | preload.js |
 | UI: library, game page (`buildTabs`), settings, keyboard/controller navigation | renderer.js |
+| Start page "Weiterspielen" (last game, quest, favourites, open rooms). Game page cards choose their tab with `dataset.tab` ("help", "set"; none = Spielen) | start-ui.js |
 | All HTML and CSS; launcher styles are near `===== Launcher` and `===== Online-Räume` | index.html |
 | Game list / emulator list | games.js / emulators.js |
 | ROM detection / sorting / BIOS / folders | romid.js / sorter.js / bios.js / dirs.js |

@@ -1320,6 +1320,15 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 .hero .htx h2{color:#fff!important;margin:0;font-size:26px;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,.5)}
 .hero .hm{font-size:13px;opacity:.85;margin-top:2px}
 .hero .hact{display:flex;gap:8px;flex:none;margin-left:auto;max-width:100%}
+/* Spielseite: großer Startbereich und drei Reiter; Startseite */
+.hero .htx{position:relative;left:auto;right:auto;bottom:auto;width:100%;padding:20px;box-sizing:border-box}.hero{display:flex;align-items:flex-end}
+#gvsec .hero,#homesec .hero{aspect-ratio:21/8}#gvsec .hero .htx h2,#homesec .hero .htx h2{font-size:30px}
+#gvsec .hact .btn,#homesec .hact .btn{height:44px;padding:0 18px;font-size:14px}#gvsec .hact .btn.go,#homesec .hact .btn.go{padding:0 26px;font-size:16px}.hero .hact{align-items:center}
+.favb{position:absolute;right:14px;top:14px;width:42px;height:42px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.3);border-radius:50%;background:rgba(0,0,0,.45);color:#fff;cursor:pointer}.favb:hover{background:rgba(0,0,0,.65)}.favb.on{color:var(--gold)}.favb.on .ic{fill:currentColor}
+#gvsec .gtabs{display:flex;width:fit-content;margin:0 0 var(--sp4)}.gtabs .btn{height:40px;padding:0 18px}
+#gvsec[data-tab=play] .lgrid>[data-tab]:not([data-tab=play]),#gvsec[data-tab=help] .lgrid>:not([data-tab=help]),#gvsec[data-tab=set] .lgrid>:not([data-tab=set]),#gvsec:not([data-tab=play])>.ginfo{display:none}
+.homelist{display:grid;gap:8px}.homerow{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--div);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit;font-size:13.5px;text-align:left}button.homerow{cursor:pointer}button.homerow:hover{border-color:var(--bd-i)}
+.homerow>span{flex:1;min-width:0;overflow-wrap:anywhere}.homerow small{display:block;font-size:12px;color:var(--tx3);margin-top:1px}#homesec>.lcard{margin-bottom:var(--sp4)}
 .slotbtns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.hero .hact:has(.slotbtns){flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end}
 .lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:var(--sp3)}
 .lcard{background:var(--surf);border:1px solid var(--div);border-radius:var(--r-l);padding:var(--sp3) var(--sp4) var(--sp4)}
@@ -1637,6 +1646,7 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 </header>
 <div class="layout">
 <main>
+ <section id="homesec" class="hide"></section>
  <section id="libsec"></section>
  <section id="gvsec" class="hide"></section>
  <section id="emusec" class="hide"></section>
@@ -1669,6 +1679,7 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 <script src="konsole-ui.js"></script>
 <script src="abgleich-ui.js"></script>
 <script src="pruefen-ui.js"></script>
+<script src="start-ui.js"></script>
 <script src="update-ui.js"></script>
 <script src="chronik-ui.js"></script>
 </body>
