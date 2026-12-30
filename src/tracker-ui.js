@@ -13,7 +13,7 @@
     grid.insertBefore(trackCard(g, I), m === "mods" ? grid.children[1] || null : grid.firstChild);
   };
   function trackCard(g, I) {
-    var c = card("checks", "Item-Tracker"), busy = !!BUSY[g.t]; c.classList.add("trackcard", "rcard");
+    var c = card("checks", "Item-Tracker"), busy = !!BUSY[g.t]; c.classList.add("trackcard", "rcard"); c.dataset.tab = "help";
     c.appendChild(el("p", null, "PopTracker zeigt dir, welche Items du jetzt holen kannst, wo sie sind und wofür du sie brauchst. Ein weiterer Reiter zeigt alle Items."));
     if (I.karte) c.appendChild(el("p", null, "Im Reiter „Karte“ siehst du, wo noch etwas liegt: grün ist jetzt erreichbar, rot noch nicht, grau ist erledigt. Ein Klick auf einen Pin hakt auch das passende Item ab."));
     if (I.karte && !I.quelle) c.appendChild(el("p", "note", "Für dieses Spiel gibt es keine offene Karte im Internet, deshalb ist sie eine selbst gezeichnete Übersicht."));

@@ -8,7 +8,7 @@
   /* ---------- Übergang ---------- */
   // Das Bild wächst vom Spiel in der Bibliothek auf das ganze Fenster und schrumpft beim Zurückkehren wieder dorthin
   function spot(t) {
-    var e = view === "game" && curGame && curGame.t === t ? document.querySelector("#gvsec .hero") : view === "lib" ? [].find.call(document.querySelectorAll(".gcard"), function (c) { return c.dataset.t === t; }) : null;
+    var e = view === "game" && curGame && curGame.t === t ? document.querySelector("#gvsec .hero") : view === "lib" || view === "home" ? [].find.call(document.querySelectorAll("#" + view + "sec [data-t]"), function (c) { return c.dataset.t === t; }) : null;
     var r = e && e.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? r : { left: innerWidth * .35, top: innerHeight * .35, width: innerWidth * .3, height: innerHeight * .3 };
   }
   function clip(r) { return "inset(" + [r.top, innerWidth - r.left - r.width, innerHeight - r.top - r.height, r.left].map(function (v) { return Math.max(0, v) + "px"; }).join(" ") + " round 10px)"; }
@@ -71,9 +71,10 @@
     pb.classList.add("hide"); [].forEach.call(act.querySelectorAll(".slotbtns"), function (x) { x.classList.add("hide"); });
     buttons(k).reverse().forEach(function (b) { act.insertBefore(b, act.firstChild); });
   };
+  window.konsKnoepfe = function (t) { return KS[t] ? buttons(KS[t]) : null; }; // Startseite
   // Auf den anderen Seiten (Bibliothek, Online-Räume, Multiworld) steht das laufende Spiel in einer Leiste unten
   function bar() {
-    var b = $("konsbar"), L = Object.keys(KS).map(function (t) { return KS[t]; }).filter(function (k) { return !(view === "game" && curGame && curGame.t === k.title); });
+    var b = $("konsbar"), L = Object.keys(KS).map(function (t) { return KS[t]; }).filter(function (k) { return !(view === "game" && curGame && curGame.t === k.title) && !(view === "home" && homeGame() && homeGame().t === k.title); });
     if (!L.length) { if (b) b.remove(); return; }
     if (!b) { b = el("div"); b.id = "konsbar"; document.querySelector("main").appendChild(b); } b.innerHTML = "";
     L.forEach(function (k) {
@@ -91,9 +92,9 @@
   };
   // Controller: nach dem Zurückkehren steht die Markierung wieder dort, wo das Spiel gestartet wurde
   function mark(t) {
-    padHold(); if (!padCur && !padSeen()) return; var e = view === "game" ? document.querySelector("#gvsec .konsgo") : view === "lib" ? [].find.call(document.querySelectorAll(".gcard"), function (c) { return c.dataset.t === t; }) : document.querySelector("#konsbar .konsgo"); if (e) padMark(e);
+    padHold(); if (!padCur && !padSeen()) return; var e = view === "game" ? document.querySelector("#gvsec .konsgo") : view === "home" && document.querySelector("#homesec .konsgo") ? document.querySelector("#homesec .konsgo") : view === "lib" ? [].find.call(document.querySelectorAll(".gcard"), function (c) { return c.dataset.t === t; }) : document.querySelector("#konsbar .konsgo"); if (e) padMark(e);
   }
-  function redraw(t) { var y = window.scrollY; if (view === "game" && curGame && curGame.t === t) { drawGame(curGame); window.scrollTo(0, y); } bar(); }
+  function redraw(t) { var y = window.scrollY; if (view === "game" && curGame && curGame.t === t) { drawGame(curGame); window.scrollTo(0, y); } if (view === "home") drawHome(); bar(); }
   api.onKonsole(function (d) {
     var t = d.title, old = KS[t]; if (d.halt) { if (MI && MI.t === t) mirrorOff(); return; }
     if (d.state !== "play" && MI && MI.t === t) mirrorOff();
