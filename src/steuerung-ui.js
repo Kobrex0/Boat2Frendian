@@ -4,7 +4,7 @@
     ["Q, E, R oder 1, 2, 3", "Gegenstände (C)"], ["F oder Mausrad drücken", "C hoch"], ["Enter oder G", "Pause"], ["M", "L"], ["Pfeiltasten", "Steuerkreuz"], ["Esc", "Menü"], ["F2", "Maus frei / fangen"]];
   drawGame = function (g) {
     orig(g); var grid = document.querySelector("#gvsec .lgrid"); if (!grid || (g.emu !== "soh" && g.emu !== "2s2h") || D.cfg.custom[g.t]) return;
-    var now = (D.cfg.shipPad || {})[g.emu], c = card("settings", "Steuerung"), seg = el("div", "seg"); if (now !== "neu" && now !== "maus") now = "alt"; c.classList.add("rcard", "ctrlcard");
+    var now = (D.cfg.shipPad || {})[g.emu], c = card("settings", "Steuerung"), seg = el("div", "seg"); if (now !== "neu" && now !== "maus") now = "alt"; c.classList.add("rcard", "ctrlcard"); c.dataset.tab = "set";
     [["alt", "Alte Steuerung"], ["neu", "Neue Steuerung"], ["maus", "Maus & Tastatur"]].forEach(function (x) {
       var b = el("button", "segb" + (now === x[0] ? " on" : ""), x[1]); b.type = "button"; b.dataset.k = "ctrl-" + x[0]; b.disabled = !!RUN[g.t]; b.setAttribute("aria-pressed", String(now === x[0]));
       b.onclick = async function () { if (now === x[0]) return; try { D.cfg.shipPad = await api.shipPad(g.emu, x[0]); } catch (e) { toast(String(e.message || e).replace(/^.*Error: /, "")); } if (view === "game" && curGame === g) drawGame(g); };

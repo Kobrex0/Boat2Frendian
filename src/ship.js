@@ -106,4 +106,4 @@ async function prepare(id, exe, cands, cfg, save) {
 }
 async function cleanup(out) { for (const q of (out && out.tmp) || []) { try { await fsp.unlink(q); } catch (e) {} } }
 
-module.exports = { prepare, cleanup, haveArchive, skipData, dataGone, toZ64, check, HASHES, ARCHIVES };
+module.exports = { prepare, cleanup, haveArchive, skipData, dataGone, toZ64, check, hashes, HASHES, ARCHIVES };

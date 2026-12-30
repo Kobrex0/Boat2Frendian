@@ -119,6 +119,38 @@ async function listNow(title) {
 }
 // Was die Sicherung bei einem ganzen Ordner auslässt (leere Dateien und Ordner), aus dem jetzigen Stand übernehmen
 async function fillEmpty(from, to) { for (const e of await ls(from)) { const a = path.join(from, e.name), b = path.join(to, e.name); if (e.isDirectory()) { await fsp.mkdir(b, { recursive: true }); await fillEmpty(a, b); } else if (e.isFile() && !(await fsp.stat(a)).size) await fsp.copyFile(a, b, fs.constants.COPYFILE_EXCL).catch(() => {}); } }
+// Jetzigen Stand sichern und erst dann austauschen: j.neu kommt nach j.to. Ohne j.neu (weg) verschwindet j.to nur, die Sicherung hat es ja.
+// Klappt etwas nicht, ist alles wieder wie vorher. pinOld: Die Sicherung vom jetzigen Stand bleibt für immer.
+async function swap(title, rel, J, pinOld) {
+  const bad = []; await runNow(title, bad); const mine = bad.filter(b => J.some(j => b.startsWith(path.join(rel, j.n) + ":")));
+  if (mine.length) throw new Error("Der jetzige Spielstand ließ sich nicht sichern, deshalb bleibt alles, wie es ist. " + mine[0]);
+  if (pinOld) { const P = await pins(), dir = path.join(root(), rel);
+    for (const j of J) { const A = await files(j.to); if (!A.length) continue; let hit = false;
+      for (const s of (await ls(dir)).map(e => e.name).filter(n => STAMP.test(n)).sort().reverse()) { const b = path.join(dir, s, j.n); if (await same(j.to, A, b, await files(b))) { await pin(P, path.join(rel, s, j.n).split(path.sep).join("/")); hit = true; break; } }
+      if (!hit) throw new Error("Der jetzige Spielstand ließ sich nicht sichern, deshalb bleibt alles, wie es ist."); } }
+  const done = [];
+  try { for (const j of J) { const had = await fsp.lstat(j.to).then(() => true, () => false); if (had) await fsp.rename(j.to, j.alt); done.push([j, had]); if (!j.weg) await fsp.rename(j.neu, j.to); } }
+  catch (e) { for (const [j, had] of done.reverse()) { await fsp.rm(j.to, { recursive: true, force: true }); if (had) await fsp.rename(j.alt, j.to); } throw e; }
+  for (const j of J) await fsp.rm(j.alt, { recursive: true, force: true }).catch(() => {});
+}
+// Für den Abgleich zwischen Geräten (abgleich.js): Spielstand durch einen anderen ersetzen. names: neue Dateien, weg: alte derselben Gruppe, put(name, ziel) schreibt eine
+async function replaceNow(title, rel, names, weg, put, pinOld) {
+  const dir = path.join(DIRS.get("saves"), rel), J = names.map(n => ({ n })).concat(weg.map(n => ({ n, weg: true })));
+  for (const j of J) Object.assign(j, { to: path.join(dir, j.n), neu: path.join(dir, j.n + ".neu.boat2frendian-tmp"), alt: path.join(dir, j.n + ".alt.boat2frendian-tmp") });
+  await fsp.mkdir(dir, { recursive: true });
+  try {
+    for (const j of J) { await fsp.rm(j.neu, { recursive: true, force: true }); await fsp.rm(j.alt, { recursive: true, force: true }); if (j.weg) continue; await put(j.n, j.neu); if ((await fsp.lstat(j.neu)).isDirectory() && (await ls(j.to)).length) await fillEmpty(j.to, j.neu); }
+    await swap(title, rel, J, pinOld);
+  } finally { for (const j of J) await fsp.rm(j.neu, { recursive: true, force: true }).catch(() => {}); }
+}
+// Einen Spielstand, der hier nie lag (vom anderen Gerät, nicht ausgewählt), als bleibende Sicherung ablegen
+async function asideNow(rel, names, put) {
+  const dir = path.join(root(), rel); let s; while (fs.existsSync(path.join(dir, s = stampOf(Date.now())))) await sleep(300); // nie vordatieren: Die nächste Sicherung träfe sonst denselben Ordner
+  const P = await pins();
+  for (const n of names) { const to = path.join(dir, s, n), tmp = to + "." + process.pid + ".teil"; await fsp.mkdir(path.dirname(to), { recursive: true });
+    try { await put(n, tmp); await fsp.rename(tmp, to); } finally { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); }
+    await pin(P, path.join(rel, s, n).split(path.sep).join("/")); }
+}
 async function restoreNow(title, rel, name, s) {
   const g = (await listNow(title)).find(x => x.rel === rel && x.name === name), v = g && g.versions.find(x => x.s === s); if (!v) throw new Error("Diese Sicherung gibt es nicht mehr.");
   const dir = path.join(DIRS.get("saves"), rel), J = Object.keys(v.files).map(n => ({ n, to: path.join(dir, n), neu: path.join(dir, n + ".neu.boat2frendian-tmp"), alt: path.join(dir, n + ".alt.boat2frendian-tmp") }));
@@ -126,12 +158,7 @@ async function restoreNow(title, rel, name, s) {
   try {
     // Erst die gewählte Sicherung danebenlegen: Das Sichern des jetzigen Stands könnte sie als älteste ersetzen
     for (const j of J) { await fsp.rm(j.neu, { recursive: true, force: true }); await fsp.rm(j.alt, { recursive: true, force: true }); await fsp.cp(path.join(root(), rel, v.files[j.n], j.n), j.neu, { recursive: true, preserveTimestamps: true }); if ((await ls(j.to)).length) await fillEmpty(j.to, j.neu); }
-    const bad = []; await runNow(title, bad); const mine = bad.filter(b => J.some(j => b.startsWith(path.join(rel, j.n) + ":")));
-    if (mine.length) throw new Error("Der jetzige Spielstand ließ sich nicht sichern, deshalb bleibt alles, wie es ist. " + mine[0]);
-    const done = [];
-    try { for (const j of J) { const had = await fsp.lstat(j.to).then(() => true, () => false); if (had) await fsp.rename(j.to, j.alt); done.push([j, had]); await fsp.rename(j.neu, j.to); } }
-    catch (e) { for (const [j, had] of done.reverse()) { await fsp.rm(j.to, { recursive: true, force: true }); if (had) await fsp.rename(j.alt, j.to); } throw e; }
-    for (const j of J) await fsp.rm(j.alt, { recursive: true, force: true }).catch(() => {});
+    await swap(title, rel, J);
   } finally { for (const j of J) await fsp.rm(j.neu, { recursive: true, force: true }).catch(() => {}); }
   X.log("Notfall-Spielstand zurückgeholt: " + path.join(rel, name) + " von " + s); return v.t;
 }
@@ -149,10 +176,11 @@ async function follow(from) {
 }
 const inQueue = fn => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
 const list = title => inQueue(async () => { await runNow(title); return listNow(title); });
+const replace = (...a) => inQueue(() => replaceNow(...a)), aside = (...a) => inQueue(() => asideNow(...a));
 const restore = (title, rel, name, s) => inQueue(() => restoreNow(title, rel, name, s));
 // title: nur dieses Spiel (Ordnername im Saves-Ordner). Läuft nacheinander und wirft nie: Eine fehlende Sicherung hält kein Spiel auf.
 function run(title) { const p = queue.then(() => runNow(title)).catch(e => { console.error("Sicherung:", e); X.fail([e.message]); return 0; }); queue = p; return p; }
 // vor dem Spielstart: höchstens so lange warten, auch wenn beim ersten Mal viel zu kopieren ist
 const soon = (title, ms) => Promise.race([run(title), sleep(ms || 10000)]);
 function init(o) { X = Object.assign(X, o); clearInterval(timer); timer = setInterval(() => run(), Number(process.env.ZL_SICHERUNG_MS) || EVERY); if (timer.unref) timer.unref(); }
-module.exports = { hold: inQueue, follow, init, list, restore, run, soon, root, keep, stampOf };
+module.exports = { units, files, HIDE, groupOf, replace, aside, hold: inQueue, follow, init, list, restore, run, soon, root, keep, stampOf };

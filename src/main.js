@@ -466,8 +466,8 @@ async function resumeMove() { // nach einem Abbruch
   catch (e) { console.error(e); cfg.umzug = u; await save(); if (win && !win.isDestroyed()) win.webContents.send("game-error", { title: "Spielstände", info: true, msg: e.message }); }
 }
 // Läuft irgendwo noch ein Spiel oder Emulator, auch aus einem anderen Fenster oder von vor dem Neustart des Launchers?
-function anyGame() {
-  const P = Object.values(cfg.emuPaths || {}).concat(Object.values((cfg.ap && cfg.ap.tools) || {})).map(x => x && x.exe).filter(Boolean), emus = DIRS.get("emus");
+function anyGame(noTracker) {
+  const P = Object.values(cfg.emuPaths || {}).concat(Object.values((cfg.ap && cfg.ap.tools) || {})).map(x => x && x.exe).filter(x => x && !(noTracker && /poptracker/i.test(path.basename(x)))), emus = DIRS.get("emus");
   try { for (const n of fs.readdirSync(emus)) { const m = n.match(/^(.+)-fenster\d+$/), e = m && cfg.emuPaths[m[1]]; if (e && e.exe) P.push(path.join(emus, n, path.basename(e.exe))); } } catch (e) {}
   return running > 0 || !!(gbaWin && !gbaWin.isDestroyed()) || P.some(x => fs.existsSync(x) && exeRuns(x));
 }
@@ -482,6 +482,7 @@ async function setDir(k, to) {
   // Zwei gleiche Ordner gehen nie, sonst vermischen sich z. B. Cover und Spielstände und ziehen später zusammen um.
   const solo = ["inbox", "roms"];
   const clash = DIRS.LIST.find(x => x.k !== k && (samePath(DIRS.get(x.k), to) || ((solo.includes(k) || solo.includes(x.k)) && (inside(DIRS.get(x.k), to) || inside(to, DIRS.get(x.k))))));
+  if (cfg.sync && cfg.sync.dir && (samePath(to, SYNC.root()) || inside(to, SYNC.root()) || inside(SYNC.root(), to))) throw new Error("Dort liegt der Abgleich-Ordner für deine Spielstände. Bitte nimm einen eigenen Ordner.");
   if (clash) throw new Error("Dieser Ordner überschneidet sich mit „" + clash.name + "“ (" + DIRS.get(clash.k) + "). Bitte nimm einen eigenen Ordner.");
   if (k === "inbox") { const own = Object.values(SORTER.SUB); let n = 0; try { n = fs.readdirSync(to).filter(x => !own.includes(x)).length; } catch (x) {}
     if (n) { const r = await dialog.showMessageBox(win, { type: "warning", title: e.name, message: "In diesem Ordner liegt schon etwas (" + n + (n === 1 ? " Eintrag)." : " Einträge)."), detail: to + "\n\nDer Launcher sortiert alles aus diesem Ordner: Spiele kommen in ihre Spiel-Ordner, alles andere in den Unterordner „Nicht erkannt“. Nimm am besten einen leeren Ordner.", buttons: ["Trotzdem nehmen", "Abbrechen"], defaultId: 1, cancelId: 1, noLink: true }); if (r.response !== 0) return { changed: false }; } }
@@ -545,6 +546,36 @@ ROOMS.init({ file: path.join(DATA, "raum-spiele" + (INSTANCE > 1 ? "-" + INSTANC
   games: () => ZELDA.flatMap(s => s.g).map(g => ({ t: g.t, dir: SAVES.folderName(g.t), online: g.online || "" })) });
 let backFail = false; // eine Meldung pro Sitzung reicht
 SICHER.init({ games: () => samePath(DIRS.get("saves"), DIRS.LIST.find(x => x.k === "saves").def()) ? null : saveNames(), log: t => olog("Sicherung", t), fail: L => { if (backFail || !win || win.isDestroyed()) return; backFail = true; win.webContents.send("game-error", { title: "Sicherung", info: true, msg: "Ein Spielstand ließ sich nicht sichern: " + L[0] }); } });
+// Spielstände zwischen Geräten abgleichen (abgleich.js). Der Tracker darf dabei offen sein, ein Spiel oder Emulator nicht.
+const SYNC = require("./abgleich.js");
+const toSync = d => { if (win && !win.isDestroyed()) win.webContents.send("sync", d); };
+SYNC.init({ data: DATA, cfg: () => cfg, second: INSTANCE > 1, busy: () => !!cfg.umzug || anyGame(true), starting: () => starting.size > 0, titles: () => ZELDA.flatMap(s => s.g).map(g => g.t), fixedRando: t => (RANDO.RANDO[t] || {}).type === "builtin", changed: r => { if (!r.err) syncDue = false; toSync({ took: r.took, ask: r.ask.length }); } });
+// Nach dem Spiel gibt Windows die Programmdatei manchmal erst etwas später frei
+let syncDue = false;
+async function syncAfter(title) { if (!SYNC.on()) return; syncDue = true; for (const ms of [0, 4000, 15000]) { if (ms) await new Promise(r => setTimeout(r, ms)); if (!syncDue || await SYNC.run(title)) return; } }
+// Launcher direkt nach dem Spiel geschlossen: den neuen Stand noch schnell ablegen
+app.on("before-quit", e => { if (!syncDue || !SYNC.on() || anyGame(true)) return; syncDue = false; e.preventDefault(); Promise.race([SYNC.run(), new Promise(r => setTimeout(r, 5000))]).then(() => app.quit()); });
+ipcMain.handle("sync-state", () => SYNC.state());
+ipcMain.handle("sync-pick", async () => {
+  if (INSTANCE > 1) throw new Error("Das geht nur im ersten Launcher-Fenster.");
+  const r = await dialog.showOpenDialog(win, { properties: ["openDirectory", "createDirectory"], title: "Ordner für den Abgleich wählen (z. B. in OneDrive)", defaultPath: (cfg.sync || {}).dir || process.env.OneDrive || app.getPath("home") });
+  if (r.canceled || !r.filePaths[0]) return null; const d = r.filePaths[0], c = SYNC.clash(d);
+  if (c) throw new Error("Dieser Ordner überschneidet sich mit „" + c.name + "“ (" + c.p + "). Bitte nimm einen anderen.");
+  try { await fsp.mkdir(path.join(d, SYNC.SUB), { recursive: true }); await fsp.access(path.join(d, SYNC.SUB), fs.constants.W_OK); } catch (e) { throw new Error("In diesen Ordner lässt sich nichts schreiben: " + d); }
+  SYNC.reset(); cfg.sync = { dir: d }; await save(); await SYNC.run(); return SYNC.state();
+});
+ipcMain.handle("sync-off", async () => { if (INSTANCE > 1) throw new Error("Das geht nur im ersten Launcher-Fenster."); SYNC.reset(); delete cfg.sync; await save(); return SYNC.state(); }); // die Dateien im Ordner bleiben liegen
+ipcMain.handle("sync-now", async () => { if (anyGame(true) || starting.size) throw new Error("Bitte schließ zuerst das laufende Spiel."); const r = await SYNC.run(); return Object.assign(SYNC.state(), { took: r ? r.took.length : 0, sent: r ? r.sent : 0 }); });
+ipcMain.handle("sync-open", () => SYNC.on() && shell.openPath(fs.existsSync(SYNC.root()) ? SYNC.root() : cfg.sync.dir));
+ipcMain.handle("sync-choose", (_, key, hash) => SYNC.choose(String(key), String(hash)));
+// „Alles prüfen“ auf der Spielseite
+const PRUEF = require("./pruefen.js");
+PRUEF.init({ cfg: () => cfg, EMU, games: () => ZELDA.flatMap(s => s.g), install, sync: SYNC, pads: applyPads, runs: id => !!(cfg.emuPaths[id] && exeRuns(cfg.emuPaths[id].exe)), scan: async () => { await sortRoms(); await scan(); } });
+ipcMain.handle("check-step", async (_, title, k, x) => {
+  if (k === "controller" && x && x.id) { const i = { kind: String(x.kind || ""), id: String(x.id).slice(0, 200) }, o = cfg.padInfo || {}; if (o.id !== i.id || o.kind !== i.kind) { cfg.padInfo = i; await save(); } }
+  return PRUEF.step(String(title), String(k), x);
+});
+ipcMain.handle("sync-later", (_, key) => SYNC.skip(key));
 ipcMain.handle("room-reset", (_, o) => { if (raceCur) raceStop(); return ROOMS.reset(o); });
 // Mögliche Majora’s-Mask-Dateien des Spielers, daraus kommen die Masken für den Koop in Ocarina of Time
 const mmRoms = () => { const k = "Majora’s Mask#0"; return [...new Set([cfg.files[k]].concat(((cfg.cands || {})[k] || []).map(c => c.p)).filter(Boolean))]; };
@@ -580,7 +611,7 @@ async function gbaOpen(o) {
     url = GBA_BASE + "?" + q.toString();
   }
   if (!okGbaUrl(url)) throw new Error("Ungültiger Einladungs-Link.");
-  if (gbaRomFile) { await SICHER.soon("Four Swords"); const own = gbaSaveFile(0), base = path.basename(own); SAVES.onlineCopy(cfg, "Four Swords#" + base, () => [[path.join(path.dirname(own), "..", "..", base), own]]);
+  if (gbaRomFile) { await SICHER.soon("Four Swords"); await SYNC.before("Four Swords"); const own = gbaSaveFile(0), base = path.basename(own); SAVES.onlineCopy(cfg, "Four Swords#" + base, () => [[path.join(path.dirname(own), "..", "..", base), own]]);
     // Bis 1.18 hieß die Datei nur nach dem Namen. Der erste Mitspieler mit diesem Namen bekommt einmal eine Kopie, danach zählt nur noch seine Kennung.
     for (let s = 1; s < 4; s++) { const f = gbaSaveFile(s), n = gbaOpts.ids[s] && gbaSaveName(s); if (f && n && !fs.existsSync(f)) SAVES.onlineCopy(cfg, "Four Swords@" + n.toLowerCase(), () => [[path.join(path.dirname(f), n + ".sav"), f]]); }
     save();
@@ -591,7 +622,7 @@ async function gbaOpen(o) {
     webPreferences: { preload: path.join(__dirname, "gbahook.js"), contextIsolation: false, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" } });
   gbaWin.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
   gbaWin.webContents.on("will-navigate", (e, u) => { if (!okGbaUrl(u)) e.preventDefault(); });
-  w.on("closed", () => { if (gbaRomFile) SICHER.run("Four Swords"); if (gbaWin === w) { gbaWin = null; gbaRomFile = null; } if (!w.__reopen && win && !win.isDestroyed()) win.webContents.send("gba-closed"); });
+  w.on("closed", () => { if (gbaRomFile) syncDue = SYNC.on(); if (gbaRomFile) SICHER.run("Four Swords").then(() => syncAfter("Four Swords")); if (gbaWin === w) { gbaWin = null; gbaRomFile = null; } if (!w.__reopen && win && !win.isDestroyed()) win.webContents.send("gba-closed"); });
   w.loadURL(url).catch(e => olog("Launcher", "Four-Swords-Seite nicht geladen: " + e.message));
   return true;
 }
@@ -1045,11 +1076,12 @@ async function launchNow(title, slot, mode, np) {
   }
   // Spielstände in den Saves-Ordner umlenken
   let sv = { args: [] }; const sm = masks ? "masks" : mode;
-  if (!cfg.custom[g.t]) await SICHER.soon(SAVES.folderName(g.t));
+  if (!cfg.custom[g.t]) { await SICHER.soon(SAVES.folderName(g.t)); await SYNC.before(g.t); }
   // Erst hier, ohne Warten bis prepare: Ein gleichzeitiger Start eines anderen Spiels soll den Ordner nicht mehr ändern können
   if (coop) SAVES.setCoopTag(coopDir); if (race) SAVES.setRaceTag(raceDir); if (mode === "ap") SAVES.setApTag(np.tag); if (mode === "rando") SAVES.setRandoTag(randoTag(g, slot));
   const svDir = !cfg.custom[g.t] && mode !== "netplay" ? SAVES.gameDir(g, sm) : "";
   if (svDir) for (const x of live.values()) if (alive(x.ch) && x.dir === svDir && x.rom === rom) throw new Error(title + " läuft schon mit diesem Spielstand. Bitte zuerst schließen.");
+  if (svDir) { const q = SYNC.blocked(svDir); if (q) { toSync({ open: q.key }); throw new Error("Von diesem Spielstand gibt es zwei Fassungen. Wähle zuerst, welche gilt."); } }
   if (svDir) { const env = padEnv(); env.busy = () => exeRuns(e.exe); if (g.emu === "dolphin") { try { env.dolphinUser = path.dirname(PADS.dolphinConf(e.exe, env)); } catch (x) {} } sv = SAVES.prepare(g, sm, e.exe, rom, env, cfg); if (sv.note && win) win.webContents.send("game-error", { title, msg: sv.note, info: true }); }
   // Majora-Masken im Spielstand: einsetzen, wenn das Programm sie kennt, sonst vorher beiseitelegen
   if (g0.emu === "soh" && !cfg.custom[g.t] && !race && !coop) { const d = SAVES.gameDir(g, sm); if (masks) OOTM.open(d); else OOTM.close(d); }
@@ -1158,12 +1190,13 @@ async function launchNow(title, slot, mode, np) {
   if (tfhNet && ch.pid) try { const os = require("os"); os.setPriority(ch.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch (x) { console.warn("Azahar-Vorrang:", x.message); } // sonst bremsen andere Programme Azahar im Hintergrund
   if (/^soh/.test(g.emu) && !cfg.custom[g.t] && STEU.wahl(cfg, "soh") === "maus") require("./mausfang.js").fang(ch.pid);
   ROOMS.track(rr, rrun, ch, e.exe);
+  CHRONIK.run(ch, title);
   KONSOLE.add(ch, { title, embed: kons, online: !!rr || coop || !!race });
   if (kons && voll) ch.on("exit", () => setTimeout(() => KONSOLE.fullOff(g.emu), 500));
   if (trk) trk.started(ch);
   if (SHIP.ARCHIVES[g.emu]) { shipCh[g.emu] = ch; ch.__coop = coop; }
   if (mods) modCh[g.emu] = ch;
-  ch.__exe = e.exe; startedBy.add(ch); { const d = SAVES.folderName(g.t); ch.on("exit", () => { startedBy.delete(ch); setTimeout(() => SICHER.run(d), 1500); }); ch.on("error", () => startedBy.delete(ch)); }
+  ch.__exe = e.exe; startedBy.add(ch); { const d = SAVES.folderName(g.t); ch.on("exit", () => { startedBy.delete(ch); syncDue = SYNC.on(); setTimeout(async () => { await SICHER.run(d); syncAfter(g.t); }, 1500); }); ch.on("error", () => startedBy.delete(ch)); }
   if (coopEnd) { let done = false; const fin = () => { if (!done) { done = true; coopEnd(); } }; ch.on("exit", fin); ch.on("error", () => { fin(); if (sv.after) sv.after(); }); }
   ch.on("error", err => { end(); if (apUndo) apUndo(); if (shipOut) SHIP.cleanup(shipOut); if (rw && raceCur === rw) raceStop(); if (win) { win.webContents.send("game-error", { title, msg: err.message }); if (mode !== "netplay") win.webContents.send("game-run", { title, on: false, play: cfg.play[title] }); } });
   ch.on("exit", end); if (apUndo) ch.on("exit", () => setTimeout(apUndo, 1000));
@@ -1182,7 +1215,7 @@ async function launchNow(title, slot, mode, np) {
 // ---- Archipelago (Multiworld) mit PopTracker ----
 require("./ap.js").init({ cfg: () => cfg, save, reload: reloadCfg, EMU, sevenZip, win: () => win, install, launch: (t, s, o) => launchGame(t, s, "ap", o), runs: exe => exeRuns(exe), backup: d => SICHER.soon(d), log: t => olog("Archipelago", t),
   dotnet: (key, ver) => RANDO.ensureDotnet(key, sevenZip, ver),
-  played: (title, ch) => { const t0 = Date.now(), p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save(); if (ch) KONSOLE.add(ch, { title, embed: false }); if (ch) ch.on("exit", () => { const q = cfg.play[title] = cfg.play[title] || { min: 0 }; q.min = (q.min || 0) + (Date.now() - t0) / 60000; save(); }); } });
+  played: (title, ch) => { const t0 = Date.now(), p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save(); if (ch) { KONSOLE.add(ch, { title, embed: false }); CHRONIK.run(ch, title); } if (ch) ch.on("exit", () => { const q = cfg.play[title] = cfg.play[title] || { min: 0 }; q.min = (q.min || 0) + (Date.now() - t0) / 60000; save(); }); } });
 
 // ---- Multiworld für einen Spieler: mehrere Spiele zu einem Randomizer verbunden ----
 require("./multi.js").init({ cfg: () => cfg, save, reload: reloadCfg, win: () => win, log: t => olog("Multiworld", t) });
@@ -1194,6 +1227,10 @@ TRACK.init({ cfg: () => cfg, save, win: () => win, log: t => console.log(t), dat
   memwatch: () => { const f = process.env.ZL_MEMWATCH || path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "race", "memwatch.exe"); return fs.existsSync(f) ? f : null; },
   mitlesen: () => { const f = process.env.ZL_MITLESEN || path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "mitlesen", "mitlesen.exe"); return fs.existsSync(f) ? f : null; },
   azaharRpc: exe => { azaharIni(exe, "Debugging", { enable_rpc_server: "true" }); return keepRestore({ how: "azahar", exe }, null); } });
+
+// ---- Hyrule-Chronik: Zeitleiste mit Abschluss, Erfolgen und Screenshots ----
+const CHRONIK = require("./chronik.js");
+CHRONIK.init({ win: () => win, file: path.join(DATA, "chronik.json"), titles: () => ZELDA.flatMap(s => s.g).map(g => g.t) });
 
 // ---- Rangliste als eigenes großes Fenster (lässt sich z. B. auf einen zweiten Bildschirm ziehen) ----
 let rankWin = null, rankData = null;
@@ -1226,6 +1263,6 @@ app.whenReady().then(() => {
   win.on("closed", () => { win = null; rankClose(); tunStop(); });
   if (INSTANCE === 1) undoOpenRaces();
   const resumed = resumeMove();
-  win.webContents.once("did-finish-load", () => setTimeout(async () => { await resumed; watchInbox(); await inboxRun(); await SICHER.run(); if (migrateSaves().length) SICHER.run(); }, 2500));
+  win.webContents.once("did-finish-load", () => setTimeout(async () => { await resumed; watchInbox(); await inboxRun(); await SICHER.run(); if (migrateSaves().length) await SICHER.run(); SYNC.run(); }, 2500));
 });
 app.on("window-all-closed", () => app.quit());

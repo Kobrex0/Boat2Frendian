@@ -11,22 +11,26 @@
   };
   var LEISE = { mesen: 1, azahar: 1 }; // dort öffnet sich zum Mitlesen ein Fenster bzw. wird eine Einstellung geändert, darum nur auf Wunsch
   function questCard(g, I) {
-    var c = card("bulb", "Quest-Helfer"), r = el("div", "row"); c.classList.add("questcard");
+    var c = card("bulb", "Quest-Helfer"), r = el("div", "row"); c.classList.add("questcard"); c.dataset.tab = "help";
     c.appendChild(el("p", null, "Hilft dir bei der Main-Quest und bei einzelnen Nebenquests, ohne die anderen zu verraten. Tipps gibt es in Stufen."));
     if (I.how) {
       var l = el("label", "modown"), cb = el("input"); cb.type = "checkbox"; cb.checked = I.on; cb.onchange = function () { I.on = cb.checked; I.gefragt = true; api.questOn(g.t, cb.checked).catch(err); };
       l.appendChild(cb); l.appendChild(el("span", null, "Erkennt beim Spielen, was du geschafft hast")); c.appendChild(l);
       c.appendChild(el("p", "note", I.how === "mesen" ? "Gilt ab dem nächsten Start. In Mesen öffnet sich dafür ein Skript-Fenster, das offen bleiben muss." : (g.emu === "soh" || g.emu === "2s2h" ? "Liest beim Öffnen deinen Spielstand und beim Spielen laufend mit (ab dem nächsten Start)." : "Gilt ab dem nächsten Start.") + " Einzelne Zwischenschritte hakst du selbst ab."));
     } else c.appendChild(el("p", "note", "Bei diesem Spiel hakst du selbst ab."));
-    I.namen.forEach(function (n) { var b = btn("search", I.namen.length > 1 ? n : "Öffnen", "sm", async function () {
-      if (window.__vdlg) return; if (I.how && !LEISE[I.how] && !I.gefragt) { I.gefragt = I.on = true; await api.questOn(g.t, true).catch(err); if (cb) cb.checked = true; }
-      try { fenster(n, await api.questOpen(n, g.t, g.emu)); } catch (e) { err(e); } }); b.dataset.k = "quest-" + n; r.appendChild(b); });
+    I.namen.forEach(function (n) { var b = btn("search", I.namen.length > 1 ? n : "Öffnen", "sm", async function () { await oeffne(g, I, n); if (cb) cb.checked = I.on; }); b.dataset.k = "quest-" + n; r.appendChild(b); });
     c.appendChild(r); return c;
   }
+  // ziel: id einer Nebenquest oder "haupt", sonst die Übersicht
+  async function oeffne(g, I, n, ziel) {
+    if (window.__vdlg) return; if (I.how && !LEISE[I.how] && !I.gefragt) { I.gefragt = I.on = true; await api.questOn(g.t, true).catch(err); }
+    try { fenster(n, await api.questOpen(n, g.t, g.emu), ziel); } catch (e) { err(e); }
+  }
+  window.questOeffnen = async function (g, n, ziel) { try { var I = INFO[g.t] || (INFO[g.t] = await api.questInfo(g.t, g.emu)); if (I) await oeffne(g, I, n, ziel); } catch (e) { err(e); } };
   api.onQuest(function (d) { if (OFFEN && OFFEN.name === d.name) OFFEN.setz(d.stand, d.live); });
 
   function klein(s) { return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’'`]/g, ""); }
-  function fenster(name, X) {
+  function fenster(name, X, ziel) {
     var L = X.liste, NB = X.notiz || [], S = X.stand, live = X.live, HAUPT = L.filter(function (q) { return q.haupt; }), NEBEN = L.filter(function (q) { return !q.haupt; }), wo = { v: "liste" }, such = "", pos = 0, fertigAuf = false;
     var bg = el("div", "zlvdlg"), box = el("div", "zlvbox questbox"); bg.setAttribute("role", "dialog"); bg.setAttribute("aria-modal", "true"); bg.setAttribute("aria-label", "Quest-Helfer " + name);
     function U(q) { return S.q[q.id] || {}; } function A(q) { return S.auto[q.id] || {}; }
@@ -167,7 +171,9 @@
     function eins() { if (wo.v === "liste") close(); else back(); }
     function onKey(e) { if (e.key === "Escape" || e.key === "Backspace" && e.target.tagName !== "INPUT") { e.preventDefault(); e.stopPropagation(); eins(); } }
     bg.addEventListener("click", function (e) { if (e.target === bg) close(); }); document.addEventListener("keydown", onKey, true);
-    bg.appendChild(box); document.body.appendChild(bg); window.__vdlg = { close: eins, scroller: box }; OFFEN = { name: name, setz: function (s, l) { S = s; live = l; male(); } }; male(true);
+    bg.appendChild(box); document.body.appendChild(bg); window.__vdlg = { close: eins, scroller: box }; OFFEN = { name: name, setz: function (s, l) { S = s; live = l; male(); } };
+    var zq = L.find(function (q) { return q.id === ziel; }); if (zq) wo = { v: "quest", q: zq, von: wo }; else if (ziel === "haupt" && HAUPT.length) wo = { v: "haupt", von: wo };
+    male(true);
   }
   if (view === "game" && curGame) drawGame(curGame);
 })();

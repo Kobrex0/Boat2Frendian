@@ -112,6 +112,7 @@
   function catMap(c) { var o = {}; c.inputs.forEach(function (x) { o[x[0]] = x[1]; }); var u = (st.pads || {})[c.id] || {}; Object.keys(u).forEach(function (k) { o[k] = u[k]; }); return o; }
   function known(x) { var i = D && D.cfg.padInfo; return !!i && x.id.slice(0, 200) === i.id && kind(x.id) === i.kind; }
   function curInfo() { var ps = pads(), g = ps.find(function (x) { return st.padOnly && x.id === st.padOnly; }) || ps.find(known) || ps[0]; return g ? { kind: kind(g.id), id: g.id } : (st.padInfo || null); }
+  window.padNow = function () { return pads().length ? curInfo() : null; }; // für „Alles prüfen“: nur, was gerade wirklich verbunden ist
   /* Läuft bei jedem Bild mit (renderer.js): merkt sich, welcher Controller benutzt wird, damit die Emulatoren beim Start den richtigen bekommen.
      Gewechselt wird erst, wenn der neue ein paar Bilder lang allein gedrückt ist: Manche Controller melden sich doppelt an. */
   var useId = "", useN = 0;
