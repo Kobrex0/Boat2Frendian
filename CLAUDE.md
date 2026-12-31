@@ -31,6 +31,8 @@ Goal of this file: spend as few tokens as possible. Keep it short; fix a line wh
 | Saves per game and start mode (own folder each) / automatic backups | saves.js / sicherung.js |
 | Save sync between devices through a folder (one file per device and save, counters, conflicts): logic / UI | abgleich.js / abgleich-ui.js |
 | "Alles prüfen" button (game file, emulator, controller, saves, connection): checks / window | pruefen.js / pruefen-ui.js |
+| Savestates with preview on the game page: list, watch, start / UI | zustand.js / zustand-ui.js |
+| Error report button (text without private data, messages kept in memory only): logic / UI | bericht.js / bericht-ui.js |
 | Controller UI / mappings written to emulators | pads.js / padcfg.js |
 | Online rooms: host, guest, races, room UI | room.js |
 | Friends list (who is online, join, stats window; keys, requests, `ZLFreunde` for other parts) | freunde-ui.js |
