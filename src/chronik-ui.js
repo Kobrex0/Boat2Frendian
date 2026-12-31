@@ -72,6 +72,15 @@
     V.appendChild(T); window.scrollTo(0, y);
   }
   async function load() { var n = ++seq, i = null; try { i = await api.chronikInfo(); } catch (e) { err(e); } if (n !== seq) return; INFO = i || INFO; await mouseUp(); draw(); }
+  // Eigene Zahlen für die Freundesliste. Nur die Spiele der Spieleliste, eigene hinzugefügte Spiele bleiben privat
+  async function stats() {
+    INFO = await api.chronikInfo() || INFO; var A = [0, 0], q = 0, L = ALL.filter(function (g) { return (D.cfg.play[g.t] || {}).last; });
+    ALL.forEach(function (g) { var e = erfolge(g), x = of(g).quest; A[0] += zahl(e); A[1] += e.length; if (x) q += x.haupt[0] + x.neben[0]; });
+    var neu = homeGame();
+    return { min: Math.round(ALL.reduce(function (n, g) { return n + mins(g); }, 0)), n: L.length, all: ALL.length, done: ALL.filter(function (g) { return of(g).done; }).length, ach: A[0], achAll: A[1], q: q,
+      top: L.filter(function (g) { return mins(g) >= 1; }).sort(function (a, b) { return mins(b) - mins(a); }).slice(0, 5).map(function (g) { return [g.t, Math.round(mins(g))]; }), last: neu ? [neu.t, D.cfg.play[neu.t].last] : null };
+  }
+  window.__chronik = { stats: stats, dlg: dlg };
   window.drawChronik = function () { draw(); load(); };
   api.onRun(function () { if (view === "ch") load(); });
   api.onChronik(function (d) { if (d.error) toast("Screenshot: " + d.error); else if (d.shot) toast("Screenshot gespeichert: " + d.title); if (view === "ch" && !window.__vdlg) load(); });
