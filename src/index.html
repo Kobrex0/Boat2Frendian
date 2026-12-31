@@ -1303,8 +1303,14 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 .konsb{position:absolute;left:0;right:0;bottom:12%;display:flex;flex-direction:column;align-items:center;gap:14px;color:#fff;font-size:26px;text-align:center;text-shadow:0 1px 6px rgba(0,0,0,.7)}.konsb b{font-weight:600}
 .konsd{width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:konsd .9s linear infinite}@keyframes konsd{to{transform:rotate(1turn)}}
 .kons video,.kons canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}.kons.konsbild .konsb{display:none}
-html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toast{display:none}body:has(#konsbar) #toast{bottom:96px}
+html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg):not(.konsmenu)) #toast{display:none}body:has(#konsbar) #toast{bottom:96px}
 .konsz{position:absolute;left:16px;top:16px}
+.kons .konsfoto{object-fit:contain;background:#000;opacity:1}.kons:has(.konsfoto) .konsb,.konsmenu .konsb,.konsmenu .konsz{display:none}.kons.konsmenu{z-index:940}
+.smbg{justify-content:flex-start;align-items:stretch;background:linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.25))}
+.smbox{display:flex;flex-direction:column;width:min(360px,100vw);padding:24px 20px;overflow-y:auto;background:var(--surf);border-right:1px solid var(--bd);box-shadow:var(--shadow)}
+.smbox h2{margin:0;font-size:18px}.smbox .note{margin:2px 0 8px}.smopt{flex-direction:row;align-items:center;gap:12px;flex:none}.smopt .ic{flex:none;color:var(--acc)}.smtx{display:flex;flex-direction:column;gap:1px;min-width:0}.smtx small{color:var(--tx3)}.smopt:disabled{opacity:.6;cursor:default}.smja{border-color:var(--acc)}
+.smvol{display:flex;align-items:center;gap:12px;padding:12px;margin-top:8px}.smvol input{flex:1;min-width:0}.smvz{min-width:44px;text-align:right;font-size:13px;color:var(--tx3)}.smfuss{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:16px}
+.smkbild{flex:1;min-height:0;position:relative;overflow:hidden;background:#101614}.smkbild canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}.smkinfo{flex:1;font-weight:600}.smkleg{font-size:12px;color:var(--tx3)}
 #konsbar{position:sticky;bottom:12px;z-index:40;display:flex;flex-direction:column;gap:8px;margin-top:16px}
 .konsr{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--bd);border-radius:var(--r-l);background:var(--elev);box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .konst{flex:1;min-width:0;display:flex;flex-direction:column}.konst b{font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.konst small{font-size:12px;color:var(--tx3)}
@@ -1610,7 +1616,9 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
    <div class="set-sec" data-cat="ordner"><h3>Speicherorte</h3><p class="note">Hier legt der Launcher seine Sachen ab. Jeden Ordner kannst du ändern. Beim Ändern fragt der Launcher, ob die vorhandenen Dateien mit umziehen sollen.</p><div id="storeList"></div><h3 class="set-h" style="margin-top:18px"><span>Weitere Spiele-Ordner</span><button id="addDir" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-folderplus"/></svg><span>Ordner hinzufügen</span></button></h3><p class="note">Der Launcher durchsucht den Spiele-Ordner und diese Ordner samt Unterordnern und ordnet deine Spieldateien automatisch den Spielen zu.</p><div id="dirList"></div><p style="margin-top:12px"><button id="rescan" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-refresh"/></svg><span>Neu durchsuchen</span></button></p><p class="note" id="verNote" style="margin-top:14px"></p></div>
    <div class="set-sec" data-cat="controller"><h3>Controller</h3><p class="note">Xbox-, PlayStation-, Switch-Pro- und andere Controller werden automatisch erkannt. Drück eine Taste, falls dein Controller noch nicht auftaucht.</p><div id="padBox"></div></div>
    <div class="set-sec" data-cat="fenster"><h3>Konsolen-Modus</h3><label class="modown"><input type="checkbox" id="konsOn"><span>Spiele im Launcher-Fenster zeigen</span></label>
-    <p class="note">Das Spiel füllt das Launcher-Fenster. Zurück zur Bibliothek kommst du mit dem Home-Knopf am Controller, mit Strg+Pos1 (oder Strg+Umschalt+H), oder indem du Ansicht und Menü eine Sekunde lang hältst. Das Spiel ist dann angehalten, online läuft es weiter. Nochmal drücken führt zurück ins Spiel. F11 oder Alt+Enter schaltet auch im Spiel das Vollbild um.</p>
+    <p class="note">Das Spiel füllt das Launcher-Fenster. Das Schnellmenü (oder die Bibliothek) öffnest du mit dem Home-Knopf am Controller, mit Strg+Pos1 (oder Strg+Umschalt+H), oder indem du Ansicht und Menü eine Sekunde lang hältst. Das Spiel ist dann angehalten, online läuft es weiter. Nochmal drücken führt zurück ins Spiel. F11 oder Alt+Enter schaltet auch im Spiel das Vollbild um.</p>
+    <label class="modown"><input type="checkbox" id="konsMenu"><span>Home-Knopf öffnet das Schnellmenü</span></label>
+    <p class="note">Im Schnellmenü gibt es Speicherstand, Screenshot, Karte, Quest-Helfer und Lautstärke. Ausgeschaltet führt der Home-Knopf direkt zur Bibliothek. Speicherstände gehen bei Mesen, mGBA, melonDS, Dolphin und Azahar mit deren voreingestellten Tasten, aber nicht online.</p>
     <label class="modown"><input type="checkbox" id="konsStream"><span>Zum Streamen: Spiel auch im Launcher-Fenster abbilden</span></label>
     <p class="note">Wenn du in Discord oder OBS das Launcher-Fenster überträgst, sehen die anderen damit auch das Spiel und den Wechsel zurück zur Bibliothek. Das kostet etwas Leistung, deshalb nur zum Streamen einschalten. Fehlt der Ton, übertrage stattdessen den ganzen Bildschirm.</p>
     <p class="note">Beim Xbox-Controller öffnet Windows mit dem Home-Knopf zusätzlich die Game Bar. Ausschalten kannst du das in den Windows-Einstellungen unter „Spiele“ → „Game Bar“.</p>
@@ -1676,6 +1684,7 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 <script src="steuerung-ui.js"></script>
 <script src="anleitung-ui.js"></script>
 <script src="slots-ui.js"></script>
+<script src="schnell-ui.js"></script>
 <script src="konsole-ui.js"></script>
 <script src="abgleich-ui.js"></script>
 <script src="pruefen-ui.js"></script>

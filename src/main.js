@@ -919,7 +919,7 @@ const live = new Map();
 app.on("will-quit", () => { if (!live.size) return; reloadCfg(); live.forEach(x => { const p = cfg.play[x.title] = cfg.play[x.title] || { min: 0 }; p.min = (p.min || 0) + (Date.now() - x.t0 - KONSOLE.paused(x.ch)) / 60000; }); live.clear(); try { const t = CFG + ".ende.tmp"; fs.writeFileSync(t, JSON.stringify(cfg, null, 1)); try { fs.renameSync(t, CFG); } catch (e) { fs.copyFileSync(t, CFG); fs.unlinkSync(t); } } catch (e) { console.error(e); } });
 // ----- Konsolen-Modus: Spiel im Launcher-Fenster, Home-Knopf, Schließen (konsole.js) -----
 const KONSOLE = require("./konsole.js"); let quitting = false; app.on("before-quit", () => { quitting = true; });
-KONSOLE.init({ cfg: () => cfg, save, win: () => win, quit: () => quitting || !win, tools: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools") });
+KONSOLE.init({ cfg: () => cfg, save, win: () => win, quit: () => quitting || !win, foto: (t, b) => CHRONIK.ablegen(t, b), tools: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools") });
 // ----- Mods: jedes Spiel über seinen eigenen Mod-Loader (mods.js) -----
 const MODS = require("./mods.js");
 const modCh = {}; // zuletzt mit Mods gestartete Programme
@@ -1173,7 +1173,7 @@ async function launchNow(title, slot, mode, np) {
     } else { try { COOP.clearStale(g.emu, e.exe); } catch (x) { console.warn("Koop-Rest:", x.message); } }
   }
   // Item-Tracker (PopTracker) für das normale Spiel, nicht aus Räumen und nicht beim Randomizer
-  const trk = !rr && (!mode || mode === "normal" || mode === "mods") ? await TRACK.before({ g, slot: slot || 0, variant: mode === "mods" ? "mods" : "normal", exe: e.exe, rom, run: md ? md.run : rom, custom: !!cfg.custom[g.t], saves: SAVES.gameDir(g, sm) }).catch(x => { console.error(x); return null; }) : null;
+  const trk = !rr && (!mode || mode === "normal" || mode === "mods") ? await TRACK.before({ g, slot: slot || 0, variant: mode === "mods" ? "mods" : "normal", exe: e.exe, rom, run: md ? md.run : rom, custom: !!cfg.custom[g.t], saves: SAVES.gameDir(g, sm) }).catch(x => { console.error(x); return null; }) : TRACK.leer();
   if (trk) args = args.concat(trk.args);
   if (rr) try { ROOMS.check(rr); } catch (x) { // zurückgesetzt, während das Spiel vorbereitet wurde
     if (coopEnd) coopEnd(); if (shipOut) SHIP.cleanup(shipOut); if (rw) [rw.stop, rw.restore].forEach(f => { try { if (f) f(); } catch (y) { console.error(y); } }); if (sv.after) sv.after(); throw x; }
@@ -1191,7 +1191,7 @@ async function launchNow(title, slot, mode, np) {
   if (/^soh/.test(g.emu) && !cfg.custom[g.t] && STEU.wahl(cfg, "soh") === "maus") require("./mausfang.js").fang(ch.pid);
   ROOMS.track(rr, rrun, ch, e.exe);
   CHRONIK.run(ch, title);
-  KONSOLE.add(ch, { title, embed: kons, online: !!rr || coop || !!race });
+  KONSOLE.add(ch, { title, emu: cfg.custom[g.t] ? "" : g.emu, embed: kons, online: !!rr || coop || !!race, slot: slot || 0, original: mode !== "rando" && !race && !coopRando });
   if (kons && voll) ch.on("exit", () => setTimeout(() => KONSOLE.fullOff(g.emu), 500));
   if (trk) trk.started(ch);
   if (SHIP.ARCHIVES[g.emu]) { shipCh[g.emu] = ch; ch.__coop = coop; }
