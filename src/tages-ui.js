@@ -17,6 +17,7 @@
   /* ---------- Freunde und Aushang ---------- */
   function ich() { try { var x = window.ZLFreunde && ZLFreunde.ich(); return x && x.id ? x : null; } catch (e) { return null; } }
   function freunde() { try { return (window.ZLFreunde && ZLFreunde.liste() || []).filter(function (f) { return f && f.id; }).slice(0, 50); } catch (e) { return []; } }
+  function versteckt() { var d = window.__freunde && __freunde.daten(); return !!d && d.on === false; } // wer sich in der Freundesliste unsichtbar macht, hängt auch keine Zeiten aus
   function meine() { var S = alle(), o = {}; Object.keys(S).forEach(function (d) { Object.keys(S[d]).forEach(function (k) { var x = S[d][k]; (o[d] = o[d] || {})[k] = [x.st || 0, x.ms || 0, x.h || "", x.man ? 1 : 0]; }); }); return T.clean(o, heute()); }
   function leute() { var F = st.tageF && typeof st.tageF === "object" ? st.tageF : {}; return [{ name: (st.name || "").trim() || "Du", me: true, r: meine() }].concat(freunde().map(function (f) { return { name: f.name || (F[f.id] || {}).name || "Freund", r: (F[f.id] || {}).r || {} }; })); }
   // Verbinden, solange man auf der Seite ist oder gerade etwas zu melden hat. Danach wieder trennen.
@@ -25,10 +26,10 @@
     var me = B = { k: k, ab: Date.now(), n: 0 };
     ZLRelay.brett((i ? [i.id] : []).concat(ids), function (id, m) { if (B === me) lesen(id, m); }, function (n) { if (B !== me) return; var mehr = n > me.n; me.n = n; if (mehr && me.ch) schreiben(me); if (NETZ !== n) { NETZ = n; neu(); } })
       .then(function (ch) { if (B !== me) return ch.close(); me.ch = ch; if (me.n) schreiben(me); }, function (e) { console.warn("Aushang:", e); if (B === me) B = null; });
-    me.t = setInterval(function () { if (B === me && !(view === "on" && document.querySelector(".tagnav")) && Date.now() - me.ab > 30000) netzAus(); }, 5000);
+    me.t = setInterval(function () { if (B === me && !(view === "on" && __room.istTab("tag")) && Date.now() - me.ab > 30000) netzAus(); }, 5000);
   }
   function netzAus() { if (!B) return; clearInterval(B.t); if (B.ch) B.ch.close(); B = null; NETZ = 0; }
-  function schreiben(me) { var i = ich(), r = meine(); if (i && Object.keys(r).length) me.ch.put(i.id, { v: 1, name: i.name || (st.name || "").trim(), r: r }).catch(function () {}); }
+  function schreiben(me) { var i = ich(), r = meine(); if (i && !versteckt() && Object.keys(r).length) me.ch.put(i.id, { v: 1, name: i.name || (st.name || "").trim(), r: r }).catch(function () {}); }
   function aushang() { if (B) { B.ab = Date.now(); if (B.ch) schreiben(B); } else netz(); }
   function lesen(id, m) {
     var i = ich(), r = T.clean(m.r, heute()); if (i && i.id === id) return; if (!freunde().some(function (f) { return f.id === id; })) return;
@@ -107,7 +108,7 @@
     var S = el("div", "oncol onside"), c = card("trophy", "Rangliste: " + titel(key)), L = leute(), R = T.rang(L, d, key), ul = el("div", "plist zsr"), F = freunde().length, me = R.find(function (x) { return x.me; }), bezug = me && me.h || (R.find(function (x) { return x.h; }) || {}).h;
     R.forEach(function (x) { ul.appendChild(zeile(x, [x.man ? "von Hand gemeldet" : "", x.h && bezug && x.h !== bezug ? "anderer Seed (andere Version von Randomizer oder Spieldatei)" : ""].filter(Boolean).join(" · "))); }); if (R.length) c.appendChild(ul); else c.appendChild(el("p", null, d === heute() ? "Noch hat niemand diesen Seed gespielt." : "Diesen Seed hat niemand gespielt."));
     if (!ich() || !F) c.appendChild(el("p", "emsg", !window.ZLFreunde || ich() ? "Hier stehen auch deine Freunde, sobald du welche in der Freundesliste hast." : "Schalte die Freundesliste ein, dann siehst du hier auch die Zeiten deiner Freunde."));
-    else c.appendChild(el("p", "emsg", NETZ ? "Zeiten deiner Freunde kommen von selbst dazu." : "Verbinde mit den Online-Servern …")); S.appendChild(c);
+    else c.appendChild(el("p", "emsg", versteckt() ? "Du bist in der Freundesliste unsichtbar, darum sehen deine Freunde deine Zeiten nicht." : NETZ ? "Zeiten deiner Freunde kommen von selbst dazu." : "Verbinde mit den Online-Servern …")); S.appendChild(c);
     var W = T.siege(L, heute()); if (W.length) { var k = card("crown", "Tagessiege in den letzten 7 Tagen"), u = el("div", "plist zsr"); W.forEach(function (x) { var li = el("div", "pl"), n = el("span", "pname", x.name); if (x.me) n.appendChild(el("i", "tagx me", "du")); li.appendChild(n); li.appendChild(el("b", null, String(x.n))); u.appendChild(li); }); k.appendChild(u); S.appendChild(k); }
     return S;
   }
@@ -118,10 +119,10 @@
       meta(); netz(); var p = gewaehlt(), g = el("div", "onroom"), L = el("div", "oncol"); L.appendChild(links(p[0], p[1])); g.appendChild(L); g.appendChild(rechts(p[0], p[1])); V.appendChild(g);
       if (!uhr) uhr = setInterval(function () { var x = $("tagzeit"); if (x) x.textContent = __room.zeit(Date.now() - Number(x.dataset.go)); }, 100);
     },
-    oeffnen: function () { if (__room.now()) return toast("Du bist gerade in einem Online-Raum. Verlass ihn zuerst."); TAGWAHL = null; KEY = null; __room.seite("tag"); show("on"); },
+    oeffnen: function () { if (__room.now()) return toast("Du bist gerade in einem Online-Raum. Verlass ihn zuerst."); TAGWAHL = null; KEY = null; __room.tab("tag"); show("on"); },
     // Zeile für die Startseite
     kurz: function () { var p = gewaehlt(), x = mein(p[0], p[1]), n = T.rang(leute().filter(function (q) { return !q.me; }), p[0], p[1]).filter(function (q) { return q.st === 1; }).length; return { t: titel(p[1]), s: [x ? x.st === 1 ? "Deine Zeit: " + __room.zeit(x.ms) : x.st === 2 ? "Aufgegeben" : "Dein Lauf ist noch offen" : "Noch nicht gespielt", n ? n + (n === 1 ? " Freund" : " Freunde") + " im Ziel" : ""].filter(Boolean).join(" · "), offen: !!x && !x.st }; }
   };
-  if (window.ZLFreunde && ZLFreunde.onChange) ZLFreunde.onChange(function () { if (view === "on" && document.querySelector(".tagnav")) { netz(); neu(); } });
+  if (window.ZLFreunde && ZLFreunde.onChange) ZLFreunde.onChange(function () { if (view === "home" || view === "on" && document.querySelector(".tagnav")) { netz(); neu(); } });
   setTimeout(function () { if (Object.keys(meine()).length || freunde().length) netz(); }, 8000); // einmal nach dem Start: eigene Zeiten auffrischen, neue holen
 })();

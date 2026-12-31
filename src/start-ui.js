@@ -20,6 +20,7 @@ function homeFavs() { return ALL.filter(isFav).sort(function (a, b) { return st.
     V.appendChild(el("h2", "lib-h", "Favoriten"));
     if (F.length) { var G = el("div", "libgrid"); F.forEach(function (x) { G.appendChild(gameCard(x, x.p)); }); V.appendChild(G); }
     else V.appendChild(el("p", "lib-n", "Noch keine. Der Stern auf einer Spielseite legt das Spiel hier ab."));
+    if (__freunde.an()) { var fc = card("heart", "Freunde"), fl = el("div", "homelist"), fr = el("div", "row"); fl.id = "homeFriends"; fc.appendChild(fl); fr.appendChild(btn("heart", "Freundesliste", "sm", function () { __room.tab("friends"); show("on"); })); fc.appendChild(fr); V.appendChild(fc); __freunde.home(fl); }
     var c = card("sword", "Offene Online-Räume"), l = el("div", "homelist"), rr = el("div", "row"); l.id = "homeRooms"; c.appendChild(l);
     rr.appendChild(btn("sword", "Raum erstellen oder beitreten", "sm", function () { show("on"); })); c.appendChild(rr); V.appendChild(c); homeRooms(); if (neu) loadRooms();
   };

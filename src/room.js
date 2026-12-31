@@ -1322,14 +1322,15 @@
       room: function () { return ["Alle brauchen ihre eigene Spieldatei von Tri Force Heroes in derselben Version.", "Azahar öffnet sich beim Start bei allen von selbst. Fehlt es, installiert es der Launcher.", "Online hat jeder einen eigenen Spielstand, getrennt vom normalen. Beim ersten Mal ist er eine Kopie davon.", "Die Verbindung läuft über den Launcher. Keine Portfreigabe nötig."]; } },
     race: { t: "Randomizer-Rennen", s: "Jeder für sich, alle mit demselben Seed", d: "Alle bekommen denselben Seed mit deinen Randomizer-Einstellungen. Gemeinsamer Countdown, Rangliste und Zeitmessung macht der Launcher.", need: "Jeder braucht die passende Spieldatei" }
   };
-  var TAB = "play", TABS = [["play", "play", "Spielen"], ["tag", "cal", "Seed des Tages"], ["saves", "hdd", "Online-Spielstände"], ["relay", "route", "Relais-Server"], ["help", "info", "Hilfe"]];
+  var TAB = "play", TABS = [["play", "play", "Spielen"], ["friends", "heart", "Freunde"], ["tag", "cal", "Seed des Tages"], ["saves", "hdd", "Online-Spielstände"], ["relay", "route", "Relais-Server"], ["help", "info", "Hilfe"]];
   function lobby(V) {
     var top = el("div", "ptop"), tl = el("div"); tl.appendChild(el("h2", null, "Online-Räume")); tl.appendChild(el("p", null, "Mit Freunden über das Internet spielen.")); top.appendChild(tl);
     var tb = el("div", "seg ontabs"); tb.setAttribute("role", "tablist");
-    TABS.forEach(function (x) { var b = btn(x[1], x[2], "sm" + (TAB === x[0] ? " on" : ""), function () { TAB = x[0]; redraw(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(TAB === x[0])); b.dataset.k = "tab-" + x[0]; tb.appendChild(b); });
+    TABS.forEach(function (x) { var fr = x[0] === "friends" && window.__freunde ? __freunde.anfragen() : 0, b = btn(x[1], x[2] + (fr ? " (" + fr + ")" : ""), "sm" + (TAB === x[0] ? " on" : ""), function () { TAB = x[0]; redraw(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(TAB === x[0])); b.dataset.k = "tab-" + x[0]; tb.appendChild(b); });
     top.appendChild(tb); V.appendChild(top);
     if (TAB === "saves") { var g1 = el("div", "onone"); savesCard(g1); V.appendChild(g1); return; }
     if (TAB === "relay") { var g2 = el("div", "onone"), cr = card("route", "Relais-Server"); relayForm(cr); g2.appendChild(cr); V.appendChild(g2); return; }
+    if (TAB === "friends") { var g3 = el("div", "onone ffr"); __freunde.draw(g3); V.appendChild(g3); return; }
     if (TAB === "help") return lobbyHelp(V);
     if (TAB === "tag") return ZLTages.zeichnen(V);
 
@@ -1399,7 +1400,7 @@
   }
   function lobbyHelp(V) {
     var g = el("div", "lgrid"); V.appendChild(g);
-    var c0 = card("info", "So funktioniert’s"); c0.appendChild(list(["Einer erstellt den Raum und ist der Host. Er wählt das Spiel und die Einstellungen.", "Er schickt den Raum-Code an die anderen, die geben ihn unter „Raum beitreten“ ein.", "Alle drücken auf „Bereit“, dann startet der Host. Das Spiel öffnet sich bei allen von selbst.", "Der Raum läuft verschlüsselt über mehrere Online-Server, eine Portfreigabe ist nicht nötig."])); g.appendChild(c0);
+    var c0 = card("info", "So funktioniert’s"); c0.appendChild(list(["Einer erstellt den Raum und ist der Host. Er wählt das Spiel und die Einstellungen.", "Er schickt den Raum-Code an die anderen, die geben ihn unter „Raum beitreten“ ein.", "Alle drücken auf „Bereit“, dann startet der Host. Das Spiel öffnet sich bei allen von selbst.", "Der Raum läuft verschlüsselt über mehrere Online-Server, eine Portfreigabe ist nicht nötig.", "Unter „Freunde“ siehst du, wer online ist und was er spielt. In offene Räume deiner Freunde kommst du dort ohne Code."])); g.appendChild(c0);
     MENU.forEach(function (S) { S.k.forEach(function (k) { var A = ABOUT[k], c = card(k === "race" ? "timer" : "sword", GAMES[k]); c.appendChild(el("p", null, A.d)); c.appendChild(el("p", "emsg", "2 bis " + maxPlayers(k) + " Spieler. " + A.need + ".")); g.appendChild(c); }); });
   }
   /* ----- Startseite: Räume, in denen man im letzten Tag war. Ein Verzeichnis aller Räume gibt es nicht, der Code bleibt unter den Mitspielern. ----- */
@@ -1417,7 +1418,7 @@
   }
   function offene() { return Promise.all(gemerkt().filter(function (x) { return !R || x.c !== R.code; }).map(function (x) { return lausche(x.c); })).then(function (L) { return L.filter(Boolean); }); }
   function meiner() { return R && !R.connecting ? Object.assign({ code: R.code, mine: true }, kurz(R)) : null; }
-  window.__room = { offene: offene, meiner: meiner, spiel: function (k) { return GAMES[k] || ""; }, fmt: fmtCode, create: create, resetAll: resetAll, coopSet: coopSet, join: join, watch: function (c) { join(c, true); }, raceEmu: raceEmu, seite: function (t) { TAB = t; }, imRennen: function () { return !!(R && R.race && !R.watch && (R.race.phase === "count" || R.race.phase === "run") && !myRes()); }, zeit: fmtMs, leave: leave, now: function () { return R; }, raceMeta: function () { return loadRaceMeta(true); }, chat: function (t) { if (!R) return; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); }, ready: function (on) { toHost({ t: "ready", on: on, info: myInfo() }); }, dolphin: function (c) { R.dolphinCode = c; send({ t: "dolphin", code: c }); sync(); } };
+  window.__room = { tab: function (k) { TAB = k; }, istTab: function (k) { return !R && TAB === k; }, name: myName, offene: offene, meiner: meiner, spiel: function (k) { return GAMES[k] || ""; }, fmt: fmtCode, create: create, resetAll: resetAll, coopSet: coopSet, join: join, watch: function (c) { join(c, true); }, raceEmu: raceEmu, imRennen: function () { return !!(R && R.race && !R.watch && (R.race.phase === "count" || R.race.phase === "run") && !myRes()); }, zeit: fmtMs, leave: leave, now: function () { return R; }, raceMeta: function () { return loadRaceMeta(true); }, chat: function (t) { if (!R) return; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); }, ready: function (on) { toHost({ t: "ready", on: on, info: myInfo() }); }, dolphin: function (c) { R.dolphinCode = c; send({ t: "dolphin", code: c }); sync(); } };
   api.onGbaClosed(function () { if (R) addChat("", "Four-Swords-Fenster geschlossen.", true); });
   window.addEventListener("beforeunload", function () { leave(true); });
 })();

@@ -33,7 +33,11 @@ Goal of this file: spend as few tokens as possible. Keep it short; fix a line wh
 | "Alles prüfen" button (game file, emulator, controller, saves, connection): checks / window | pruefen.js / pruefen-ui.js |
 | Controller UI / mappings written to emulators | pads.js / padcfg.js |
 | Online rooms: host, guest, races, room UI | room.js |
+| Friends list (who is online, join; keys, requests, `ZLFreunde` for other parts) | freunde-ui.js |
 | Room connection (MQTT) / UDP tunnel for Dolphin and Azahar / ENet | relay.js / tunnel.js / enetproxy.js |
+| Tournament points (UI in room.js, `cup…`) | turnier.js |
+| Watching a race: picture player → spectator / which window (main) | zuschauen.js / zuschaubild.js |
+| Seed of the day: logic / tab, start page row, leaderboard (`ZLRelay.brett`) | tagesseed.js / tages-ui.js |
 | Room reset, online saves | roomsaves.js |
 | Four Swords GBA window | gbahook.js |
 | Randomizer logic / UI / options | rando.js / rando-ui.js / rando-defs.json |
