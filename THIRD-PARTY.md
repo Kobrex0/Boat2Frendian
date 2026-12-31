@@ -78,3 +78,5 @@ Woran man im Spielstand erkennt, dass ein Fundort erledigt ist, stammt aus den L
 Was im normalen Spiel an einem Fundort liegt (Herzteile, Feen, Maiamais und andere Sammelsachen), ist als reine Tatsache nachgeschlagen in: wwrando, Randomizer-Web-Generator (zsrtp), ssrando, oracles-randomizer-ng (Stewmath), OoT-Randomizer, z17-randomizer, LADX-Disassembly, 2ship2harkinian und im Zelda Wiki (`tools/karten/vanilla.js`, `tools/karten/zusatz.js`, `src/karten-klein.js`). Code daraus ist nicht enthalten. Die Lage der Krog-Samen lädt der Launcher mit der Karte von zeldadungeon/maps.
 
 Für Zelda II, Four Swords, Phantom Hourglass, Spirit Tracks, Tri Force Heroes und die beiden Tingle-Spiele zeichnet der Launcher einfache Karten selbst (`src/karten-eigen.js`).
+
+Auflösungs-Pakete für Cemu in `tools/cemu-grafik`: aus [cemu_graphic_packs](https://github.com/cemu-project/cemu_graphic_packs) (CC0 1.0). HD-Texturen sind nicht enthalten, der Launcher lädt sie nur auf Wunsch direkt von der Seite des jeweiligen Autors.

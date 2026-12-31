@@ -43,6 +43,7 @@ Goal of this file: spend as few tokens as possible. Keep it short; fix a line wh
 | OoT/MM old or new controls (C buttons / free look): logic / UI | steuerung.js / steuerung-ui.js |
 | Console mode (game inside the launcher window, Home button, close/resume): logic / UI / Windows helper | konsole.js / konsole-ui.js / tools/konsole (C source in quelle/) |
 | Mods logic / UI | mods.js / mods-ui.js |
+| Graphics level per game ("Original", "Schön", "Schwacher PC") / HD texture packs / UI for both | grafik.js (Cemu packs in tools/cemu-grafik) / texturen.js / grafik-ui.js |
 | Patches: fan translations / ROM hacks / xdelta | patcher.js / rompatch.js / vcdiff.js |
 | Archipelago logic / games / UI | ap.js / ap-defs.js / ap-ui.js |
 | Multiworld for one player (several games mixed, local server): logic / UI | multi.js / multi-ui.js |
