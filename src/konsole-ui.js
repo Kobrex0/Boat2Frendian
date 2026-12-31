@@ -1,7 +1,7 @@
 /* Konsolen-Modus: Übergang beim Starten und Zurückkehren, „Weiterspielen“ und „Schließen“ neben dem Spielknopf, Leiste für laufende Spiele.
    Der Ablauf liegt in konsole.js, die Fensterarbeit im Helfer. Wird nach allen anderen Oberflächen-Dateien geladen. */
 (function () {
-  var KS = {}, OV = null, late = 0, MI = null, LAST = {}; // KS: Titel -> laufendes Spiel, MI: laufendes Abbild, LAST: letztes Bild je Spiel
+  var KS = {}, OV = null, late = 0, MI = null, LAST = {}, FOTO = {}; // FOTO: Spielbild beim Druck auf Home, für das Schnellmenü; KS: Titel -> laufendes Spiel, MI: laufendes Abbild, LAST: letztes Bild je Spiel
   function game(t) { return ALL.find(function (g) { return g.t === t; }); }
   function calm() { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
 
@@ -13,7 +13,7 @@
   }
   function clip(r) { return "inset(" + [r.top, innerWidth - r.left - r.width, innerHeight - r.top - r.height, r.left].map(function (v) { return Math.max(0, v) + "px"; }).join(" ") + " round 10px)"; }
   function open(t) {
-    if (OV && OV.dataset.t === t) return; if (OV) OV.remove(); window.__kons = true;
+    if (OV && OV.dataset.t === t) { window.__kons = !OV.classList.contains("konsmenu"); return; } if (OV) OV.remove(); window.__kons = true;
     var g = game(t), c = g && cover(g); OV = el("div", "kons"); OV.dataset.t = t;
     if (c) { var im = el("img"); im.src = c; im.alt = ""; OV.appendChild(im); }
     var b = el("div", "konsb"); b.appendChild(el("b", null, t)); b.appendChild(el("span", "konsd")); b.setAttribute("role", "status"); OV.appendChild(b);
@@ -32,6 +32,11 @@
     setTimeout(function () { me.remove(); }, 600);
   }
   // Abbild zum Streamen: Discord und OBS nehmen genau ein Fenster auf, das Spiel hat aber sein eigenes. Deshalb zeigt der Launcher hinter dem Spiel dessen Bild.
+  function foto(t) { if (!OV || OV.dataset.t !== t) return; [].forEach.call(OV.querySelectorAll(".konsfoto"), function (x) { x.remove(); }); if (!FOTO[t]) return; var i = el("img", "konsfoto"); i.alt = ""; i.src = FOTO[t]; OV.appendChild(i); }
+  window.schnellBild = function (t) { return !!FOTO[t]; };
+  api.onKonBild(function (d) { FOTO[d.title] = d.bild; foto(d.title); }); // kommt schon, bevor das Spielfenster verschwindet
+  function menu(d) { open(d.title); OV.classList.add("konsmenu"); window.__kons = false; clearTimeout(late); foto(d.title); schnellAuf(d); }
+  function menuZu(d) { window.schnellZu(); if (OV) OV.classList.remove("konsmenu"); if (d.state === "play" || d.state === "gone") { delete FOTO[d.title]; foto(d.title); } }
   function mirrorOff() {
     var m = MI; if (!m) return; MI = null; clearTimeout(m.again);
     if (m.video && m.video.videoWidth) { // letztes Bild behalten: für den Übergang zur Bibliothek und beim Weiterspielen
@@ -100,6 +105,8 @@
     if (d.state !== "play" && MI && MI.t === t) mirrorOff();
     if (d.state === "gone") { delete LAST[t]; if (!old || old.pid === d.pid) delete KS[t]; } else KS[t] = d;
     redraw(t);
+    if (d.menu) return menu(d);
+    if (!OV || OV.dataset.t === t || d.state === "start") menuZu(d);
     if (d.embed && (d.state === "start" || d.state === "back" || d.state === "play")) { open(t); if (d.state === "play") mirror(d); }
     else if (OV && OV.dataset.t === t) { if (d.state === "home") mark(t); shut(); }
     if (d.state === "ask") toast(t + ": Im Spiel ist noch eine Frage offen.");
@@ -112,6 +119,7 @@
   (function () {
     var cb = $("konsOn"); if (!cb) return; api.konSet().then(function (v) { cb.checked = v; });
     cb.onchange = function () { api.konSet(cb.checked).then(function (v) { cb.checked = v; }); };
+    var cm = $("konsMenu"); api.konMenu().then(function (v) { cm.checked = v; }); cm.onchange = function () { api.konMenu(cm.checked).then(function (v) { cm.checked = v; }); };
     var cs = $("konsStream"); api.konStream().then(function (v) { cs.checked = v; }); cs.onchange = function () { api.konStream(cs.checked).then(function (v) { cs.checked = v; }); };
   })();
 })();
