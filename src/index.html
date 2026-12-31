@@ -1127,6 +1127,9 @@ label.hasn .tnote{display:block}
 .chcard .btn span:empty{display:none}.chcard .btn:has(span:empty){gap:0}.chcard .row{gap:5px}
 .chbar{margin:10px 0 3px}.chcard .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chdone .chd{border-color:var(--gold-m);color:var(--gold)}
 .chshots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}.chshots button{position:relative;padding:0;border:0;border-radius:6px;overflow:hidden;aspect-ratio:16/9;background:var(--track);cursor:pointer}.chshots img{width:100%;height:100%;object-fit:cover;display:block}.chshots span{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#fff;font-weight:600}
+.zlvbox.chjahr{width:min(760px,94vw)}.jrkopf{display:flex;align-items:center;gap:8px;margin-bottom:12px}.jrkopf h2{margin:0;flex:1}.chjahr h3{margin:14px 0 8px;font-size:14px}.chjahr .row{margin-top:14px}
+.jrz{display:grid;grid-template-columns:20px 54px minmax(0,1fr) 84px;align-items:center;gap:10px;margin-bottom:8px;font-size:13px}.jrz img{width:54px;height:36px;object-fit:cover;border-radius:5px}.jrz .jrn{grid-column:3}.jrz .bar{margin-top:4px}.jrz>span{text-align:right}.jrz>b,.jrz>span{font-variant-numeric:tabular-nums}
+.jrm{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;height:120px}.jrm div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;font-size:11px;color:var(--tx3)}.jrm i{width:100%;max-width:34px;background:var(--acc);border-radius:4px 4px 0 0}
 .zlvbox.chach{width:min(720px,94vw)}.chach .row{margin-top:14px}.zlvbox.chbild{width:auto;max-width:94vw;max-height:94vh}.chbild img{display:block;max-width:100%;max-height:78vh;margin:0 auto;border-radius:8px}.chbild .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
 .stcard{padding:14px 16px;border:1px solid var(--div);border-radius:var(--r-m);background:var(--surf);margin-bottom:14px}
 .stch{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:10px}
@@ -1399,6 +1402,8 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 .rgrp[open]>summary{border-bottom:1px solid var(--div)}
 .rrow{display:flex;align-items:center;gap:12px;padding:6px 12px;font-size:13px;color:var(--tx2)}
 .rrow .rl{flex:1}
+.rpre{margin:0 0 10px;padding:6px 0 10px;border:1px solid var(--div);border-radius:10px;background:var(--bg)}.rpre .row{display:flex;flex-wrap:wrap;gap:6px;margin:4px 12px 0}
+.rpdlg input,.rpdlg textarea{width:100%;box-sizing:border-box;margin-top:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;font-size:13px}.rpdlg textarea{height:96px;resize:vertical;word-break:break-all}.rpdlg .row{margin-top:10px}.rperr{color:var(--err)}.rperr:empty{display:none}
 .rrow select,.rrow input[type=text],.rrow input[type=number]{min-width:200px;max-width:260px;height:30px;border:1px solid var(--bd);border-radius:8px;background:var(--surf);color:var(--tx);padding:0 8px;font:inherit;font-size:12.5px}
 .aprom{display:flex;gap:10px;align-items:flex-start}.aprom.bad{border-color:var(--err)}.aprom.bad b{color:var(--err)}.aprom>div{min-width:0;overflow-wrap:anywhere}
 .apparts{display:grid;gap:4px;margin:8px 0;font-size:13px;color:var(--tx2)}.apparts div{display:flex;gap:8px;align-items:baseline}.apparts .st{width:16px;flex:none;color:var(--tx3)}.apparts .ok .st{color:var(--acc-tx)}.apparts small{color:var(--tx3)}
@@ -1664,6 +1669,7 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 <script src="quellen.js"></script>
 <script src="room.js"></script>
 <script src="pads.js"></script>
+<script src="rando-presets.js"></script>
 <script src="rando-ui.js"></script>
 <script src="ap-ui.js"></script>
 <script src="multi-ui.js"></script>

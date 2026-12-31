@@ -916,7 +916,7 @@ ipcMain.handle("race-emu-ready", (_, id) => { const e = cfg.emuPaths[id];
 ipcMain.handle("launch", (_, title, slot, mode, np) => launchGame(title, slot, mode === "ap" ? undefined : mode, np));
 // Laufende Spiele. Wird der Launcher vorher geschlossen, zählt die Spielzeit bis dahin.
 const live = new Map();
-app.on("will-quit", () => { if (!live.size) return; reloadCfg(); live.forEach(x => { const p = cfg.play[x.title] = cfg.play[x.title] || { min: 0 }; p.min = (p.min || 0) + (Date.now() - x.t0 - KONSOLE.paused(x.ch)) / 60000; }); live.clear(); try { const t = CFG + ".ende.tmp"; fs.writeFileSync(t, JSON.stringify(cfg, null, 1)); try { fs.renameSync(t, CFG); } catch (e) { fs.copyFileSync(t, CFG); fs.unlinkSync(t); } } catch (e) { console.error(e); } });
+app.on("will-quit", () => { if (!live.size) return; reloadCfg(); live.forEach(x => { const p = cfg.play[x.title] = cfg.play[x.title] || { min: 0 }, m = (Date.now() - x.t0 - KONSOLE.paused(x.ch)) / 60000; p.min = (p.min || 0) + m; CHRONIK.zeit(x.title, x.t0, m); }); live.clear(); try { const t = CFG + ".ende.tmp"; fs.writeFileSync(t, JSON.stringify(cfg, null, 1)); try { fs.renameSync(t, CFG); } catch (e) { fs.copyFileSync(t, CFG); fs.unlinkSync(t); } } catch (e) { console.error(e); } });
 // ----- Konsolen-Modus: Spiel im Launcher-Fenster, Home-Knopf, Schließen (konsole.js) -----
 const KONSOLE = require("./konsole.js"); let quitting = false; app.on("before-quit", () => { quitting = true; });
 KONSOLE.init({ cfg: () => cfg, save, win: () => win, quit: () => quitting || !win, tools: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools") });
@@ -1208,14 +1208,14 @@ async function launchNow(title, slot, mode, np) {
   // Den Eintrag beim Beenden frisch holen: Ein anderes Fenster kann die Einstellungen inzwischen neu geladen haben
   const played = () => cfg.play[title] = cfg.play[title] || { min: 0 }; played().last = new Date().toISOString(); save();
   if (mode !== "netplay") { if (win) win.webContents.send("game-run", { title, on: true }); live.set(ch, { title, t0, ch, dir: svDir, rom }); ch.on("error", () => live.delete(ch));
-    ch.on("exit", () => { live.delete(ch); const p = played(); p.min = (p.min || 0) + (Date.now() - t0 - KONSOLE.paused(ch)) / 60000; if (sv.after) { try { sv.after(); } catch (x) { console.error(x); } } save(); if (win) win.webContents.send("game-run", { title, on: false, play: p }); }); }
+    ch.on("exit", () => { live.delete(ch); const p = played(), m = (Date.now() - t0 - KONSOLE.paused(ch)) / 60000; p.min = (p.min || 0) + m; CHRONIK.zeit(title, t0, m); if (sv.after) { try { sv.after(); } catch (x) { console.error(x); } } save(); if (win) win.webContents.send("game-run", { title, on: false, play: p }); }); }
   ch.unref();
   return true;
 }
 // ---- Archipelago (Multiworld) mit PopTracker ----
 require("./ap.js").init({ cfg: () => cfg, save, reload: reloadCfg, EMU, sevenZip, win: () => win, install, launch: (t, s, o) => launchGame(t, s, "ap", o), runs: exe => exeRuns(exe), backup: d => SICHER.soon(d), log: t => olog("Archipelago", t),
   dotnet: (key, ver) => RANDO.ensureDotnet(key, sevenZip, ver),
-  played: (title, ch) => { const t0 = Date.now(), p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save(); if (ch) { KONSOLE.add(ch, { title, embed: false }); CHRONIK.run(ch, title); } if (ch) ch.on("exit", () => { const q = cfg.play[title] = cfg.play[title] || { min: 0 }; q.min = (q.min || 0) + (Date.now() - t0) / 60000; save(); }); } });
+  played: (title, ch) => { const t0 = Date.now(), p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save(); if (ch) { KONSOLE.add(ch, { title, embed: false }); CHRONIK.run(ch, title); } if (ch) ch.on("exit", () => { const q = cfg.play[title] = cfg.play[title] || { min: 0 }; const m = (Date.now() - t0) / 60000; q.min = (q.min || 0) + m; CHRONIK.zeit(title, t0, m); save(); }); } });
 
 // ---- Multiworld für einen Spieler: mehrere Spiele zu einem Randomizer verbunden ----
 require("./multi.js").init({ cfg: () => cfg, save, reload: reloadCfg, win: () => win, log: t => olog("Multiworld", t) });

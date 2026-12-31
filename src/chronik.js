@@ -11,9 +11,15 @@ function bilder(t) { // neueste zuerst
   const d = dir(t); let L = []; try { L = fs.readdirSync(d).filter(n => BILD.test(n)); } catch (e) {}
   return L.map(n => { try { const s = fs.statSync(path.join(d, n)); return s.isFile() ? { name: n, t: s.mtimeMs, url: pathToFileURL(path.join(d, n)).href + "?v=" + Math.round(s.mtimeMs) } : null; } catch (e) { return null; } }).filter(Boolean).sort((a, b) => b.t - a.t);
 }
+// Spielzeit je Tag für den Jahresrückblick: log = { "2026-12-31": [Minuten, Starts] }
+const tag = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+function tage(l) { const o = {}; for (const [d, v] of Object.entries(l && typeof l === "object" ? l : {})) if (/^\d{4}-\d\d-\d\d$/.test(d) && Array.isArray(v)) o[d] = [+v[0] || 0, +v[1] || 0]; return o; }
+// min ist ohne Pausen. Über Mitternacht wird anteilig auf die Tage verteilt, der Start zählt am ersten Tag
+function teile(t0, t1, min) { const L = []; for (let a = t0; a < t1;) { const d = new Date(a), e = Math.min(t1, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()); L.push([tag(d), min * (e - a) / (t1 - t0)]); a = e; } return L; }
+function zeit(t, t0, min) { try { if (!(min > 0) || !H.titles().includes(t)) return; schreiben(t, x => { const l = x.log = tage(x.log); teile(t0, Date.now(), min).forEach(([d, m], i) => { const v = l[d] = l[d] || [0, 0]; v[0] = Math.round((v[0] + m) * 100) / 100; if (!i) v[1]++; }); }); } catch (e) { console.error("Chronik: " + e.message); } }
 // Von Hand gesetzt gilt immer, sonst zählt die Main-Quest im Quest-Helfer
 function eins(t, x, q) { x = x || {}; const auto = !!q && q.haupt[1] > 0 && q.haupt[0] === q.haupt[1], done = x.done === undefined ? auto : !!x.done; return { done, auto: done && x.done === undefined, date: done ? x.date || null : null, quest: q }; }
-function info() { const o = lesen(), S = QUESTS.summen(H.titles()), games = {}; H.titles().forEach(t => { games[t] = Object.assign(eins(t, o[t], S[t]), { shots: bilder(t) }); }); return { games }; }
+function info() { const o = lesen(), S = QUESTS.summen(H.titles()), games = {}; H.titles().forEach(t => { games[t] = Object.assign(eins(t, o[t], S[t]), { shots: bilder(t), log: tage((o[t] || {}).log) }); }); return { games }; }
 const melde = d => { const w = H.win(); if (w && !w.isDestroyed()) w.webContents.send("chronik", d); };
 
 // ---------- Screenshot im laufenden Spiel ----------
@@ -51,4 +57,4 @@ function init(h) {
   });
   on("chronik-del", async (t, name) => { if (!bilder(t).some(b => b.name === name)) throw new Error("Das Bild ist nicht mehr da."); await shell.trashItem(path.join(dir(t), name)); });
 }
-module.exports = { init, run, _test: { foto, eins } };
+module.exports = { init, run, zeit, _test: { foto, eins, teile } };
