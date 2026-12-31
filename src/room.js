@@ -1142,13 +1142,14 @@
     };
   }
   window.drawOnline = drawOnline = function () {
-    var V = $("onsec"), keep = V.querySelector(".chatin"), draft = keep ? keep.value : "", restore = uiKeep(V);
-    drawOnline0(V, draft); restore();
+    var V = $("onsec"), keep = V.querySelector(".chatin"), draft = keep ? keep.value : "", restore = uiKeep(V), y = window.scrollY;
+    drawOnline0(V, draft); restore(); if (V.classList.contains("zslive") && window.scrollY !== y) window.scrollTo(0, y);
   };
   function drawOnline0(V, draft) {
     var chatScroll = V.querySelector(".chatlog"), atBottom = !chatScroll || chatScroll.scrollTop + chatScroll.clientHeight >= chatScroll.scrollHeight - 8;
     var live = ZLLive.box(liveListe()); // Spielbilder beim Zuschauen: bleiben beim Neuzeichnen stehen, der Platz kommt per CSS
-    Array.from(V.childNodes).forEach(function (n) { if (n !== live) n.remove(); }); if (live && live.parentNode !== V) V.appendChild(live); V.classList.toggle("zslive", !!live);
+    if (!live || live.parentNode !== V) V.innerHTML = ""; else Array.from(V.childNodes).forEach(function (n) { if (n !== live) n.remove(); }); // einzeln entfernt springt die Seite, siehe drawOnline
+    if (live && live.parentNode !== V) V.appendChild(live); V.classList.toggle("zslive", !!live);
     if (!R) return lobby(V);
     if (R.connecting) {
       var c0 = card("sword", R.role === "host" ? "Raum wird erstellt …" : "Verbinde mit Raum " + fmtCode(R.code) + " …"); c0.classList.add("onwait");
