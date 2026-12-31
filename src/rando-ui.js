@@ -151,6 +151,76 @@
     det.addEventListener("toggle", function (e) { if (e.target !== det) return; st.rgrp[id] = det.open; save(); });
     det.appendChild(el("summary", null, name)); return det;
   }
+  // ---------- Voreinstellungen: fertige (rando-presets.js) und eigene (st.rpre), teilbar als Code ----------
+  // Nur bekannte Werte, ohne Seed und ohne alles, was dem Standard entspricht. So sind zwei Stände auch direkt vergleichbar
+  function pclean(tool, defs, s) {
+    var o = {}; s = s && typeof s === "object" && !Array.isArray(s) ? s : {};
+    if (tool === "zora") { ["flags", "zora"].forEach(function (k) { if (typeof s[k] === "string" && /^[\x21-\x7e]{1,2000}$/.test(s[k])) o[k] = s[k]; }); return o; }
+    defs.forEach(function (d) {
+      var v = Object.prototype.hasOwnProperty.call(s, d.key) ? s[d.key] : undefined; if (d.key === "seed" || v === undefined || v === null || typeof v === "object") return;
+      if (typeof d.def === "boolean") v = v === true || v === "true";
+      else if (d.opts) { var hit = d.opts.find(function (x) { return String(x[0]) === String(v); }); if (!hit) return; v = hit[0]; }
+      else if (typeof d.def === "number" || d.type === "int") { v = Math.round(Number(v)); if (!isFinite(v)) return; if (d.min != null) v = Math.max(d.min, v); if (d.max != null) v = Math.min(d.max, v); }
+      else v = String(v).slice(0, 200);
+      if (String(v) !== String(d.def)) o[d.key] = v;
+    });
+    return o;
+  }
+  async function pump(bytes, S) { var r = new Blob([bytes]).stream().pipeThrough(S).getReader(), L = [], n = 0; for (;;) { var x = await r.read(); if (x.done) break; n += x.value.length; if (n > 200000) throw new Error("zu groß"); L.push(x.value); } return new Uint8Array(await new Blob(L).arrayBuffer()); }
+  async function encode(o) { var b = await pump(new TextEncoder().encode(JSON.stringify(o)), new CompressionStream("deflate-raw")), s = ""; b.forEach(function (c) { s += String.fromCharCode(c); }); return "B2F-" + btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  async function decode(t) {
+    var m = /^B2F-([\w-]{4,20000})$/.exec(String(t || "").replace(/\s+/g, "")), o = null;
+    if (m) try { o = JSON.parse(new TextDecoder().decode(await pump(Uint8Array.from(atob(m[1].replace(/-/g, "+").replace(/_/g, "/")), function (c) { return c.charCodeAt(0); }), new DecompressionStream("deflate-raw")))); } catch (e) {}
+    if (!o || typeof o !== "object" || typeof o.t !== "string" || !o.s || typeof o.s !== "object") throw new Error("Das ist kein gültiger Code. Bitte vollständig kopieren (er beginnt mit B2F-)."); return o;
+  }
+  function pname(n) { return String(n || "").replace(/\s+/g, " ").trim().slice(0, 40); }
+  function own(tool) { var P = st.rpre && typeof st.rpre === "object" ? st.rpre : st.rpre = {}; return Array.isArray(P[tool]) ? P[tool] : P[tool] = []; }
+  // Kleines Fenster mit einem Textfeld. ok(Text) schließt es, außer es wirft einen Fehler
+  function askText(title, note, o) {
+    if (window.__vdlg) return; var bg = el("div", "zlvdlg"), box = el("div", "zlvbox rpdlg"), inp = el(o.area ? "textarea" : "input"), er = el("p", "note rperr"), r = el("div", "row");
+    bg.setAttribute("role", "dialog"); bg.setAttribute("aria-modal", "true"); bg.setAttribute("aria-label", title); inp.setAttribute("aria-label", title); er.setAttribute("role", "alert");
+    function close() { document.removeEventListener("keydown", onKey, true); bg.remove(); window.__vdlg = null; }
+    async function go() { try { await o.ok(inp.value); } catch (e) { er.textContent = msg(e); return; } close(); }
+    function onKey(e) { if (e.key === "Escape") close(); else if (e.key === "Enter" && e.target === inp) go(); else return; e.preventDefault(); e.stopPropagation(); }
+    if (!o.area) inp.type = "text"; if (o.max) inp.maxLength = o.max; inp.value = o.value || ""; inp.readOnly = !!o.ro; inp.spellcheck = false;
+    box.appendChild(el("h2", null, title)); box.appendChild(el("p", "note", note)); box.appendChild(inp); box.appendChild(er);
+    r.appendChild(btn(o.icon, o.label, "sm go", go)); r.appendChild(btn("x", "Schließen", "sm", close)); box.appendChild(r);
+    bg.addEventListener("click", function (e) { if (e.target === bg) close(); }); document.addEventListener("keydown", onKey, true); bg.appendChild(box); document.body.appendChild(bg); window.__vdlg = { close: close };
+    setTimeout(function () { inp.focus(); inp.select(); }, 30);
+  }
+  // cur() liefert die aktuellen Einstellungen, apply(s) übernimmt neue. Gibt { el, refresh } zurück
+  function presetBar(I, defs, cur, apply) {
+    var tool = I.tool, F = (window.RPRESETS || {})[tool], w = el("div", "rpre"), l = el("label", "rrow"), s = el("select"), r = el("div", "row"), cl = function (x) { return pclean(tool, defs, x); };
+    var fertig = F ? [["leicht", "Leicht"], ["normal", "Normal"], ["chaos", "Chaos"]].map(function (x) { return { n: x[1], s: cl(F[x[0]] || {}) }; }) : [];
+    l.appendChild(el("span", "rl", F ? "Voreinstellung" : "Eigene Voreinstellung")); l.appendChild(s); w.appendChild(l); w.appendChild(r);
+    var pick = function () { var m = /^([fo])(\d+)$/.exec(s.value); return m ? (m[1] === "f" ? fertig : own(tool))[+m[2]] : null; };
+    function refresh(name) {
+      var now = JSON.stringify(cl(cur())), hit = ""; s.innerHTML = "";
+      var add = function (p, v, t) { var o = el("option", null, t); o.value = v; p.appendChild(o); return o; }; add(s, "", F ? "Selbst eingestellt" : "Keine");
+      var set = function (L, k, t) { if (!L.length) return; var g = el("optgroup"); g.label = t; L.forEach(function (x, i) { add(g, k + i, x.n); if (JSON.stringify(cl(x.s)) === now && (!hit || x.n === name)) hit = k + i; }); s.appendChild(g); };
+      set(fertig, "f", "Fertig"); set(own(tool), "o", "Eigene"); s.value = hit; del.style.display = hit[0] === "o" ? "" : "none";
+    }
+    s.onchange = function () { var p = pick(); if (p) apply(cl(p.s)); else refresh(); };
+    function put(name, x) { var L = own(tool), i = L.findIndex(function (y) { return y.n === name; }); if (i < 0) { if (L.length >= 50) throw new Error("Mehr als 50 eigene Voreinstellungen gehen nicht. Lösche zuerst eine."); L.push({ n: name, s: x }); } else L[i] = { n: name, s: x }; save(); }
+    r.appendChild(btn("check", "Speichern", "sm", function () {
+      var p = /^o/.test(s.value) ? pick() : null;
+      askText("Voreinstellung speichern", "Speichert deine jetzigen Einstellungen ohne den Seed. Ein vorhandener Name wird ersetzt.", { value: p ? p.n : "", max: 40, icon: "check", label: "Speichern", ok: function (t) { var n = pname(t); if (!n) throw new Error("Gib einen Namen ein."); put(n, cl(cur())); refresh(n); toast("Voreinstellung „" + n + "“ gespeichert."); } });
+    }));
+    r.appendChild(btn("external", "Teilen", "sm", async function () {
+      var p = pick(), c; try { c = await encode({ t: tool, n: p ? p.n : "", s: cl(cur()) }); } catch (e) { return toast(msg(e)); }
+      askText("Einstellungen teilen", "Schick diesen Code weiter. Mit „Code einfügen“ bekommt dein Freund dieselben Einstellungen, ohne Seed.", { value: c, ro: true, area: true, icon: "check", label: "Kopieren", ok: async function () { await api.clip(c); toast("Code kopiert."); } });
+    }));
+    r.appendChild(btn("plus", "Code einfügen", "sm", function () {
+      askText("Code einfügen", "Füge den Code mit Strg+V ein. Die Voreinstellung wird gespeichert und gleich benutzt.", { area: true, icon: "check", label: "Übernehmen", ok: async function (t) {
+        var o = await decode(t); if (o.t !== tool) { var a = Object.keys(RI.games).find(function (k) { return RI.games[k].tool === o.t; }); throw new Error(a ? "Dieser Code gehört zu „" + a + "“." : "Dieser Code gehört zu einem anderen Spiel."); }
+        var x = cl(o.s), b = pname(o.n) || "Von einem Freund", n = b, L = own(tool), i = 2; while (L.concat(fertig).some(function (y) { return y.n === n && JSON.stringify(cl(y.s)) !== JSON.stringify(x); })) n = b.slice(0, 34) + " (" + i++ + ")";
+        if (!fertig.some(function (y) { return y.n === n; })) put(n, x); apply(x); toast("Voreinstellung „" + n + "“ übernommen."); } });
+    }));
+    var del = btn("trash", "Löschen", "sm", function () { var p = pick(), L = own(tool), i = L.indexOf(p); if (i < 0) return; L.splice(i, 1); save(); refresh(); toast("Voreinstellung „" + p.n + "“ gelöscht."); }); r.appendChild(del);
+    refresh(); return { el: w, refresh: refresh };
+  }
+  window.randoPresets = { clean: pclean, encode: encode, decode: decode };
+
   // ---------- Einstellungen ----------
   function settingsBox(g, key, I, opt) {
     opt = opt || {}; var redraw = opt.redraw || function () { drawGame(g); };
@@ -160,9 +230,11 @@
       : ((RI.defs && RI.defs[I.tool]) || []);
     if (!defs.length) { box.appendChild(el("p", "note", "Einstellungen werden geladen, sobald der Randomizer installiert ist.")); return box; }
     var cats = []; defs.forEach(function (o) { if (cats.indexOf(o.cat) < 0) cats.push(o.cat); });
-    var store = function () { clearTimeout(timers[key]); PEND[key] = function () { clearTimeout(timers[key]); delete PEND[key]; var p = api.randoSettings(key, S); if (RI.state[key]) RI.state[key].settings = S; else RI.state[key] = { settings: S }; if (opt.onChange) opt.onChange(); return p; }; timers[key] = setTimeout(PEND[key], 300); };
+    var store = function () { PB.refresh(); clearTimeout(timers[key]); PEND[key] = function () { clearTimeout(timers[key]); delete PEND[key]; var p = api.randoSettings(key, S); if (RI.state[key]) RI.state[key].settings = S; else RI.state[key] = { settings: S }; if (opt.onChange) opt.onChange(); return p; }; timers[key] = setTimeout(PEND[key], 300); };
     var val = function (o) { return S[o.key] !== undefined ? S[o.key] : o.def; };
     var rows = [];
+    var replace = function (s) { S = s; clearTimeout(timers[key]); delete PEND[key]; api.randoSettings(key, S); if (RI.state[key]) RI.state[key].settings = S; else RI.state[key] = { settings: S }; if (opt.onChange) opt.onChange(); redraw(); };
+    var PB = presetBar(I, defs, function () { return S; }, function (s) { replace(Object.assign(S.seed ? { seed: S.seed } : {}, s)); }); box.appendChild(PB.el);
     cats.forEach(function (cat, ci) {
       var det = grp(key, cat, ci === 0);
       defs.filter(function (o) { return o.cat === cat && !(opt.hideSeed && o.key === "seed"); }).forEach(function (o) {
@@ -178,7 +250,7 @@
     });
     function refresh() { rows.forEach(function (x) { var v = x.o.vis; if (!v) return; var cur = S[v[0]] !== undefined ? S[v[0]] : (defs.find(function (d) { return d.key === v[0]; }) || {}).def; x.r.style.display = v.slice(1).indexOf(cur) >= 0 ? "" : "none"; }); }
     refresh();
-    var rs = el("div", "row"); rs.appendChild(btn("undo", "Einstellungen zurücksetzen", "sm", function () { S = {}; clearTimeout(timers[key]); delete PEND[key]; api.randoSettings(key, {}); if (RI.state[key]) RI.state[key].settings = {}; if (opt.onChange) opt.onChange(); redraw(); })); box.appendChild(rs);
+    var rs = el("div", "row"); rs.appendChild(btn("undo", "Einstellungen zurücksetzen", "sm", function () { replace({}); })); box.appendChild(rs);
     return box;
   }
 
@@ -191,11 +263,12 @@
     var holder = el("div"); box.appendChild(holder);
     if (!ZM) { holder.appendChild(el("p", "note", "Lade die Einstellungen aus ZORA …")); api.randoZora({ cmd: "meta" }).then(function (m) { ZM = m; redraw(); }).catch(function (e) { holder.textContent = "ZORA-Einstellungen konnten nicht geladen werden: " + msg(e); }); return box; }
     var state = null, busy = false;
+    var PB = presetBar(info(g), [], function () { return { flags: S.flags, zora: S.zora }; }, function (s) { if (s.flags) ask({ cmd: "state", flags: s.flags, zora: s.zora || "" }); });
     function render() {
-      holder.innerHTML = "";
+      holder.innerHTML = ""; PB.refresh(); holder.appendChild(PB.el);
       var top = grp(key, "Allgemein", true);
       var r1 = el("label", "rrow"); r1.appendChild(el("span", "rl", "Seed (Zahl, leer = zufällig)")); var si = el("input"); si.type = "text"; si.placeholder = "leer = zufällig"; si.value = S.seed || ""; si.oninput = function () { S.seed = si.value.trim(); persist(); }; r1.appendChild(si); if (!opt.hideSeed) top.appendChild(r1);
-      var r2 = el("label", "rrow"); r2.appendChild(el("span", "rl", "Voreinstellung")); var ps = el("select"); var o0 = el("option", null, "Eigene Einstellungen"); o0.value = ""; ps.appendChild(o0);
+      var r2 = el("label", "rrow"); r2.appendChild(el("span", "rl", "Voreinstellung von ZORA")); var ps = el("select"); var o0 = el("option", null, "Eigene Einstellungen"); o0.value = ""; ps.appendChild(o0);
       (ZM.presets || []).forEach(function (p, i) { var o = el("option", null, p.label + (p.available ? "" : " (nicht verfügbar)")); o.value = String(i); o.disabled = !p.available; ps.appendChild(o); });
       ps.value = state && state.preset ? String((ZM.presets || []).findIndex(function (p) { return p.name === state.preset; })) : "";
       ps.onchange = function () { var p = ZM.presets[+ps.value]; if (!p) return; ask({ cmd: "state", flags: p.flags, zora: p.zoraFlags || "" }); }; r2.appendChild(ps); top.appendChild(r2);
