@@ -98,6 +98,10 @@ fs.watchFile(CFG, { interval: 1500 }, () => { if (reloadCfg() && win && !win.isD
 // Oberflächen-Einstellungen (Name, Farbschema …) für weitere Fenster mitgeben
 const UI_STATE = path.join(DATA, "ui-state.json");
 ipcMain.on("ui-get", e => { let o = {}; try { o = JSON.parse(fs.readFileSync(UI_STATE, "utf8")); } catch (x) {} e.returnValue = { version: VERSION, show: SHOW_VERSION, instance: INSTANCE, ui: o, relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null }; });
+// Freundesliste: eigene Datei, die sich alle Fenster teilen (enthält den privaten Schlüssel, darum nicht in config.json oder ui-state.json)
+const FRIENDS = path.join(DATA, "freunde.json");
+ipcMain.handle("friends-get", () => { for (const f of [FRIENDS, FRIENDS + ".sicherung"]) try { const o = JSON.parse(fs.readFileSync(f, "utf8")); if (o && o.key) return o; } catch (e) {} return null; });
+ipcMain.handle("friends-set", async (_, o) => { if (!o || typeof o !== "object" || !o.key) return false; const txt = JSON.stringify(o); await writeCfg(FRIENDS, txt); await writeCfg(FRIENDS + ".sicherung", txt); return true; });
 ipcMain.on("ui-save", (_, o) => { if (o && typeof o === "object") fsp.writeFile(UI_STATE, JSON.stringify(o)).catch(() => {}); });
 
 function sevenZip() {

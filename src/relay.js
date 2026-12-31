@@ -19,8 +19,8 @@
     return cat([new Uint8Array([type]), new Uint8Array(lb), body]);
   }
 
-  /* Minimaler MQTT-3.1.1-Client (nur QoS 0) */
-  function Mqtt(url, topic, onData, onState) {
+  /* Minimaler MQTT-3.1.1-Client (nur QoS 0). topics: Liste, die sich mit sub() erweitern lässt */
+  function Mqtt(url, topics, onData, onState) {
     var self = this; this.url = url; this.up = false; this.closed = false; this.tries = 0;
     this.connect = function () {
       if (self.closed) return;
@@ -42,15 +42,15 @@
           var type = buf[0] >> 4, flags = buf[0] & 15, body = buf.slice(i, i + len); buf = buf.slice(i + len);
           if (type === 2) { // CONNACK
             if (body[1] !== 0) { try { ws.close(); } catch (e) {} return; }
-            ws.send(pkt(0x82, cat([new Uint8Array([0, 1]), str(topic), new Uint8Array([0])])));
-          } else if (type === 9) { // SUBACK
+            topics.forEach(function (t) { self.sub(t); });
+          } else if (type === 9 && !self.up) { // SUBACK
             clearTimeout(guard); self.up = true; self.tries = 0; onState();
             // Alle 10 s nachfragen. Kommt 25 s lang gar nichts zurück, ist die Leitung tot, auch wenn der Browser das noch
             // nicht gemerkt hat (z. B. Router neu verbunden): dann sofort neu verbinden statt minutenlang zu warten.
             ping = setInterval(function () { if (Date.now() - lastRx > 25000) return down(); try { ws.send(new Uint8Array([0xC0, 0])); } catch (e) {} }, 10000);
           } else if (type === 3) { // PUBLISH
             var tl = (body[0] << 8) | body[1], off = 2 + tl + (((flags >> 1) & 3) ? 2 : 0);
-            onData(body.slice(off));
+            onData(body.slice(off), dec.decode(body.slice(2, 2 + tl)));
           }
         }
       };
@@ -62,7 +62,9 @@
       ws.onclose = ws.onerror = down;
     };
     function retry() { if (self.closed) return; self.tries++; setTimeout(self.connect, Math.min(10000, 1500 * Math.pow(2, Math.min(self.tries, 5)))); }
-    this.send = function (bytes) { if (!self.up || !self.ws) return false; try { self.ws.send(pkt(0x30, cat([str(topic), bytes]))); return true; } catch (e) { return false; } };
+    this.sub = function (t) { try { self.ws.send(pkt(0x82, cat([new Uint8Array([0, 1]), str(t), new Uint8Array([0])]))); } catch (e) {} };
+    this.unsub = function (t) { try { self.ws.send(pkt(0xA2, cat([new Uint8Array([0, 2]), str(t)]))); } catch (e) {} };
+    this.send = function (bytes, t) { if (!self.up || !self.ws) return false; try { self.ws.send(pkt(0x30, cat([str(t || topics[0]), bytes]))); return true; } catch (e) { return false; } };
     this.close = function () { self.closed = true; var ws = self.ws; self.ws = null; self.up = false; if (ws) { try { ws.send(new Uint8Array([0xE0, 0])); } catch (e) {} try { ws.close(); } catch (e) {} } };
     this.connect();
   }
@@ -95,7 +97,7 @@
         if (typeof msg._t === "number" && typeof msg._f === "string") { var nw = newest.get(msg._f); if (nw !== undefined && nw - msg._t > 10 * 60000) return; if (nw === undefined || msg._t > nw) newest.set(msg._f, msg._t); if (newest.size > 200) newest.delete(newest.keys().next().value); }
         try { onMsg(msg); } catch (e) { console.error(e); }
       }
-      conns = urls.map(function (u) { return new Mqtt(u, k.topic, onData, function () { if (!closed) onStatus(count()); }); });
+      conns = urls.map(function (u) { return new Mqtt(u, [k.topic], onData, function () { if (!closed) onStatus(count()); }); });
       return {
         id: me,
         servers: count,
@@ -111,6 +113,34 @@
           var ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, k.key, enc.encode(JSON.stringify(o))));
           return cat([iv, ct]);
       }
+    },
+    /* Viele verschlüsselte Kanäle über eine Verbindung je Server (Freundesliste).
+       hub(onMessage(kanal, msg), onStatus(anzahl)) -> { id, servers(), add(geheimnis, nurSenden) -> Promise<kanal>, remove(kanal), send(kanal, msg), prepareBye([[kanal, msg]]), sendBye(), close() } */
+    hub: function (onMsg, onStatus) {
+      var me = rnd(8), K = {}, topics = [], seen = new Map(), closed = false, inQ = Promise.resolve(), byes = [], conns;
+      function count() { return conns ? conns.filter(function (c) { return c.up; }).length : 0; }
+      function push(b, t) { if (closed) return false; var ok = false; conns.forEach(function (c) { if (c.send(b, t)) ok = true; }); return ok; }
+      async function seal(t, msg) {
+        var o = Object.assign({}, msg, { _i: rnd(8), _f: me, _t: Date.now() }), iv = crypto.getRandomValues(new Uint8Array(12));
+        return cat([iv, new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, K[t], enc.encode(JSON.stringify(o))))]);
+      }
+      async function take(bytes, t) {
+        if (closed || !K[t] || bytes.length < 13) return; var msg;
+        try { msg = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, K[t], bytes.slice(12)))); } catch (e) { return; }
+        if (!msg || typeof msg !== "object" || typeof msg._i !== "string" || typeof msg._f !== "string" || msg._f === me || seen.has(msg._i)) return;
+        seen.set(msg._i, 1); if (seen.size > 2000) seen.delete(seen.keys().next().value);
+        await onMsg(t, msg);
+      }
+      conns = window.ZLRelay.servers().map(function (u) { return new Mqtt(u, topics, function (b, t) { inQ = inQ.then(function () { return take(b, t); }).catch(function (e) { console.error(e); }); }, function () { if (!closed) onStatus(count()); }); });
+      return {
+        id: me, servers: count,
+        add: async function (secret, sendOnly) { var k = await keys(secret); K[k.topic] = k.key; if (!sendOnly && topics.indexOf(k.topic) < 0) { topics.push(k.topic); conns.forEach(function (c) { if (c.ws && c.ws.readyState === 1) c.sub(k.topic); }); } return k.topic; },
+        remove: function (t) { var i = topics.indexOf(t); if (i >= 0) { topics.splice(i, 1); conns.forEach(function (c) { if (c.up) c.unsub(t); }); } delete K[t]; },
+        send: async function (t, msg) { return !!K[t] && push(await seal(t, msg), t); },
+        prepareBye: async function (L) { byes = await Promise.all(L.map(async function (x) { return [await seal(x[0], x[1]), x[0]]; })); },
+        sendBye: function () { byes.forEach(function (x) { push(x[0], x[1]); }); byes = []; },
+        close: function () { closed = true; conns.forEach(function (c) { c.close(); }); }
+      };
     }
   };
 })();
