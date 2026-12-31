@@ -6,6 +6,7 @@ const LADXR_COMMIT = "b50027f7bb724b9a93d4e777c72fe953609766b4";
 const PY_URL = "https://api.nuget.org/v3-flatcontainer/python/3.12.8/python.3.12.8.nupkg";
 
 // type: cli (Launcher erstellt den Seed selbst), gui (Randomizer-Programm öffnet sich), web (offizielle Webseite), builtin (im PC-Port eingebaut), none
+const NAMEN = require("./namen.js"), T = require("./tracker-defs.js");
 const RANDO = {
   "The Legend of Zelda": { want: { reg: ["E"], ext: [".nes"] }, name: "ZORA", type: "cli", tool: "zora", src: "https://github.com/tetraly/zora", need: "US-Version der NES-Datei (PRG0 oder PRG1)", web: "https://zora.gg/" },
   "Zelda II: The Adventure of Link": { want: { reg: ["E"], ext: [".nes"] }, name: "Zelda II Randomizer", type: "cli", maker: "z2", gh: "Ellendar/Z2Randomizer", asset: /win.*x64.*\.zip$/i, exe: /^(Z2Randomizer|CrossPlatformUI\.Desktop)\.exe$/i, src: "https://github.com/Ellendar/Z2Randomizer", need: "US-Version der NES-Datei" },
@@ -805,6 +806,7 @@ function init(o) {
     for (const t of Object.keys(RANDO)) { const d = RANDO[t]; const sp = randoSource(t + "#0"); out[t] = { source: sp ? sp.p : null, sourceOk: !!(sp && sp.ok), name: d.name, type: d.type, url: d.url, src: d.src, need: d.need, hint: d.hint, why: d.why, extra: d.extra, seedFile: !!d.seedFile, installed: !!toolOf(t), tool: d.tool || d.maker || null, hasCli: d.tool !== "mc" || !!(toolOf(t) && toolOf(t).cli), web: d.web || null, version: (toolOf(t) || {}).version || null, ship: d.type === "builtin" && !!d.emu, custom: !!(cfg.custom || {})[t] }; }
     return { games: out, ladxr: LADXR_DEFS, albw: await albwDefs(), defs: DEFS, state: R(), dir: RDIR() };
   });
+  ipcMain.handle("rando-names", (_, key, L) => { const s = randoSprache(String(key)); return { lang: s.lang, texte: (Array.isArray(L) ? L : []).slice(0, 5000).map(x => NAMEN.text(s.title, String(x), s.lang)) }; });
   ipcMain.handle("rando-zora", async (_, req) => { if (!req || !["meta", "state", "change", "zchange"].includes(req.cmd)) throw new Error("Unbekannt."); return zora(req); });
   ipcMain.handle("rando-install", async (_, t) => { W(); return withLock(lockName(t), t + "#0", () => install(t, sevenZip)); });
   ipcMain.handle("rando-settings", async (_, key, s) => { R()[key] = Object.assign(R()[key] || {}, { settings: s && typeof s === "object" ? s : {} }); await save(); return true; });
@@ -855,7 +857,18 @@ function init(o) {
 }
 
 // Randomizer-Version erstellen (Einstellungen s). Für das Rennen kommen die Einstellungen vom Host.
-async function makeWith(key, s) {
+// In welcher Sprache Orte und Items heißen: wie im Spiel, das der Randomizer erzeugt. Die meisten brauchen eine Fassung, die nur Englisch kann
+function randoSprache(key) {
+  const [title, slot] = key.split("#"), d = RANDO[title] || {}, g = GAMES().find(x => x.t === title), name = T.name(title, slot | 0), e = g && (cfg.emuPaths || {})[g.emu];
+  const mehr = ["mc", "tp", "soh"].includes(d.tool); return { title: name, lang: NAMEN.sprache({ cfg: mehr ? cfg : { namen: cfg.namen || "en" }, title, slot: slot | 0, name, emu: d.emu || g && g.emu, exe: (cfg.custom || {})[title] || e && e.exe }) };
+}
+// Zu jeder neuen Lösungsdatei eine zweite mit den Namen in der Sprache des Spiels
+async function loesungen(key, seit) {
+  const s = randoSprache(key); if (s.lang === "en") return; const d = outDir(key), w = " (" + NAMEN.SPRACHNAME[s.lang] + ").txt";
+  for (const n of await fsp.readdir(d).catch(() => [])) { if (!/spoiler.*\.txt$/i.test(n) || n.endsWith(w)) continue; const f = path.join(d, n), st = await fsp.stat(f); if (st.mtimeMs < seit - 2000 || st.size > 8e6) continue; await fsp.writeFile(f.replace(/\.txt$/i, w), NAMEN.loesung(await fsp.readFile(f, "utf8"), s)); }
+}
+async function makeWith(key, s) { const t0 = Date.now(), r = await makeSeed(key, s); await loesungen(key, t0).catch(e => console.error("Lösung nicht übersetzt", e)); return r; }
+async function makeSeed(key, s) {
   const title = key.split("#")[0], d = RANDO[title], g = GAMES().find(x => x.t === title); if (!d || !g) throw new Error("Unbekanntes Spiel.");
     if (d.tool === "ladxr") { const r = await makeLadxr(key, s); await setMade(key, { file: r.file, seed: r.seed }); send(key, "Fertig", 100); return { done: true, file: r.file }; }
     if (d.tool === "albw") { const r = await makeAlbw(key, s); await setMade(key, { mod: r.mod, file: r.mod, seed: r.seed }); send(key, "Fertig", 100); return { done: true, file: r.mod, seed: r.seed }; }

@@ -107,7 +107,7 @@
         if (I.tool === "ctr") { var ol3 = el("ol");
           ["„Seed erstellen“ öffnet den Randomizer in Azahar.", "Stell dort alles ein (Steuerkreuz und A), dann „Generate Randomizer“ wählen.", g.t === "Majora’s Mask 3D" ? "Vorher im Menü bei „Console/Emulator“ „Emulator“ und bei „Game Region“ deine Region einstellen (North America für die US-Version)." : "Bei „How will you play?“ „Citra Emulator“ wählen, danach deine Region (North America für die US-Version).", "Wenn er fertig ist, Azahar schließen. Der Launcher übernimmt den Seed von selbst."].forEach(function (t) { ol3.appendChild(el("li", null, t)); });
           c.appendChild(ol3); }
-        else c.appendChild(fold(g, I.tool === "zora" ? zoraBox(g, key) : settingsBox(g, key, I)));
+        else c.appendChild(fold(g, I.tool === "zora" ? zoraBox(g, key) : settingsBox(g, key, I))); if (window.namenWahl) c.appendChild(namenWahl(function () { drawGame(g); }));
         row.appendChild(btn("sparkle", R.file ? "Neuen Seed erstellen" : "Seed erstellen", "sm go", function () { doMake(g, key); }));
         if (I.tool !== "fsa" && I.tool !== "tp") row.appendChild(btn("refresh", "Randomizer aktualisieren", "sm", function () { doInstall(g, key); }));
       }
@@ -134,6 +134,16 @@
   function addLink(c, t, u) { var a = el("a", "rsrc", t); a.href = "#"; a.onclick = function (e) { e.preventDefault(); api.open(u); }; c.appendChild(a); }
 
   // Einstellungen ein- und ausklappbar (Zustand wird gemerkt)
+  // Orte und Items so nennen wie im Spiel. Die Übersetzung kommt vom Launcher (namen.js), Werte bleiben unverändert
+  var NM = {};
+  function benenne(key, box) {
+    var N = NM[key] = NM[key] || {}, L = [], will = {};
+    [].forEach.call(box.querySelectorAll(".rl, option, summary"), function (n) { if (n.childElementCount) return; if (!n._o) n._o = [n.textContent, n.title]; n._o.forEach(function (s, i) { if (s) L.push([n, i, s]); if (s && N[s] === undefined) will[s] = 1; }); });
+    var setz = function () { L.forEach(function (x) { var t = N[x[2]]; if (t === undefined) return; if (x[1]) x[0].title = t; else if (x[0].textContent !== t) x[0].textContent = t; }); }; setz();
+    var W = Object.keys(will); if (!W.length) return box;
+    api.randoNames(key, W).then(function (r) { W.forEach(function (s, i) { N[s] = r.texte[i]; }); setz(); }).catch(function (e) { console.error(e); }); return box;
+  }
+  window.addEventListener("namen", function () { NM = {}; }); window.addEventListener("focus", function () { NM = {}; });
   function fold(g, inner) {
     st.rfold = st.rfold || {}; var d = el("details", "rfold"); d.open = st.rfold[g.t] !== false;
     var sm = el("summary"); sm.appendChild(el("span", null, "Randomizer-Einstellungen"));
@@ -179,7 +189,7 @@
     function refresh() { rows.forEach(function (x) { var v = x.o.vis; if (!v) return; var cur = S[v[0]] !== undefined ? S[v[0]] : (defs.find(function (d) { return d.key === v[0]; }) || {}).def; x.r.style.display = v.slice(1).indexOf(cur) >= 0 ? "" : "none"; }); }
     refresh();
     var rs = el("div", "row"); rs.appendChild(btn("undo", "Einstellungen zurücksetzen", "sm", function () { S = {}; clearTimeout(timers[key]); delete PEND[key]; api.randoSettings(key, {}); if (RI.state[key]) RI.state[key].settings = {}; if (opt.onChange) opt.onChange(); redraw(); })); box.appendChild(rs);
-    return box;
+    return benenne(key, box);
   }
 
   // ---------- ZORA: Einstellungen direkt aus ZORA ----------
@@ -225,7 +235,7 @@
       holder.appendChild(z2);
       var notes = [].concat(state && state.blockedChange ? ["Nicht möglich: " + state.blockedChange] : [], state && state.generateRefusals || [], zs && zs.conflicts ? zs.conflicts.map(function (c) { return c.message; }) : []);
       notes.forEach(function (t) { holder.appendChild(el("p", "note", t)); });
-      var rs = el("div", "row"); rs.appendChild(btn("undo", "Einstellungen zurücksetzen", "sm", function () { S = { seed: S.seed }; ask({ cmd: "state", flags: ZM.defaultFlags, zora: "" }); })); holder.appendChild(rs);
+      var rs = el("div", "row"); rs.appendChild(btn("undo", "Einstellungen zurücksetzen", "sm", function () { S = { seed: S.seed }; ask({ cmd: "state", flags: ZM.defaultFlags, zora: "" }); })); holder.appendChild(rs); benenne(key, holder);
     }
     function ask(req) {
       busy = true; render();
