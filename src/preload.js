@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld("api", {
   randoOpen: (k, w) => ipcRenderer.invoke("rando-open", k, w), randoToolOpen: t => ipcRenderer.invoke("rando-tool-open", t),
   onRando: cb => ipcRenderer.on("rando-progress", (_, d) => cb(d)),
   raceInfo: t => ipcRenderer.invoke("race-info", t), raceMake: (k, s) => ipcRenderer.invoke("race-make", k, s), raceEmuReady: id => ipcRenderer.invoke("race-emu-ready", id), raceCheck: (k, since) => ipcRenderer.invoke("race-check", k, since), raceHash: k => ipcRenderer.invoke("race-hash", k), raceRom: k => ipcRenderer.invoke("race-rom", k), raceGoals: () => ipcRenderer.invoke("race-goals"), raceStop: () => ipcRenderer.invoke("race-stop"), raceLast: () => ipcRenderer.invoke("race-last"),
+  raceCap: inv("race-cap"), raceShot: inv("race-shot"),
   onRaceProgress: cb => ipcRenderer.on("race-progress", (_, d) => cb(d)), raceProgressLast: inv("race-progress-last"),
   rankOpen: (d, focus) => ipcRenderer.send("rank-open", d, !!focus), rankData: d => ipcRenderer.send("rank-update", d), rankClose: () => ipcRenderer.send("rank-close"),
   onRaceGoal: cb => ipcRenderer.on("race-goal", (_, d) => cb(d)),

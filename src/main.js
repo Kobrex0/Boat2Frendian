@@ -1232,6 +1232,8 @@ TRACK.init({ cfg: () => cfg, save, win: () => win, log: t => console.log(t), dat
 const CHRONIK = require("./chronik.js");
 CHRONIK.init({ win: () => win, file: path.join(DATA, "chronik.json"), titles: () => ZELDA.flatMap(s => s.g).map(g => g.t) });
 
+require("./zuschaubild.js").init({ win: () => win, child: () => raceChild && alive(raceChild) ? raceChild : null, hwnd: ch => KONSOLE.hwnd(ch) }); // Bild fürs Zuschauen beim Rennen
+
 // ---- Rangliste als eigenes großes Fenster (lässt sich z. B. auf einen zweiten Bildschirm ziehen) ----
 let rankWin = null, rankData = null;
 function rankOpen(d, focus) {

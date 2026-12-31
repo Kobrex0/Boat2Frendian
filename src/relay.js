@@ -19,9 +19,9 @@
     return cat([new Uint8Array([type]), new Uint8Array(lb), body]);
   }
 
-  /* Minimaler MQTT-3.1.1-Client (nur QoS 0) */
+  /* Minimaler MQTT-3.1.1-Client (nur QoS 0). topic: ein Kanal oder mehrere (Liste), geschickt wird ohne Angabe auf den ersten */
   function Mqtt(url, topic, onData, onState) {
-    var self = this; this.url = url; this.up = false; this.closed = false; this.tries = 0;
+    var self = this; var topics = [].concat(topic); this.url = url; this.up = false; this.closed = false; this.tries = 0;
     this.connect = function () {
       if (self.closed) return;
       var ws; try { ws = new WebSocket(url, ["mqtt"]); } catch (e) { return retry(); }
@@ -42,7 +42,7 @@
           var type = buf[0] >> 4, flags = buf[0] & 15, body = buf.slice(i, i + len); buf = buf.slice(i + len);
           if (type === 2) { // CONNACK
             if (body[1] !== 0) { try { ws.close(); } catch (e) {} return; }
-            ws.send(pkt(0x82, cat([new Uint8Array([0, 1]), str(topic), new Uint8Array([0])])));
+            ws.send(pkt(0x82, cat([new Uint8Array([0, 1])].concat(topics.reduce(function (a, t) { return a.concat([str(t), new Uint8Array([0])]); }, [])))));
           } else if (type === 9) { // SUBACK
             clearTimeout(guard); self.up = true; self.tries = 0; onState();
             // Alle 10 s nachfragen. Kommt 25 s lang gar nichts zurück, ist die Leitung tot, auch wenn der Browser das noch
@@ -50,7 +50,7 @@
             ping = setInterval(function () { if (Date.now() - lastRx > 25000) return down(); try { ws.send(new Uint8Array([0xC0, 0])); } catch (e) {} }, 10000);
           } else if (type === 3) { // PUBLISH
             var tl = (body[0] << 8) | body[1], off = 2 + tl + (((flags >> 1) & 3) ? 2 : 0);
-            onData(body.slice(off));
+            onData(body.slice(off), dec.decode(body.slice(2, 2 + tl)));
           }
         }
       };
@@ -62,7 +62,7 @@
       ws.onclose = ws.onerror = down;
     };
     function retry() { if (self.closed) return; self.tries++; setTimeout(self.connect, Math.min(10000, 1500 * Math.pow(2, Math.min(self.tries, 5)))); }
-    this.send = function (bytes) { if (!self.up || !self.ws) return false; try { self.ws.send(pkt(0x30, cat([str(topic), bytes]))); return true; } catch (e) { return false; } };
+    this.send = function (bytes, to, keep) { if (!self.up || !self.ws) return false; try { self.ws.send(pkt(keep ? 0x31 : 0x30, cat([str(to || topics[0]), bytes]))); return true; } catch (e) { return false; } };
     this.close = function () { self.closed = true; var ws = self.ws; self.ws = null; self.up = false; if (ws) { try { ws.send(new Uint8Array([0xE0, 0])); } catch (e) {} try { ws.close(); } catch (e) {} } };
     this.connect();
   }
@@ -75,8 +75,28 @@
     return { topic: topic, key: key };
   }
 
+  /* Aushang: Jeder hat unter seiner Kennung genau eine Nachricht hängen, die auf den Servern liegen bleibt (MQTT „retain“). So sehen
+     Freunde ein Ergebnis auch dann, wenn man nicht gleichzeitig online ist. Verschlüsselt wie ein Raum, Schlüssel ist die Kennung.
+     ZLRelay.brett(kennungen, onMessage(kennung, daten), onStatus(anzahl)) -> Promise<{ put(kennung, daten), close() }> */
+  var BK = {}; // Schlüssel je Kennung (das Ausrechnen dauert)
+  function brettKey(id) { return BK[id] = BK[id] || keys("aushang:" + id); }
+  async function brett(ids, onMsg, onStatus) {
+    ids = ids.filter(function (x, i) { return x && ids.indexOf(x) === i; }).slice(0, 60);
+    var K = await Promise.all(ids.map(brettKey)), by = {}, closed = false, conns; K.forEach(function (k, i) { by[k.topic] = { id: ids[i], key: k.key }; });
+    function onData(bytes, topic) {
+      var b = by[topic]; if (closed || !b || bytes.length < 13) return;
+      crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, b.key, bytes.slice(12)).then(function (p) { var m = JSON.parse(dec.decode(p)); if (!closed && m && typeof m === "object") onMsg(b.id, m); }).catch(function () {});
+    }
+    conns = !ids.length ? [] : window.ZLRelay.servers().map(function (u) { return new Mqtt(u, Object.keys(by), onData, function () { if (!closed && onStatus) onStatus(conns.filter(function (c) { return c.up; }).length); }); });
+    return {
+      put: async function (id, data) { var k = await brettKey(id), iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, k.key, enc.encode(JSON.stringify(data)))), n = 0; if (!closed) conns.forEach(function (c) { if (c.send(cat([iv, ct]), k.topic, true)) n++; }); return n; },
+      close: function () { closed = true; conns.forEach(function (c) { c.close(); }); }
+    };
+  }
+
   /* ZLRelay.open(code, onMessage(msg), onStatus(anzahlVerbundeneServer)) -> Promise<{ id, send(msg), close(), servers() }> */
   window.ZLRelay = {
+    brett: brett,
     servers: function () { return (window.__zlRelays && window.__zlRelays.length) ? window.__zlRelays : (window.api && api.relays && api.relays.length) ? api.relays : DEFAULT; },
     open: async function (code, onMsg, onStatus) {
       var k = await keys(code), me = rnd(8), seen = new Map(), newest = new Map(), conns = [], closed = false, inQ = Promise.resolve(), outQ = Promise.resolve(), bye = null;

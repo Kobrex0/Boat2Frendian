@@ -101,5 +101,6 @@ module.exports = {
   // Kommt dieser Start ins Launcher-Fenster? Nicht, wenn man die Menüs des Programms oder weitere Fenster daneben braucht.
   wants: (emu, mode, custom, menus) => on() && !menus && mode !== "netplay" && mode !== "ap" && !["ukmm", "bizhawk"].includes(emu),
   args: (emu, custom) => custom ? [] : FULL[emu] || [],
+  hwnd: ch => { const x = ch.__kon; return x && x.embed && /^[1-9]\d*$/.test(String(x.hwnd || "")) ? String(x.hwnd) : ""; }, // Fenster des Spiels
   add, fullOff, fullKeep, paused: ch => { const x = ch.__kon; return x ? x.paused + (x.since ? Date.now() - x.since : 0) : 0; }
 };

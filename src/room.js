@@ -23,7 +23,8 @@
   function errText(e) { return String(e && e.message || e).replace(/^.*Error: /, ""); }
 
   function pub() { return { rev: R.rev || 0, code: R.code, game: R.game, players: R.players, assist: !!R.assist, started: !!R.started, dolphinCode: R.dolphinCode || "", race: R.race ? raceP() : null, coopOpt: R.coopOpt || null, resets: R.resets || "",
-    members: R.members.map(function (m) { return { name: m.name, seat: m.seat, ready: !!m.ready, host: !!m.host, info: m.info || {} }; }) }; }
+    zu: R.game === "race" ? (R.zu || []).map(function (w) { return { id: w.id, name: w.name }; }) : undefined,
+    members: R.members.map(function (m) { return { id: R.game === "race" ? m.id : undefined, name: m.name, seat: m.seat, ready: !!m.ready, host: !!m.host, info: m.info || {} }; }) }; }
   // Was hat dieser Launcher für das Online-Spiel? (Spieldatei, Region, Dolphin)
   function myInfo() {
     var o = { dol: !!(D && D.cfg.emuPaths && D.cfg.emuPaths.dolphin), lv: String(api.version || "") }, g = fsa(), k = g && g.t + "#0", f = k && D.cfg.files[k];
@@ -34,13 +35,14 @@
     if (tf) { var tc = ((D.cfg.cands || {})[tk] || []).find(function (x) { return x.p === tf; }); o.tfh = (tc && tc.reg) || "?"; }
     o.mm = MMC.ok === null ? 0 : MMC.ok ? 1 : 2;
     if (R) o.rn = R.rdone || 0;
+    if (R && R.game === "race") o.z = zeigt();
     if (R && R.myRc) o.rc = R.myRc;
     if (R && R.myRom) o.rr = R.myRom;
     if (R && R.shipSeed && R.race && R.shipSeed.run === R.race.run) o.sh = R.shipSeed;
     if (R && R.coopSeed && coopRando() && R.coopSeed.run === Number(coopRando().seed)) o.sh = R.coopSeed;
     return o;
   }
-  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, az: !!i.az, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, tfh: typeof i.tfh === "string" ? i.tfh.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "", rc: cleanRc(i.rc), rr: cleanRr(i.rr), sh: cleanSh(i.sh), rn: Number(i.rn) | 0, mm: i.mm === 1 || i.mm === 2 ? i.mm : 0 }; }
+  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, az: !!i.az, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, tfh: typeof i.tfh === "string" ? i.tfh.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "", rc: cleanRc(i.rc), rr: cleanRr(i.rr), sh: cleanSh(i.sh), rn: Number(i.rn) | 0, mm: i.mm === 1 || i.mm === 2 ? i.mm : 0, z: !!i.z }; }
   // Seed, den Ship of Harkinian / 2 Ship 2 Harkinian im Spiel erstellt hat (Prüfsumme über alle Orte)
   function cleanSh(x) { if (!x || typeof x !== "object" || !/^[0-9a-f]{16}$/.test(x.h)) return null; return { h: x.h, i: /^[0-9-]{2,20}$/.test(x.i || "") ? x.i : "", run: Number(x.run) | 0 }; }
   function cleanRr(x) { if (!x || typeof x !== "object") return null; return { k: clean(x.k, 120), has: !!x.has, ok: !!x.ok, reg: clean(x.reg, 4), fp: /^[0-9a-f]{12}$/.test(x.fp) ? x.fp : "" }; }
@@ -120,22 +122,44 @@
     });
     return L.every(function (x) { return x[1] === L[0][1]; }) ? [[L[0][0], "Spiel: " + L[0][1]]] : L.map(function (x) { return [x[0], x[2] + ": " + x[1]]; });
   }
+  /* ----- Zuschauer (nur beim Rennen, siehe zuschauen.js). Sie stehen in R.zu, nicht bei den Spielern: kein Platz, kein Seed, kein Ergebnis. ----- */
+  var MAXZ = 12;
+  function zeigt() { return st.raceZeigen === true; } // mein Spielbild für Zuschauer freigegeben? Aus, bis man es selbst einschaltet
+  function idOk(x) { return typeof x === "string" && /^[0-9a-f]{16}$/.test(x) ? x : ""; }
+  // Wer darf mein Bild sehen: Zuschauer und wer schon fertig ist, nie ein Gegner, der noch läuft
+  function darfSehen(id) { if (!R || !R.race || R.watch || R.race.phase === "setup") return false; if ((R.zu || []).some(function (w) { return w.id === id; })) return true; var m = R.members.find(function (x) { return x.id === id; }); return !!m && (R.race.phase === "done" || !!resOf(m)); }
+  function liveListe() { if (!R || !R.race || R.connecting || R.race.phase === "setup" || !(R.watch || R.race.phase === "done" || myRes())) return null; var me = meMember(); return R.members.filter(function (m) { return m !== me && m.id; }).map(function (m) { return { id: m.id, name: m.name, z: !!(m.info && m.info.z) }; }); }
+  ZLLive.init({ send: function (m) { send(m); }, id: function () { return R && R.ch ? R.ch.id : ""; }, room: function () { return R; }, turn: myTurn, zeigt: zeigt, darf: darfSehen, log: LG, redraw: function () { redraw(); } });
+  function zeigenSetzen(on) {
+    st.raceZeigen = !!on; save(); if (!on) ZLLive.aus(); if (!R || !R.race || R.watch) return redraw();
+    if (R.role === "host") { R.members[0].info = myInfo(); sync(); } else { send({ t: "rzs", on: zeigt() }); redraw(); }
+  }
+  function watchMsg(m) { // Host: jemand will zuschauen (oder fragt nochmal, weil die Antwort nicht ankam)
+    if (R.game !== "race") return send({ t: "full", to: m._f, why: "Zuschauen geht nur bei Rennen." });
+    R.zu = R.zu || []; var w = R.zu.find(function (x) { return x.id === m._f; }), neu = !w;
+    if (neu) { if (R.zu.length >= MAXZ) return send({ t: "full", to: m._f, why: "Es schauen schon " + MAXZ + " zu." });
+      w = { id: m._f, name: uniq(clean(m.name, 24) || "Zuschauer", R.members.concat(R.zu).map(function (x) { return x.name; })) }; R.zu.push(w); }
+    w.seen = Date.now(); send({ t: "welcome", to: m._f, watch: true, turn: myTurn(), state: pub() }); if (neu) { addChat("", w.name + " schaut zu.", true); sync(); }
+  }
+  function watchWeg(w, t) { R.zu.splice(R.zu.indexOf(w), 1); addChat("", w.name + t, true); }
+
   // Meldungen für die Entwickler-Konsole. Gespeichert wird nichts.
-  var QUIET = { ping: 1, state: 1, glog: 1, chat: 1, prg: 1 }; // glog kommt noch von Launchern bis 1.15
+  var QUIET = { zs: 1, ping: 1, state: 1, glog: 1, chat: 1, prg: 1 }; // glog kommt noch von Launchern bis 1.15
   function LG(t) { try { api.olog("Raum", t); } catch (e) {} }
   function send(msg) { if (R && R.ch) { if (!QUIET[msg.t]) LG("sende " + msg.t + (msg.to ? " an " + String(msg.to).slice(0, 6) : "")); R.ch.send(msg); } }
   function sendState() { R.rev = (R.rev || 0) + 1; send({ t: "state", state: pub() }); }
   function sync() { if (R && R.role === "host") sendState(); redraw(); }
   function byeMsg(r) { return r.role === "host" ? { t: "closed" } : { t: "bye" }; }
   function inGame() { return !!(R.started || (R.race && R.race.phase === "done")); }
-  function roomName() { var s = R ? (R.role === "host" ? 0 : R.seat) : -1, m = R && R.members.find(function (x) { return x.seat === s; }); return (m && m.name) || myName(); }
+  function roomName() { var s = R ? (R.role === "host" ? 0 : R.seat) : -1, m = R && R.members.find(function (x) { return x.seat === s; }); return (m && m.name) || (R && R.watch && (R.zu || []).filter(function (x) { return R.ch && x.id === R.ch.id; }).map(function (x) { return x.name; })[0]) || myName(); }
   function addChat(from, text, sys) { if (!R) return; LG((sys ? "Hinweis: " : "Chat " + from + ": ") + text); R.chat.push({ from: from, text: text, sys: !!sys }); if (R.chat.length > 100) R.chat.shift(); redraw(); }
   function redraw() { rankPush(); if (view === "on") drawOnline(); else if (view === "home" && window.homeRooms) homeRooms(); }
   function leave(silent) {
     if (!R) return; var r = R; R = null;
     clearInterval(r.timer); clearTimeout(r.to); clearTimeout(r.helloT); clearInterval(r.clipT);
     if (r.tunP) { api.tunStop(); TUNDRAW = ""; }
-    clearInterval(r.tick); if (r.race) api.rankClose(); if (r.race && !silent) api.raceStop();
+    clearInterval(r.tick); if (r.race) api.rankClose(); if (r.race && !silent && !r.watch && !(window.ZLTages && ZLTages.laeuft())) api.raceStop();
+    R = r; ZLLive.ende(); R = null;
     var ch = r.ch; if (ch) { try { if (!ch.sendBye()) ch.send(byeMsg(r)); } catch (e) {} setTimeout(function () { ch.close(); }, 600); }
     SAVL = null; SAVASK = null; LG("Raum verlassen" + (silent ? " (automatisch)" : "")); if (!silent) toast("Raum verlassen."); redraw();
   }
@@ -149,7 +173,7 @@
     R = { role: "host", code: code, game: game, players: players, assist: assist, members: [{ name: myName(), seat: 0, ready: true, host: true, info: myInfo() }], chat: [], connecting: true, servers: 0 };
     if (game === "race") raceInit(race); if (game === "coop") coopInit();
     var me = R; redraw();
-    ZLRelay.open(code, function (m) { if (R === me) hostMsg(m); }, function (n) { if (R === me) status(n); }).then(function (ch) {
+    ZLRelay.open(code, function (m) { if (R !== me) return; if (m.t === "zs") ZLLive.msg(m); else hostMsg(m); }, function (n) { if (R === me) status(n); }).then(function (ch) {
       if (R !== me) return ch.close(); R.ch = ch; R.members[0].id = ch.id; ch.prepareBye(byeMsg(R));
       R.to = setTimeout(function () { if (R === me && R.connecting) { toast("Online nicht erreichbar. Prüfe die Internetverbindung."); leave(true); } }, 20000);
     }, function (e) { toast("Raum konnte nicht erstellt werden: " + errText(e)); leave(true); });
@@ -158,7 +182,7 @@
     var me = R; R.probing = true; send({ t: "probe" });
     setTimeout(function () {
       if (R !== me) return;
-      if (R.taken) { var g = R.game, p = R.players, a = R.assist, rc0 = R.race && { t: R.race.t, slot: R.race.slot }; leave(true); return create(g, p, a, rc0); }
+      if (R.taken) { var g = R.game, p = R.players, a = R.assist, rc0 = R.race && { t: R.race.t, slot: R.race.slot, cup: R.race.cup }; leave(true); return create(g, p, a, rc0); }
       R.connecting = false; clearTimeout(R.to);
       R.timer = setInterval(hostTick, HEART);
       addChat("", "Raum " + fmtCode(R.code) + " ist offen. Schick den Code an deine Freunde.", true);
@@ -168,7 +192,8 @@
   function hostTick() {
     if (!R || R.role !== "host") return; var now = Date.now(), gone = [];
     // Ist der Host selbst gerade offline, kann er niemanden hören. Das ist kein Grund, alle aus dem Raum zu nehmen.
-    if (!R.servers) { R.members.forEach(function (m) { m.seen = now; }); return; }
+    if (!R.servers) { R.members.concat(R.zu || []).forEach(function (m) { m.seen = now; }); return; }
+    (R.zu || []).filter(function (w) { return now - w.seen > LOST; }).forEach(function (w) { watchWeg(w, " schaut nicht mehr zu."); });
     R.members.forEach(function (m) { if (!m.host && now - m.seen > LOST) gone.push(m); });
     gone.forEach(function (m) { dropMember(m); addChat("", m.name + " hat die Verbindung verloren." + (inGame() ? " Der Platz bleibt frei. Wer zurückkommt, bekommt ihn wieder." : ""), true); });
     R.ch.prepareBye(byeMsg(R));
@@ -191,7 +216,9 @@
     if (R.connecting) { if (m.t === "exists" || m.t === "state") R.taken = true; return; }
     if (m.t === "probe") return send({ t: "exists" });
     if (!QUIET[m.t]) LG("empfange " + m.t + " von " + clean(m.name || (R.members.find(function (x) { return x.id === m._f; }) || {}).name || String(m._f).slice(0, 6), 24));
-    var mem = R.members.find(function (x) { return x.id === m._f; });
+    var mem = R.members.find(function (x) { return x.id === m._f; }), zus = !mem && (R.zu || []).find(function (x) { return x.id === m._f; });
+    if (m.t === "watch") { if (!mem) watchMsg(m); return; }
+    if (zus) { zus.seen = Date.now(); if (m.t === "bye") { watchWeg(zus, " schaut nicht mehr zu."); sync(); } else if (m.t === "chat") { var zt = clean(m.text, 300), zn = zus.name + " (schaut zu)"; if (zt) { send({ t: "chat", from: zn, text: zt }); addChat(zn, zt); } } return; }
     if (m.t === "hello") {
       if (mem) { mem.seen = Date.now(); return send({ t: "welcome", to: m._f, seat: mem.seat, state: pub() }); }
       var raw = clean(m.name, 24) || "Spieler", pid = /^[0-9a-f]{16}$/.test(m.pid) ? m.pid : "", sid = /^[0-9a-f]{16}$/.test(m.sid) ? m.sid : "", old = pid && R.members.find(function (x) { return !x.host && x.pid === pid; });
@@ -218,6 +245,7 @@
     mem.seen = Date.now();
     if (m.t === "ready") { mem.ready = !!m.on; if (m.info) mem.info = cleanInfo(m.info); if (R.game === "race" && mem.ready && !raceRcOk(mem.info.rc)) mem.ready = false; sync(); }
     else if (m.t === "rrom") { mem.info = mem.info || {}; mem.info.rr = cleanRr(m.rr); sync(); }
+    else if (m.t === "rzs") { mem.info = mem.info || {}; mem.info.z = !!m.on; sync(); }
     else if (m.t === "rsh") { mem.info = mem.info || {}; mem.info.sh = cleanSh(m.sh); sync(); }
     else if (m.t === "rmm") { mem.info = mem.info || {}; mem.info.mm = cleanInfo(m).mm; sync(); }
     else if (m.t === "rsd") { mem.info = mem.info || {}; mem.info.rn = Number(m.n) | 0; if (R.resets && m.err) addChat("", mem.name + ": Zurücksetzen hat noch nicht geklappt. " + clean(m.err, 200), true); sync(); }
@@ -233,20 +261,20 @@
   }
 
   /* ----- Gast ----- */
-  function join(raw) {
+  function join(raw, watch) {
     var code = normCode(raw);
     if (code.length !== 6) return toast("Der Raum-Code hat 6 Zeichen (z. B. ABC-234).");
     if (R) leave(true); LG("Trete Raum bei, Launcher " + api.version + ", meine Daten " + JSON.stringify(myInfo()));
-    R = { role: "guest", code: code, members: [], chat: [], connecting: true, game: "", players: 0, servers: 0 };
+    R = { role: "guest", code: code, members: [], chat: [], connecting: true, game: "", players: 0, servers: 0, watch: !!watch };
     var me = R; redraw();
-    R.to = setTimeout(function () { if (R === me && R.connecting) { toast(R.servers ? "Raum " + fmtCode(code) + " nicht gefunden. Stimmt der Code und ist der Raum noch offen?" : "Online nicht erreichbar. Prüfe die Internetverbindung."); leave(true); } }, 20000);
-    ZLRelay.open(code, function (m) { if (R === me) guestMsg(m); }, function (n) { if (R === me) status(n); }).then(function (ch) {
+    R.to = setTimeout(function () { if (R === me && R.connecting) { toast(R.servers ? "Raum " + fmtCode(code) + " nicht gefunden. Stimmt der Code und ist der Raum noch offen?" + (watch ? " Zum Zuschauen braucht der Host außerdem einen aktuellen Launcher." : "") : "Online nicht erreichbar. Prüfe die Internetverbindung."); leave(true); } }, 20000);
+    ZLRelay.open(code, function (m) { if (R !== me) return; if (m.t === "zs") ZLLive.msg(m); else guestMsg(m); }, function (n) { if (R === me) status(n); }).then(function (ch) {
       if (R !== me) return ch.close(); R.ch = ch; ch.prepareBye(byeMsg(R)); if (ch.servers()) hello();
     }, function (e) { toast("Verbindung fehlgeschlagen: " + errText(e)); leave(true); });
   }
   function hello() {
     if (!R || !R.ch || !(R.connecting || R.rejoin)) return; var me = R;
-    send({ t: "hello", name: myName(), v: 3, pid: myPid(), sid: mySid(), info: myInfo() });
+    if (R.watch) send({ t: "watch", name: myName() }); else send({ t: "hello", name: myName(), v: 3, pid: myPid(), sid: mySid(), info: myInfo() });
     clearTimeout(R.helloT); R.helloT = setTimeout(function () { if (R === me && (R.connecting || R.rejoin)) hello(); }, 2500);
   }
   // Kennung für den eigenen Spielstand beim Host (Four Swords GBA): bleibt in allen Räumen gleich, ein zweites Launcher-Fenster ist ein eigener Spieler
@@ -262,10 +290,16 @@
     return P[k];
   }
   function apply(s) { if (!R || !s) return; R.game = GAMES[s.game] ? s.game : "dolphin"; var pr = R.race; R.race = R.game === "race" ? cleanRace(s.race, pr) : null; R.coopOpt = R.game === "coop" ? cleanCoop(s.coopOpt) : null; if (R.race) raceNews(pr, R.race, s.members); R.players = Math.max(2, Math.min(MAXP, Number(s.players) || 2)); R.assist = !!s.assist; R.started = !!s.started; R.resets = /^[kd]{0,500}$/.test(s.resets) ? s.resets : ""; R.dolphinCode = clean(s.dolphinCode, 40);
-    R.members = (s.members || []).slice(0, MAXP).map(function (m) { return { name: clean(m.name, 24), seat: Number(m.seat) || 0, ready: !!m.ready, host: !!m.host, info: cleanInfo(m.info) }; }); }
+    R.members = (s.members || []).slice(0, MAXP).map(function (m) { return { name: clean(m.name, 24), seat: Number(m.seat) || 0, id: idOk(m.id), ready: !!m.ready, host: !!m.host, info: cleanInfo(m.info) }; });
+    R.zu = (Array.isArray(s.zu) ? s.zu : []).slice(0, MAXZ).map(function (w) { return { id: idOk(w && w.id), name: clean(w && w.name, 24) }; }).filter(function (w) { return w.id && w.name; }); }
   function guestMsg(m) {
     if (!R || !m || typeof m.t !== "string") return; if (!QUIET[m.t] && (!m.to || m.to === R.ch.id)) LG("empfange " + m.t + (m.t === "invite" ? " (Einladung" + (m.turn ? ", mit eigenem Relais des Hosts" : "") + ")" : ""));
     if (m.to && m.to !== R.ch.id) return;
+    if (m.t === "welcome" && !!m.watch !== !!R.watch) return;
+    if (m.t === "welcome" && R.watch && (R.connecting || (R.rejoin && m._f === R.hostId))) {
+      var erst = R.connecting; R.hostId = m._f; R.connecting = R.rejoin = false; R.seat = -1; clearTimeout(R.to); clearTimeout(R.helloT); R.last = Date.now(); R.zturn = m.turn && typeof m.turn === "object" ? m.turn : null; apply(m.state); R.rev = Number(m.state && m.state.rev) || 0; R.stKey = ""; resetCheck();
+      if (erst) { R.timer = setInterval(guestTick, HEART); addChat("", "Du schaust im Raum " + fmtCode(R.code) + " zu.", true); } raceTimer(); return redraw();
+    }
     if (m.t === "welcome" && R.rejoin && m._f === R.hostId) { // war kurz weg, der Host hat uns wieder aufgenommen. Das laufende Spiel bleibt offen.
       R.rejoin = false; clearTimeout(R.helloT); R.seat = Number(m.seat); hostBack(); var wasR = R.started; apply(m.state); if (resetCheck()) wasR = false; R.rev = Number(m.state && m.state.rev) || 0; R.stKey = "";
       addChat("", "Du bist wieder im Raum als Spieler " + (R.seat + 1) + ".", true);
@@ -287,8 +321,8 @@
       // Die Nachricht kommt über mehrere Server. Eine ältere, die später eintrifft, darf den neuen Stand nicht zurückdrehen (sonst startet z. B. das Spiel doppelt).
       var rev = Number(m.state && m.state.rev) || 0; if (rev && R.rev && rev < R.rev) return; R.rev = rev;
       var sk = JSON.stringify(m.state, function (k, v) { return k === "rev" || k === "left" ? undefined : v; }); if (sk === R.stKey && !R.rejoin) return; R.stKey = sk;
-      var was = R.started; apply(m.state); if (resetCheck()) was = false; if (was && R.game === "dolphin" && R.dolphinCode && R.oldWay) guestDolphin(); if (!R.members.some(function (x) { return x.seat === R.seat; })) { if (!R.rejoin) { R.rejoin = true; LG("Nicht mehr in der Spielerliste, melde mich wieder an"); hello(); } return redraw(); } if (R.game === "race") raceAfterState(); else if (!was && R.started) onStartGuest(); redraw(); }
-    else if (m.t === "chat") addChat(clean(m.from, 24), clean(m.text, 300));
+      var was = R.started; apply(m.state); if (resetCheck()) was = false; if (was && R.game === "dolphin" && R.dolphinCode && R.oldWay) guestDolphin(); if (R.watch ? !R.zu.some(function (x) { return x.id === R.ch.id; }) : !R.members.some(function (x) { return x.seat === R.seat; })) { if (!R.rejoin) { R.rejoin = true; LG("Nicht mehr in der Spielerliste, melde mich wieder an"); hello(); } return redraw(); } if (R.game === "race") raceAfterState(); else if (!was && R.started) onStartGuest(); redraw(); }
+    else if (m.t === "chat") addChat(clean(m.from, 40), clean(m.text, 300));
     else if (m.t === "closed") { toast("Der Host hat den Raum geschlossen."); leave(true); }
     else if (m.t === "invite" && typeof m.url === "string") { if (R.invite === m.url) return; R.invite = m.url; R.turn = m.turn && typeof m.turn === "object" ? m.turn : null; api.gbaOpen(gbaOpts({ url: m.url, turn: R.turn })).then(function () { addChat("", "Four Swords wird geöffnet …", true); }, function (e) { toast(errText(e)); }); }
     else if (m.t === "tun") { var first = !R.tunInfo; R.tunInfo = true; R.turn = m.turn && typeof m.turn === "object" ? m.turn : null; if (first && R.started) onStartGuest(); }
@@ -336,7 +370,7 @@
   }
   // Gast: Hat der Host seit dem letzten Stand zurückgesetzt? Beim Beitreten wird immer nachgesehen, vielleicht lief hier noch ein Spiel aus diesem Raum.
   function resetCheck() {
-    var n = R.resets.length, first = R.rseen === undefined; if (R.rseen === n) return false; R.rseen = n; if (!n) return false;
+    var n = R.resets.length, first = R.rseen === undefined; if (R.rseen === n) return false; R.rseen = n; if (!n || R.watch) return false;
     if (!first) { resetFresh(); addChat("", "Der Host hat den Raum zurückgesetzt. Dein Spiel wird geschlossen.", true); } resetRun(); return !first;
   }
   function resetRun() {
@@ -632,8 +666,8 @@
   function newSeed() { var a = new Uint32Array(1); crypto.getRandomValues(a); return String(10000000 + a[0] % 89999999); }
   function raceKey() { return R.race.t + "#" + R.race.slot; }
   function hostSettings(t, slot) { var key = t + "#" + slot, s = (RGI && RGI.state && RGI.state[key] && RGI.state[key].settings) || {}; s = JSON.parse(JSON.stringify(s)); delete s.seed; return s; }
-  function raceInit(o) { o = o || {}; R.race = { t: o.t, slot: o.slot | 0, seed: newSeed(), cfg: 1, run: 0, phase: "setup", settings: hostSettings(o.t, o.slot | 0), res: {} }; R.myRc = null; R.members[0].ready = false; }
-  function raceP() { var r = R.race; return { t: r.t, slot: r.slot, seed: r.seed, cfg: r.cfg, run: r.run, phase: r.phase, settings: r.settings, res: r.res, who: r.who || null, prg: r.prg || {}, left: r.goAt && (r.phase === "count" || r.phase === "run") ? r.goAt - Date.now() : null }; }
+  function raceInit(o) { o = o || {}; R.race = { t: o.t, slot: o.slot | 0, seed: newSeed(), cfg: 1, run: 0, phase: "setup", settings: hostSettings(o.t, o.slot | 0), res: {}, cup: o.cup || null }; R.myRc = null; R.members[0].ready = false; }
+  function raceP() { var r = R.race; return { t: r.t, slot: r.slot, seed: r.seed, cfg: r.cfg, run: r.run, phase: r.phase, settings: r.settings, res: r.res, cup: ZLTurnier.pub(r.cup), wi: r.wi || null, who: r.who || null, prg: r.prg || {}, left: r.goAt && (r.phase === "count" || r.phase === "run") ? r.goAt - Date.now() : null }; }
   function cleanRc(rc) { if (!rc || typeof rc !== "object" || !RC_ST[rc.st]) return null; return { st: rc.st, h: /^[0-9a-f]{16}$/.test(rc.h) ? rc.h : "", v: clean(rc.v, 40), c: Number(rc.c) | 0, why: clean(rc.why, 160), src: rc.src !== false }; }
   // Fortschritt eines Spielers: h von n geschafft (u = was, l = letzter Schritt, o = Hinweis, x = Prozent geht nicht, weil …) oder w = nicht messbar, weil …
   function cleanPrg(p) {
@@ -649,6 +683,7 @@
     var res = {}; if (s.res && typeof s.res === "object") Object.keys(s.res).slice(0, MAXP).forEach(function (k) { var x = s.res[k], n = Number(k); if (n >= 0 && n < MAXP && x && typeof x === "object") res[n] = x.ff ? { ff: true } : { ms: Math.max(0, Number(x.ms) || 0), man: !!x.man }; });
     var r = { t: s.t, slot: Math.max(0, Math.min(3, Number(s.slot) | 0)), seed: String(s.seed || "").replace(/[^0-9A-Za-z_-]/g, "").slice(0, 32), cfg: Number(s.cfg) | 0, run: Number(s.run) | 0, phase: PHASES[s.phase] ? s.phase : "setup", settings: set, res: res, prg: {} };
     if (s.who && typeof s.who === "object") { r.who = {}; Object.keys(s.who).slice(0, MAXP).forEach(function (k) { var n = Number(k); if (n >= 0 && n < MAXP) r.who[n] = clean(s.who[k], 24); }); }
+    r.cup = ZLTurnier.clean(s.cup); if (r.cup && s.wi && typeof s.wi === "object") { r.wi = {}; Object.keys(s.wi).slice(0, MAXP).forEach(function (k) { var n = Number(k), i = s.wi[k] | 0; if (n >= 0 && n < MAXP && i >= 0 && i < r.cup.names.length) r.wi[n] = i; }); }
     if (s.prg && typeof s.prg === "object") Object.keys(s.prg).slice(0, MAXP).forEach(function (k) { var n = Number(k), p = n >= 0 && n < MAXP ? cleanPrg(s.prg[k]) : null; if (p) r.prg[n] = p; });
     if (r.phase === "count" || r.phase === "run" || r.phase === "done") {
       if (prev && prev.run === r.run && prev.goLocal) r.goLocal = prev.goLocal;
@@ -659,7 +694,7 @@
   function fmtMs(ms) { ms = Math.max(0, ms | 0); var h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sx = Math.floor(ms / 1000) % 60, t = Math.floor(ms / 100) % 10; return (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(sx).padStart(2, "0") + "." + t; }
   // Ergebnis eines Spielers. who = wer beim Start dabei war: Kommt nach dem Rennen jemand Neues auf den Platz, gehört ihm das alte Ergebnis nicht
   function resOf(m) { var w = R.race.who; return m && w && w[m.seat] !== m.name ? undefined : R.race.res[m ? m.seat : -1]; }
-  function myRes() { var s = R.role === "host" ? 0 : R.seat, x = R.race && resOf(R.members.find(function (m) { return m.seat === s; })), f = R.myFin; if (!x && f && R.race && f.run === R.race.run) x = f.t === "ff" ? { ff: true } : { ms: f.ms, man: !!f.man }; return x; }
+  function myRes() { if (R.watch) return undefined; var s = R.role === "host" ? 0 : R.seat, x = R.race && resOf(R.members.find(function (m) { return m.seat === s; })), f = R.myFin; if (!x && f && R.race && f.run === R.race.run) x = f.t === "ff" ? { ff: true } : { ms: f.ms, man: !!f.man }; return x; }
   /* Sieger-Ansage bei allen: Fanfare (selbst erzeugt) und die Windows-Stimme liest den Namen vor. Läuft auch, wenn der Launcher
      hinter dem Spiel liegt. Kurze Wartezeit, weil nach Zeit gewertet wird und Meldungen vertauscht ankommen können. */
   var WINWAIT = 2500, SAYING = null, ACTX = null;
@@ -696,7 +731,51 @@
       addChat("", text, true); announce(text);
     }, WINWAIT);
   }
+  /* ----- Turnier (Rechnen in turnier.js): Nach jedem Rennen trägt der Host die Punkte ein, der Stand geht mit dem Raum-Zustand an alle.
+     Der Host merkt es sich auch auf seinem PC, damit es an einem anderen Tag in einem neuen Raum weitergehen kann. ----- */
+  function cupSave() { var r = R.race, c = r.cup; if (c && c.rounds.length && !ZLTurnier.fertig(c)) st.turnier = { cup: JSON.parse(JSON.stringify(c)), t: r.t, slot: r.slot, at: Date.now() }; else if (c && c.rounds.length) st.turnier = null; else return; save(); }
+  function cupAlt() { var x = st.turnier, c = x && Date.now() - x.at < 30 * 864e5 && ZLTurnier.clean(x.cup); return c && c.ids.length && c.rounds.length && !ZLTurnier.fertig(c) ? { cup: c, t: x.t, slot: x.slot } : null; }
+  function cupStart() { // beim Start: Wer ist welcher Spieler im Turnier?
+    var r = R.race; r.wi = null; if (!r.cup) return; r.wi = {}; R.members.forEach(function (m) { r.wi[m.seat] = ZLTurnier.spieler(r.cup, m.host ? mySid() : m.sid || "name:" + (m.raw || m.name).toLowerCase(), m.name); });
+  }
+  function cupScore() {
+    var r = R.race, vor = ZLTurnier.fertig(r.cup); if (!r.cup || !r.wi || r.phase !== "done") return;
+    ZLTurnier.werten(r.cup, R.code + "-" + r.run, raceTitle(), Object.keys(r.wi).map(function (k) { return { i: r.wi[k], x: r.res[k] }; })); cupSave(); if (!vor) cupSay();
+  }
+  function cupSay() { // Turniersieger ansagen, nach der Ansage für das letzte Rennen
+    var me = R, c = R.race.cup; if (!ZLTurnier.fertig(c)) return;
+    setTimeout(function () { if (R !== me || !R.race || !R.race.cup || !ZLTurnier.fertig(R.race.cup)) return; var W = ZLTurnier.sieger(R.race.cup); if (!W.length) return;
+      var t = W.length > 1 ? "Gleichstand! " + W.join(" und ") + " gewinnen das Turnier." : W[0] + " gewinnt das Turnier!"; addChat("", t, true); announce(t); }, WINWAIT + 6500);
+  }
+  function cupMine(i) { var r = R.race, k = String(R.role === "host" ? 0 : R.seat); return !R.watch && !!r.wi && r.wi[k] === i; }
+  function cupTitel(c) { var n = c.rounds.length; return ZLTurnier.fertig(c) ? "Turnier beendet" : !n ? "Turnier über " + c.n + " Rennen" : "Turnierstand nach Rennen " + n + " von " + c.n; }
+  function cupTable(c) {
+    var T = ZLTurnier.tabelle(c), t = el("table", "cuptab"), h = el("tr"); ["", "Spieler"].concat(c.rounds.map(function (x, i) { return "R" + (i + 1); }), "Punkte").forEach(function (x, i) { var e = el("th", null, x); if (i > 1 && c.rounds[i - 2]) e.title = c.rounds[i - 2].t; h.appendChild(e); }); t.appendChild(h);
+    T.forEach(function (x) { var z = el("tr", cupMine(x.i) ? "me" : x.place === 1 && x.sum ? "erst" : ""); z.appendChild(el("td", null, x.place + ".")); z.appendChild(el("td", "cupn", x.name));
+      x.per.forEach(function (q) { var d = el("td", null, !q ? "–" : String(q[2])); d.title = !q ? "nicht dabei" : q[1] ? "Platz " + q[1] + ", " + fmtMs(q[3]) : q[3] === -1 ? "aufgegeben" : "nicht im Ziel"; z.appendChild(d); }); z.appendChild(el("td", "cups", String(x.sum))); t.appendChild(z); });
+    return t;
+  }
+  function cupWahl(value, min, onPick) { // „Ein Rennen“ oder Turnier über n Rennen
+    var sw = el("span", "selw sm racesel"), se = el("select"); sw.innerHTML = ic("trophy"); se.setAttribute("aria-label", "Ein Rennen oder ein Turnier");
+    for (var n = min < 2 ? 1 : min; n <= ZLTurnier.MAX; n++) { var o = el("option", null, n === 1 ? min < 2 ? "Ein einzelnes Rennen" : "1 Rennen" : "Turnier mit " + n + " Rennen"); o.value = n; se.appendChild(o); }
+    se.value = String(value); se.onchange = function () { onPick(Number(se.value) | 0); }; sw.appendChild(se); return sw;
+  }
+  function cupCard(L) {
+    var r = R.race, host = R.role === "host", c = r.cup, setup = r.phase === "setup"; if (!c && !(host && setup)) return;
+    var k = card("trophy", c ? cupTitel(c) : "Turnier"), done = c ? c.rounds.length : 0; L.appendChild(k);
+    if (c && done) { var w = el("div", "cupwrap"); w.appendChild(cupTable(c)); k.appendChild(w); }
+    else if (c) k.appendChild(el("p", null, "Für jeden Platz gibt es Punkte. Wer nach " + c.n + " Rennen die meisten hat, gewinnt."));
+    else k.appendChild(el("p", null, "Spielt mehrere Rennen und sammelt Punkte. Das Spiel darf in jedem Rennen ein anderes sein."));
+    if (c && !setup && !done) k.appendChild(el("p", "emsg", "Die Punkte kommen, sobald alle im Ziel sind."));
+    if (!host || (!setup && r.phase !== "done")) return;
+    if (setup) {
+      k.appendChild(cupWahl(c ? c.n : 1, done ? done + 1 : 1, function (n) { if (n < 2 && !done) r.cup = null; else if (c) c.n = n; else r.cup = ZLTurnier.neu(n, st.cupPts); st.cupN = n; save(); cupSave(); sync(); }));
+      if (c && !done) { var sw = el("span", "selw sm racesel cuppts"), se = el("select"); sw.innerHTML = ic("star"); se.setAttribute("aria-label", "Punkte pro Platz"); ZLTurnier.ARTEN.forEach(function (x) { var o = el("option", null, x[1]); o.value = x[0]; se.appendChild(o); }); se.value = c.pts; se.onchange = function () { c.pts = st.cupPts = se.value; save(); sync(); }; sw.appendChild(se); k.appendChild(sw); }
+    }
+    if (done && !ZLTurnier.fertig(c)) { var b = row(), sure = R.cupSure > Date.now(), e = btn("check", sure ? "Wirklich beenden?" : "Turnier jetzt beenden", "sm", function () { if (!(R.cupSure > Date.now())) { R.cupSure = Date.now() + 4000; redraw(); setTimeout(redraw, 4050); return; } R.cupSure = 0; c.n = c.rounds.length; cupSave(); cupSay(); sync(); }); e.dataset.k = "cupend"; b.appendChild(e); k.appendChild(b); }
+  }
   function raceNews(a, b, mem) { // Gast: Zieleinläufe der anderen im Chat zeigen
+    if (a && b.cup && ZLTurnier.fertig(b.cup) && !ZLTurnier.fertig(a.cup)) cupSay();
     if (!a) winState(b.run).said = winSeat(b); // gerade erst beigetreten: alte Ergebnisse nicht ansagen
     if (!a || a.run !== b.run) { var sv = st.raceRun; R.myFin = sv && sv.code === R.code && sv.run === b.run && sv.fin ? sv.fin : (R.myFin && R.myFin.run === b.run ? R.myFin : null); return; }
     Object.keys(b.res).forEach(function (k) { if (a.res[k]) return; var m = b.who && b.who[k] ? { name: b.who[k] } : (mem || []).find(function (x) { return Number(x.seat) === Number(k); }), n = m ? clean(m.name, 24) : "Spieler " + (Number(k) + 1), x = b.res[k];
@@ -796,7 +875,7 @@
     }, 2000);
   }
   function raceAfterState() {
-    var r = R && R.race; if (!r) return;
+    var r = R && R.race; if (!r) return; if (R.watch) return raceTimer();
     raceRomCheck();
     if (r.phase === "setup" && (!R.myRc || R.myRc.c !== r.cfg) && !R.building) raceBuild();
     if ((r.phase === "count" || r.phase === "run") && r.goLocal && R.launchedRun !== r.run && !myRes()) {
@@ -830,7 +909,7 @@
   }
   function raceGo() {
     var r = R.race; if (!r || R.role !== "host" || r.phase !== "setup") return;
-    r.run++; r.phase = "count"; r.res = {}; r.prg = {}; r.who = {}; R.lost = {}; R.members.forEach(function (m) { r.who[m.seat] = m.name; }); r.goAt = Date.now() + RCOUNT; r.goLocal = r.goAt; R.started = true;
+    r.run++; r.phase = "count"; r.res = {}; r.prg = {}; r.who = {}; R.lost = {}; R.members.forEach(function (m) { r.who[m.seat] = m.name; }); if (ZLTurnier.fertig(r.cup)) r.cup = ZLTurnier.neu(r.cup.n, r.cup.pts); cupStart(); r.goAt = Date.now() + RCOUNT; r.goLocal = r.goAt; R.started = true;
     addChat("", "Das Rennen startet in " + RCOUNT / 1000 + " Sekunden. Das Spiel öffnet sich bei allen von selbst.", true);
     sync(); raceAfterState();
   }
@@ -838,6 +917,7 @@
     var r = R.race; if (!r || R.role !== "host") return;
     if (changeTo) { r.t = changeTo.t; r.slot = changeTo.slot | 0; }
     if (changeTo || changeTo === null) { r.settings = hostSettings(r.t, r.slot); R.touched = false; }
+    if (ZLTurnier.fertig(r.cup)) r.cup = ZLTurnier.neu(st.cupN > 1 ? st.cupN : r.cup.n, r.cup.pts); r.wi = null; // Turnier vorbei: Das nächste Rennen beginnt ein neues
     r.seed = newSeed(); r.cfg++; r.phase = "setup"; r.res = {}; r.prg = {}; r.who = null; r.goAt = null; r.goLocal = null; R.started = false; R.launchedRun = null;
     R.members.forEach(function (m) { if (!m.host) m.ready = false; });
     sync(); raceAfterState();
@@ -861,13 +941,13 @@
     var mine = r.res[mem.seat], place = 1 + Object.keys(r.res).filter(function (k) { var x = r.res[k]; return x !== mine && !x.ff && x.ms < mine.ms; }).length;
     addChat("", m.t === "ff" ? mem.name + " hat aufgegeben." : mem.name + " ist im Ziel: " + fmtMs(r.res[mem.seat].ms) + " (Platz " + place + ")" + (m.man ? ", von Hand gemeldet" : "") + ".", true);
     if (m.t !== "ff") winCheck(String(mem.seat), mem.name);
-    raceCheckDone();
+    if (r.phase === "done") cupScore(); else raceCheckDone(); // ein spätes Ergebnis zählt noch
     sync();
   }
   // Alle, die noch im Raum sind, sind im Ziel oder haben aufgegeben: Rennen beendet
   function raceCheckDone() {
     var r = R && R.race; if (!r || (r.phase !== "run" && r.phase !== "count") || !R.members.length) return;
-    if (R.members.every(function (x) { return r.res[x.seat]; })) { r.phase = "done"; R.started = false; addChat("", "Rennen beendet.", true); }
+    if (R.members.every(function (x) { return r.res[x.seat]; })) { r.phase = "done"; R.started = false; addChat("", "Rennen beendet.", true); } else return; cupScore();
   }
   function ranking() {
     // Alle, die beim Start dabei waren. Wer im Ziel ist (oder aufgegeben hat) und den Raum verlässt, bleibt in der Liste, sonst rücken falsche Plätze nach
@@ -879,7 +959,7 @@
   }
   // eigener Fortschritt (gemessen in main.js) geht an alle
   function myProgress(d) {
-    if (!R || !R.race || !d || d.title !== R.race.t || R.race.phase === "setup" || d.tag !== raceTag()) return;
+    if (!R || !R.race || R.watch || !d || d.title !== R.race.t || R.race.phase === "setup" || d.tag !== raceTag()) return;
     var p = cleanPrg(d.why ? { w: d.why } : { h: d.have, n: d.need, u: d.unit, l: d.last, o: d.note, x: d.nopct }); if (!p) return;
     R.myPrg = { run: R.race.run, p: p }; if (R.race.phase === "done" || myRes()) return;
     if (R.role === "host") { R.race.prg = R.race.prg || {}; R.race.prg[0] = p; sync(); } else { send({ t: "prg", run: R.myPrg.run, p: p }); redraw(); }
@@ -899,7 +979,7 @@
       var me = q.m.seat === seat && !q.m.gone, p = prg[q.m.seat] || (me && R.myPrg && R.myPrg.run === r.run ? R.myPrg.p : null), x = q.x, fin = x && !x.ff; if (fin) n++; if (p && p.h != null && !p.x) unit = p;
       return { name: q.m.name, me: me, place: fin ? n : 0, end: !x ? "" : x.ff ? "ff" : "in", ms: fin ? x.ms : 0, man: !!(x && x.man), pct: pctOf(p, x), wait: !p || (!p.w && p.h == null), text: prgText(p, x) };
     });
-    return { title: raceTitle(), code: fmtCode(R.code), phase: r.phase, go: r.goLocal || null, rows: rows, vars: vars,
+    return { title: raceTitle(), code: fmtCode(R.code), phase: r.phase, cup: r.cup && r.cup.rounds.length ? { t: cupTitel(r.cup), rows: ZLTurnier.tabelle(r.cup).map(function (x) { var q = x.per[x.per.length - 1]; return { place: x.place, name: x.name, sum: x.sum, plus: q ? q[2] : 0, me: cupMine(x.i) }; }) } : null, go: r.goLocal || null, rows: rows, vars: vars,
       foot: unit ? "So wird gezählt: " + unit.u + " (" + unit.n + ") und als letzter Schritt " + unit.l + ". 100 % gibt es erst im Ziel." : "Plätze gibt es im Ziel, nach Zeit." };
   }
   function rankPush() {
@@ -914,13 +994,13 @@
       addChat("", "Dein Randomizer ist im Spiel fertig" + (d.icons ? " (Symbole " + d.icons + ")" : "") + ".", true);
       if (R.role === "host") { R.members[0].info = myInfo(); sync(); } else { send({ t: "rsh", sh: R.coopSeed }); redraw(); } return;
     }
-    if (!R || !R.race || !d || d.title !== R.race.t || !/^[0-9a-f]{16}$/.test(d.hash || "")) return;
+    if (!R || !R.race || R.watch || !d || d.title !== R.race.t || R.race.phase === "setup" || !/^[0-9a-f]{16}$/.test(d.hash || "")) return;
     R.shipSeed = { h: d.hash, i: d.icons || "", run: R.race.run }; LG("Rennen: Seed im Spiel erstellt, Prüfsumme " + d.hash + (d.icons ? ", Symbole " + d.icons : ""));
     addChat("", "Dein Seed ist im Spiel fertig" + (d.icons ? " (Symbole " + d.icons + ")" : "") + ".", true);
     if (R.role === "host") { R.members[0].info = myInfo(); sync(); } else { send({ t: "rsh", sh: R.shipSeed }); redraw(); }
   });
   api.onRaceGoal(function (d) {
-    if (!R || !R.race || !d || d.title !== R.race.t || d.tag !== raceTag()) return;
+    if (!R || !R.race || R.watch || !d || d.title !== R.race.t || d.tag !== raceTag()) return;
     R.goal = d; LG("Rennen: Ziel-Erkennung " + d.state + (d.why ? " (" + d.why + ")" : ""));
     if (d.state === "done") {
       if (R.race.goLocal && d.at < R.race.goLocal) { R.goal = { title: d.title, state: "fail", why: "Ziel schon vor dem Start erkannt, alter Spielstand? Bitte am Ende von Hand melden" }; LG("Rennen: Ziel vor dem Start erkannt, wird ignoriert"); }
@@ -964,6 +1044,7 @@
   function raceCards(L, startB) {
     var r = R.race, host = R.role === "host", g = r && gByT(r.t); if (!RG || !RGI) loadRaceMeta();
     if (!r || !g) { var c0 = card("timer", "Rennen"); c0.appendChild(el("p", null, "Warte auf die Rennen-Daten vom Host …")); L.appendChild(c0); return; }
+    if (R.watch) return watchCards(L);
     var G = RG && RG[r.t], emu = RG && RG._emu && RG._emu[r.t], I = RGI && RGI.games[r.t], nset = Object.keys(r.settings || {}).length;
     var goal = G && G.auto ? "Der Launcher erkennt das Ziel selbst: " + G.text + "." + (emu ? " Läuft im Rennen in Mesen 2 statt " + (g.emu === "mgba" ? "mGBA" : g.emu) + ", weil nur dort die Ziel-Erkennung geht." : "") : "Für dieses Spiel gibt es noch keine automatische Ziel-Erkennung. Wer fertig ist, drückt „Ziel erreicht“.";
     if (r.phase === "setup") {
@@ -992,10 +1073,11 @@
         R.applyUI = { b: ab, p: an, start: startB, others: R.members.length > 1, allOk: raceAllOk() };
         R.applyNow = applyState; // erst prüfen, wenn alles auf der Seite steht
       }
+      cupCard(L);
       var ci = card("info", "So läuft das Rennen"); L.appendChild(ci);
       ci.appendChild(el("p", null, "Alle spielen denselben Seed mit den Einstellungen vom Host. Jeder erstellt ihn mit seiner eigenen Spieldatei, Spieldateien werden nie verschickt."));
       if (I && I.type === "builtin" && I.ship && !I.custom) ci.appendChild(el("p", null, I.tool === "2s2h" ? "2 Ship 2 Harkinian: Der Launcher stellt den Seed und die Einstellungen im Spiel ein. Nach dem Start einfach eine neue Datei anlegen, sie wird automatisch zum Randomizer." : "Ship of Harkinian: Das Spiel erstellt den Seed beim Start selbst. Danach: neue Datei → „Randomizer“ wählen. Die Symbole über der Datei sind bei allen gleich."));
-      ci.appendChild(el("p", null, goal)); raceSay(ci);
+      ci.appendChild(el("p", null, goal)); zeigenZeile(ci); raceSay(ci);
       return;
     }
     var cr = card("timer", "Rennen: " + raceTitle()); L.appendChild(cr);
@@ -1013,11 +1095,30 @@
       if (auto) { var dz = el("details", "oldway"); dz.appendChild(el("summary", null, "Ziel wird nicht erkannt?")); dz.appendChild(el("p", "emsg", "Nur wenn du wirklich im Ziel bist und die Zeit nicht stoppt.")); var r4 = row(); r4.appendChild(btn("trophy", "Ziel von Hand melden", "sm", function () { raceFinish(true); })); dz.appendChild(r4); cr.appendChild(dz); }
     } else {
       cr.appendChild(el("p", null, r.phase !== "done" ? "Du bist fertig. Die anderen laufen noch." : host ? "Das Rennen ist beendet." : "Das Rennen ist beendet. Ein neues startet der Host."));
-      var rk = row(); if (r.phase === "done" && host) rk.appendChild(btn("refresh", "Neues Rennen (neuer Seed)", "sm go", function () { raceNew(); }));
+      var rk = row(); if (r.phase === "done" && host) rk.appendChild(btn("refresh", r.cup && !ZLTurnier.fertig(r.cup) ? "Nächstes Rennen (" + (r.cup.rounds.length + 1) + " von " + r.cup.n + ")" : r.cup ? "Neues Turnier" : "Neues Rennen (neuer Seed)", "sm go", function () { raceNew(); }));
       rk.appendChild(btn("trophy", r.phase === "done" ? "Ergebnis anzeigen" : "Rangliste öffnen", "sm", function () { api.rankOpen(rankState(), true); })); cr.appendChild(rk);
     }
-    var nx = nset ? nset + " Einstellungen geändert" : "Standard-Einstellungen"; cr.appendChild(el("p", "emsg", "Seed " + r.seed + " · " + nx)); raceSay(cr);
+    var nx = nset ? nset + " Einstellungen geändert" : "Standard-Einstellungen"; cr.appendChild(el("p", "emsg", "Seed " + r.seed + " · " + nx)); if (r.phase !== "done") zeigenZeile(cr); raceSay(cr); cupCard(L);
     setTimeout(function () { var x = document.getElementById("racetime"); if (x && R && R.race && R.race.goLocal) { var d = Date.now() - R.race.goLocal, m2 = myRes(); x.textContent = m2 ? (m2.ff ? "Aufgegeben" : fmtMs(m2.ms)) : d < 0 ? "Start in " + Math.ceil(-d / 1000) : fmtMs(d); x.classList.toggle("count", d < 0 && !m2); } }, 0);
+  }
+
+  // Schalter: Dürfen Zuschauer mein Spiel sehen?
+  function zeigenZeile(c) {
+    var l = el("label", "chk swrow"), i = el("input"), s = el("span"), n = ZLLive.zahl(); i.type = "checkbox"; i.checked = zeigt(); i.dataset.k = "zeigen"; i.onchange = function () { zeigenSetzen(i.checked); };
+    s.appendChild(document.createTextNode("Mein Spielbild für Zuschauer zeigen")); s.appendChild(el("small", "pwarn pinfo", n ? n + (n === 1 ? " Person schaut dir gerade zu." : " Leute schauen dir gerade zu.") : "Nur das Spielfenster, ohne Ton. Gegner sehen es erst, wenn sie selbst fertig sind.")); l.appendChild(i); l.appendChild(s); c.appendChild(l);
+  }
+  // Seite für Zuschauer: Zeit, Rangliste und Turnierstand
+  function watchCards(L) {
+    var r = R.race, c = card("timer", "Rennen: " + raceTitle()); L.appendChild(c);
+    if (r.phase === "setup") c.appendChild(el("p", null, "Das Rennen hat noch nicht begonnen. Sobald der Host startet, geht es hier los."));
+    else {
+      var tm = el("div", "roomcode racetime", r.phase === "done" ? "Beendet" : ""); if (r.phase !== "done") tm.id = "racetime"; c.appendChild(tm); if (r.phase !== "done" && r.goLocal) { var d = Date.now() - r.goLocal; tm.textContent = d < 0 ? "Start in " + Math.ceil(-d / 1000) : fmtMs(d); }
+      var s = rankState(), ul = el("div", "plist zsr"); s.rows.forEach(function (p) {
+        var li = el("div", "pl"), n = el("span", "pname", p.name), b = el("span", "zsbar"), f = el("i"); li.appendChild(el("span", "zsp", p.place ? p.place + "." : "–")); f.style.width = (p.pct || 0) + "%"; b.appendChild(f); if (p.pct != null) n.appendChild(b); if (p.text) n.appendChild(el("small", "pwarn pinfo", p.text)); li.appendChild(n);
+        li.appendChild(el("b", null, p.end === "in" ? fmtMs(p.ms) : p.end === "ff" ? "Aufgegeben" : p.pct != null ? p.pct + " %" : "läuft")); ul.appendChild(li); }); c.appendChild(ul);
+      var w = row(); w.appendChild(btn("window", "Rangliste als Fenster", "sm", function () { api.rankOpen(rankState(), true); })); c.appendChild(w);
+    }
+    raceSay(c); cupCard(L);
   }
 
   /* ---------- Oberfläche ---------- */
@@ -1046,7 +1147,8 @@
   };
   function drawOnline0(V, draft) {
     var chatScroll = V.querySelector(".chatlog"), atBottom = !chatScroll || chatScroll.scrollTop + chatScroll.clientHeight >= chatScroll.scrollHeight - 8;
-    V.innerHTML = "";
+    var live = ZLLive.box(liveListe()); // Spielbilder beim Zuschauen: bleiben beim Neuzeichnen stehen, der Platz kommt per CSS
+    Array.from(V.childNodes).forEach(function (n) { if (n !== live) n.remove(); }); if (live && live.parentNode !== V) V.appendChild(live); V.classList.toggle("zslive", !!live);
     if (!R) return lobby(V);
     if (R.connecting) {
       var c0 = card("sword", R.role === "host" ? "Raum wird erstellt …" : "Verbinde mit Raum " + fmtCode(R.code) + " …"); c0.classList.add("onwait");
@@ -1082,16 +1184,17 @@
   function roomHead(V) {
     var h = el("div", "lcard onhead"), t = el("div", "onht"); h.appendChild(thumb(R.game, R.race && R.race.t));
     t.appendChild(el("h2", null, R.race ? "Rennen: " + raceTitle() : GAMES[R.game]));
-    var s = el("p", "onnet" + (R.servers ? " ok" : ""), R.servers ? "Verbunden · " + (R.role === "host" ? "du bist der Host" : "du bist Spieler " + (R.seat + 1)) : "Verbindung unterbrochen, wird neu aufgebaut …"); s.title = "Online-Server: " + R.servers + " von 3"; t.appendChild(s);
+    var s = el("p", "onnet" + (R.servers ? " ok" : ""), R.servers ? "Verbunden · " + (R.watch ? "du schaust zu" : R.role === "host" ? "du bist der Host" : "du bist Spieler " + (R.seat + 1)) : "Verbindung unterbrochen, wird neu aufgebaut …"); s.title = "Online-Server: " + R.servers + " von 3"; t.appendChild(s);
     wayLines().forEach(function (x) { var w = el("p", "onway " + x[0]); w.innerHTML = ic(x[0] === "direct" ? "check" : x[0] === "wait" ? "timer" : "route", "s14"); w.appendChild(el("span", null, x[1])); t.appendChild(w); });
     t.appendChild(el("p", "onway srv2", "Raum und Chat: über Server, die der Launcher mitbringt (" + R.servers + " von 3 verbunden)")); h.appendChild(t);
     var c = el("div", "oncode"); c.appendChild(el("small", null, "Raum-Code")); c.appendChild(el("div", "roomcode", fmtCode(R.code))); h.appendChild(c);
     var b = el("div", "onhb"); b.appendChild(btn("checks", "Code kopieren", "sm", function () { api.clip(fmtCode(R.code)); toast("Raum-Code kopiert."); }));
-    b.appendChild(btn("x", R.role === "host" ? "Raum schließen" : "Raum verlassen", "sm", function () { leave(); })); h.appendChild(b); V.appendChild(h);
+    b.appendChild(btn("x", R.role === "host" ? "Raum schließen" : R.watch ? "Nicht mehr zuschauen" : "Raum verlassen", "sm", function () { leave(); })); h.appendChild(b); V.appendChild(h);
   }
 
   /* Leiste „Was ist jetzt dran?“: ein Satz und der eine Knopf dazu. Gibt beim Host den Startknopf zurück. */
   function roomBar(V) {
+    if (R.watch) return null;
     if (R.race && R.race.phase !== "setup") return null; // im Rennen zeigt die Karte Zeit und Knöpfe
     var host = R.role === "host", others = R.members.length > 1, me = meMember(), race = R.game === "race", closing = R.members.filter(resetOpen), t, s = "", ok = false, B = [], startB = null;
     if (R.started) {
@@ -1159,7 +1262,7 @@
       ul.appendChild(li);
     }
     if (free) empty(free === 1 ? "Noch 1 freier Platz" : "Noch " + free + " freie Plätze");
-    cp.appendChild(ul); return cp;
+    cp.appendChild(ul); if (R.zu && R.zu.length) cp.appendChild(el("p", "emsg", "Zuschauer: " + names(R.zu))); return cp;
   }
 
   /* Karten in der linken Spalte: vor dem Start Einstellungen und was man wissen muss, danach die nächsten Schritte */
@@ -1219,7 +1322,7 @@
       room: function () { return ["Alle brauchen ihre eigene Spieldatei von Tri Force Heroes in derselben Version.", "Azahar öffnet sich beim Start bei allen von selbst. Fehlt es, installiert es der Launcher.", "Online hat jeder einen eigenen Spielstand, getrennt vom normalen. Beim ersten Mal ist er eine Kopie davon.", "Die Verbindung läuft über den Launcher. Keine Portfreigabe nötig."]; } },
     race: { t: "Randomizer-Rennen", s: "Jeder für sich, alle mit demselben Seed", d: "Alle bekommen denselben Seed mit deinen Randomizer-Einstellungen. Gemeinsamer Countdown, Rangliste und Zeitmessung macht der Launcher.", need: "Jeder braucht die passende Spieldatei" }
   };
-  var TAB = "play", TABS = [["play", "play", "Spielen"], ["saves", "hdd", "Online-Spielstände"], ["relay", "route", "Relais-Server"], ["help", "info", "Hilfe"]];
+  var TAB = "play", TABS = [["play", "play", "Spielen"], ["tag", "cal", "Seed des Tages"], ["saves", "hdd", "Online-Spielstände"], ["relay", "route", "Relais-Server"], ["help", "info", "Hilfe"]];
   function lobby(V) {
     var top = el("div", "ptop"), tl = el("div"); tl.appendChild(el("h2", null, "Online-Räume")); tl.appendChild(el("p", null, "Mit Freunden über das Internet spielen.")); top.appendChild(tl);
     var tb = el("div", "seg ontabs"); tb.setAttribute("role", "tablist");
@@ -1228,12 +1331,13 @@
     if (TAB === "saves") { var g1 = el("div", "onone"); savesCard(g1); V.appendChild(g1); return; }
     if (TAB === "relay") { var g2 = el("div", "onone"), cr = card("route", "Relais-Server"); relayForm(cr); g2.appendChild(cr); V.appendChild(g2); return; }
     if (TAB === "help") return lobbyHelp(V);
+    if (TAB === "tag") return ZLTages.zeichnen(V);
 
     // Name und Beitreten: das Häufigste zuerst
     var q = el("div", "onquick"), cn = card("pen", "Dein Name"), ni = input("Wie sollen dich die anderen sehen?", st.name, 24);
     ni.addEventListener("input", function () { st.name = clean(ni.value, 24); save(); }); cn.appendChild(ni); q.appendChild(cn);
     var cj = card("right", "Raum beitreten"), ji = input("Raum-Code, z. B. ABC-234", "", 9), jr = row(); jr.className = "row chatrow"; ji.classList.add("codein");
-    ji.addEventListener("keydown", function (e) { if (e.key === "Enter") join(ji.value); }); jr.appendChild(ji); jr.appendChild(btn("right", "Beitreten", "go", function () { join(ji.value); })); cj.appendChild(jr); q.appendChild(cj); V.appendChild(q);
+    ji.addEventListener("keydown", function (e) { if (e.key === "Enter") join(ji.value); }); jr.appendChild(ji); jr.appendChild(btn("right", "Beitreten", "go", function () { join(ji.value); })); var zb = btn("play", "Zuschauen", "", function () { join(ji.value, true); }); zb.title = "Bei einem Rennen nur zuschauen, ohne Spieldatei"; jr.appendChild(zb); cj.appendChild(jr); q.appendChild(cj); V.appendChild(q);
 
     // Neuer Raum: links das Spiel wählen, rechts einstellen und erstellen
     var sel = ABOUT[st.roomGame] ? st.roomGame : "gba"; V.appendChild(el("h2", "onh", "Neuen Raum erstellen"));
@@ -1259,7 +1363,8 @@
       var g0 = racePick();
       if (!g0) c.appendChild(el("p", "emsg", "Lade die Randomizer …"));
       else { var n = g0.slots ? g0.slots.length : 1, sl = g0.t === st.raceGame ? st.raceSlot | 0 : 0; rsel = { t: g0.t, slot: sl < n ? sl : 0 };
-        c.appendChild(el("div", "onlbl", "Spiel")); c.appendChild(raceSelect(rsel.t + "#" + rsel.slot, redraw)); }
+        c.appendChild(el("div", "onlbl", "Spiel")); c.appendChild(raceSelect(rsel.t + "#" + rsel.slot, redraw));
+        c.appendChild(el("div", "onlbl", "Wie viele Rennen?")); c.appendChild(cupWahl(st.cupN > 1 ? st.cupN : 1, 1, function (n) { st.cupN = n; save(); redraw(); })); if (st.cupN > 1) rsel.cup = ZLTurnier.neu(st.cupN, st.cupPts); }
     }
     c.appendChild(el("div", "onlbl", "Wie viele Spieler?"));
     if (maxPlayers(sel) > 4) { // 2 bis 10 Spieler als Auswahlliste (so viele Knöpfe passen nicht in eine Reihe)
@@ -1275,6 +1380,7 @@
     c.appendChild(needLine(undefined, "Alle brauchen dieselbe Launcher-Version (du hast " + showVer(api.version || "?") + ")."));
     if (sel === "gba") c.appendChild(assistBox(st.roomAssist, function (on) { st.roomAssist = on; save(); }));
     var go = btn("plus", "Raum erstellen", "go onbig", function () { if (sel === "race" && !rsel) return toast("Erst ein Spiel wählen."); if (sel !== "race") return create(sel, pl, sel === "gba" && !!st.roomAssist, rsel); loadRaceMeta(true).then(function () { if (!R) create(sel, pl, false, rsel); }); }); go.disabled = sel === "race" && !rsel; c.appendChild(go);
+    var alt = sel === "race" && rsel && cupAlt(); if (alt) { c.appendChild(needLine(undefined, "Angefangenes Turnier: " + alt.cup.rounds.length + " von " + alt.cup.n + " Rennen, mit " + alt.cup.names.join(", ") + ".")); c.appendChild(btn("trophy", "Turnier fortsetzen", "onbig", function () { loadRaceMeta(true).then(function () { var ok = raceGames().some(function (g) { return g.t === alt.t; }); if (!R) create("race", pl, false, { t: ok ? alt.t : rsel.t, slot: ok ? alt.slot | 0 : rsel.slot, cup: alt.cup }); }); })); }
     return c;
   }
   // Relais-Server eintragen und testen (eigene Seite und im Raum, wenn noch keiner da ist)
@@ -1311,7 +1417,7 @@
   }
   function offene() { return Promise.all(gemerkt().filter(function (x) { return !R || x.c !== R.code; }).map(function (x) { return lausche(x.c); })).then(function (L) { return L.filter(Boolean); }); }
   function meiner() { return R && !R.connecting ? Object.assign({ code: R.code, mine: true }, kurz(R)) : null; }
-  window.__room = { offene: offene, meiner: meiner, spiel: function (k) { return GAMES[k] || ""; }, fmt: fmtCode, create: create, resetAll: resetAll, coopSet: coopSet, join: join, leave: leave, now: function () { return R; }, raceMeta: function () { return loadRaceMeta(true); }, chat: function (t) { if (!R) return; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); }, ready: function (on) { toHost({ t: "ready", on: on, info: myInfo() }); }, dolphin: function (c) { R.dolphinCode = c; send({ t: "dolphin", code: c }); sync(); } };
+  window.__room = { offene: offene, meiner: meiner, spiel: function (k) { return GAMES[k] || ""; }, fmt: fmtCode, create: create, resetAll: resetAll, coopSet: coopSet, join: join, watch: function (c) { join(c, true); }, raceEmu: raceEmu, seite: function (t) { TAB = t; }, imRennen: function () { return !!(R && R.race && !R.watch && (R.race.phase === "count" || R.race.phase === "run") && !myRes()); }, zeit: fmtMs, leave: leave, now: function () { return R; }, raceMeta: function () { return loadRaceMeta(true); }, chat: function (t) { if (!R) return; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); }, ready: function (on) { toHost({ t: "ready", on: on, info: myInfo() }); }, dolphin: function (c) { R.dolphinCode = c; send({ t: "dolphin", code: c }); sync(); } };
   api.onGbaClosed(function () { if (R) addChat("", "Four-Swords-Fenster geschlossen.", true); });
   window.addEventListener("beforeunload", function () { leave(true); });
 })();

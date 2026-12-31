@@ -1485,6 +1485,19 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 .oncnt{margin-left:auto;font-weight:400;font-size:13px;color:var(--tx3)}
 .onfacts{display:flex;flex-wrap:wrap;gap:6px 24px;margin:12px 0 4px;font-size:13px;color:var(--tx)}.onfacts small{display:block;font-size:11.5px;color:var(--tx3)}.onfacts b{font-weight:600}
 .onchat .chatlog{height:260px}
+/* Turnier, Zuschauen, Seed des Tages */
+.cupwrap{overflow-x:auto}.cuptab{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums;color:var(--tx)}
+.cuptab th{padding:4px 8px;font-size:12px;font-weight:500;text-align:right;color:var(--tx3)}.cuptab td{padding:7px 8px;border-top:1px solid var(--div);text-align:right;color:var(--tx2)}.cuptab th:nth-child(-n+2),.cuptab td:nth-child(-n+2){text-align:left}
+.cuptab td:first-child{width:36px}.cuptab .cupn{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx)}.cuptab .cups{font-weight:700;color:var(--tx)}.cuptab .erst .cups,.cuptab .erst .cupn{color:var(--gold)}.cuptab .me td{background:var(--acc-bg)}
+.cuppts{margin-top:8px}.cuptab+.row{margin-top:10px}
+#onsec.zslive{display:flex;flex-direction:column}#onsec.zslive>.onhead{order:-2}#onsec.zslive>.zsbox{order:-1;margin-top:var(--sp3)}
+.zsg{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp3)}.zsg.eins{grid-template-columns:minmax(0,1fr)}
+.zsb{position:relative;overflow:hidden;aspect-ratio:16/9;border-radius:var(--r-m);background:#000}.zsb video,.zsb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.zsb .hide{display:none}
+.zsb .zstx{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:20px;text-align:center;color:#d9e4de}.zsb.an .zstx{display:none}
+.zsf{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:8px 10px;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:13.5px;color:#fff}.zsf small{flex:1;font-size:12px;color:#cfdad4}
+.zsr .pname{flex:1;min-width:0}.zsr .zsp{min-width:26px;font-weight:700;color:var(--gold)}.zsr b{white-space:nowrap;font-variant-numeric:tabular-nums}.zsbar{display:block;height:6px;margin:6px 0 2px;border-radius:3px;background:var(--track);overflow:hidden}.zsbar i{display:block;height:100%;background:var(--fill)}
+.tagnav{display:flex;align-items:center;gap:8px;margin-bottom:10px}.tagnav b{flex:1;text-align:center;font-size:15px;font-weight:600;color:var(--tx)}
+@container (max-width:860px){.zsg{grid-template-columns:minmax(0,1fr)}}
 /* Multiworld */
 .mwtabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:var(--sp3)}
 .mwprog{margin-top:var(--sp3)}
@@ -1662,6 +1675,8 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 <script src="relay.js"></script>
 <script src="renderer.js"></script>
 <script src="quellen.js"></script>
+<script src="turnier.js"></script>
+<script src="zuschauen.js"></script>
 <script src="room.js"></script>
 <script src="pads.js"></script>
 <script src="rando-ui.js"></script>
@@ -1679,6 +1694,8 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 <script src="konsole-ui.js"></script>
 <script src="abgleich-ui.js"></script>
 <script src="pruefen-ui.js"></script>
+<script src="tagesseed.js"></script>
+<script src="tages-ui.js"></script>
 <script src="start-ui.js"></script>
 <script src="update-ui.js"></script>
 <script src="chronik-ui.js"></script>

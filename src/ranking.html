@@ -31,6 +31,8 @@ h1{font:700 30px/1.15 var(--font-display);margin:0;color:var(--gold)}
 .pc.no{font-size:19px;color:var(--tx3);font-weight:600}
 .st{font-size:15px;color:var(--tx2)}
 .p.ff{opacity:.6}
+#cup{flex:none;max-height:38%;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--bd) transparent;padding:12px 32px 16px;border-top:1px solid var(--bd)}#cup[hidden]{display:none}#cup h2{font:700 20px/1.2 var(--font-display);color:var(--gold);margin:0 0 8px}
+#cup div{display:flex;flex-wrap:wrap;gap:6px 10px}#cup span{padding:6px 14px;border:1px solid var(--bd);border-radius:8px;background:var(--surf);font-size:17px}#cup .me{border-color:var(--acc)}#cup b{color:var(--gold);margin-left:8px}#cup small{color:var(--tx3);margin-left:6px}
 footer{padding:12px 32px 16px;color:var(--tx3);font-size:14px;border-top:1px solid var(--bd)}
 /* viele Spieler: alles etwas flacher, damit mehr auf einen Bildschirm passen */
 .many #list{gap:7px;padding-top:12px;padding-bottom:12px}
@@ -43,6 +45,7 @@ footer{padding:12px 32px 16px;color:var(--tx3);font-size:14px;border-top:1px sol
 <body>
 <header><div><h1 id="ttl">Rangliste</h1><p id="game"></p></div><div id="time"></div></header>
 <ol id="list"></ol>
+<section id="cup" hidden><h2></h2><div></div></section>
 <footer id="foot"></footer>
 <script>
 (function () {
@@ -67,6 +70,7 @@ footer{padding:12px 32px 16px;color:var(--tx3);font-size:14px;border-top:1px sol
       var r = el("div", "r"); r.appendChild(p.pct != null ? el("div", "pc", p.pct + " %") : el("div", "pc no", p.wait ? "Noch kein Stand" : "Nicht messbar"));
       r.appendChild(el("div", "st", p.end === "in" ? "Im Ziel: " + fmt(p.ms, true) + (p.man ? " (von Hand)" : "") : p.end === "ff" ? "Aufgegeben" : D.phase === "setup" ? "Wartet" : "Läuft noch")); li.appendChild(r); L.appendChild(li);
     });
+    var C = $("cup"), c = D.cup; C.hidden = !c; if (c) { C.querySelector("h2").textContent = c.t; var box = C.querySelector("div"); box.textContent = ""; c.rows.forEach(function (p) { var s = el("span", p.me ? "me" : "", p.place + ". " + p.name); s.appendChild(el("b", null, p.sum + (p.sum === 1 ? " Punkt" : " Punkte"))); if (p.plus) s.appendChild(el("small", null, "+" + p.plus)); box.appendChild(s); }); }
     L.scrollTop = sc; $("foot").textContent = D.foot || ""; tick();
   }
   rank.onData(function (d) { D = d; draw(); }); setInterval(tick, 200);
