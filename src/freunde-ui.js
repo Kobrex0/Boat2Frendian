@@ -40,7 +40,7 @@
     if (neu) hallo(); bye();
   }
   // Neu verbunden: Status schicken und nach dem der anderen fragen, offene Anfragen wiederholen
-  function hallo() { clearTimeout(askT); askT = setTimeout(function () { status(true); fragen(); }, 700); }
+  function hallo() { clearTimeout(askT); askT = setTimeout(function () { status(true); fragen(); Object.keys(CH).forEach(statSend); }, 700); }
   function beat() { api.friendsGet().then(function (o) { if (o && o.code === F.code) { F = fix(o); return channels(); } }).catch(function () {}).then(function () { status(false); fragen(); redraw(); }); }
   function tick() { if (JSON.stringify(mine()) !== last) status(false); }
   function fragen() { F.list.forEach(function (f) { if (!f.x) post(f.c, "req"); }); }
@@ -55,6 +55,21 @@
     // Unsichtbar: nichts über sich verraten, auch nicht durch eine Frage
     if (m) Object.keys(CH).forEach(function (c) { hub.send(CH[c], frage ? Object.assign({ q: 1 }, m) : m); });
   }
+  // Statistik: geht nur über den Kanal zu angenommenen Freunden, beim Verbinden und wenn ein Freund sie öffnet
+  var MEIN = null, MEINT = 0, OFFEN = null, ZAHL = ["min", "n", "all", "done", "ach", "achAll", "q"];
+  function meine() { if (!MEIN || Date.now() - MEINT > 5000) { MEINT = Date.now(); MEIN = __chronik.stats(); MEIN.catch(function () { MEIN = null; }); } return MEIN; }
+  function statSend(c) { if (F.on) meine().then(function (s) { if (F.on && CH[c]) return hub.send(CH[c], { t: "s", c: F.code, s: s }); }).catch(function (e) { console.error(e); }); }
+  function statFix(s) {
+    if (!s || typeof s !== "object") return null; var o = {}, z = function (v) { return Math.min(1e8, Math.max(0, Math.round(Number(v)) || 0)); };
+    ZAHL.forEach(function (k) { o[k] = z(s[k]); });
+    o.top = (Array.isArray(s.top) ? s.top : []).slice(0, 5).filter(Array.isArray).map(function (x) { return [clean(x[0], 60), z(x[1])]; }).filter(function (x) { return x[0]; });
+    o.last = Array.isArray(s.last) && clean(s.last[0], 60) && !isNaN(Date.parse(s.last[1])) ? [clean(s.last[0], 60), new Date(s.last[1]).toISOString()] : null; return o;
+  }
+  function statDa(c, s) { // der letzte Stand bleibt gespeichert, damit man ihn auch sieht, wenn der Freund offline ist
+    s = statFix(s); var f = find(F.list, c); if (!s || !f) return; var neu = JSON.stringify(s), alt = f.s && JSON.stringify(f.s);
+    if (neu === alt && Date.now() - f.st < 3600000) return;
+    change(function (o) { var x = find(o.list, c); if (x) { x.s = s; x.st = Date.now(); } }).then(function () { if (OFFEN && OFFEN.c === c) OFFEN.draw(); });
+  }
   function bye() { hub.prepareBye(Object.keys(CH).map(function (c) { return [CH[c], { t: "x", c: F.code }]; })).catch(function () {}); }
 
   async function onMsg(ch, m) {
@@ -62,11 +77,13 @@
     var c = BYCH[ch], f = c && find(F.list, c); if (!f || m.c !== c) return; // eigene Nachrichten aus einem zweiten Fenster zählen nicht
     var P = ON[c] = ON[c] || {};
     if (m.t === "x") { delete P[m._f]; return redraw(); }
+    if (m.t === "s") return statDa(c, m.s);
+    if (m.t === "sq") return statSend(c);
     if (m.t !== "p") return;
     var r = m.r && typeof m.r === "object" && /^[A-Z0-9]{6}$/.test(m.r.c) && __room.spiel(m.r.g) ? { c: m.r.c, g: m.r.g, n: Number(m.r.n) | 0, p: Number(m.r.p) | 0, s: !!m.r.s } : null;
     P[m._f] = { g: clean(m.g, 60), m: MODES[m.m] ? m.m : "", r: r, at: Date.now() };
     var n = clean(m.n, 24); if (n && n !== f.n) change(function (o) { var x = find(o.list, c); if (x) x.n = n; });
-    if (m.q) { var me = mine(); if (me) hub.send(ch, me); }
+    if (m.q) { var me = mine(); if (me) { hub.send(ch, me); statSend(c); } }
     redraw();
   }
   async function brief(m) {
@@ -110,8 +127,34 @@
   }
   function offen(r) { return r && r.n < r.p && (!r.s || r.g === "coop" || r.g === "coopmm"); } // im laufenden Spiel nimmt nur der Koop noch jemanden auf
   function row(n, sub, on) { var d = el("div", "homerow frow" + (on ? " on" : "")), s = el("span"); d.appendChild(el("span", "fdot")); s.appendChild(document.createTextNode(n)); s.appendChild(el("small", null, sub)); d.appendChild(s); return d; }
+  // Der Name wird zum Knopf für die Statistik
+  function klickbar(d, c) {
+    var s = d.children[1], b = el("button", "fname"); b.type = "button"; b.title = "Statistik ansehen"; b.dataset.k = "fs-" + c; while (s.firstChild) b.appendChild(s.firstChild);
+    b.onclick = function () { showStats(c); }; d.replaceChild(b, s);
+  }
+  function showStats(c) {
+    if (window.__vdlg) return; var f = find(F.list, c); if (!f) return;
+    var o = __chronik.dlg("chach fstat", "Statistik " + (f.n || fmt(c))), kopf = el("h2"), sub = el("p", "note"), V = el("div"), r = el("div", "row"), z = btn("x", "Schließen", "sm", o.close), ich = null, lang = false;
+    var me = OFFEN = { c: c, draw: function () {
+      if (!o.box.isConnected) { if (OFFEN === me) OFFEN = null; return; }
+      f = find(F.list, c); if (!f) return o.close(); var s = f.s, p = best(c); kopf.textContent = f.n || fmt(c); sub.textContent = text({ f: f, p: p }) + (s && !p ? " · Stand: " + fmtDate(f.st) : ""); V.innerHTML = "";
+      if (!s) { V.appendChild(el("p", "emsg", !p ? "Noch keine Statistik. Sie kommt, sobald ihr beide online seid." : lang ? "Keine Statistik erhalten. Vielleicht braucht dein Freund erst die neueste Launcher-Version." : "Lade Statistik …")); return; }
+      var T = el("div", "sttiles"), von = function (a, b) { return function (x) { return x[a] + " / " + x[b]; }; };
+      [["timer", "Spielzeit", function (x) { return fmtMin(x.min); }], ["play", "Spiele gespielt", von("n", "all")], ["crown", "Durchgespielt", von("done", "all")], ["trophy", "Erfolge", von("ach", "achAll")], ["route", "Quests erledigt", function (x) { return String(x.q); }], ["flame", "Schnitt je Spiel", function (x) { return fmtMin(x.n ? x.min / x.n : 0); }]]
+        .forEach(function (k) { var t = el("div", "stt"); t.innerHTML = ic(k[0]); t.appendChild(el("b", null, k[2](s))); t.appendChild(el("span", null, k[1])); if (ich) t.appendChild(el("small", null, "Du: " + k[2](ich))); T.appendChild(t); });
+      V.appendChild(T);
+      if (s.top.length) {
+        V.appendChild(el("h3", null, "Meistgespielt")); var l = el("div", "homelist");
+        s.top.forEach(function (g) { var d = el("div", "ftop"), b = el("div", "bar"), i = el("i"); i.style.width = Math.round(g[1] / (s.top[0][1] || 1) * 100) + "%"; b.appendChild(i); d.appendChild(el("b", null, g[0])); d.appendChild(el("span", null, fmtMin(g[1]))); d.appendChild(b); l.appendChild(d); }); V.appendChild(l);
+      }
+      if (s.last) V.appendChild(el("p", "note", "Zuletzt gespielt: " + s.last[0] + ", " + fmtDate(s.last[1])));
+    } };
+    [kopf, sub, V].forEach(function (x) { o.box.appendChild(x); }); r.appendChild(z); o.box.appendChild(r); me.draw(); o.focus(z);
+    if (CH[c]) hub.send(CH[c], { t: "sq", c: F.code }); setTimeout(function () { lang = true; me.draw(); }, 8000);
+    meine().then(function (x) { ich = x; me.draw(); }).catch(function (e) { console.error(e); });
+  }
   function friendRow(x, edit) {
-    var d = row(x.f.n || fmt(x.f.c), text(x), !!x.p), r = x.p && x.p.r, M = __room.meiner(), c = x.f.c; d.dataset.c = c;
+    var d = row(x.f.n || fmt(x.f.c), text(x), !!x.p), r = x.p && x.p.r, M = __room.meiner(), c = x.f.c; d.dataset.c = c; if (x.f.x) klickbar(d, c);
     if (r && M && M.code === r.c) d.appendChild(btn("right", "Zum Raum", "sm", function () { show("on"); }));
     else if (offen(r)) { var b = btn("right", __room.now() ? "Raum wechseln" : "Beitreten", "sm go", function () { __room.join(r.c); show("on"); }); b.dataset.k = "fj-" + c; d.appendChild(b); }
     if (r && r.g === "race" && !(M && M.code === r.c) && !__room.imRennen()) { var z = btn("play", "Zuschauen", "sm", function () { __room.watch(r.c); show("on"); }); z.dataset.k = "fz-" + c; d.appendChild(z); }
@@ -122,7 +165,7 @@
     var c = card("heart", "Freunde"), l = el("div", "homelist"); V.appendChild(c);
     if (!F) {
       c.appendChild(el("p", null, "Sieh, wer online ist und was er spielt, und komm mit einem Klick in offene Räume deiner Freunde."));
-      c.appendChild(el("p", "emsg", "Ohne Konto. Nur wen du annimmst, sieht deinen Namen, dein Spiel und deinen Raum."));
+      c.appendChild(el("p", "emsg", "Ohne Konto. Nur wen du annimmst, sieht deinen Namen, dein Spiel, deinen Raum und deine Statistik (Spielzeit, Erfolge)."));
       var r0 = el("div", "row"), b0 = btn("check", "Freundesliste einschalten", "go", function () { b0.disabled = true; setup().catch(function (e) { b0.disabled = false; toast("Hat nicht geklappt: " + (e && e.message || e)); }); }); b0.dataset.k = "f-an"; r0.appendChild(b0); c.appendChild(r0); return;
     }
     if (!servers) c.appendChild(el("p", "emsg", "Verbinde mit den Online-Servern …"));
@@ -140,7 +183,7 @@
   function home(l) { l.innerHTML = ""; var L = sorted().filter(function (x) { return x.p; }); L.forEach(function (x) { l.appendChild(friendRow(x)); }); if (F.ask.length) l.appendChild(el("p", "note", F.ask.length === 1 ? "Eine neue Freundschaftsanfrage." : F.ask.length + " neue Freundschaftsanfragen.")); if (!L.length && !F.ask.length) l.appendChild(el("p", "note", "Gerade ist keiner online.")); }
   // Nur neu zeichnen, wenn sich etwas Sichtbares geändert hat
   function redraw(immer) {
-    if (!F) return; var k = JSON.stringify([!!servers, F.ask, sorted().map(function (x) { return [x.f.c, x.f.n, text(x), !!x.p]; })]); if (!immer && k === drawn) return; drawn = k;
+    if (!F) return; if (OFFEN) OFFEN.draw(); var k = JSON.stringify([!!servers, F.ask, sorted().map(function (x) { return [x.f.c, x.f.n, text(x), !!x.p]; })]); if (!immer && k === drawn) return; drawn = k;
     if (view === "on" && !__room.now()) drawOnline(); else if (view === "home" && $("homeFriends")) home($("homeFriends"));
   }
 
