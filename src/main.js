@@ -1263,7 +1263,7 @@ require("./multi.js").init({ cfg: () => cfg, save, reload: reloadCfg, win: () =>
 
 // ---- Item-Tracker für die normalen Spiele (PopTracker mit eigenen Paketen) ----
 const TRACK = require("./tracker.js");
-TRACK.init({ cfg: () => cfg, save, win: () => win, log: t => console.log(t), dataDir: DATA, keepRestore, mesenFile: exe => SAVES.mesenSettings(exe, padEnv()),
+TRACK.init({ cfg: () => cfg, save, game: t => ZELDA.flatMap(s => s.g).find(g => g.t === t), win: () => win, log: t => console.log(t), dataDir: DATA, keepRestore, mesenFile: exe => SAVES.mesenSettings(exe, padEnv()),
   hint: (title, msg) => { if (win && !win.isDestroyed()) win.webContents.send("game-error", { title, info: true, msg }); },
   memwatch: () => { const f = process.env.ZL_MEMWATCH || path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "race", "memwatch.exe"); return fs.existsSync(f) ? f : null; },
   mitlesen: () => { const f = process.env.ZL_MITLESEN || path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "mitlesen", "mitlesen.exe"); return fs.existsSync(f) ? f : null; },

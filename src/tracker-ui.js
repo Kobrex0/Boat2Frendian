@@ -12,16 +12,25 @@
     if (m === "rando" || m === "ap") return; // dort sind die Items vertauscht, dafür gibt es eigene Tracker
     grid.insertBefore(trackCard(g, I), m === "mods" ? grid.children[1] || null : grid.firstChild);
   };
+  window.namenWahl = function (neu, sprache) {
+    var w = el("div", "namenwahl"), v = D.cfg.namen || "", sg = el("div", "seg catseg"); w.appendChild(el("p", null, "Namen von Orten und Items"));
+    [["", "Wie im Spiel" + (v || !sprache ? "" : " (" + (LANGN[sprache] || sprache) + ")")], ["de", "Deutsch"], ["en", "English"]].forEach(function (x) {
+      var b = el("button", "segb" + (x[0] === v ? " on" : ""), x[1]); b.type = "button";
+      b.onclick = async function () { try { await api.namesSet(x[0]); if (x[0]) D.cfg.namen = x[0]; else delete D.cfg.namen; window.dispatchEvent(new Event("namen")); } catch (e) { toast(msg(e)); } neu(); }; sg.appendChild(b); });
+    w.appendChild(sg); return w;
+  };
   function trackCard(g, I) {
     var c = card("checks", "Item-Tracker"), busy = !!BUSY[g.t]; c.classList.add("trackcard", "rcard"); c.dataset.tab = "help";
     c.appendChild(el("p", null, "PopTracker zeigt dir, welche Items du jetzt holen kannst, wo sie sind und wofür du sie brauchst. Ein weiterer Reiter zeigt alle Items."));
     if (I.karte) c.appendChild(el("p", null, "Im Reiter „Karte“ siehst du, wo noch etwas liegt: grün ist jetzt erreichbar, rot noch nicht, grau ist erledigt. Ein Klick auf einen Pin hakt auch das passende Item ab."));
     if (I.karte && !I.quelle) c.appendChild(el("p", "note", "Für dieses Spiel gibt es keine offene Karte im Internet, deshalb ist sie eine selbst gezeichnete Übersicht."));
-    if (I.karte && I.quelle) { var q = el("p", "note", I.quelle.text || "Karten und Ortsnamen (englisch): " + I.quelle.gh + " auf GitHub"); c.appendChild(q); }
+    if (I.karte && I.quelle) { var q = el("p", "note", I.quelle.text || "Karten: " + I.quelle.gh + " auf GitHub"); c.appendChild(q); }
     var l = el("label", "modown"), cb = el("input"); cb.type = "checkbox"; cb.checked = I.on; cb.disabled = busy; cb.onchange = function () { toggle(g, cb.checked); };
     l.appendChild(cb); l.appendChild(el("span", null, "Startet zusammen mit dem Spiel")); c.appendChild(l);
     c.appendChild(el("p", "note", I.how === "save" ? "Was du hast, liest der Launcher aus deinem Spielstand. Der Tracker ist also auf dem Stand vom letzten Speichern im Spiel. Was er nicht erkennt, klickst du an."
       : I.how === "live" ? "Was du hast, liest der Launcher laufend aus dem Spiel. Was er nicht erkennt, klickst du an." : "Bei diesem Spiel hakst du selbst ab: Klick im Tracker auf ein Item, sobald du es hast."));
+    // In welcher Sprache Orte und Items heißen (gilt für Tracker, Randomizer und Multiworld)
+    c.appendChild(namenWahl(function () { load(g); }, I.sprache));
     var pb = el("div", "eprog"), pi = el("i"), pm = el("div", "emsg"), P = PROG[g.t] = PROG[g.t] || {}; pb.appendChild(pi); c.appendChild(pb); c.appendChild(pm); P.pb = pb; P.pi = pi; P.pm = pm; paint(P);
     var r = el("div", "row");
     g.slots.forEach(function (s, i) { var b = btn("grid", g.slots.length > 1 ? "Tracker für " + s.l : "Nur Tracker öffnen", "sm", function () { open(g, i); }); b.disabled = busy; r.appendChild(b); });
@@ -131,8 +140,8 @@
     var auf = Math.min(1.7, 100 / Math.max(1, hell / voll)); if (auf > 1.05) y.filter = "brightness(" + auf.toFixed(2) + ")"; // sehr dunkle Bilder (Twilight Princess) aufhellen, sonst erkennt man sie auf dem dunklen Grund nicht
     y.imageSmoothingEnabled = g > 40; y.imageSmoothingQuality = "high"; y.drawImage(c, l, t, w, h, (o.width - w * f) / 2, (o.height - h * f) / 2, w * f, h * f); return o;
   }
-  async function drawAll(name, cardSize, S, bild, symbole) {
-    var G = TRACKER.all[name], W = cardSize[0], H = cardSize[1], out = {}, sym = {};
+  async function drawAll(name, cardSize, S, bild, symbole, spiel) {
+    var G = spiel || TRACKER.all[name], W = cardSize[0], H = cardSize[1], out = {}, sym = {};
     // alle zugleich, das Umwandeln in PNG wartet sonst jedes Mal einzeln
     var jobs = [], put = function (k, p) { jobs.push(p.then(function (b) { out[k] = b; })); };
     await Promise.all([...new Set(G.items.map(function (it) { return it.icon; }))].map(async function (n) { sym[n] = await loadSvg(n, 80); }));
@@ -149,6 +158,6 @@
     out.undo = await bar(163, 34, "↶ Rückgängig", "#33403c", "#fff"); out.orte = await bar(163, 34, "Jetzt offen:", "#24493c", "#d9ffee", 44); out.mehr = await bar(163, 34, "weitere holbar", "#4a3f1c", "#ffe9ae", 40);
     return out;
   }
-  api.onTrackerDraw(async function (d) { try { api.trackerDrawn(d.id, { files: await drawAll(d.name, d.card, d.icon, d.bild, d.symbole) }); } catch (e) { console.error(e); api.trackerDrawn(d.id, { err: "Die Bilder für den Tracker konnten nicht gezeichnet werden: " + msg(e) }); } });
+  api.onTrackerDraw(async function (d) { try { api.trackerDrawn(d.id, { files: await drawAll(d.name, d.card, d.icon, d.bild, d.symbole, d.spiel) }); } catch (e) { console.error(e); api.trackerDrawn(d.id, { err: "Die Bilder für den Tracker konnten nicht gezeichnet werden: " + msg(e) }); } });
   if (view === "game" && curGame) drawGame(curGame);
 })();

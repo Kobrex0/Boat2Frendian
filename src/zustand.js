@@ -124,7 +124,7 @@ function start(x, o) {
     const neu = x.emu !== "azahar" || x.platz > 0 && dateien("azahar", path.dirname(x.f), path.basename(x.f).split(".")[0]).every(y => !y.platz || y.t <= x.t), taste = x.emu === "melonds" ? "F" + x.platz : neu ? "Strg+V" : "", K = H.konsole;
     if (x.emu === "melonds" && x.platz > 8) throw new Error("Diesen Platz kann nur melonDS selbst laden.");
     r.started = ch => { const auto = taste && typeof K.zustand === "function"; H.hint(o.title, taste ? (auto ? "Der Savestate wird gleich geladen. Falls nicht: " : "Sobald das Spiel läuft, lädst du den Savestate mit ") + taste + "." : "Lade den Savestate in Azahar über Emulation, Platz " + x.platz + ".");
-      if (auto) setTimeout(() => { if (ch.exitCode === null && ch.signalCode === null) Promise.resolve().then(() => K.zustand(ch.pid, "load", x.platz)).catch(e => console.warn("Savestate laden: " + e.message)); }, x.emu === "melonds" ? 6000 : 15000); };
+      if (auto) setTimeout(() => { if (ch.exitCode === null && ch.signalCode === null) Promise.resolve().then(() => K.zustand(ch.pid, "load", x.emu === "azahar" ? 1 : x.platz)).catch(e => console.warn("Savestate laden: " + e.message)); }, x.emu === "melonds" ? 6000 : 15000); };
   }
   return r;
 }

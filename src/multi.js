@@ -4,7 +4,7 @@
 "use strict";
 const { app, ipcMain, shell } = require("electron");
 const path = require("path"), fs = require("fs"), fsp = fs.promises, net = require("net"), { spawn } = require("child_process");
-const { MW } = require("./ap.js"), ZIP = require("./zip.js");
+const { MW } = require("./ap.js"), ZIP = require("./zip.js"), NAMEN = require("./namen.js"), T = require("./tracker-defs.js");
 const { DEFS } = MW, yv = MW.yv;
 
 let H; // Helfer aus main.js: cfg(), save, reload, win(), log(text)
@@ -219,14 +219,27 @@ function linkAll(id, key) {
 }
 async function start(id, key) { await serve(id); return MW.inWorld(id, async () => { if (DEFS[key].sys) linkAll(id, key); const r = await MW.start(key); push(); return r; }); }
 
+// ---------- Namen in der Sprache des Spiels ----------
+// Archipelago kennt nur englische Namen, und die Spiele darin laufen in der englischen Fassung. Ausnahmen: Ship of Harkinian und die Einstellung „Deutsch“
+function spielVon(w) {
+  const B = {}, c = H.cfg(); for (const k in w.games) { const [title, slot] = k.split("#"), name = T.name(title, slot | 0), soh = k === "Ocarina of Time#0" && ((c.ap || {}).tools || {}).sohap;
+    B[w.games[k].slot] = { title: name, lang: NAMEN.sprache({ cfg: { namen: c.namen || (soh ? "" : "en") }, title, slot: 0, name, emu: soh ? "soh" : "", exe: soh && soh.exe }) }; }
+  return n => B[n];
+}
+function benannt(id, feed) { const w = M().worlds[id]; if (!w) return feed; const s = spielVon(w); return feed.map(f => { const a = s(f.from), b = s(f.to); return { ...f, item: b ? NAMEN.begriff(b.title, f.item, b.lang) : f.item, loc: a ? NAMEN.begriff(a.title, f.loc, a.lang) : f.loc }; }); }
+async function loesung(id) {
+  const w = world(id), f = path.join(MW.worldDir(id), "Loesung.txt"), s = spielVon(w); if (Object.values(w.games).every(g => s(g.slot).lang === "en")) return f;
+  const z = path.join(MW.worldDir(id), "Loesung in Spielsprache.txt"); await fsp.writeFile(z, NAMEN.loesung(await fsp.readFile(f, "utf8"), null, s)); return z;
+}
+
 // ---------- Schnittstelle für die Oberfläche ----------
-function live() { return SRV ? { id: SRV.id, port: SRV.port, own: !!SRV.ch, slots: SRV.slots, feed: SRV.feed.slice(-60) } : null; }
+function live() { return SRV ? { id: SRV.id, port: SRV.port, own: !!SRV.ch, slots: SRV.slots, feed: benannt(SRV.id, SRV.feed.slice(-60)) } : null; }
 async function info() {
   const games = []; for (const k of Object.keys(DEFS)) { const r = await MW.romState(k); games.push({ key: k, title: MW.titleOf(k), name: nameOf(k), rom: r.state, need: r.need, have: r.have, missing: needed(k).map(p => p.name), web: DEFS[k].prep === "tp", prep: DEFS[k].prepLabel || null }); }
   const worlds = [];
   for (const w of Object.values(M().worlds).sort((a, b) => a.created < b.created ? 1 : -1)) {
     const gs = await MW.inWorld(w.id, async () => { const o = []; for (const k in w.games) { if (!DEFS[k]) continue; o.push({ key: k, title: MW.titleOf(k), name: nameOf(k), slot: w.games[k].slot, prep: DEFS[k].prepLabel || null, iso: DEFS[k].prep ? !!await MW.isoOf(k) : true, manual: !!DEFS[k].manual, steps: DEFS[k].steps || [], running: MW.running(k, w.id), prog: w.games[k].prog || null }); } return o; });
-    worlds.push({ id: w.id, name: w.name, created: w.created, games: gs, port: w.port || null, spoiler: exists(path.join(MW.worldDir(w.id), "Loesung.txt")), feed: up(w.id) ? null : readFeed(w.id).slice(-60) });
+    worlds.push({ id: w.id, name: w.name, created: w.created, games: gs, port: w.port || null, spoiler: exists(path.join(MW.worldDir(w.id), "Loesung.txt")), feed: up(w.id) ? null : benannt(w.id, readFeed(w.id).slice(-60)) });
   }
   return { games, worlds, live: live(), last: M().last || null, busy: MW.busy() };
 }
@@ -245,7 +258,7 @@ function init(h) {
   on("mw-prep", (id, key) => { MW.def(key); world(id); return MW.exclusive(key, () => MW.inWorld(id, () => MW.prep(key))); });
   on("mw-track", async (id, key) => { MW.def(key); await serve(id); return MW.inWorld(id, () => MW.track(key)); });
   on("mw-rename", async (id, name) => { const n = String(name || "").trim().slice(0, 40); if (n) { world(id).name = n; await H.save(); } return true; });
-  on("mw-spoiler", id => { world(id); return shell.openPath(path.join(MW.worldDir(id), "Loesung.txt")); });
+  on("mw-spoiler", async id => { let f = path.join(MW.worldDir(id), "Loesung.txt"); world(id); try { f = await loesung(id); } catch (e) { H.log("Lösung nicht übersetzt: " + e.message); } return shell.openPath(f); });
   on("mw-folder", id => { world(id); return shell.openPath(MW.worldDir(id)); });
   // Die Spielstände bleiben liegen, nur die Welt selbst verschwindet
   on("mw-delete", async id => { const w = world(id); if (Object.keys(w.games).some(k => MW.running(k, id))) throw new Error("Schließ zuerst die Spiele dieser Multiworld."); if (up(id)) await stop(); if (!/^\d{8}$/.test(id)) throw new Error("Unbekannte Multiworld."); await fsp.rm(MW.worldDir(id), { recursive: true, force: true }); delete M().worlds[id]; if (M().last === id) delete M().last; await H.save(); return true; });

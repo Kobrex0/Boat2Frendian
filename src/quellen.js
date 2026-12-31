@@ -70,7 +70,7 @@
     ["albw-archipelago", "A Link Between Worlds", GH + "randomsalience/albw-archipelago"]
    ]],
    ["PopTracker und Tracker-Pakete (auch für Karten und Symbole im Item-Tracker)", [
-    ["Zelda Wiki", "Original-Symbole der Items, mehrere Karten und Fundorte im Item-Tracker", "https://zeldawiki.wiki"],
+    ["Zelda Wiki", "Original-Symbole der Items, mehrere Karten und Fundorte im Item-Tracker, offizielle Namen von Orten und Items je Sprache", "https://zeldawiki.wiki"],
     ["PopTracker", "Webseite des Trackers", "https://poptracker.github.io"],
     ["PopTracker, Quellcode", "Tracker für alle Archipelago-Spiele", GH + "black-sliver/PopTracker"],
     ["tloz_brooty", "The Legend of Zelda", GH + "Br00ty/tloz_brooty"],
