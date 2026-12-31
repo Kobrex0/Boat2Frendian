@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld("api", {
   questInfo: inv("quest-info"), questOpen: inv("quest-open"), questNow: inv("quest-now"), questOn: inv("quest-on"), questSet: inv("quest-set"), questReset: inv("quest-reset"), onQuest: cb => ipcRenderer.on("quest-live", (_, d) => cb(d)),
   chronikInfo: inv("chronik-info"), chronikDone: inv("chronik-done"), chronikAdd: inv("chronik-add"), chronikOpen: inv("chronik-open"), chronikDel: inv("chronik-del"), onChronik: cb => ipcRenderer.on("chronik", (_, d) => cb(d)),
   manualInfo: inv("manual-info"), manualGet: inv("manual-get"), manualAdd: inv("manual-add"),
+  grafik: inv("grafik"), hdInfo: inv("hd-info"), hdSet: inv("hd-set"), hdGet: inv("hd-get"), hdStop: inv("hd-stop"), hdDel: inv("hd-del"), hdOpen: inv("hd-open"), hdAdd: inv("hd-add"), onHd: (fn) => ipcRenderer.on("hd-progress", (_, d) => fn(d)),
   modsInfo: inv("mods-info"), modsAdd: inv("mods-add"), modsSet: inv("mods-set"), modsDel: inv("mods-del"), modsOpen: inv("mods-open"),
   trackerInfo: inv("tracker-info"), trackerSet: inv("tracker-set"), trackerInstall: inv("tracker-install"), trackerOpen: inv("tracker-open"), trackerDrawn: inv("tracker-drawn"), onTrackerDraw: cb => ipcRenderer.on("tracker-draw", (_, d) => cb(d)),
   padsSave: (p, i) => ipcRenderer.invoke("pads-save", p, i),

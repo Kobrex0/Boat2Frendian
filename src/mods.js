@@ -30,6 +30,7 @@ const EXTRA = {
   "Twilight Princess": { kind: "dusk", links: [{ name: "Dusklight-Mods", url: "https://gamebanana.com/games/24774" }] },
   "Breath of the Wild": { ukmm: true }
 };
+const SHIP_OWN = /^(sohkoop|sohmasks|2s2hkoop)$/; // eigene Bauten: dort legt nur „HD-Texturen“ (texturen.js) etwas ab
 const HACKS = [{ name: "ROM-Hacks suchen", url: "https://www.romhacking.net/" }];
 
 let X = null; // { cfg, save, sevenZip, tell, log }
@@ -300,16 +301,17 @@ async function shipClear(exe) {
 async function shipStage(g, exe, on) {
   if (await shipClear(exe)) throw new Error("Die Mods vom letzten Start sind noch gesperrt. Schließ zuerst das Spiel.");
   const d = shipMods(exe); await fsp.mkdir(d, { recursive: true });
-  const M = {}, names = [], music = new Set(); // names: höchster Vorrang zuerst
+  const M = {}, names = [], music = new Set(), f = SR.confFile(g.emu, exe), j = SR.readConf(f), LIST = "CVars.gSettings.EnabledMods"; // names: höchster Vorrang zuerst
+  // Koop-Programme: Dort von Hand hineingelegte Mods bleiben an
+  const other = String(SR.getP(j, LIST) || "").split("|").filter(n => n && SHIP_OWN.test(g.emu) && [".o2r", ".otr"].some(x => exists(path.join(d, n + x))));
   for (const x of on) for (const f of x.v.files) {
     const ext = path.extname(f), b = path.basename(f, ext).replace(/\|/g, " "); let nm = b, i = 2; while (names.some(n => n.toLowerCase() === nm.toLowerCase())) nm = b + " (" + i++ + ")";
     const to = path.join(d, nm + ext); if (exists(to)) throw new Error("Im mods-Ordner liegt schon eine andere Datei „" + nm + ext + "“ (" + d + ").");
     await place(f, to); const s = await fsp.stat(to); M[nm + ext] = [s.size, s.mtimeMs, f]; await fsp.writeFile(path.join(d, MANIFEST), JSON.stringify(M)); names.push(nm); if (/\.ootrs$/i.test(ext)) music.add(nm); // Musik-Dateien gehören nicht in die Mod-Liste
   }
   // Der Loader lädt die Liste von vorn nach hinten, spätere Mods überschreiben frühere. Darum umgekehrt eintragen.
-  const f = SR.confFile(g.emu, exe), j = SR.readConf(f);
-  SR.setP(j, "CVars.gSettings.EnabledMods", names.filter(n => !music.has(n)).reverse().join("|"));
-  SR.setP(j, g.emu === "soh" ? "CVars.gSettings.AltAssets" : "CVars.gEnhancements.Mods.AlternateAssets", 1);
+  SR.setP(j, LIST, names.filter(n => !music.has(n)).reverse().concat(other).join("|"));
+  SR.setP(j, /^soh/.test(g.emu) ? "CVars.gSettings.AltAssets" : "CVars.gEnhancements.Mods.AlternateAssets", 1);
   SR.writeConf(f, j);
 }
 
@@ -360,6 +362,7 @@ async function hdClear(exe) { const old = C().modHd; if (old) { if (isLink(old))
 // ---------- Start ----------
 // Vor jedem Start: alles wegräumen, was der Launcher für einen früheren Mod-Start abgelegt hat
 async function clean(g, exe) {
+  if (exe && SHIP_OWN.test(g.emu)) { await shipClear(exe); return; }
   const kind = KIND[g.emu]; if (!kind || !exe) return;
   if (kind === "ship") { await adoptTell(g); const n = await shipClear(exe); if (n && !X.running(g)) throw new Error("Die Mods vom letzten Start ließen sich nicht entfernen. Schließ zuerst das Spiel."); }
   else if (kind === "azahar") await azClear(g, exe);
@@ -369,13 +372,15 @@ async function clean(g, exe) {
 async function adoptTell(g) { const n = await adopt(g); if (n) X.tell(g.t, (n === 1 ? "Ein Mod" : n + " Mods") + " aus dem Programmordner " + (n === 1 ? "liegt" : "liegen") + " jetzt in Resourcen\\Mods. Zum Spielen mit Mods auf der Spielseite „Mit Mods“ wählen."); }
 
 // → { rom, run, args, warn }: rom für die Spielstände, run ist die Datei, die gestartet wird
-async function prepare(g, slot, exe, rom, cands) {
+// hd: eingeschaltetes HD-Paket (texturen.js), hat den niedrigsten Vorrang
+async function prepare(g, slot, exe, rom, cands, hd) {
   const kind = kindOf(g), key = keyOf(g, slot), S = state(key); if (!kind) throw new Error("Für dieses Spiel gibt es keine Mods.");
   const dir = modDir(g, slot); await fsp.mkdir(dir, { recursive: true }); await unpackDropped(g, slot).catch(e => console.error(e));
   const on = (await entries(g, slot)).filter(x => x.on), out = { rom, run: rom, args: [], warn: [] };
   if (kind === "dusk") { // Mods lassen sich auch in Dusklight selbst suchen und installieren, darum geht der Start auch ohne
     const u = duskUser(g); await fsp.mkdir(u, { recursive: true }); return Object.assign(out, { full: ["--user-dir", u, "--mods", dir, "--dvd", rom] }); }
   if (!on.length) throw new Error("Es ist kein Mod eingeschaltet. Füge auf der Spielseite unter „Mods“ einen hinzu oder schalte einen ein.");
+  if (hd && (hd.v.type === "hd" ? !on.some(x => x.v.type === "hd") : kind === "ship" || hd.v.type === "tex")) on.push(hd);
   if (kind === "ship") await shipStage(g, exe, on);
   else if (kind === "azahar") out.warn = await azStage(g, exe, rom, on);
   else if (kind === "cemu") out.warn = await cemuStage(g, exe, on);
@@ -455,4 +460,4 @@ async function dolphinStage(g, dir, on, out, S) {
 function init(o) { X = o; }
 // Immer nur ein Vorgang: Sonst könnte die Spielseite Mods einlesen, während der Start sie gerade ablegt
 let queue = Promise.resolve(); const locked = fn => (...a) => { const r = queue.then(() => fn(...a)); queue = r.catch(() => {}); return r; };
-module.exports = { init, info: locked(info), add: locked(add), set: locked(set), pathOf: locked(pathOf), clean: locked(clean), prepare: locked(prepare), kindOf, modDir, LOADER, parse, emu: g => kindOf(g) === "dusk" ? "dusklight" : g.emu, _: { riivOptions, rulesOn, inspect, variants, discPlan } };
+module.exports = { init, info: locked(info), add: locked(add), set: locked(set), pathOf: locked(pathOf), clean: locked(clean), prepare: locked(prepare), kindOf, modDir, LOADER, parse, emu: g => kindOf(g) === "dusk" ? "dusklight" : g.emu, _: { inspect: look, tree, wipe, place, free, unpack, shipStage, dolphinStage, hdStage, tidsOf, ARCH, SHIPX, TEX, MARK, KIND, exists, isLink, within }, _test: { riivOptions, rulesOn, inspect, variants, discPlan } };
