@@ -17,8 +17,8 @@
     function focus(b) { if (!b) return; if (document.documentElement.classList.contains("padnav") && window.padMark) padMark(b); else b.focus(); }
     box.appendChild(el("h2", null, "Alles prüfen")); var sub = el("p", "note", g.t); box.appendChild(sub);
     STEPS.forEach(function (s) { var r = el("div", "chkrow"), i = el("span", "chkic"), t = el("div", "chktx"); t.appendChild(el("b", null, s[2])); var n = el("small", null, "Wartet …"); n.setAttribute("aria-live", "polite"); t.appendChild(n); r.appendChild(i); r.appendChild(t); i.innerHTML = ic(s[1], "s14"); box.appendChild(r); rows[s[0]] = { r: r, i: i, n: n, s: s }; });
-    var foot = el("div", "row"), again = btn("refresh", "Nochmal prüfen", "sm", function () { run(STEPS); }), go = btn("play", "Spielen", "sm go", function () { close(); play(g); }), end = btn("x", "Schließen", "sm", close);
-    foot.style.cssText = "margin-top:14px;display:flex;flex-wrap:wrap;gap:8px"; [go, again, end].forEach(function (b) { foot.appendChild(b); }); box.appendChild(foot);
+    var foot = el("div", "row"), again = btn("refresh", "Nochmal prüfen", "sm", function () { run(STEPS); }), go = btn("play", "Spielen", "sm go", function () { close(); play(g); }), end = btn("x", "Schließen", "sm", close), rep = btn("note", "Fehlerbericht", "sm", function () { var L = STEPS.filter(function (s) { return res[s[0]]; }).map(function (s) { return [s[2], WORD[res[s[0]].s] + ": " + res[s[0]].t]; }); close(); reportShow(g, L); });
+    foot.style.cssText = "margin-top:14px;display:flex;flex-wrap:wrap;gap:8px"; [go, again, rep, end].forEach(function (b) { foot.appendChild(b); }); box.appendChild(foot);
     async function fixIt(a, k) {
       if (a.indexOf("abgleich:") === 0) { close(); return window.syncAsk && syncAsk(a.slice(9)); }
       if (a === "ordner") { close(); return toast("Den Ordner änderst du unter Einstellungen, Speicherorte."); }

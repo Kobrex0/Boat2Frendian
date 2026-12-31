@@ -35,6 +35,8 @@ contextBridge.exposeInMainWorld("api", {
   konList: inv("konsole-list"), konHome: inv("konsole-home"), konResume: inv("konsole-resume"), konClose: inv("konsole-close"), konSet: inv("konsole-set"), konStream: inv("konsole-stream"), onKonsole: fn => ipcRenderer.on("konsole", (_, d) => fn(d)),
   syncState: inv("sync-state"), syncPick: inv("sync-pick"), syncOff: inv("sync-off"), syncNow: inv("sync-now"), syncOpen: inv("sync-open"), syncChoose: inv("sync-choose"), syncLater: inv("sync-later"), onSync: fn => ipcRenderer.on("sync", (_, d) => fn(d)),
   checkStep: inv("check-step"),
+  stateList: inv("state-list"), stateStart: inv("state-start"), onStates: fn => ipcRenderer.on("states", (_, d) => fn(d)),
+  report: inv("report"), reportSave: inv("report-save"),
   onProgress: (fn) => ipcRenderer.on("emu-progress", (_, d) => fn(d)),
   onRun: (fn) => ipcRenderer.on("game-run", (_, d) => fn(d)),
   onError: (fn) => ipcRenderer.on("game-error", (_, d) => fn(d))
