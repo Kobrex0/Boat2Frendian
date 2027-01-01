@@ -89,12 +89,12 @@
   function spielText(p) { var r = p && p.r, g = p && p.g && ALL.find(function (x) { return x.t === p.g; }); return !p ? "Offline" : p.g ? g ? g.s : p.g : r ? "In einem Raum" : "Online"; }
   function leiste(immer) {
     var t = tabEls.fr, V = $("navFr"); if (!t || !V) return; var an = __freundeDa(), ask = an ? __freunde.anfragen() : 0, n = an ? neu() : 0;
-    var L = an ? __freunde.liste().filter(function (x) { return x.p || neu(x.f.c); }) : [], k = JSON.stringify([ask, n, SEL, view, L.map(function (x) { return [x.f.c, x.f.n, spielText(x.p), neu(x.f.c)]; })]); if (k === drawnNav && !immer) return; drawnNav = k;
+    var L = an ? __freunde.liste().filter(function (x) { return x.p || neu(x.f.c); }) : [], k = JSON.stringify([ask, n, SEL, view, L.map(function (x) { return [x.f.c, x.f.n, x.f.b && !!__profil.bekannt(x.f.b) && x.f.b, spielText(x.p), neu(x.f.c)]; })]); if (k === drawnNav && !immer) return; drawnNav = k;
     var b = t.querySelector(".nb"), z = ask + n; b.textContent = z > 99 ? "99+" : z; b.classList.toggle("hide", !z); b.title = [n ? n + (n === 1 ? " neue Nachricht" : " neue Nachrichten") : "", ask ? ask + (ask === 1 ? " Anfrage" : " Anfragen") : ""].filter(Boolean).join(", "); $("navTgl").classList.toggle("hatneu", !!z);
     halten(V, function () {
       L.slice(0, 5).forEach(function (x) {
         var c = x.f.c, q = el("button", "tab fnav" + (x.p ? " on" : "") + (view === "fr" && SEL === c ? " sel" : "")), s = el("span", "tlab"), u = neu(c); q.type = "button"; q.dataset.k = "fl-" + c; q.title = __freunde.text(x);
-        q.appendChild(el("span", "fdot")); s.appendChild(el("span", null, name(c))); s.appendChild(el("small", null, spielText(x.p))); q.appendChild(s); if (u) q.appendChild(el("i", "nb", String(u))); q.onclick = function () { oeffnen(c); }; V.appendChild(q);
+        q.appendChild(bild(x, "mini")); s.appendChild(el("span", null, name(c))); s.appendChild(el("small", null, spielText(x.p))); q.appendChild(s); if (u) q.appendChild(el("i", "nb", String(u))); q.onclick = function () { oeffnen(c); }; V.appendChild(q);
       });
       if (L.length > 5) { var m = el("button", "tab fnav mehr", "+ " + (L.length - 5) + " weitere"); m.type = "button"; m.onclick = function () { show("fr"); }; V.appendChild(m); }
     });
@@ -117,7 +117,7 @@
     var g = el("div", "frg"), L = el("div", "oncol"), R = el("div", "lcard frchat"), l = card("users", "Deine Freunde"), ul = el("div", "homelist"); ul.id = "frList"; l.appendChild(ul); L.appendChild(l);
     var a = card("plus", "Freund hinzufügen"), i = el("input", "zin codein"), r = el("div", "row chatrow"), go = function () { __freunde.add(i.value).then(function (ok) { if (ok) i.value = ""; }); }; i.placeholder = "ABCD-EFGH-2345"; i.maxLength = 20; i.setAttribute("aria-label", "Freundes-Code");
     i.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } }); r.appendChild(i); r.appendChild(btn("plus", "Hinzufügen", "sm go", go)); a.appendChild(r);
-    var me = el("div", "frcode"), mt = el("span"), code = __freunde.fmt(F().code); mt.appendChild(el("small", null, "Dein Code, du heißt „" + __room.name() + "“")); mt.appendChild(el("b", null, code)); me.appendChild(mt); me.appendChild(btn("checks", "Kopieren", "sm", function () { api.clip(code); toast("Freundes-Code kopiert."); })); a.appendChild(me);
+    var me = el("div", "frcode"), ich = el("div", "onich"), pk = btn("pen", "Profil ändern", "sm", __profil.oeffnen), mt = el("span"), code = __freunde.fmt(F().code); mt.appendChild(el("small", null, "Dein Code")); mt.appendChild(el("b", null, code)); pk.dataset.k = "profil"; ich.appendChild(__profil.avatar(__room.name(), __profil.bild())); ich.appendChild(el("b", null, __room.name())); ich.appendChild(pk); a.appendChild(ich); me.appendChild(mt); me.appendChild(btn("checks", "Kopieren", "sm", function () { api.clip(code); toast("Freundes-Code kopiert."); })); a.appendChild(me);
     var lab = el("label", "modown"), cb = el("input"); cb.type = "checkbox"; cb.checked = F().on !== false; cb.dataset.k = "f-on"; cb.onchange = function () { __freunde.sichtbar(cb.checked); }; lab.appendChild(cb); lab.appendChild(document.createTextNode(" Freunde sehen, dass ich online bin und was ich spiele")); a.appendChild(lab); L.appendChild(a);
     g.appendChild(L); g.appendChild(R); V.appendChild(g);
     var H = el("div", "frhead"), log = el("div", "frlog"), w = el("div", "row chatrow frform"), t = el("input", "zin"); H.id = "frHead"; log.id = "frLog"; log.setAttribute("role", "log"); log.setAttribute("aria-label", "Chat"); log.tabIndex = 0; t.id = "frText"; t.maxLength = TLEN; t.autocomplete = "off"; t.setAttribute("aria-label", "Nachricht");
@@ -129,7 +129,7 @@
     var c = x.f.c, d = el("button", "homerow frow" + (x.p ? " on" : "") + (SEL === c ? " sel" : "")), s = el("span"), u = neu(c); d.type = "button"; d.dataset.k = "fc-" + c; d.dataset.c = c; d.setAttribute("aria-pressed", String(SEL === c)); d.appendChild(bild(x));
     s.appendChild(document.createTextNode(name(c))); s.appendChild(el("small", null, __freunde.text(x))); d.appendChild(s); if (u) d.appendChild(el("i", "nb", String(u))); d.onclick = function () { oeffnen(c); }; return d;
   }
-  function bild(x) { var a = el("span", "fav", (name(x.f.c)[0] || "?").toUpperCase()); a.appendChild(el("span", "fdot")); a.setAttribute("aria-hidden", "true"); return a; }
+  function bild(x, cls) { var a = __profil.avatar(name(x.f.c), x.f.b, cls); a.appendChild(el("span", "fdot")); return a; }
   function tagText(ms) { var d = new Date(ms), h = new Date(), g = new Date(h.getFullYear(), h.getMonth(), h.getDate() - 1); return d.toDateString() === h.toDateString() ? "Heute" : d.toDateString() === g.toDateString() ? "Gestern" : d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }); }
   // unten: nach dem Öffnen ganz nach unten, sonst nur, wenn man schon unten war oder selbst geschrieben hat
   function zeichne(unten) {

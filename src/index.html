@@ -1359,7 +1359,7 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg):not(.
 .homelist{display:grid;gap:8px}.homerow{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--div);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit;font-size:13.5px;text-align:left}button.homerow{cursor:pointer}button.homerow:hover{border-color:var(--bd-i)}
 .frow .fdot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--tx3);opacity:.5}.frow.on .fdot{background:var(--acc);opacity:1}.fcode{font-size:24px}
 .fname{flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}.fname:hover{color:var(--acc-tx)}.fstat h3{margin:0 0 8px;font-size:14px}.fstat .sttiles{margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}.ftop{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:13px}.ftop b{min-width:0;overflow-wrap:anywhere}.ftop .bar{grid-column:1/3;height:6px}.fstat .homelist{margin-bottom:12px}
-.homerow>span:not(.fdot){flex:1;min-width:0;overflow-wrap:anywhere}.homerow small{display:block;font-size:12px;color:var(--tx3);margin-top:1px}#homesec>.lcard{margin-bottom:var(--sp4)}
+.homerow>span:not(.fdot):not(.fav){flex:1;min-width:0;overflow-wrap:anywhere}.homerow small{display:block;font-size:12px;color:var(--tx3);margin-top:1px}#homesec>.lcard{margin-bottom:var(--sp4)}
 .slotbtns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.hero .hact:has(.slotbtns){flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end}
 .lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:var(--sp3)}
 .lcard{background:var(--surf);border:1px solid var(--div);border-radius:var(--r-l);padding:var(--sp3) var(--sp4) var(--sp4)}
@@ -1521,9 +1521,14 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg):not(.
 /* Seite „Freunde“ */
 #frsec{container-type:inline-size}.frintro{max-width:720px}
 .frg{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:var(--sp3);align-items:start}
-.frow .fav,.frhead .fav{position:relative;flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--acc-bg);color:var(--acc-tx);font-weight:700;font-size:15px}
+.fav{position:relative;flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--acc-bg);color:var(--acc-tx);font-weight:700;font-size:15px}
+.fav>img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}.fav.kl{width:30px;height:30px;font-size:13px}.fav.mini{width:22px;height:22px;font-size:11px}.fav.gross{width:76px;height:76px;font-size:30px}
+nav .fav .fdot,nav button.tab.fnav .fav .fdot{width:7px;height:7px;border-color:var(--side)}
+.profk{display:flex;align-items:center;gap:16px;margin:0 0 12px}.profk>div{flex:1;min-width:0}.profk label{display:block;margin:0 0 4px;font-size:13px;font-weight:500}.profk .note{margin:6px 0 0}.set-sec .proft{margin:16px 0 8px}
+.profzs{display:flex;flex-wrap:wrap;gap:10px;padding:0 0 12px}.profz{width:48px;height:48px;padding:0;border:2px solid transparent;border-radius:50%;display:grid;place-items:center;cursor:pointer}.profz:hover{border-color:var(--acc)}
+.set-sec[data-cat="profil"] .row{display:flex;gap:8px;flex-wrap:wrap}.lcard .row+.onich{margin-top:14px}.onich{display:flex;align-items:center;gap:12px}.onich b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px}
 .fav .fdot{position:absolute;right:-1px;bottom:-1px;box-sizing:content-box;width:9px;height:9px;border-radius:50%;border:2px solid var(--surf);background:var(--tx3);opacity:1}.frhead .fav.on .fdot{background:var(--acc)}
-button.frow.sel{border-color:var(--acc);background:var(--sel)}#frList .homerow>.fav{flex:none}.fask{flex-wrap:wrap}.fask>span:not(.fdot){flex-basis:calc(100% - 24px)!important}
+button.frow.sel{border-color:var(--acc);background:var(--sel)}#frList .homerow>.fav{flex:none}.fask{flex-wrap:wrap}.fask>span:not(.fdot):not(.fav){flex-basis:calc(100% - 24px)!important}
 .frcode{display:flex;align-items:center;gap:10px;margin:14px 0 4px}.frcode span:first-child{flex:1;min-width:0}.frcode small{display:block;font-size:12px;color:var(--tx3);overflow-wrap:anywhere}.frcode b{font-size:16px;letter-spacing:.06em;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
 .frchat{display:flex;flex-direction:column;height:calc(100vh - var(--hh,53px) - 148px);min-height:420px;padding:0;overflow:hidden;position:sticky;top:calc(var(--hh,53px) + 16px)}
 .frhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 14px;border-bottom:1px solid var(--div)}.frhead:empty{display:none}.frwer{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}.frwer b{display:block;font-size:15px;color:var(--tx)}.frwer small{display:block;font-size:12.5px;color:var(--tx3)}.frcov{width:56px;height:36px;object-fit:cover;border-radius:6px}.frkn{display:flex;flex-wrap:wrap;gap:6px}
@@ -1664,6 +1669,7 @@ button.frow.sel{border-color:var(--acc);background:var(--sel)}#frList .homerow>.
   <div class="dlg-head"><svg class="ic s18" aria-hidden="true"><use href="#i-settings"/></svg><h2 id="setTitle">Einstellungen</h2><button id="setClose" class="ib" type="button" title="Schließen (Esc)" aria-label="Schließen"><svg class="ic s18" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="dlg-main">
   <div class="set-nav" role="tablist" aria-orientation="vertical">
+   <button class="set-tab" type="button" role="tab" data-cat="profil"><svg class="ic s18" aria-hidden="true"><use href="#i-crown"/></svg><span><b>Profil</b><small>Dein Name und Bild</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="farbe"><svg class="ic s18" aria-hidden="true"><use href="#i-palette"/></svg><span><b>Farbschema</b><small>Farben der App</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="ordner"><svg class="ic s18" aria-hidden="true"><use href="#i-hdd"/></svg><span><b>Speicherorte</b><small>Spiele, Saves, Cover …</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="controller"><svg class="ic s18" aria-hidden="true"><use href="#i-keyboard"/></svg><span><b>Controller</b><small>Tasten, Test, Emulatoren</small></span></button>
@@ -1673,6 +1679,10 @@ button.frow.sel{border-color:var(--acc);background:var(--sel)}#frList .homerow>.
    <button class="set-tab" type="button" role="tab" data-cat="quellen"><svg class="ic s18" aria-hidden="true"><use href="#i-book"/></svg><span><b>Quellen / Inspiration</b><small>Webseiten und Projekte</small></span></button>
   </div>
   <div class="dlg-body" id="setBody">
+   <div class="set-sec" data-cat="profil"><h3>Profil</h3><p class="note">So sehen dich die anderen in Online-Räumen, in der Freundesliste und beim Seed des Tages.</p>
+    <div class="profk"><span id="profBild"></span><div><label for="profName">Dein Name</label><input id="profName" class="zin" type="text" maxlength="24" placeholder="Wie sollen dich die anderen sehen?" autocomplete="off" spellcheck="false"><p id="profHinweis" class="note hide">Ein neuer Name gilt ab dem nächsten Raum.</p></div></div>
+    <div class="row"><button id="profWahl" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-image"/></svg><span>Eigenes Bild wählen</span></button><button id="profWeg" class="btn sm hide" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-trash"/></svg><span>Bild entfernen</span></button><input id="profDatei" class="hide" type="file" accept="image/*" tabindex="-1" aria-hidden="true"></div>
+    <p class="note proft">Oder ein fertiges Bild:</p><div id="profZeichen" class="profzs"></div></div>
    <div class="set-sec" data-cat="farbe"><h3>Farbschema</h3><p class="note">Gilt sofort für den ganzen Launcher und den Startbildschirm.</p><div class="schemes" id="schemes" role="radiogroup"></div></div>
    <div class="set-sec" data-cat="ordner"><h3>Speicherorte</h3><p class="note">Hier legt der Launcher seine Sachen ab. Jeden Ordner kannst du ändern. Beim Ändern fragt der Launcher, ob die vorhandenen Dateien mit umziehen sollen.</p><div id="storeList"></div><h3 class="set-h" style="margin-top:18px"><span>Weitere Spiele-Ordner</span><button id="addDir" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-folderplus"/></svg><span>Ordner hinzufügen</span></button></h3><p class="note">Der Launcher durchsucht den Spiele-Ordner und diese Ordner samt Unterordnern und ordnet deine Spieldateien automatisch den Spielen zu.</p><div id="dirList"></div><p style="margin-top:12px"><button id="rescan" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-refresh"/></svg><span>Neu durchsuchen</span></button></p><p class="note" id="verNote" style="margin-top:14px"></p></div>
    <div class="set-sec" data-cat="controller"><h3>Controller</h3><p class="note">Xbox-, PlayStation-, Switch-Pro- und andere Controller werden automatisch erkannt. Drück eine Taste, falls dein Controller noch nicht auftaucht.</p><div id="padBox"></div></div>
@@ -1733,6 +1743,7 @@ button.frow.sel{border-color:var(--acc);background:var(--sel)}#frList .homerow>.
 <script src="relay.js"></script>
 <script src="renderer.js"></script>
 <script src="quellen.js"></script>
+<script src="profil-ui.js"></script>
 <script src="turnier.js"></script>
 <script src="zuschauen.js"></script>
 <script src="room.js"></script>

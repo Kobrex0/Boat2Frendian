@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 const inv = (c) => (...a) => ipcRenderer.invoke(c, ...a);
 const UI0 = (() => { try { return ipcRenderer.sendSync("ui-get"); } catch (e) { return { instance: 1, ui: {} }; } })();
 contextBridge.exposeInMainWorld("api", {
-  version: UI0.version, showVersion: UI0.show || UI0.version, instance: UI0.instance, relays: UI0.relays, uiInit: UI0.ui, uiSave: o => ipcRenderer.send("ui-save", o), onSavesMoved: fn => ipcRenderer.on("saves-moved", (_, d) => fn(d)), onCfgChanged: fn => ipcRenderer.on("cfg-changed", () => fn()),
+  version: UI0.version, showVersion: UI0.show || UI0.version, instance: UI0.instance, relays: UI0.relays, uiInit: UI0.ui, profil: UI0.profil, profilSet: o => ipcRenderer.invoke("profil-set", o), uiSave: o => ipcRenderer.send("ui-save", o), onSavesMoved: fn => ipcRenderer.on("saves-moved", (_, d) => fn(d)), onCfgChanged: fn => ipcRenderer.on("cfg-changed", () => fn()),
   state: inv("state"), install: inv("install"), addDir: inv("add-dir"), rmDir: inv("rm-dir"), scan: inv("scan"),
   pickFile: inv("pick-file"), pickCustom: inv("pick-custom"), clearCustom: inv("clear-custom"),
   open: inv("open"), launch: inv("launch"), covers: inv("covers"), openCovers: inv("open-covers"), openDir: inv("open-dir"),

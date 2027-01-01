@@ -449,7 +449,7 @@ function drawOnline() {
   var dlg = $("setDlg");
   function setCat(c) { st.setCat = c; save(); [].forEach.call(dlg.querySelectorAll(".set-tab"), function (t) { t.classList.toggle("act", t.dataset.cat === c); }); [].forEach.call(dlg.querySelectorAll(".set-sec"), function (p) { p.classList.toggle("cat-off", p.dataset.cat !== c); }); }
   [].forEach.call(dlg.querySelectorAll(".set-tab"), function (t) { t.onclick = function () { setCat(t.dataset.cat); }; });
-  function open() { drawSchemes(); drawDirs(); drawStore(); $("covDir").textContent = (window._covDir || ""); dlg.classList.remove("hide"); setCat(st.setCat === "spiele" ? "ordner" : (st.setCat || "farbe")); }
+  function open() { __profil.zeichne(); drawSchemes(); drawDirs(); drawStore(); $("covDir").textContent = (window._covDir || ""); dlg.classList.remove("hide"); setCat(st.setCat === "spiele" ? "ordner" : (st.setCat || "farbe")); }
   function close() { dlg.classList.add("hide"); }
   $("settings").onclick = open; $("setClose").onclick = close;
   dlg.addEventListener("click", function (e) { if (e.target === dlg) close(); });
@@ -602,7 +602,8 @@ function moveFocus(dir, quick) {
       if (side.length) { var m = padFind(padMem[padCtx() + "|" + (side[0].z.id || side[0].z.tagName)]); if (za.id !== "tabs") m = side.map(function (c) { return c.e; }).find(function (e) { return e.matches(".tab.act"); }) || m; // in der Leiste steht man auf der aktuellen Seite
         n = m && padZone(m) !== za && (za.id !== "tabs" || seen(m)) ? m : best(side.filter(function (c) { return seen(c.e); }), near) || best(side, near); }
     }
-    if (!n && one && dir === "left") n = L.find(function (e) { return e !== a && e.matches(".set-tab.act"); });
+    if (one && dir === "left" && (!n || n.matches(".set-tab"))) n = L.find(function (e) { return e !== a && e.matches(".set-tab.act"); });
+    if (!n && one && dir === "right" && a.matches(".set-tab")) n = L.find(function (e) { return e.closest("#setBody") && e.offsetParent; }); // kurzer Inhalt: neben dem Reiter liegt nichts, dann oben hinein
     if (!n && !blocks) n = best(same.filter(function (c) { return c.off < 60 && !a.matches(".gcard"); }), near);
   } else if (!n) {
     if (one) same = same.filter(function (c) { return a.matches(".set-tab") ? c.e.matches(".set-tab") || dir === "up" : !c.e.matches(".set-tab"); }); // Einstellungen: Reiter und Inhalt nur links/rechts wechseln

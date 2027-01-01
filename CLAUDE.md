@@ -35,6 +35,7 @@ Goal of this file: spend as few tokens as possible. Keep it short; fix a line wh
 | Error report button (text without private data, messages kept in memory only): logic / UI | bericht.js / bericht-ui.js |
 | Controller UI / mappings written to emulators | pads.js / padcfg.js |
 | Online rooms: host, guest, races, room UI | room.js |
+| Own name and profile picture (Einstellungen → Profil, `__profil`, profil.json; others get a hash first, then ask for the picture) | profil-ui.js |
 | Friends: connection, keys, requests, stats window, `ZLFreunde` for other parts / page "Freunde" with chat, seed sharing, friends in the right bar (`__fchat`) | freunde-ui.js / freunde-seite.js |
 | Room connection (MQTT) / UDP tunnel for Dolphin and Azahar / ENet | relay.js / tunnel.js / enetproxy.js |
 | Tournament points (UI in room.js, `cup…`) | turnier.js |

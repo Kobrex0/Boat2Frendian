@@ -41,14 +41,14 @@
   }
   // Neu verbunden: Status schicken und nach dem der anderen fragen, offene Anfragen wiederholen
   function hallo() { clearTimeout(askT); askT = setTimeout(function () { status(true); fragen(); Object.keys(CH).forEach(statSend); }, 700); }
-  function beat() { api.friendsGet().then(function (o) { if (o && o.code === F.code) { F = fix(o); return channels(); } }).catch(function () {}).then(__fchat.lesen).then(function () { status(false); fragen(); redraw(); }); }
+  function beat() { api.friendsGet().then(function (o) { if (o && o.code === F.code) { F = fix(o); bilderMerken(); return channels(); } }).catch(function () {}).then(__fchat.lesen).then(function () { status(false); fragen(); redraw(); }); }
   function tick() { if (JSON.stringify(mine()) !== last) status(false); }
   function fragen() { F.list.forEach(function (f) { if (!f.x) post(f.c, "req"); }); }
   async function post(c, t) { var k = await hub.add("freund:" + c, true); return hub.send(k, { t: t, c: F.code, n: __room.name().slice(0, 24), x: F.key.x, y: F.key.y }); }
   function mine() {
     if (!F.on) return null;
     var g = Object.keys(RUN)[0] || "", m = g && !(D && D.cfg.custom[g]) && MODES[(st.rmode || {})[g]] ? st.rmode[g] : "", r = __room.meiner();
-    return { t: "p", v: 1 /* kann chatten */, c: F.code, n: __room.name(), g: g, m: m, r: r ? { c: r.code, g: r.game, n: r.n, p: r.players, s: r.started } : null };
+    return { t: "p", v: 1 /* kann chatten */, c: F.code, n: __room.name(), b: __profil.bild(), g: g, m: m, r: r ? { c: r.code, g: r.game, n: r.n, p: r.players, s: r.started } : null };
   }
   function status(frage) {
     var m = mine(); last = JSON.stringify(m);
@@ -80,13 +80,23 @@
     if (m.t === "s") return statDa(c, m.s);
     if (m.t === "sq") return statSend(c);
     if (m.t === "m" || m.t === "mk") return __fchat.post(c, m);
+    if (m.t === "pbq") { var a = F.on && __profil.antwort(m.h, c); if (a) hub.send(ch, Object.assign({ c: F.code }, a)); return; }
+    if (m.t === "pb") { if (P[m._f] && P[m._f].b === m.h && f.b !== m.h && await __profil.merke(m.h, m.d)) change(function (o) { var x = find(o.list, c); if (x) { x.b = m.h; x.bd = m.d; } }); return; }
     if (m.t !== "p") return;
     var r = m.r && typeof m.r === "object" && /^[A-Z0-9]{6}$/.test(m.r.c) && __room.spiel(m.r.g) ? { c: m.r.c, g: m.r.g, n: Number(m.r.n) | 0, p: Number(m.r.p) | 0, s: !!m.r.s } : null;
-    var war = best(c); P[m._f] = { v: Number(m.v) | 0, g: clean(m.g, 60), m: MODES[m.m] ? m.m : "", r: r, at: Date.now() };
+    var war = best(c); P[m._f] = { v: Number(m.v) | 0, g: clean(m.g, 60), m: MODES[m.m] ? m.m : "", r: r, b: __profil.kennung(m.b), at: Date.now() };
+    bildHolen(c, f, P[m._f].b);
     var n = clean(m.n, 24); if (n && n !== f.n) change(function (o) { var x = find(o.list, c); if (x) x.n = n; });
     if (m.q) { var me = mine(); if (me) { hub.send(ch, me); statSend(c); } }
     redraw(); __fchat.da(c, !war);
   }
+  // Profilbild: Im Status steht nur die Kennung. Das Bild selbst wird einmal geholt und in freunde.json gemerkt, so sieht man es auch offline
+  function bildHolen(c, f, h) {
+    if (h === (f.b || "")) return; var da = h && __profil.bekannt(h);
+    if (!h || da) return change(function (o) { var x = find(o.list, c); if (!x) return; if (h) { x.b = h; x.bd = da; } else { delete x.b; delete x.bd; } });
+    if (__profil.fehlt(h)) hub.send(CH[c], { t: "pbq", c: F.code, h: h });
+  }
+  function bilderMerken() { F.list.forEach(function (f) { if (f.b && f.bd && !__profil.bekannt(f.b)) __profil.merke(f.b, f.bd).then(function (ok) { if (ok) redraw(true); }); }); }
   async function brief(m) {
     var c = m.c, n = clean(m.n, 24) || "Spieler", f = isCode(c) && c !== F.code && find(F.list, c);
     if ((m.t !== "req" && m.t !== "ok") || !isCode(c) || c === F.code || !/^[\w-]{43}$/.test(m.x) || !/^[\w-]{43}$/.test(m.y) || await codeOf(m.x, m.y) !== c) return;
@@ -127,7 +137,7 @@
     return r ? [g, "Raum: " + __room.spiel(r.g), r.n + " von " + r.p + " Spielern", r.s ? "läuft schon" : "wartet"].filter(Boolean).join(" · ") : g || "Online";
   }
   function offen(r) { return r && r.n < r.p && (!r.s || r.g === "coop" || r.g === "coopmm"); } // im laufenden Spiel nimmt nur der Koop noch jemanden auf
-  function row(n, sub, on) { var d = el("div", "homerow frow" + (on ? " on" : "")), s = el("span"); d.appendChild(el("span", "fdot")); s.appendChild(document.createTextNode(n)); s.appendChild(el("small", null, sub)); d.appendChild(s); return d; }
+  function row(n, sub, on, bild) { var d = el("div", "homerow frow" + (on ? " on" : "")), s = el("span"); if (bild !== undefined) { var a = __profil.avatar(n, bild, "kl"); a.appendChild(el("span", "fdot")); d.appendChild(a); } else d.appendChild(el("span", "fdot")); s.appendChild(document.createTextNode(n)); s.appendChild(el("small", null, sub)); d.appendChild(s); return d; }
   // Der Name wird zum Knopf für den Chat
   function klickbar(d, c) {
     var s = d.children[1], b = el("button", "fname"); b.type = "button"; b.title = "Chat öffnen"; b.dataset.k = "fc-" + c; while (s.firstChild) b.appendChild(s.firstChild);
@@ -164,13 +174,13 @@
   function entfernen(c, n) { var e = btn("trash", entf === c ? "Wirklich entfernen?" : "", "sm", function () { if (entf === c) return remove(c); entf = c; redraw(true); setTimeout(function () { if (entf === c) { entf = ""; redraw(true); } }, 5000); }); e.title = "Freund entfernen, löscht auch euren Chat"; e.setAttribute("aria-label", entf === c ? "Wirklich entfernen?" : n + " entfernen"); e.dataset.k = "fd-" + c; return e; }
   function home(l) {
     l.innerHTML = ""; var L = sorted().filter(function (x) { return x.p; });
-    L.forEach(function (x) { var d = row(x.f.n || fmt(x.f.c), text(x), true); d.dataset.c = x.f.c; klickbar(d, x.f.c); raumKnoepfe(d, x); l.appendChild(d); });
+    L.forEach(function (x) { var d = row(x.f.n || fmt(x.f.c), text(x), true, x.f.b || ""); d.dataset.c = x.f.c; klickbar(d, x.f.c); raumKnoepfe(d, x); l.appendChild(d); });
     var n = F.ask.length, u = __fchat.neu(); if (n) l.appendChild(el("p", "note", n === 1 ? "Eine neue Freundschaftsanfrage." : n + " neue Freundschaftsanfragen.")); if (u) l.appendChild(el("p", "note", u === 1 ? "Eine neue Nachricht." : u + " neue Nachrichten."));
     if (!L.length && !n && !u) l.appendChild(el("p", "note", "Gerade ist keiner online."));
   }
   // Nur neu zeichnen, wenn sich etwas Sichtbares geändert hat
   function redraw(immer) {
-    if (!F) return; if (OFFEN) OFFEN.draw(); var k = JSON.stringify([!!servers, F.ask, sorted().map(function (x) { return [x.f.c, x.f.n, text(x), !!x.p]; })]); if (!immer && k === drawn) return; drawn = k;
+    if (!F) return; if (OFFEN) OFFEN.draw(); var k = JSON.stringify([!!servers, F.ask, sorted().map(function (x) { return [x.f.c, x.f.n, x.f.b, text(x), !!x.p]; })]); if (!immer && k === drawn) return; drawn = k;
     __fchat.leiste(); if (view === "fr") __fchat.zeichne(); else if (view === "home" && $("homeFriends")) home($("homeFriends"));
   }
 
@@ -185,5 +195,5 @@
     onChange: function (cb) { HORCH.push(cb); }
   };
   window.addEventListener("beforeunload", function () { if (hub) hub.sendBye(); });
-  api.friendsGet().then(function (o) { if (!o || F) return; F = fix(o); return __fchat.lesen().then(start).then(function () { melden(); __fchat.leiste(); if (view === "home") drawHome(); else redraw(true); }); }).catch(function (e) { console.error(e); });
+  api.friendsGet().then(function (o) { if (!o || F) return; F = fix(o); bilderMerken(); return __fchat.lesen().then(start).then(function () { melden(); __fchat.leiste(); if (view === "home") drawHome(); else redraw(true); }); }).catch(function (e) { console.error(e); });
 })();
