@@ -338,7 +338,7 @@
     else if (m.t === "closed") { toast("Der Host hat den Raum geschlossen."); leave(true); }
     else if (m.t === "invite" && typeof m.url === "string") { if (R.invite === m.url) return; R.invite = m.url; R.turn = m.turn && typeof m.turn === "object" ? m.turn : null; api.gbaOpen(gbaOpts({ url: m.url, turn: R.turn })).then(function () { addChat("", "Four Swords wird geöffnet …", true); }, function (e) { toast(errText(e)); }); }
     else if (m.t === "tun") { var first = !R.tunInfo; R.tunInfo = true; R.turn = m.turn && typeof m.turn === "object" ? m.turn : null; if (first && R.started) onStartGuest(); }
-    else if (m.t === "emu") { var on = !!m.on; if (on !== !!R.hostEmu) { var was1 = R.hostEmu; R.hostEmu = on; if (R.started && (on || was1)) addChat("", on ? (R.game === "tfh" ? "Der Host hat seinen Azahar-Raum erstellt. Jetzt in Azahar: Multiplayer → Direktverbindung zum Raum → Verbinden." : "Der Host hostet in Dolphin. Jetzt in Dolphin: Werkzeuge → NetPlay starten → Reiter „Verbinden“ → Verbinden.") : (R.game === "tfh" ? "Der Azahar-Raum des Hosts ist zu." : "Der Host hostet in Dolphin nicht mehr."), true); redraw(); } }
+    else if (m.t === "emu") { var on = !!m.on; if (on !== !!R.hostEmu) { var was1 = R.hostEmu; R.hostEmu = on; if (R.started && (on || was1)) addChat("", on ? (R.game === "tfh" ? "Der Host hat seinen Azahar-Raum erstellt. Jetzt in Azahar: Mehrspieler → Direkt verbinden → Verbinden." : "Der Host hostet in Dolphin. Jetzt in Dolphin: Extras → NetPlay starten → Reiter „Verbinden“ → Verbinden.") : (R.game === "tfh" ? "Der Azahar-Raum des Hosts ist zu." : "Der Host hostet in Dolphin nicht mehr."), true); redraw(); } }
     else if (m.t === "dolphin") { var nc = clean(m.code, 40); if (nc && nc !== R.dolphinCode) { R.dolphinCode = nc; R.oldWay = true; addChat("", "Der Host nutzt die alte Methode (Traversal-Server). Host-Code: " + nc + " (schon in Dolphin eingetragen und kopiert)", true); } if (R.started && R.dolphinCode) guestDolphin(); }
   }
   function guestTick() {
@@ -533,15 +533,15 @@
   function guestStart() {
     if (COOPS[R.game] && R.rejoined) { R.rejoined = false; addChat("", "Du bist wieder im Raum. Läuft dein Spiel noch, spielst du einfach weiter. Sonst oben auf „Spiel nochmal öffnen“ klicken.", true); return; }
     if (COOPS[R.game]) { launchCoop(); addChat("", COOPS[R.game].name + " startet und verbindet sich von selbst mit dem Koop-Raum.", true); return; }
-    if (TUNGAME[R.game] && R.rejoined && R.tunInfo) { R.launched = true; tunOn(); addChat("", "Du bist wieder im Raum, die Verbindung zum Host wird neu aufgebaut. " + (R.game === "tfh" ? "Verbinde dich danach in Azahar neu: Multiplayer → Direktverbindung zum Raum → Verbinden. Ist Azahar zu, klick oben auf „Azahar nochmal öffnen“." : "Verbinde dich danach in Dolphin neu: Werkzeuge → NetPlay starten → Reiter „Verbinden“ → Verbinden. Dann startet der Host das Spiel neu. Ist Dolphin zu, klick oben auf „Dolphin nochmal öffnen“."), true); return; }
-    if (TUNGAME[R.game]) { if (R.tunInfo) { launchTun(); addChat("", R.game === "tfh" ? "Azahar startet Tri Force Heroes. Sobald der Host seinen Raum erstellt hat: Multiplayer → Direktverbindung zum Raum → Verbinden (Adresse und Port sind schon eingetragen)." : "Dolphin öffnet sich. Sobald der Host hostet: Werkzeuge → NetPlay starten → Reiter „Verbinden“ → Verbinden (Adresse und Port sind schon eingetragen).", true); } else { send({ t: "need-tun" }); addChat("", "Das Spiel startet, die Verbindung zum Host wird vorbereitet …", true); } }
+    if (TUNGAME[R.game] && R.rejoined && R.tunInfo) { R.launched = true; tunOn(); addChat("", "Du bist wieder im Raum, die Verbindung zum Host wird neu aufgebaut. " + (R.game === "tfh" ? "Verbinde dich danach in Azahar neu: Mehrspieler → Direkt verbinden → Verbinden. Ist Azahar zu, klick oben auf „Azahar nochmal öffnen“." : "Verbinde dich danach in Dolphin neu: Extras → NetPlay starten → Reiter „Verbinden“ → Verbinden. Dann startet der Host das Spiel neu. Ist Dolphin zu, klick oben auf „Dolphin nochmal öffnen“."), true); return; }
+    if (TUNGAME[R.game]) { if (R.tunInfo) { launchTun(); addChat("", R.game === "tfh" ? "Azahar startet Tri Force Heroes. Sobald der Host seinen Raum erstellt hat: Mehrspieler → Direkt verbinden → Verbinden (Adresse und Port sind schon eingetragen)." : "Dolphin öffnet sich. Sobald der Host hostet: Extras → NetPlay starten → Reiter „Verbinden“ → Verbinden (Adresse und Port sind schon eingetragen).", true); } else { send({ t: "need-tun" }); addChat("", "Das Spiel startet, die Verbindung zum Host wird vorbereitet …", true); } }
     else addChat("", "Das Spiel startet. Das Four-Swords-Fenster öffnet sich von selbst, sobald der Host bereit ist.", true);
   }
   function openDolphin(code) { var g = fsa(); return (emuReady(g) ? Promise.resolve() : install("dolphin")).then(function () { return api.launch(g.t, 0, "netplay", { rr: R ? rref() : null, name: myName(), code: typeof code === "string" ? code : "" }); }).catch(function (e) { toast(errText(e)); }); }
   function guestDolphin() {
     if (!R || R.openedFor === R.dolphinCode) return; R.openedFor = R.dolphinCode;
     api.clip(R.dolphinCode); openDolphin(R.dolphinCode);
-    addChat("", "Dolphin öffnet sich. Dort: Werkzeuge → NetPlay beitreten → Verbindungsart „Traversal-Server“ → Verbinden. Der Host-Code steht schon drin.", true);
+    addChat("", "Dolphin öffnet sich. Dort: Extras → NetPlay starten → Reiter „Verbinden“ → Verbindungsart „Traversal-Server“ → Verbinden. Der Host-Code steht schon drin.", true);
   }
   // Host: Dolphin-Host-Code aus der Zwischenablage erkennen (im Dolphin-NetPlay-Fenster auf „Kopieren“ klicken)
   function watchClip() {
@@ -611,13 +611,13 @@
       others.forEach(function (m) {
         var p = (T.peers || []).find(function (x) { return x.seat === m.seat; }), li = el("div", "pl");
         li.appendChild(el("span", "pseat p" + (m.seat + 1), "P" + (m.seat + 1)));
-        var pn = el("span", "pname", m.name); pn.appendChild(el("small", p ? "" : "pwarn", p ? pingText(p.rtt) + " · " + p.route : "noch nicht im Tunnel")); li.appendChild(pn);
+        var pn = el("span", "pname", m.name + " · "); pn.appendChild(el("small", p ? "" : "pwarn", p ? pingText(p.rtt) + " · " + p.route : "noch nicht im Tunnel")); li.appendChild(pn);
         var rd = el("span", "pready" + (p ? " ok" : "")); rd.innerHTML = p ? ic("check", "s14") : ""; rd.appendChild(document.createTextNode(p ? "Verbunden" : "Wartet")); li.appendChild(rd);
         box.appendChild(li);
       });
     } else {
       var li2 = el("div", "pl"); li2.appendChild(el("span", "pseat p1", "Host"));
-      var pn2 = el("span", "pname", T.up ? "Verbunden" : "Verbinde …"); if (T.up) pn2.appendChild(el("small", "", pingText(T.rtt) + " · " + (T.route || "direkt"))); li2.appendChild(pn2); box.appendChild(li2);
+      var pn2 = el("span", "pname", T.up ? "Verbunden · " : "Verbinde …"); if (T.up) pn2.appendChild(el("small", "", pingText(T.rtt) + " · " + (T.route || "direkt"))); li2.appendChild(pn2); box.appendChild(li2);
     }
     c.appendChild(box);
   }
@@ -635,8 +635,8 @@
     if (TUNGAME[R.game]) send({ t: "tun", turn: myTurn() });
     R.started = true; sync();
     if (COOPS[R.game]) { launchCoop(); addChat("", COOPS[R.game].name + " startet bei allen und verbindet sich von selbst mit dem Koop-Raum.", true); }
-    else if (R.game === "dolphin") { launchTun(); addChat("", "Dolphin öffnet sich. Dort: Werkzeuge → NetPlay starten → Reiter „Hosten“ → Four Swords Adventures → Hosten. Alles andere (Verbindungsart, Port) ist schon eingestellt.", true); }
-    else if (R.game === "tfh") { launchTun(); addChat("", "Azahar startet Tri Force Heroes. Dort: Multiplayer → Raum erstellen → Raum erstellen (Name, Port und „Nicht gelistet“ sind schon eingetragen). Danach verbinden sich deine Mitspieler.", true); }
+    else if (R.game === "dolphin") { launchTun(); addChat("", "Dolphin öffnet sich. Dort: Extras → NetPlay starten → Reiter „Host“ → Four Swords Adventures → Host. Alles andere (Verbindungsart, Port) ist schon eingestellt.", true); }
+    else if (R.game === "tfh") { launchTun(); addChat("", "Azahar startet Tri Force Heroes. Dort: Mehrspieler → Raum erstellen → Raum hosten (Name, Port und „Nicht-gelistet“ sind schon eingetragen). Danach verbinden sich deine Mitspieler.", true); }
     else { api.gbaOpen(gbaOpts({ players: R.players, assist: R.assist, host: true })).then(function () { addChat("", "Four Swords wird geladen. Die Online-Sitzung startet automatisch, die Einladungen gehen von selbst an deine Mitspieler.", true); }, function (e) { R.started = false; R.players = pl0; sync(); toast(errText(e)); }); }
   }
   api.onGbaStatus(function (d) {
@@ -1298,10 +1298,10 @@
     if (R.game === "gba") { c.appendChild(el("p", null, host ? "Bekommt ein Mitspieler kein Bild? „Fenster wieder öffnen“ startet die Sitzung neu und verschickt neue Einladungen." : "Du siehst dein Bild im Four-Swords-Fenster und steuerst dort deinen Link. Fenster zu? Oben öffnest du es wieder.")); return; }
     // Four Swords Adventures (Dolphin) und Tri Force Heroes (Azahar) über den Tunnel
     var tf = R.game === "tfh", hostEmu = R.hostEmu;
-    c.appendChild(list(host ? (tf ? ["Azahar hat Tri Force Heroes gestartet. Oben im Menü: Multiplayer → Raum erstellen.", "Im Fenster nichts ändern (Name, Port und „Nicht gelistet“ sind eingetragen), Spiel wählen → „Raum erstellen“.", "Im Spiel: alle gehen bis zur Plaza in die Burg, dann Mehrspieler → Lokales Spiel.", "Jeder braucht in Azahar einen eigenen Namen. Der Launcher setzt ihn automatisch auf deinen Raum-Namen."]
-      : ["In Dolphin: Werkzeuge → NetPlay starten → Reiter „Hosten“ → Four Swords Adventures auswählen → Hosten. (Direkte Verbindung und Port sind schon eingestellt.)", "Warte, bis alle im NetPlay-Fenster sind. Dann „Controller zuweisen“ → für jeden Spieler einen GBA-Port wählen → Start.", "Ruckelt es? Im NetPlay-Fenster den Puffer (Buffer) etwas erhöhen. Faustregel: Ping geteilt durch 8, mindestens 4."])
-      : (tf ? ["Azahar hat Tri Force Heroes gestartet.", hostEmu ? "Der Host-Raum ist offen: Multiplayer → Direktverbindung zum Raum → Verbinden. (Adresse 127.0.0.1 und Port sind dein Tunnel, nicht ändern.)" : "Warte, bis der Host seinen Raum erstellt hat. Dann: Multiplayer → Direktverbindung zum Raum → Verbinden.", "Im Spiel: zur Plaza in die Burg, dann Mehrspieler → Lokales Spiel."]
-      : [hostEmu ? "Der Host hostet: In Dolphin Werkzeuge → NetPlay starten → Reiter „Verbinden“ → Verbinden. (Adresse 127.0.0.1 und Port sind dein Tunnel, nicht ändern.)" : "Warte, bis der Host in Dolphin hostet. Dann: Werkzeuge → NetPlay starten → Reiter „Verbinden“ → Verbinden.", "Der Host weist die Controller zu und startet das Spiel."])));
+    c.appendChild(list(host ? (tf ? ["Azahar hat Tri Force Heroes gestartet. Oben im Menü: Mehrspieler → Raum erstellen.", "Im Fenster nichts ändern (Name, Port und „Nicht-gelistet“ sind eingetragen), dann „Raum hosten“.", "Im Spiel: alle gehen bis zur Plaza in die Burg, dann Mehrspieler → Lokales Spiel.", "Jeder braucht in Azahar einen eigenen Namen. Der Launcher setzt ihn automatisch auf deinen Raum-Namen."]
+      : ["In Dolphin: Extras → NetPlay starten → Reiter „Host“ → Four Swords Adventures auswählen → Host. (Direkte Verbindung und Port sind schon eingestellt.)", "Warte, bis alle im NetPlay-Fenster sind. Dann „Controller-Ports zuweisen“ → für jeden Spieler einen GBA-Port wählen → Start.", "Ruckelt es? Im NetPlay-Fenster den Puffer (Buffer) etwas erhöhen. Faustregel: Ping geteilt durch 8, mindestens 4."])
+      : (tf ? ["Azahar hat Tri Force Heroes gestartet.", hostEmu ? "Der Host-Raum ist offen: Mehrspieler → Direkt verbinden → Verbinden. (Adresse 127.0.0.1 und Port sind dein Tunnel, nicht ändern.)" : "Warte, bis der Host seinen Raum erstellt hat. Dann: Mehrspieler → Direkt verbinden → Verbinden.", "Im Spiel: zur Plaza in die Burg, dann Mehrspieler → Lokales Spiel."]
+      : [hostEmu ? "Der Host hostet: In Dolphin Extras → NetPlay starten → Reiter „Verbinden“ → Verbinden. (Adresse 127.0.0.1 und Port sind dein Tunnel, nicht ändern.)" : "Warte, bis der Host in Dolphin hostet. Dann: Extras → NetPlay starten → Reiter „Verbinden“ → Verbinden.", "Der Host weist die Controller zu und startet das Spiel."])));
     var ct = card("chart", "Verbindung"); tunCard(ct); L.appendChild(ct);
     if (!tf) { // alte Methode als Notlösung (Traversal-Server von Dolphin, Host-Code)
       var det = el("details", "oldway"); det.appendChild(el("summary", null, "Notlösung: alte Methode mit Host-Code (Traversal-Server)"));
