@@ -2,12 +2,13 @@
 // Neben dem Saves-Ordner liegt „Saves-Sicherungen“ mit demselben Aufbau, dazu ein Ordner pro Zeitpunkt:
 //   Saves\Ocarina of Time\Koop\file1.sav  ->  Saves-Sicherungen\Ocarina of Time\Koop\2026-12-23 20-12-21\file1.sav
 // Gesichert wird beim Öffnen des Launchers, vor jedem Spielstart, nach dem Spiel, vor dem Löschen und alle 5 Minuten, immer nur was sich geändert hat.
-// Von jedem Spielstand bleiben 4 Sicherungen im Wechsel: Jede neue ersetzt die älteste.
+// Von jedem Spielstand bleiben die 4 neuesten, dazu die letzte von jedem der letzten 7 Spieltage und der letzten 8 Spielwochen (Kai, 31.12.2026).
+// Savestates-Ordner sind groß, dort bleiben nur die 4 neuesten.
 // Zurückholen: auf der Spielseite „Notfall-Spielstand“ (list und restore) oder von Hand aus dem Zeit-Ordner in den Saves-Ordner kopieren.
 "use strict";
 const path = require("path"), fs = require("fs"), fsp = fs.promises;
 const DIRS = require("./dirs.js"), { moveTree } = require("./saves.js");
-const EVERY = 5 * 60000, NEWEST = 4;
+const EVERY = 5 * 60000, NEWEST = 4, DAYS = 7, WEEKS = 8;
 const STAMP = /^\d{4}-\d\d-\d\d \d\d-\d\d-\d\d$/;
 // Diese Ordner gehören zusammen (mehrere Dateien = ein Spielstand) und werden als Ganzes gesichert: Dolphin, Azahar, Cemu, Savestates
 const WHOLE = /^(GameCube|Wii|EUR|USA|JAP|Savestates|[0-9a-f]{8}|[0-9a-f]{16})$/i;
@@ -50,17 +51,24 @@ const PINS = () => path.join(root(), "immer-behalten.json");
 async function pins() { try { const j = JSON.parse(await fsp.readFile(PINS(), "utf8")); return Array.isArray(j) ? new Set(j) : new Set(); } catch (e) { return new Set(); } }
 async function pin(set, key) { if (set.has(key)) return; for (const k of await pins()) set.add(k); set.add(key); /* ein zweites Fenster kann inzwischen etwas angeheftet haben */ await fsp.mkdir(root(), { recursive: true }); await fsp.writeFile(PINS() + ".tmp", JSON.stringify([...set], null, 1)); await fsp.rename(PINS() + ".tmp", PINS()); }
 
-// Was bleibt: die 4 neuesten und alle angehefteten (stamps: neueste zuerst)
-function keep(stamps, pinned) { return new Set(stamps.filter((s, i) => i < NEWEST || pinned(s))); }
+// Montag der Woche, in der ein Zeit-Ordner liegt
+function weekOf(s) { const [y, m, d] = s.slice(0, 10).split("-").map(Number), t = new Date(Date.UTC(y, m - 1, d)); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); }
+// Was bleibt: die 4 neuesten, je eine pro Tag und Woche und alle angehefteten (stamps: neueste zuerst). Gezählt werden nur Tage mit Sicherung:
+// Wer lange nicht spielt, verliert dadurch nichts.
+function keep(stamps, pinned, name) {
+  const K = new Set(stamps.filter((s, i) => i < NEWEST || pinned(s))); if (/^Savestates$/i.test(name || "")) return K;
+  for (const [n, of] of [[DAYS, s => s.slice(0, 10)], [WEEKS, weekOf]]) { const seen = new Set(); for (const s of stamps) { const k = of(s); if (seen.has(k)) continue; if (seen.size === n) break; seen.add(k); K.add(s); } }
+  return K;
+}
 async function drop(dir, s, name) { await fsp.rm(path.join(dir, s, name), { recursive: true, force: true }); await fsp.rmdir(path.join(dir, s)).catch(() => {}); }
 
 // Aufräumen nur, solange es den Spielstand noch gibt. Zu einem gelöschten kommt nichts mehr dazu, also bleibt da alles liegen.
-async function tidy(u, dir, L, P) { const K = keep(L, s => P.has(path.join(u.rel, s, u.name).split(path.sep).join("/"))); for (const s of L) if (!K.has(s)) await drop(dir, s, u.name); }
+async function tidy(u, dir, L, P) { const K = keep(L, s => P.has(path.join(u.rel, s, u.name).split(path.sep).join("/")), u.name); for (const s of L) if (!K.has(s)) await drop(dir, s, u.name); }
 async function one(u, stamp, have, P) {
   const src = path.join(DIRS.get("saves"), u.rel, u.name), dir = path.join(root(), u.rel), all = have.filter(x => x.names.has(u.name)).map(x => x.s), last = all[0];
   let A = await files(src); if (!A.length) return false;
   // Steht genau dieser Stand schon in einer der Sicherungen (nichts geändert oder gerade zurückgeholt), verdrängt er keine andere
-  const K = keep(all, s => P.has(path.join(u.rel, s, u.name).split(path.sep).join("/")));
+  const K = keep(all, s => P.has(path.join(u.rel, s, u.name).split(path.sep).join("/")), u.name);
   for (const s of all) { if (!K.has(s)) continue; const b = path.join(dir, s, u.name); if (await same(src, A, b, await files(b))) { await tidy(u, dir, all, P); return false; } }
   if (last) { const a = await whose(path.join(dir, last, u.name)); if (a && a !== await whose(src)) await pin(P, path.join(u.rel, last, u.name).split(path.sep).join("/")); }
   const dst = path.join(dir, stamp, u.name), tmp = dst + "." + process.pid + ".teil"; await fsp.mkdir(path.dirname(dst), { recursive: true });

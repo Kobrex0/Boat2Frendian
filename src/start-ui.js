@@ -16,9 +16,11 @@ function homeFavs() { return ALL.filter(isFav).sort(function (a, b) { return st.
     var top = el("div", "ptop"), tl = el("div"); tl.appendChild(el("h2", null, g ? "Weiterspielen" : "Start")); tl.appendChild(el("p", null, g ? "Dein zuletzt gespieltes Spiel." : "Hier steht bald dein zuletzt gespieltes Spiel.")); top.appendChild(tl); V.appendChild(top);
     if (g) { V.appendChild(hero(g)); var q = card("bulb", "Offene Quest"), ql = el("div", "homelist"); q.id = "homeQuest"; q.appendChild(ql); q.classList.add("hide"); V.appendChild(q); quests(g); if (neu) loadQuest(g); }
     else { var r = el("div", "row"); r.appendChild(btn("grid", "Zur Bibliothek", "go", function () { show("lib"); })); V.appendChild(r); }
+    var tc = card("cal", "Seed des Tages"), t0 = el("div", "homelist"); t0.id = "homeTag"; tc.appendChild(t0); V.appendChild(tc); homeTag();
     V.appendChild(el("h2", "lib-h", "Favoriten"));
     if (F.length) { var G = el("div", "libgrid"); F.forEach(function (x) { G.appendChild(gameCard(x, x.p)); }); V.appendChild(G); }
     else V.appendChild(el("p", "lib-n", "Noch keine. Der Stern auf einer Spielseite legt das Spiel hier ab."));
+    if (__freunde.an()) { var fc = card("heart", "Freunde"), fl = el("div", "homelist"), fr = el("div", "row"); fl.id = "homeFriends"; fc.appendChild(fl); fr.appendChild(btn("heart", "Freundesliste", "sm", function () { __room.tab("friends"); show("on"); })); fc.appendChild(fr); V.appendChild(fc); __freunde.home(fl); }
     var c = card("sword", "Offene Online-Räume"), l = el("div", "homelist"), rr = el("div", "row"); l.id = "homeRooms"; c.appendChild(l);
     rr.appendChild(btn("sword", "Raum erstellen oder beitreten", "sm", function () { show("on"); })); c.appendChild(rr); V.appendChild(c); homeRooms(); if (neu) loadRooms();
   };
@@ -28,6 +30,8 @@ function homeFavs() { return ALL.filter(isFav).sort(function (a, b) { return st.
     else g.slots.forEach(function (s, i) { var viele = g.slots.length > 1, b = btn("play", RUN[g.t] ? "Läuft …" : viele ? s.l : "Weiterspielen", "go", function () { if (viele) play(g, i); else play(g); }); b.disabled = !!RUN[g.t]; b.dataset.k = "home-" + i; if (!RUN[g.t] || !i) hb.act.appendChild(b); });
     hb.act.appendChild(btn("right", "Spielseite", "", function () { show("game", g); })); return hb.hero;
   }
+
+  window.homeTag = function () { var l = $("homeTag"); if (!l) return; l.innerHTML = ""; var k = ZLTages.kurz(), r = zeile("div", k.t, k.s, "homeTag"); r.appendChild(btn(k.offen ? "play" : "right", k.offen ? "Zum Lauf" : "Ansehen", "sm", ZLTages.oeffnen)); l.appendChild(r); };
 
   /* ---------- Quest ---------- */
   async function loadQuest(g) { var n = ++qseq, m = modeOf(g), L = []; try { if (m !== "rando" && m !== "ap") L = await api.questNow(g.t, g.emu); } catch (e) { console.error(e); } if (n !== qseq) return; QUEST[g.t] = L; if (view === "home" && homeGame() === g) quests(g); }
@@ -50,6 +54,7 @@ function homeFavs() { return ALL.filter(isFav).sort(function (a, b) { return st.
     var l = $("homeRooms"); if (!l || !window.__room) return; l.innerHTML = ""; var M = __room.meiner(), L = (M ? [M] : []).concat(ROOMS.filter(function (x) { return !M || x.code !== M.code; }));
     L.forEach(function (x) {
       var r = zeile("div", __room.spiel(x.game), [__room.fmt(x.code), x.mine ? "du bist drin" : x.host ? "Host " + x.host : "", x.n + " von " + x.players + " Spielern", x.started ? "läuft schon" : "wartet"].filter(Boolean).join(" · "), "hr-" + x.code);
+      if (x.game === "race" && !x.mine) r.appendChild(btn("play", "Zuschauen", "sm", function () { __room.watch(x.code); show("on"); }));
       r.appendChild(btn("right", x.mine ? "Zum Raum" : "Beitreten", "sm go", function () { if (!x.mine) __room.join(x.code); show("on"); })); l.appendChild(r);
     });
     if (!L.length) l.appendChild(el("p", "note", sucht ? "Sucht …" : "Gerade ist keiner offen. Hier stehen Räume, in denen du in den letzten 24 Stunden warst."));

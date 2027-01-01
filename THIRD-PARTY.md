@@ -73,8 +73,12 @@ Karten im Item-Tracker: Kartenbilder, Koordinaten und Ortsnamen lädt der Launch
 
 Symbole im Item-Tracker: Die Original-Symbole aus den Spielen (© Nintendo) lädt der Launcher beim Einschalten des Trackers vom [Zelda Wiki](https://zeldawiki.wiki) und einige aus den oben genannten Paketen. Sie liegen nur auf dem PC des Benutzers. In `src/tracker-bilder.js` stehen nur die Dateinamen. Genauso kommen die Kartenbilder für Zelda II, Four Swords, Phantom Hourglass, Spirit Tracks, Tri Force Heroes und die beiden Tingle-Spiele vom Zelda Wiki (`WIKI` in `src/karten-eigen.js`).
 
+Namen von Orten und Items je Sprache (`src/namen/`): offizielle Namen aus den Spielen (© Nintendo), nachgeschlagen in den Namenstabellen des [Zelda Wiki](https://zeldawiki.wiki) und in den Übersetzungen von [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright).
+
 Woran man im Spielstand erkennt, dass ein Fundort erledigt ist, stammt aus den Listen von [Archipelago](https://github.com/ArchipelagoMW/Archipelago) (MIT, © 2017 LLCoolDave und weitere), [Archipelago-SoH](https://github.com/HarbourMasters/Archipelago-SoH) und [Twilight_Princess_apworld](https://github.com/WritingHusky/Twilight_Princess_apworld) (MIT, © 2024 tanjo3).
 
 Was im normalen Spiel an einem Fundort liegt (Herzteile, Feen, Maiamais und andere Sammelsachen), ist als reine Tatsache nachgeschlagen in: wwrando, Randomizer-Web-Generator (zsrtp), ssrando, oracles-randomizer-ng (Stewmath), OoT-Randomizer, z17-randomizer, LADX-Disassembly, 2ship2harkinian und im Zelda Wiki (`tools/karten/vanilla.js`, `tools/karten/zusatz.js`, `src/karten-klein.js`). Code daraus ist nicht enthalten. Die Lage der Krog-Samen lädt der Launcher mit der Karte von zeldadungeon/maps.
 
 Für Zelda II, Four Swords, Phantom Hourglass, Spirit Tracks, Tri Force Heroes und die beiden Tingle-Spiele zeichnet der Launcher einfache Karten selbst (`src/karten-eigen.js`).
+
+Auflösungs-Pakete für Cemu in `tools/cemu-grafik`: aus [cemu_graphic_packs](https://github.com/cemu-project/cemu_graphic_packs) (CC0 1.0). HD-Texturen sind nicht enthalten, der Launcher lädt sie nur auf Wunsch direkt von der Seite des jeweiligen Autors.

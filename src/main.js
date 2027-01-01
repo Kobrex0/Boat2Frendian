@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
 const path = require("path"), fs = require("fs"), fsp = fs.promises, { spawn, execFile } = require("child_process");
+const BERICHT = require("./bericht.js"); BERICHT.hook();
 const EMU = require("./emulators");
 const { ZELDA } = require("./games");
 
@@ -98,6 +99,10 @@ fs.watchFile(CFG, { interval: 1500 }, () => { if (reloadCfg() && win && !win.isD
 // Oberflächen-Einstellungen (Name, Farbschema …) für weitere Fenster mitgeben
 const UI_STATE = path.join(DATA, "ui-state.json");
 ipcMain.on("ui-get", e => { let o = {}; try { o = JSON.parse(fs.readFileSync(UI_STATE, "utf8")); } catch (x) {} e.returnValue = { version: VERSION, show: SHOW_VERSION, instance: INSTANCE, ui: o, relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null }; });
+// Freundesliste: eigene Datei, die sich alle Fenster teilen (enthält den privaten Schlüssel, darum nicht in config.json oder ui-state.json)
+const FRIENDS = path.join(DATA, "freunde.json");
+ipcMain.handle("friends-get", () => { for (const f of [FRIENDS, FRIENDS + ".sicherung"]) try { const o = JSON.parse(fs.readFileSync(f, "utf8")); if (o && o.key) return o; } catch (e) {} return null; });
+ipcMain.handle("friends-set", async (_, o) => { if (!o || typeof o !== "object" || !o.key) return false; const txt = JSON.stringify(o); await writeCfg(FRIENDS, txt); await writeCfg(FRIENDS + ".sicherung", txt); return true; });
 ipcMain.on("ui-save", (_, o) => { if (o && typeof o === "object") fsp.writeFile(UI_STATE, JSON.stringify(o)).catch(() => {}); });
 
 function sevenZip() {
@@ -220,7 +225,7 @@ async function installNow(id) {
 
 const norm = s => s.toLowerCase().replace(/[’'_.\-]/g, " ").replace(/\s+/g, " ");
 // Hier liegen Kopien und erzeugte Spieldateien (z. B. Seeds), keine Spiele: beim Suchen auslassen, auch wenn jemand den ganzen Datenordner hinzufügt
-const OWN_DIRS = ["inbox", "saves", "mods", "rando", "ap", "emus"];
+const OWN_DIRS = ["inbox", "saves", "mods", "hd", "rando", "ap", "emus"];
 async function walk(dir, out, depth = 0) {
   // Entpacktes Wii-U-Spiel (code, content, meta): nur die .rpx in "code" zählt, die tausenden Dateien in "content" nicht durchsuchen
   if (depth > 0 && fs.existsSync(path.join(dir, "code")) && fs.existsSync(path.join(dir, "meta", "meta.xml"))) {
@@ -780,8 +785,9 @@ ipcMain.on("gba-invites", (e, list) => {
   const clean = list.filter(x => x && Number.isInteger(x.player) && x.player >= 1 && x.player <= 3 && x.url && okGbaUrl(x.url)).map(x => ({ player: x.player, url: x.url }));
   if (win && !win.isDestroyed()) win.webContents.send("gba-invites", clean);
 });
-ipcMain.handle("emu-open", (_, id) => {
+ipcMain.handle("emu-open", async (_, id) => {
   const e = cfg.emuPaths[id]; if (!EMU[id] || !e || !fs.existsSync(e.exe)) throw new Error("Noch nicht installiert.");
+  if (!exeRuns(e.exe)) { await grafikBack([id]); if (id === "cemu") try { GRAFIK.cemu("", e.exe, "", padEnv(), 0, toolsDir()); } catch (x) { console.error("Grafik:", x); } }
   spawn(e.exe, [], { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" }).unref(); return true;
 });
 ipcMain.handle("clip-read", () => String(require("electron").clipboard.readText() || "").slice(0, 200));
@@ -916,16 +922,36 @@ ipcMain.handle("race-emu-ready", (_, id) => { const e = cfg.emuPaths[id];
 ipcMain.handle("launch", (_, title, slot, mode, np) => launchGame(title, slot, mode === "ap" ? undefined : mode, np));
 // Laufende Spiele. Wird der Launcher vorher geschlossen, zählt die Spielzeit bis dahin.
 const live = new Map();
-app.on("will-quit", () => { if (!live.size) return; reloadCfg(); live.forEach(x => { const p = cfg.play[x.title] = cfg.play[x.title] || { min: 0 }; p.min = (p.min || 0) + (Date.now() - x.t0 - KONSOLE.paused(x.ch)) / 60000; }); live.clear(); try { const t = CFG + ".ende.tmp"; fs.writeFileSync(t, JSON.stringify(cfg, null, 1)); try { fs.renameSync(t, CFG); } catch (e) { fs.copyFileSync(t, CFG); fs.unlinkSync(t); } } catch (e) { console.error(e); } });
+app.on("will-quit", () => { if (!live.size) return; reloadCfg(); live.forEach(x => { const p = cfg.play[x.title] = cfg.play[x.title] || { min: 0 }, m = (Date.now() - x.t0 - KONSOLE.paused(x.ch)) / 60000; p.min = (p.min || 0) + m; CHRONIK.zeit(x.title, x.t0, m); }); live.clear(); try { const t = CFG + ".ende.tmp"; fs.writeFileSync(t, JSON.stringify(cfg, null, 1)); try { fs.renameSync(t, CFG); } catch (e) { fs.copyFileSync(t, CFG); fs.unlinkSync(t); } } catch (e) { console.error(e); } });
 // ----- Konsolen-Modus: Spiel im Launcher-Fenster, Home-Knopf, Schließen (konsole.js) -----
 const KONSOLE = require("./konsole.js"); let quitting = false; app.on("before-quit", () => { quitting = true; });
-KONSOLE.init({ cfg: () => cfg, save, win: () => win, quit: () => quitting || !win, tools: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools") });
+KONSOLE.init({ onState: o => ZUSTAND.bild(o), cfg: () => cfg, save, win: () => win, quit: () => quitting || !win, foto: (t, b) => CHRONIK.ablegen(t, b), tools: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools") });
 // ----- Mods: jedes Spiel über seinen eigenen Mod-Loader (mods.js) -----
 const MODS = require("./mods.js");
 const modCh = {}; // zuletzt mit Mods gestartete Programme
 const progRuns = id => [modCh[id], shipCh[id]].some(c => c && alive(c));
 MODS.init({ cfg: () => cfg, save, sevenZip, env: padEnv, azaharIni: (...a) => azaharIni(...a), running: g => progRuns(MODS.emu(g)), log: t => console.log(t),
   tell: (title, msg) => { if (win && !win.isDestroyed()) win.webContents.send("game-error", { title, info: true, msg }); } });
+const GRAFIK = require("./grafik.js"), HD = require("./texturen.js"), toolsDir = () => path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools");
+HD.init({ cfg: () => cfg, save, env: padEnv, azaharIni: (...a) => azaharIni(...a), send: d => { if (win && !win.isDestroyed()) win.webContents.send("hd-progress", d); } });
+function screenHeight() { try { const d = require("electron").screen.getDisplayMatching(win.getBounds()); return Math.round(Math.min(d.size.width, d.size.height) * d.scaleFactor); } catch (e) { return 1080; } }
+// Läuft das Programm schon, gehört die Einstellungsdatei ihm: nichts daran ändern
+async function grafikBack(ids) { let ch = false; for (const id of ids) { const e = cfg.emuPaths[id]; if (!e || !fs.existsSync(e.exe) || exeRuns(e.exe)) continue; try { ch = GRAFIK.back(cfg, id, e.exe) || ch; } catch (x) { console.error("Grafik:", x); } } if (ch) await save(); }
+ipcMain.handle("grafik", async (_, t, art) => {
+  const g = ZELDA.flatMap(s => s.g).find(x => x.t === t); if (!g) throw new Error("Unbekanntes Spiel."); if (art && !GRAFIK.arten(g.emu).includes(art)) throw new Error("Diese Grafikstufe gibt es hier nicht.");
+  cfg.grafik = Object.assign({}, cfg.grafik); if (art) cfg.grafik[t] = art; else delete cfg.grafik[t]; await save(); return cfg.grafik;
+});
+ipcMain.handle("hd-info", (_, t) => HD.info(String(t)));
+ipcMain.handle("hd-set", (_, t, name) => HD.set(String(t), String(name || "")));
+ipcMain.handle("hd-get", (_, t, id) => HD.get(String(t), String(id)));
+ipcMain.handle("hd-stop", (_, t) => HD.stop(String(t)));
+ipcMain.handle("hd-del", async (_, t, name) => { const p = await HD.pathOf(String(t), String(name)); await shell.trashItem(p); return true; });
+ipcMain.handle("hd-open", async (_, t) => { const d = HD.dirOf(String(t)); await fsp.mkdir(d, { recursive: true }); return shell.openPath(d); });
+ipcMain.handle("hd-add", async (_, t, folder) => {
+  const kind = HD.kind(String(t)); let dir; try { dir = app.getPath("downloads"); } catch (e) {}
+  const r = await dialog.showOpenDialog(win, folder ? { properties: ["openDirectory"], title: "Ordner mit HD-Texturen wählen", defaultPath: dir } : { properties: ["openFile"], title: "HD-Texturen wählen", defaultPath: dir, filters: [{ name: "HD-Texturen", extensions: (kind === "ship" ? ["o2r", "otr"] : []).concat(["zip", "7z", "rar", "001"]) }] });
+  if (r.canceled || !r.filePaths.length) return null; return HD.add(String(t), r.filePaths);
+});
 ipcMain.handle("mods-info", (_, t) => MODS.info(String(t)));
 ipcMain.handle("mods-set", (_, key, o) => MODS.set(String(key), o && typeof o === "object" ? o : {}));
 ipcMain.handle("mods-del", async (_, key, name) => { const p = await MODS.pathOf(String(key), String(name)); await shell.trashItem(p); return true; });
@@ -1049,6 +1075,9 @@ async function launchNow(title, slot, mode, np) {
     raceChild = null; raceStop(); raceTagNow = tag; }
   // Koop und normales Spiel nutzen dasselbe Programm: nie beide gleichzeitig, sonst landen Spielstände im falschen Ordner
   const sc = !cfg.custom[g.t] && shipCh[g.emu]; if (sc && alive(sc) && (coop || sc.__coop)) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
+  // HD-Texturen gelten bei jeder Startart
+  let hd = null, hdArgs = []; const hdHint = x => { console.error("HD-Texturen:", x); hintLater(title, "Startet ohne HD-Texturen. " + x.message); };
+  if (!cfg.custom[g.t]) try { hd = await HD.active(g0, g.emu); } catch (x) { hdHint(x); }
   // Mods vom letzten Mal wegräumen: Normales Spiel, Randomizer, Rennen und Koop laufen immer ohne
   if (mods && progRuns(g.emu)) throw new Error(EMU[g.emu].name + " läuft noch. Bitte zuerst schließen.");
   if (!cfg.custom[g.t]) { try { await MODS.clean(g, e.exe); } catch (x) { if (mods || race) throw x; console.error(x); } }
@@ -1058,11 +1087,12 @@ async function launchNow(title, slot, mode, np) {
   let md = null;
   if (mods) {
     if (!rom && !EMU[g.emu].noRom) throw new Error("Keine Spieldatei zugeordnet.");
-    try { md = await MODS.prepare(g0, slot || 0, e.exe, rom, ((cfg.cands || {})[title + "#" + (slot || 0)] || []).map(c => c.p)); } catch (x) { await MODS.clean(g, e.exe).catch(() => {}); throw x; }
+    try { md = await MODS.prepare(g0, slot || 0, e.exe, rom, ((cfg.cands || {})[title + "#" + (slot || 0)] || []).map(c => c.p), hd); } catch (x) { await MODS.clean(g, e.exe).catch(() => {}); throw x; }
     rom = md.rom;
     if (md.warn.length && win) win.webContents.send("game-error", { title, info: true, msg: md.warn.join(". ") + "." });
   }
   const needsRom = !(EMU[g.emu] && EMU[g.emu].noRom) || cfg.custom[g.t];
+  if (hd && !mods && (rom && fs.existsSync(rom) || !needsRom) && !exeRuns(e.exe)) try { hdArgs = await HD.stage(g, hd, e.exe, rom); } catch (x) { hdHint(x); }
   // Tri Force Heroes online: ganz normal mit Spieldatei und Spielständen starten, Azahar-Raumfelder sind vorausgefüllt
   const tfhNet = mode === "netplay" && g.emu === "azahar";
   if (tfhNet) mode = "online"; // eigener Online-Spielstand
@@ -1119,6 +1149,8 @@ async function launchNow(title, slot, mode, np) {
   // Ein leerer UpdateTrack schaltet das Update-Fenster ab, das sonst bei jedem Start vor dem Spiel liegt.
   // Gilt nur für diesen Start, Nutzungsdaten bleiben dabei aus.
   if (g.emu === "dolphin" && !cfg.custom[g.t]) args = ["-C", "Dolphin.Interface.SkipNKitWarning=True", "-C", "Dolphin.Analytics.PermissionAsked=True", "-C", "Dolphin.AutoUpdate.UpdateTrack="].concat(args);
+  const art = cfg.custom[g.t] ? "" : GRAFIK.wahl(cfg, title, g0.emu);
+  if (g.emu === "dolphin" && !cfg.custom[g.t]) args = GRAFIK.dolphinArgs(art, screenHeight()).concat(hdArgs, args);
   if (mode === "ap" && !cfg.custom[g.t]) {
     // Die Archipelago-Clients lesen den Speicher des Emulators: Übertaktung und geänderte Speichergröße stören dabei
     if (g.emu === "dolphin") args = ["-C", "Dolphin.Core.OverclockEnable=False", "-C", "Dolphin.Core.RAMOverrideEnable=False"].concat(args);
@@ -1150,6 +1182,11 @@ async function launchNow(title, slot, mode, np) {
     } catch (x) { console.warn("SoH/2S2H-Vorbereitung:", x.message); }
   }
   if (!cfg.custom[g.t]) applyPads(g.emu);
+  // Grafikstufe. Nach allem, was die Einstellungen sonst noch anfasst, und nie bei laufendem Programm
+  if (!cfg.custom[g.t] && g.emu !== "dolphin" && !exeRuns(e.exe)) try {
+    if (g.emu === "cemu") { const n = GRAFIK.cemu(title, e.exe, art, padEnv(), screenHeight(), toolsDir()); if (n) hintLater(title, n); }
+    else if (GRAFIK.apply(cfg, g.emu, e.exe, GRAFIK.arten(g.emu.replace(/koop$|masks$/, "")).includes(art) ? art : "", padEnv(), screenHeight())) await save();
+  } catch (x) { console.error("Grafik:", x); hintLater(title, "Die Grafikstufe konnte nicht eingestellt werden: " + x.message); }
   // Alte oder neue Steuerung (rechter Stick = C-Tasten oder freie Kamera)
   if (SR.CONF[g.emu] && !cfg.custom[g.t]) try { STEU.apply(g.emu, e.exe, STEU.wahl(cfg, g0.emu), cfg.shipTempo); }
     catch (x) { console.error("Steuerung:", x); if (win) win.webContents.send("game-error", { title, info: true, msg: "Die Steuerung konnte nicht umgestellt werden: " + x.message }); }
@@ -1173,8 +1210,9 @@ async function launchNow(title, slot, mode, np) {
     } else { try { COOP.clearStale(g.emu, e.exe); } catch (x) { console.warn("Koop-Rest:", x.message); } }
   }
   // Item-Tracker (PopTracker) für das normale Spiel, nicht aus Räumen und nicht beim Randomizer
-  const trk = !rr && (!mode || mode === "normal" || mode === "mods") ? await TRACK.before({ g, slot: slot || 0, variant: mode === "mods" ? "mods" : "normal", exe: e.exe, rom, run: md ? md.run : rom, custom: !!cfg.custom[g.t], saves: SAVES.gameDir(g, sm) }).catch(x => { console.error(x); return null; }) : null;
+  const trk = !rr && (!mode || mode === "normal" || mode === "mods") ? await TRACK.before({ g, slot: slot || 0, variant: mode === "mods" ? "mods" : "normal", exe: e.exe, rom, run: md ? md.run : rom, custom: !!cfg.custom[g.t], saves: SAVES.gameDir(g, sm) }).catch(x => { console.error(x); return null; }) : TRACK.leer();
   if (trk) args = args.concat(trk.args);
+  let zst = null; if (np && np.zustand && !rr && !race && !coop) { try { zst = ZUSTAND.start(np.zustand, { emu: g.emu, exe: e.exe, rom: md ? md.run : start, title }); } catch (x) { if (trk) trk.failed(); if (shipOut) SHIP.cleanup(shipOut); if (sv.after) sv.after(); throw x; } args = zst.vorn.concat(args, zst.hinten); }
   if (rr) try { ROOMS.check(rr); } catch (x) { // zurückgesetzt, während das Spiel vorbereitet wurde
     if (coopEnd) coopEnd(); if (shipOut) SHIP.cleanup(shipOut); if (rw) [rw.stop, rw.restore].forEach(f => { try { if (f) f(); } catch (y) { console.error(y); } }); if (sv.after) sv.after(); throw x; }
   running++; let ended = false; const end = () => { if (!ended) { ended = true; running = Math.max(0, running - 1); } };
@@ -1182,7 +1220,7 @@ async function launchNow(title, slot, mode, np) {
   try { ch = spawn(e.exe, args, { cwd: path.dirname(e.exe), detached: true, stdio: "ignore" }); }
   catch (x) { // Start sofort gescheitert: alles zurückstellen, was für diesen Start umgestellt wurde
     end(); if (coopEnd) coopEnd(); if (apUndo) apUndo(); if (shipOut) SHIP.cleanup(shipOut);
-    if (trk) trk.failed();
+    if (trk) trk.failed(); if (zst && zst.failed) zst.failed();
     if (rw) { [rw.stop, rw.restore].forEach(f => { try { if (f) f(); } catch (y) { console.error(y); } }); }
     if (sv.after) { try { sv.after(); } catch (y) { console.error(y); } }
     throw new Error("Das Programm ließ sich nicht starten: " + x.message);
@@ -1191,7 +1229,10 @@ async function launchNow(title, slot, mode, np) {
   if (/^soh/.test(g.emu) && !cfg.custom[g.t] && STEU.wahl(cfg, "soh") === "maus") require("./mausfang.js").fang(ch.pid);
   ROOMS.track(rr, rrun, ch, e.exe);
   CHRONIK.run(ch, title);
-  KONSOLE.add(ch, { title, embed: kons, online: !!rr || coop || !!race });
+  KONSOLE.add(ch, { title, emu: cfg.custom[g.t] ? "" : g.emu, embed: kons, online: !!rr || coop || !!race, slot: slot || 0, original: mode !== "rando" && !race && !coopRando });
+  if (svDir && !rr) ZUSTAND.run(ch, { g: g0, emu: g.emu, mode: mode || "normal", slot: slot || 0, dir: svDir, exe: e.exe, rom });
+  if (zst) zst.started(ch);
+  ch.on("exit", (c, sig) => BERICHT.note(title + " (" + (cfg.custom[g.t] ? "eigenes Programm" : g.emu) + ", " + (mode || "normal") + ") beendet nach " + Math.round((Date.now() - t0) / 1000) + " s, Code " + (c === null ? sig : c), c ? "Warnung" : ""));
   if (kons && voll) ch.on("exit", () => setTimeout(() => KONSOLE.fullOff(g.emu), 500));
   if (trk) trk.started(ch);
   if (SHIP.ARCHIVES[g.emu]) { shipCh[g.emu] = ch; ch.__coop = coop; }
@@ -1208,29 +1249,44 @@ async function launchNow(title, slot, mode, np) {
   // Den Eintrag beim Beenden frisch holen: Ein anderes Fenster kann die Einstellungen inzwischen neu geladen haben
   const played = () => cfg.play[title] = cfg.play[title] || { min: 0 }; played().last = new Date().toISOString(); save();
   if (mode !== "netplay") { if (win) win.webContents.send("game-run", { title, on: true }); live.set(ch, { title, t0, ch, dir: svDir, rom }); ch.on("error", () => live.delete(ch));
-    ch.on("exit", () => { live.delete(ch); const p = played(); p.min = (p.min || 0) + (Date.now() - t0 - KONSOLE.paused(ch)) / 60000; if (sv.after) { try { sv.after(); } catch (x) { console.error(x); } } save(); if (win) win.webContents.send("game-run", { title, on: false, play: p }); }); }
+    ch.on("exit", () => { live.delete(ch); const p = played(), m = (Date.now() - t0 - KONSOLE.paused(ch)) / 60000; p.min = (p.min || 0) + m; CHRONIK.zeit(title, t0, m); if (sv.after) { try { sv.after(); } catch (x) { console.error(x); } } save(); if (win) win.webContents.send("game-run", { title, on: false, play: p }); }); }
   ch.unref();
   return true;
 }
 // ---- Archipelago (Multiworld) mit PopTracker ----
 require("./ap.js").init({ cfg: () => cfg, save, reload: reloadCfg, EMU, sevenZip, win: () => win, install, launch: (t, s, o) => launchGame(t, s, "ap", o), runs: exe => exeRuns(exe), backup: d => SICHER.soon(d), log: t => olog("Archipelago", t),
   dotnet: (key, ver) => RANDO.ensureDotnet(key, sevenZip, ver),
-  played: (title, ch) => { const t0 = Date.now(), p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save(); if (ch) { KONSOLE.add(ch, { title, embed: false }); CHRONIK.run(ch, title); } if (ch) ch.on("exit", () => { const q = cfg.play[title] = cfg.play[title] || { min: 0 }; q.min = (q.min || 0) + (Date.now() - t0) / 60000; save(); }); } });
+  played: (title, ch) => { const t0 = Date.now(), p = cfg.play[title] = cfg.play[title] || { min: 0 }; p.last = new Date().toISOString(); save(); if (ch) { KONSOLE.add(ch, { title, embed: false }); CHRONIK.run(ch, title); } if (ch) ch.on("exit", () => { const q = cfg.play[title] = cfg.play[title] || { min: 0 }; const m = (Date.now() - t0) / 60000; q.min = (q.min || 0) + m; CHRONIK.zeit(title, t0, m); save(); }); } });
 
 // ---- Multiworld für einen Spieler: mehrere Spiele zu einem Randomizer verbunden ----
 require("./multi.js").init({ cfg: () => cfg, save, reload: reloadCfg, win: () => win, log: t => olog("Multiworld", t) });
 
 // ---- Item-Tracker für die normalen Spiele (PopTracker mit eigenen Paketen) ----
 const TRACK = require("./tracker.js");
-TRACK.init({ cfg: () => cfg, save, win: () => win, log: t => console.log(t), dataDir: DATA, keepRestore, mesenFile: exe => SAVES.mesenSettings(exe, padEnv()),
+TRACK.init({ cfg: () => cfg, save, game: t => ZELDA.flatMap(s => s.g).find(g => g.t === t), win: () => win, log: t => console.log(t), dataDir: DATA, keepRestore, mesenFile: exe => SAVES.mesenSettings(exe, padEnv()),
   hint: (title, msg) => { if (win && !win.isDestroyed()) win.webContents.send("game-error", { title, info: true, msg }); },
   memwatch: () => { const f = process.env.ZL_MEMWATCH || path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "race", "memwatch.exe"); return fs.existsSync(f) ? f : null; },
   mitlesen: () => { const f = process.env.ZL_MITLESEN || path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "tools", "mitlesen", "mitlesen.exe"); return fs.existsSync(f) ? f : null; },
   azaharRpc: exe => { azaharIni(exe, "Debugging", { enable_rpc_server: "true" }); return keepRestore({ how: "azahar", exe }, null); } });
 
 // ---- Hyrule-Chronik: Zeitleiste mit Abschluss, Erfolgen und Screenshots ----
+// ---- Savestates mit Vorschaubild, Fehlerbericht ----
+const ZUSTAND = require("./zustand.js");
+ZUSTAND.init({ file: path.join(DATA, "savestates.json"), dataDir: DATA, cfg: () => cfg, win: () => win, games: () => ZELDA.flatMap(s => s.g), env: padEnv, keepRestore, hint: hintLater, konsole: KONSOLE,
+  dolphinUser: exe => path.dirname(PADS.dolphinConf(exe, padEnv())), azaharUser: exe => SAVES.azaharUserDir(exe, padEnv()), randoDir: (g, slot) => { SAVES.setRandoTag(randoTag(g, slot)); return SAVES.gameDir(g, "rando"); } });
+ipcMain.handle("state-list", (_, t) => ZUSTAND.list(t));
+ipcMain.handle("state-start", (_, t, id) => { const x = ZUSTAND.find(t, String(id)); return launchGame(t, x.slot, x.mode === "normal" ? undefined : x.mode, { zustand: x }); });
+BERICHT.init({ cfg: () => cfg, EMU, games: () => ZELDA.flatMap(s => s.g), version: SHOW_VERSION, second: INSTANCE > 1, screens: () => require("electron").screen.getAllDisplays(), gpu: () => app.getGPUInfo("complete").then(i => ({ gpuDevice: (i.gpuDevice || []).map(d => Object.assign({}, d, i.auxAttributes && d.active ? { deviceString: i.auxAttributes.glRenderer } : {})) })),
+  dirs: () => DIRS.LIST.map(x => [DIRS.get(x.k), x.name]).concat([[SICHER.root(), "Sicherungen"], [DIRS.root(), "Boat2Frendian"], [DATA, "Launcher-Daten"], [path.dirname(process.execPath), "Launcher"], [path.join(__dirname, ".."), "Launcher"]]) });
+ipcMain.handle("report", (_, x) => BERICHT.text(x));
+ipcMain.handle("report-save", async (_, t) => {
+  const r = await dialog.showSaveDialog(win, { title: "Fehlerbericht speichern", defaultPath: path.join(app.getPath("downloads"), "Boat2Frendian-Fehlerbericht-" + SICHER.stampOf(Date.now()).slice(0, 16).replace(" ", "-") + ".txt"), filters: [{ name: "Text", extensions: ["txt"] }] });
+  if (r.canceled || !r.filePath) return false; await fsp.writeFile(r.filePath, "\uFEFF" + String(t).replace(/\r?\n/g, "\r\n")); return true;
+});
 const CHRONIK = require("./chronik.js");
 CHRONIK.init({ win: () => win, file: path.join(DATA, "chronik.json"), titles: () => ZELDA.flatMap(s => s.g).map(g => g.t) });
+
+require("./zuschaubild.js").init({ win: () => win, child: () => raceChild && alive(raceChild) ? raceChild : null, hwnd: ch => KONSOLE.hwnd(ch) }); // Bild fürs Zuschauen beim Rennen
 
 // ---- Rangliste als eigenes großes Fenster (lässt sich z. B. auf einen zweiten Bildschirm ziehen) ----
 let rankWin = null, rankData = null;
@@ -1258,6 +1314,7 @@ ipcMain.on("rank-full", e => { if (fromRank(e)) rankWin.setFullScreen(!rankWin.i
 app.whenReady().then(() => {
   win = new BrowserWindow({ width: 1400, height: 900, minWidth: 900, minHeight: 600, backgroundColor: "#0B1110", title: APP_NAME + (INSTANCE > 1 ? " (Fenster " + INSTANCE + ")" : ""), autoHideMenuBar: true, icon: path.join(__dirname, "icon.ico"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false } });
+  win.webContents.on("console-message", d => { if (d.level === "error" || d.level === "warning") BERICHT.note("Oberfläche: " + d.message, d.level === "error" ? "Fehler" : "Warnung"); });
   win.loadFile(path.join(__dirname, "index.html"));
   // ohne Launcher keine Rangliste und kein (unsichtbarer) Tunnel, sonst bliebe das Programm offen
   win.on("closed", () => { win = null; rankClose(); tunStop(); });

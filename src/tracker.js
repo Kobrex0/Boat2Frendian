@@ -2,8 +2,8 @@
 // Der Launcher baut dafür je Spiel ein eigenes PopTracker-Paket (Liste: tracker-defs.js, Ablauf: tracker-pack.lua, Bilder: tracker-ui.js)
 // und schickt über „UAT“ (kleine WebSocket-Verbindung auf diesem PC, PopTracker verbindet sich von selbst) mit, was trackerread.js im Spiel liest.
 "use strict";
-const fs = require("fs"), path = require("path"), http = require("http"), crypto = require("crypto"), fsp = fs.promises, { ipcMain } = require("electron");
-const T = require("./tracker-defs.js"), QUESTS = require("./quests.js"), READ = require("./trackerread.js"), LIVE = require("./trackerlive.js"), LAGE = require("./trackerlage.js"), RACEW = require("./racewatch.js"), SAVES = require("./saves.js"), ROMID = require("./romid.js"), { POP, download } = require("./ap.js"), KARTEN = require("./karten.js"), BILDER = require("./tracker-bilder.js");
+const fs = require("fs"), path = require("path"), http = require("http"), crypto = require("crypto"), fsp = fs.promises, { ipcMain } = require("electron"), { pathToFileURL } = require("url");
+const T = require("./tracker-defs.js"), QUESTS = require("./quests.js"), READ = require("./trackerread.js"), LIVE = require("./trackerlive.js"), LAGE = require("./trackerlage.js"), RACEW = require("./racewatch.js"), SAVES = require("./saves.js"), ROMID = require("./romid.js"), { POP, download } = require("./ap.js"), KARTEN = require("./karten.js"), BILDER = require("./tracker-bilder.js"), NAMEN = require("./namen.js");
 
 let H; // Helfer aus main.js: cfg(), save(), win(), hint(title, msg), log(text), memwatch(), mesenFile(exe), keepRestore(o, fn), dataDir
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -65,28 +65,39 @@ const LUA = () => fs.readFileSync(path.join(__dirname, "tracker-pack.lua"), "utf
 const packDir = name => path.join(POP.dir(), "packs", T.slug(name));
 // Karten sind ein Zusatz: Fehlen sie oder passt etwas nicht, gibt es den Tracker ohne diesen Reiter
 function karte(name) { try { return KARTEN.fuer(name); } catch (e) { if (H) H.log("Item-Tracker: Karte nicht lesbar: " + e.message); return null; } }
-function files(name, K) {
-  const G = T.all[name]; if (K) filter(G, K); const mehr = K ? { "maps/maps.json": JSON.stringify(K.maps), "locations/locations.json": JSON.stringify(K.locations) } : {};
+function files(name, K, G) {
+  G = G || T.all[name]; if (K) filter(G, K); const mehr = K ? { "maps/maps.json": JSON.stringify(K.maps), "locations/locations.json": JSON.stringify(K.locations) } : {};
   return { ...mehr, "scripts/init.lua": LUA(), "scripts/daten.lua": daten(name, G, K), "layouts/tracker.json": JSON.stringify(layout(G, K), null, 1), "settings.json": JSON.stringify({ smooth_scaling: true, allow_deferred_logic_update: true }),
     "manifest.json": JSON.stringify({ name: name + " (Boat2Frendian)", game_name: name, package_uid: T.slug(name), package_version: "1", platform: "pc", author: "Boat2Frendian", min_poptracker_version: "0.26.2",
       variants: { normal: { display_name: "Normales Spiel", flags: ["uat"] }, mods: { display_name: "Mit Mods", flags: ["uat"] } } }, null, 1) };
 }
 const draws = new Map(); let drawId = 0;
-function askImages(name, bild, symbole) { // zeichnen kann nur die Oberfläche
+function askImages(name, bild, symbole, spiel) { // zeichnen kann nur die Oberfläche
   const w = H.win(); if (!w || w.isDestroyed()) throw new Error("Das Launcher-Fenster ist zu.");
   return new Promise((res, rej) => { const id = ++drawId, t = setTimeout(() => { draws.delete(id); rej(new Error("Die Bilder für den Tracker konnten nicht gezeichnet werden.")); }, 30000);
-    draws.set(id, r => { clearTimeout(t); draws.delete(id); r && r.files ? res(r.files) : rej(new Error(r && r.err || "Die Bilder für den Tracker konnten nicht gezeichnet werden.")); }); w.webContents.send("tracker-draw", { id, name, card: CARD, icon: ICON, bild, symbole }); });
+    draws.set(id, r => { clearTimeout(t); draws.delete(id); r && r.files ? res(r.files) : rej(new Error(r && r.err || "Die Bilder für den Tracker konnten nicht gezeichnet werden.")); }); w.webContents.send("tracker-draw", { id, name, card: CARD, icon: ICON, bild, symbole, spiel }); });
 }
 const LAGEN = {}; // je Spiel: Karten und Bezugspunkte für die Position der Figur
 const STELLEN = {}; // je Spiel: woran der Launcher erledigte Fundorte erkennt, [[Nummer im Paket, Stellen], …]
-async function build(name) {
-  const K = karte(name); STELLEN[name] = K ? Object.values(K.orte).map((o, i) => [i, o.s]).filter(x => x[1]) : [];
+// Haken, die PopTracker unter den Namen einer anderen Sprache gespeichert hat, auf die jetzigen umschreiben. PopTracker darf dabei nicht laufen
+async function haken(name, neu) {
+  if (!neu) return; const f = path.join(H.dataDir, "tracker", "namen-" + T.slug(name) + ".json"); let B = {}; try { B = JSON.parse(await fsp.readFile(f, "utf8")); } catch (e) {} let mehr = false;
+  neu.forEach((n, alt) => { if (n !== alt && B[n] !== alt) { B[n] = alt; mehr = true; } });
+  if (mehr) { await fsp.mkdir(path.dirname(f), { recursive: true }); await fsp.writeFile(f, JSON.stringify(B)); }
+  const dirs = [path.join(POP.dir(), "portable-config", "PopTracker", "saves", T.slug(name))];
+  while (dirs.length) { const d = dirs.pop(); let L = []; try { L = await fsp.readdir(d, { withFileTypes: true }); } catch (e) {}
+    for (const e of L) { const p = path.join(d, e.name); if (e.isDirectory()) { dirs.push(p); continue; } if (!/\.json$/i.test(e.name)) continue;
+      try { const t = NAMEN.haken(await fsp.readFile(p, "utf8"), neu, B); if (t) { await fsp.writeFile(p + ".neu", t); await fsp.rename(p + ".neu", p); } } catch (x) { H.log("Item-Tracker: Haken nicht übernommen (" + e.name + "): " + x.message); } } }
+}
+const NEU = {}; // je Spiel: Pfade der Fundorte im Kartenpaket -> in der Sprache des Spiels
+async function build(name, lang) {
+  const K = karte(name), G = NAMEN.liste(name, T.all[name], lang); NEU[name] = K ? NAMEN.karte(name, K, lang) : null; STELLEN[name] = K ? Object.values(K.orte).map((o, i) => [i, o.s]).filter(x => x[1]) : [];
   LAGEN[name] = null; try { LAGEN[name] = LAGE.fuer(name, K); } catch (e) { H.log("Item-Tracker: keine Position auf der Karte: " + e.message); } if (LAGEN[name]) K.locations.push(...LAGEN[name].locations);
-  const SY = await BILDER.fuer(name), F = files(name, K), dir = packDir(name), stamp = path.join(dir, "stand.txt");
+  const SY = await BILDER.fuer(name), F = files(name, K, G), dir = packDir(name), stamp = path.join(dir, "stand.txt");
   const hash = crypto.createHash("sha256").update(FORMAT + JSON.stringify(F) + JSON.stringify(K && K.zeichnen || "") + JSON.stringify([SY.liste, Object.entries(SY.bilder).map(([n, b]) => [n, b.length]).sort()]) + fs.readFileSync(path.join(__dirname, "tracker-icons.js")) + fs.readFileSync(path.join(__dirname, "tracker-ui.js"))).digest("hex");
   try { if (fs.readFileSync(stamp, "utf8") === hash) return dir; } catch (e) {}
   let bild = null; if (K && K.zeichnen) { bild = { ...K.zeichnen }; if (bild.kacheln) bild.kacheln = await Promise.all(bild.kacheln.map(f => fsp.readFile(f))); }
-  const img = await askImages(name, bild, SY), tmp = dir + ".neu"; await fsp.rm(tmp, { recursive: true, force: true });
+  const img = await askImages(name, bild, SY, G), tmp = dir + ".neu"; await fsp.rm(tmp, { recursive: true, force: true });
   for (const d of ["scripts", "layouts", "images", "maps", "locations"]) await fsp.mkdir(path.join(tmp, d), { recursive: true });
   for (const [f, t] of Object.entries(F)) await fsp.writeFile(path.join(tmp, f), t);
   for (const [n, b] of Object.entries(img)) if (/^\w+$/.test(n)) await fsp.writeFile(path.join(tmp, "images", n + ".png"), Buffer.from(b));
@@ -138,13 +149,15 @@ async function serve() {
 let CUR = null; // { pack, variant, ch } der offene Tracker
 let READER = null; // { stop } liest gerade ein Spiel mit
 const uid = () => CUR && POP.alive(CUR.ch) ? CUR.pack + ":" + CUR.variant : "";
-async function open(name, variant) {
+// Sprache der Namen für ein Spiel; name: das einzelne Spiel (z. B. Oracle of Ages)
+const sprache = (title, slot) => { const c = H.cfg(), g = H.game(title), e = g && (c.emuPaths || {})[g.emu]; return NAMEN.sprache({ cfg: c, title, slot, name: T.name(title, slot), emu: g && g.emu, exe: (c.custom || {})[title] || e && e.exe }); };
+async function open(name, variant, lang) {
   if (!POP.ok()) throw new Error("PopTracker ist noch nicht installiert. Schalte den Item-Tracker auf der Spielseite einmal aus und wieder an.");
   if (uid() === T.slug(name) + ":" + variant) return false;
   stopReading(); // ein noch laufendes anderes Spiel darf nicht in diesen Tracker schreiben
-  const t0 = Date.now(); await build(name); const t1 = Date.now(); await serve(); setVars({ game: name, items: "", live: "aus", orte: "", pos: "" });
+  const t0 = Date.now(); await build(name, lang); const t1 = Date.now(); await serve(); setVars({ game: name, items: "", live: "aus", orte: "", pos: "" });
   socks.forEach(s => s.destroy()); socks.clear(); // vom Tracker davor
-  const ch = await POP.start(["--load-pack", T.slug(name), "--pack-variant", variant]); CUR = { pack: T.slug(name), variant, ch };
+  const ch = await POP.start(["--load-pack", T.slug(name), "--pack-variant", variant], () => haken(name, NEU[name])); CUR = { pack: T.slug(name), variant, ch };
   H.log("Item-Tracker: PopTracker gestartet (" + name + ", " + variant + "), Paket " + (t1 - t0) + " ms, Start " + (Date.now() - t1) + " ms"); return true;
 }
 const items = r => Object.entries(r.eq).map(([k, n]) => k + "=" + Math.max(0, n)).concat(Object.entries(r.min).filter(([, n]) => n > 0).map(([k, n]) => k + "+" + n)).join(" ");
@@ -173,17 +186,18 @@ async function karten(name, key) {
   catch (e) { H.log("Item-Tracker: Karten nicht geladen (" + name + "): " + e.message); return "Die Karten konnten nicht geladen werden (" + e.message + "). Der Tracker startet ohne den Reiter „Karte“, beim nächsten Mal wird es wieder versucht."; }
 }
 async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mods), custom, saves }
-  const title = o.g.t, name = T.name(title, o.slot), mit = isOn(title), quest = QUESTS.an(title) && !!QUESTS.DATEI[name]; if (!mit && !quest || !T.all[name]) return null; // quest: der Quest-Helfer will auch ohne Tracker mitlesen
+  const title = o.g.t, name = T.name(title, o.slot), mit = isOn(title), quest = QUESTS.an(title) && !!QUESTS.DATEI[name]; STAND = T.all[name] ? { title, name, da: false, items: {}, orte: new Set(), pos: "" } : null; if (!mit && !quest || !T.all[name]) return null; // quest: der Quest-Helfer will auch ohne Tracker mitlesen
   stopReading();
+  if (!mit && !STELLEN[name]) { const K = karte(name); if (K) STELLEN[name] = Object.values(K.orte).map((x, i) => [i, x.s]).filter(x => x[1]); } // sonst macht das build()
   if (mit && fehlt(name)) { // z. B. nach einem Update: kurz auf Symbole und Karte warten, sonst zeigt der erste Start noch die gezeichneten. Dauert es länger, lädt es im Hintergrund weiter
     const key = "tracker#" + title, laden = karten(name, key).then(m => { const w = H.win(); if (w && !w.isDestroyed()) w.webContents.send("ap-progress", { key, msg: m, pct: null }); }); // zum Schluss die Fortschrittszeile leeren
     await Promise.race([laden, wait(LADEN_MAX)]);
   }
-  let fresh = false; if (mit) try { fresh = await open(name, o.variant); } catch (e) { H.hint(title, "Item-Tracker: " + e.message); return null; }
+  let fresh = false; if (mit) try { fresh = await open(name, o.variant, sprache(title, o.slot)); } catch (e) { H.hint(title, "Item-Tracker: " + e.message); return null; }
   const zeig = v => { if (mit) setVars(v); };
   const R = o.custom ? null : reading(title, name, o.g.emu), run = { args: [] }, end = []; let watch = null;
   const lage = mit && LAGEN[name] && LAGE.lauf(LAGEN[name], path.join(H.dataDir, "tracker", "lage-" + T.slug(name) + ".json")), wo = (orte, ort) => { try { return lage ? lage(orte, ort) : ""; } catch (e) { return ""; } };
-  const on = r => { if (quest) try { QUESTS.gelesen(name, r); } catch (e) { H.log("Quest-Helfer: " + e.message); } const orte = (r.orte || "").split(" ").filter(x => !/^-?q/.test(x)).join(" "); zeig({ live: "an", items: items(r), orte, pos: wo(orte, r.ort) }); };
+  const on = r => { if (quest) try { QUESTS.gelesen(name, r); } catch (e) { H.log("Quest-Helfer: " + e.message); } const orte = (r.orte || "").split(" ").filter(x => !/^-?q/.test(x)).join(" "); const pos = wo(orte, r.ort); merke(r, pos); zeig({ live: "an", items: items(r), orte, pos }); };
   let QL = []; if (quest) try { QL = QUESTS.stellen(name); } catch (e) { H.log("Quest-Helfer: " + e.message); }
   const dir = path.dirname(o.exe), L = QL.length ? (STELLEN[name] || []).concat(QL) : STELLEN[name], ml = H.mitlesen();
   try {
@@ -200,7 +214,7 @@ async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mo
     else if (R && R.how === "dolphin") {
       const id = ROMID.discId(o.rom), mw = H.memwatch(), live = ml && id && LIVE.DOL[title] && LIVE.DOL[title].id === id.slice(0, 4);
       if (live) watch = ch => LIVE.watchDolphin(ml, ch.pid, title, id, on, H.log, L);
-      else if (id && READ.DOL[title] && READ.DOL[title](id) && mw) watch = ch => { let stop = null; const t = setTimeout(() => { stop = READ.watchDolphin(mw, ch.pid, title, id, on, H.log, L); }, 3000), stop2 = ml && lage && LIVE.watchOrt(ml, ch.pid, title, id, ort => zeig({ pos: wo(undefined, ort) }), H.log); return () => { clearTimeout(t); if (stop) stop(); if (stop2) stop2(); }; };
+      else if (id && READ.DOL[title] && READ.DOL[title](id) && mw) watch = ch => { let stop = null; const t = setTimeout(() => { stop = READ.watchDolphin(mw, ch.pid, title, id, on, H.log, L); }, 3000), stop2 = ml && lage && LIVE.watchOrt(ml, ch.pid, title, id, ort => { const pos = wo(undefined, ort); merke(null, pos); zeig({ pos }); }, H.log); return () => { clearTimeout(t); if (stop) stop(); if (stop2) stop2(); }; };
       else H.log("Item-Tracker: diese Fassung kann nicht mitgelesen werden (" + (id || "keine Kennung") + ")");
     }
   } catch (e) { H.log("Item-Tracker: Mitlesen nicht möglich: " + e.message); watch = null; }
@@ -218,6 +232,32 @@ async function before(o) { // o: { g, slot, variant, exe, rom, run (Kopie mit Mo
 }
 function stopReading() { const r = READER; READER = null; if (r) { try { if (r.stop) r.stop(); } catch (e) {} setVars({ live: "aus", pos: "" }); } }
 
+// ---------- Karte im Schnellmenü (konsole-ui.js): dieselben Karten und Orte wie im Tracker, ohne PopTracker ----------
+let STAND = null; // { title, name, da, items, orte, pos }: was im laufenden Spiel zuletzt gelesen wurde
+function merke(r, pos) {
+  if (!STAND) return; if (pos !== undefined) STAND.pos = pos; if (!r) return; STAND.da = true;
+  Object.entries(r.eq || {}).forEach(([k, n]) => { STAND.items[k] = n; }); Object.entries(r.min || {}).forEach(([k, n]) => { STAND.items[k] = Math.max(STAND.items[k] || 0, n); });
+  (r.orte || "").split(" ").forEach(x => { if (/^\d+$/.test(x)) STAND.orte.add(+x); else if (/^-\d+$/.test(x)) STAND.orte.delete(-x); });
+}
+async function karteZeigen(title, laden) {
+  const name = STAND && STAND.title === title ? STAND.name : T.name(title, 0); if (!T.all[name] || !KARTEN.hat(name)) return { keine: true };
+  if (KARTEN.braucht(name)) { if (!laden) return { laden: true }; await KARTEN.holen(name, "tracker#" + title); }
+  const K = karte(name); if (!K) return { keine: true };
+  const lang = sprache(title, Math.max(0, [0, 1, 2, 3].findIndex(i => T.name(title, i) === name))); NAMEN.karte(name, K, lang); // Namen wie im Tracker
+  const da = !!(STAND && STAND.name === name && STAND.da), items = da ? STAND.items : {}, G = T.all[name], voll = id => (G.items.find(i => i.id === id) || {}).max || 1, hat = (id, n) => (items[id] || 0) >= n;
+  const regeln = K.regeln.map(t => { const A = T.expr(t); return !A.length || A.some(alt => alt.every(x => hat(x.id, x.n))); }), weg = {}, frei = {};
+  Object.entries(K.orte).forEach(([p, o], i) => { weg[p] = da && (STAND.orte.has(i) || !!o.id && o.n > 0 && hat(o.id, o.m ? voll(o.id) : o.n)); frei[p] = regeln[o.r] !== false; });
+  // selbst gezeichnete oder aus Teilen zusammengesetzte Karten liegen erst im fertigen Paket
+  const dir = K.zeichnen ? await build(name, lang) : "", bild = m => { const d = (K.dateien || []).find(x => x[1] === m.img); return pathToFileURL(d ? d[0] : path.join(dir, m.img)).href; };
+  const karten = K.maps.map(m => ({ name: m.name, bild: bild(m), pin: m.location_size || 24, orte: [] })), je = Object.fromEntries(karten.map(k => [k.name, k]));
+  K.locations.forEach(l => l.children.forEach(c => { const S = c.sections.map(s => s.ref || l.name + "/" + c.name + "/" + s.name).filter(p => p in weg); if (!S.length) return; const offen = S.filter(p => !weg[p]), z = !da ? "offen" : !offen.length ? "weg" : offen.some(p => frei[p]) ? "frei" : "zu";
+    c.map_locations.forEach(p => { if (je[p.map]) je[p.map].orte.push([p.x, p.y, c.name, z, offen.length]); }); }));
+  const reiter = []; (function geh(L, oben) { L.forEach(x => { const t = oben ? oben + ": " + x.t : x.t; if (x.kinder) geh(x.kinder, x.t); else if (je[x.m]) reiter.push({ t, ...je[x.m] }); }); })(K.reiter, "");
+  let hier = null; const L = LAGEN[name], [nr, i, j] = STAND && STAND.name === name && STAND.pos ? STAND.pos.split(" ").map(Number) : [], M = L && nr !== undefined && L.karten.find(k => k.nr === nr);
+  if (M) hier = { karte: M.name, x: i === undefined ? null : (i + 0.5) * M.s, y: i === undefined ? null : (j + 0.5) * M.s };
+  return { name, reiter, hier, da, quelle: K.quelle ? K.quelle.gh || K.quelle.text || "" : "" };
+}
+
 // ---------- Oberfläche ----------
 const HOW = { soh: "live", "2s2h": "live", tmc: "live", mesen: "live", dolphin: "live", melonds: "live", azahar: "live" };
 const alle = title => [...new Set([0, 1, 2, 3].filter(i => T.get(title, i)).map(i => T.name(title, i)))]; // z. B. beide Oracle-Spiele
@@ -229,14 +269,16 @@ function init(h) {
     jetzt: (title, name, emu, ab) => { const R = !(H.cfg().custom || {})[title] && reading(title, name, emu); return R && (emu === "soh" || emu === "2s2h") ? READ.liesShip(SAVES.gameDir({ t: title }), R.how, QUESTS.stellen(name), ab) : null; } });
   on("tracker-info", (title, emu) => {
     const G = T.get(String(title), 0); if (!G) return null; const R = reading(title, T.name(title, 0), emu);
-    return { on: isOn(title), pop: POP.ok(), karte: KARTEN.hat(T.name(title, 0)), fehlt: G ? alle(title).some(fehlt) : false, quelle: KARTEN.quelle(T.name(title, 0)), version: POP.version(), how: (H.cfg().custom || {})[title] ? null : R && HOW[R.how] };
+    return { on: isOn(title), pop: POP.ok(), karte: KARTEN.hat(T.name(title, 0)), fehlt: G ? alle(title).some(fehlt) : false, quelle: KARTEN.quelle(T.name(title, 0)), version: POP.version(), sprache: sprache(title, 0), how: (H.cfg().custom || {})[title] ? null : R && HOW[R.how] };
   });
   on("tracker-set", async (title, v) => { title = String(title); if (!T.get(title, 0)) return; const c = H.cfg(); c.tracker = c.tracker || {}; if (v) c.tracker[title] = true; else delete c.tracker[title]; await H.save(); });
+  on("names-set", async v => { const c = H.cfg(); if (v === "de" || v === "en") c.namen = v; else delete c.namen; await H.save(); });
   on("tracker-install", async title => { // PopTracker und die Karten; liefert einen Hinweis, wenn die Karten nicht zu laden waren
     title = String(title); if (!T.get(title, 0)) return ""; const key = "tracker#" + title; if (!POP.ok()) await POP.install(key);
     for (const n of alle(title)) { const m = await karten(n, key); if (m) return m; } return "";
   });
-  on("tracker-open", async (title, slot) => { const n = T.name(String(title), slot | 0); if (!T.all[n]) throw new Error("Für dieses Spiel gibt es keinen Item-Tracker."); if (!await open(n, "normal")) throw new Error("Der Item-Tracker ist schon offen."); return true; });
+  on("tracker-open", async (title, slot) => { const n = T.name(String(title), slot | 0); if (!T.all[n]) throw new Error("Für dieses Spiel gibt es keinen Item-Tracker."); if (!await open(n, "normal", sprache(String(title), slot | 0))) throw new Error("Der Item-Tracker ist schon offen."); return true; });
+  on("tracker-karte", (title, laden) => karteZeigen(String(title), laden === true));
   on("tracker-drawn", (id, r) => { const f = draws.get(id); if (f) f(r); });
 }
-module.exports = { init, before, _test: { files, layout, build, VARS, setVars, serve, reading } };
+module.exports = { init, before, leer: () => { STAND = null; }, _test: { merke, files, layout, build, VARS, setVars, serve, reading } };

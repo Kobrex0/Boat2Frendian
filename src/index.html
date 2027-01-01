@@ -551,6 +551,9 @@ kbd{display:inline-block;min-width:20px;padding:1px 6px;border:1px solid var(--b
 .mnext{animation:mnext .22s ease-out;transform-origin:left}.mprev{animation:mprev .22s ease-out;transform-origin:right}@keyframes mnext{from{transform:rotateY(35deg);opacity:.2}}@keyframes mprev{from{transform:rotateY(-35deg);opacity:.2}}@media (prefers-reduced-motion:reduce){.manpage{animation:none}}
 .zlvbox h2{margin:0 0 4px;font-size:18px}.zlvopt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;margin:8px 0 0;padding:10px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);cursor:pointer}
 .chkrow{display:flex;align-items:center;gap:12px;margin:8px 0 0;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg)}.chkrow .chkic{flex:none;display:flex;color:var(--tx3)}.chkrow .chktx{flex:1;min-width:0}.chkrow .chktx b,.chkrow .chktx small{display:block}.chkrow .chktx small{color:var(--tx3);overflow-wrap:anywhere}.chkrow .btn{flex:none}.chkrow.run{border-color:var(--acc)}.chkrow.ok .chkic,.chkrow.fix .chkic{color:#3fa66b}.chkrow.warn .chkic{color:#d9a13b}.chkrow.bad .chkic{color:#d9534f}.chkrow.bad{border-color:#d9534f}
+.zstg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}.zstg:empty{display:none}.zst{display:flex;flex-direction:column;padding:0;border:1px solid var(--bd);border-radius:10px;overflow:hidden;background:var(--bg);color:var(--tx);text-align:left;cursor:pointer}.zst:hover{background:var(--hover)}.zst.off{opacity:.55}.zsttx{padding:7px 10px 9px;min-width:0}.zsttx b,.zsttx small{display:block}.zsttx small{color:var(--tx3)}
+.zstimg{display:grid;place-items:center;aspect-ratio:4/3;background:#000;color:var(--tx3);overflow:hidden}.zstimg img{width:100%;height:100%;object-fit:contain;display:block}.zstimg.big{margin-top:10px;border-radius:10px;max-height:50vh;width:100%}
+.zlvbox.repbox{width:min(760px,94vw)}.repbox textarea{width:100%;height:min(420px,50vh);margin-top:10px;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:12px/1.5 ui-monospace,Consolas,monospace;resize:vertical;white-space:pre-wrap}
 .zlvopt:hover{background:var(--hover)}.zlvopt.cur{border-color:var(--acc)}.zlvopt small{color:var(--tx3);word-break:break-all}
 .pwarn{display:block;font-size:11.5px;color:var(--err);font-weight:400}.emsg.warn{color:var(--err)}.pwarn.pinfo{color:var(--tx3)}.pwarn.pinfo.pgood{color:var(--acc-tx)}.emsg.okmsg{color:var(--acc-tx)}.coopset{margin:14px 0 4px;font-size:13px}.racefold{margin:8px 0}.racefold>summary{cursor:pointer;font-weight:600;font-size:13px;padding:6px 0}.racefold .rrow{flex-wrap:wrap;gap:4px 10px;padding:6px 8px}.racefold .rrow select,.racefold .rrow input[type=text],.racefold .rrow input[type=number]{min-width:0;max-width:100%;flex:1 1 140px}
 #splash .unoff{margin:6px 0 0;font-size:12px;letter-spacing:.04em;color:var(--sp-hint);opacity:.8;animation:sp-in .9s var(--ease) .3s both}
@@ -1127,6 +1130,9 @@ label.hasn .tnote{display:block}
 .chcard .btn span:empty{display:none}.chcard .btn:has(span:empty){gap:0}.chcard .row{gap:5px}
 .chbar{margin:10px 0 3px}.chcard .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chdone .chd{border-color:var(--gold-m);color:var(--gold)}
 .chshots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}.chshots button{position:relative;padding:0;border:0;border-radius:6px;overflow:hidden;aspect-ratio:16/9;background:var(--track);cursor:pointer}.chshots img{width:100%;height:100%;object-fit:cover;display:block}.chshots span{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#fff;font-weight:600}
+.zlvbox.chjahr{width:min(760px,94vw)}.jrkopf{display:flex;align-items:center;gap:8px;margin-bottom:12px}.jrkopf h2{margin:0;flex:1}.chjahr h3{margin:14px 0 8px;font-size:14px}.chjahr .row{margin-top:14px}
+.jrz{display:grid;grid-template-columns:20px 54px minmax(0,1fr) 84px;align-items:center;gap:10px;margin-bottom:8px;font-size:13px}.jrz img{width:54px;height:36px;object-fit:cover;border-radius:5px}.jrz .jrn{grid-column:3}.jrz .bar{margin-top:4px}.jrz>span{text-align:right}.jrz>b,.jrz>span{font-variant-numeric:tabular-nums}
+.jrm{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;height:120px}.jrm div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;font-size:11px;color:var(--tx3)}.jrm i{width:100%;max-width:34px;background:var(--acc);border-radius:4px 4px 0 0}
 .zlvbox.chach{width:min(720px,94vw)}.chach .row{margin-top:14px}.zlvbox.chbild{width:auto;max-width:94vw;max-height:94vh}.chbild img{display:block;max-width:100%;max-height:78vh;margin:0 auto;border-radius:8px}.chbild .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
 .stcard{padding:14px 16px;border:1px solid var(--div);border-radius:var(--r-m);background:var(--surf);margin-bottom:14px}
 .stch{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:10px}
@@ -1303,8 +1309,14 @@ html[data-d-game="alt"] .tned{margin-left:28px}
 .konsb{position:absolute;left:0;right:0;bottom:12%;display:flex;flex-direction:column;align-items:center;gap:14px;color:#fff;font-size:26px;text-align:center;text-shadow:0 1px 6px rgba(0,0,0,.7)}.konsb b{font-weight:600}
 .konsd{width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:konsd .9s linear infinite}@keyframes konsd{to{transform:rotate(1turn)}}
 .kons video,.kons canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}.kons.konsbild .konsb{display:none}
-html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toast{display:none}body:has(#konsbar) #toast{bottom:96px}
+html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg):not(.konsmenu)) #toast{display:none}body:has(#konsbar) #toast{bottom:96px}
 .konsz{position:absolute;left:16px;top:16px}
+.kons .konsfoto{object-fit:contain;background:#000;opacity:1}.kons:has(.konsfoto) .konsb,.konsmenu .konsb,.konsmenu .konsz{display:none}.kons.konsmenu{z-index:940}
+.smbg{justify-content:flex-start;align-items:stretch;background:linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.25))}
+.smbox{display:flex;flex-direction:column;width:min(360px,100vw);padding:24px 20px;overflow-y:auto;background:var(--surf);border-right:1px solid var(--bd);box-shadow:var(--shadow)}
+.smbox h2{margin:0;font-size:18px}.smbox .note{margin:2px 0 8px}.smopt{flex-direction:row;align-items:center;gap:12px;flex:none}.smopt .ic{flex:none;color:var(--acc)}.smtx{display:flex;flex-direction:column;gap:1px;min-width:0}.smtx small{color:var(--tx3)}.smopt:disabled{opacity:.6;cursor:default}.smja{border-color:var(--acc)}
+.smvol{display:flex;align-items:center;gap:12px;padding:12px;margin-top:8px}.smvol input{flex:1;min-width:0}.smvz{min-width:44px;text-align:right;font-size:13px;color:var(--tx3)}.smfuss{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:16px}
+.smkbild{flex:1;min-height:0;position:relative;overflow:hidden;background:#101614}.smkbild canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}.smkinfo{flex:1;font-weight:600}.smkleg{font-size:12px;color:var(--tx3)}
 #konsbar{position:sticky;bottom:12px;z-index:40;display:flex;flex-direction:column;gap:8px;margin-top:16px}
 .konsr{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--bd);border-radius:var(--r-l);background:var(--elev);box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .konst{flex:1;min-width:0;display:flex;flex-direction:column}.konst b{font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.konst small{font-size:12px;color:var(--tx3)}
@@ -1328,7 +1340,9 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 #gvsec .gtabs{display:flex;width:fit-content;margin:0 0 var(--sp4)}.gtabs .btn{height:40px;padding:0 18px}
 #gvsec[data-tab=play] .lgrid>[data-tab]:not([data-tab=play]),#gvsec[data-tab=help] .lgrid>:not([data-tab=help]),#gvsec[data-tab=set] .lgrid>:not([data-tab=set]),#gvsec:not([data-tab=play])>.ginfo{display:none}
 .homelist{display:grid;gap:8px}.homerow{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--div);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit;font-size:13.5px;text-align:left}button.homerow{cursor:pointer}button.homerow:hover{border-color:var(--bd-i)}
-.homerow>span{flex:1;min-width:0;overflow-wrap:anywhere}.homerow small{display:block;font-size:12px;color:var(--tx3);margin-top:1px}#homesec>.lcard{margin-bottom:var(--sp4)}
+.ffr{display:grid;gap:var(--sp3)}.frow .fdot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--tx3);opacity:.5}.frow.on .fdot{background:var(--acc);opacity:1}.fcode{font-size:24px}
+.fname{flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}.fname:hover{color:var(--acc-tx)}.fstat h3{margin:0 0 8px;font-size:14px}.fstat .sttiles{margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}.ftop{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:13px}.ftop b{min-width:0;overflow-wrap:anywhere}.ftop .bar{grid-column:1/3;height:6px}.fstat .homelist{margin-bottom:12px}
+.homerow>span:not(.fdot){flex:1;min-width:0;overflow-wrap:anywhere}.homerow small{display:block;font-size:12px;color:var(--tx3);margin-top:1px}#homesec>.lcard{margin-bottom:var(--sp4)}
 .slotbtns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.hero .hact:has(.slotbtns){flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end}
 .lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:var(--sp3)}
 .lcard{background:var(--surf);border:1px solid var(--div);border-radius:var(--r-l);padding:var(--sp3) var(--sp4) var(--sp4)}
@@ -1399,6 +1413,8 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 .rgrp[open]>summary{border-bottom:1px solid var(--div)}
 .rrow{display:flex;align-items:center;gap:12px;padding:6px 12px;font-size:13px;color:var(--tx2)}
 .rrow .rl{flex:1}
+.rpre{margin:0 0 10px;padding:6px 0 10px;border:1px solid var(--div);border-radius:10px;background:var(--bg)}.rpre .row{display:flex;flex-wrap:wrap;gap:6px;margin:4px 12px 0}
+.rpdlg input,.rpdlg textarea{width:100%;box-sizing:border-box;margin-top:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;font-size:13px}.rpdlg textarea{height:96px;resize:vertical;word-break:break-all}.rpdlg .row{margin-top:10px}.rperr{color:var(--err)}.rperr:empty{display:none}
 .rrow select,.rrow input[type=text],.rrow input[type=number]{min-width:200px;max-width:260px;height:30px;border:1px solid var(--bd);border-radius:8px;background:var(--surf);color:var(--tx);padding:0 8px;font:inherit;font-size:12.5px}
 .aprom{display:flex;gap:10px;align-items:flex-start}.aprom.bad{border-color:var(--err)}.aprom.bad b{color:var(--err)}.aprom>div{min-width:0;overflow-wrap:anywhere}
 .apparts{display:grid;gap:4px;margin:8px 0;font-size:13px;color:var(--tx2)}.apparts div{display:flex;gap:8px;align-items:baseline}.apparts .st{width:16px;flex:none;color:var(--tx3)}.apparts .ok .st{color:var(--acc-tx)}.apparts small{color:var(--tx3)}
@@ -1406,6 +1422,7 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 .rcard h4{margin:14px 0 2px;font-size:13px;color:var(--tx)}
 .rsrc{display:inline-block;margin-top:10px;font-size:12px;color:var(--tx3)}
 .hact .modeseg{margin:0}
+.hdbar{flex:1 1 100%;height:6px;border-radius:3px;background:var(--div);overflow:hidden}.hdbar i{display:block;height:100%;background:var(--acc)}.modrow .mb.hdbtns .btn{padding:0 10px;gap:6px}.modrow .mb.hdbtns .btn span{display:inline}
 .modlist{display:grid;gap:6px;margin:10px 0}
 .modrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 10px;border:1px solid var(--div);border-radius:10px;background:var(--bg);font-size:13px}
 .modrow .mt{flex:1 1 180px;min-width:0}.modrow .mt b{display:block;color:var(--tx);font-weight:600;overflow-wrap:anywhere}.modrow .mt small{color:var(--tx3)}
@@ -1485,6 +1502,19 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 .oncnt{margin-left:auto;font-weight:400;font-size:13px;color:var(--tx3)}
 .onfacts{display:flex;flex-wrap:wrap;gap:6px 24px;margin:12px 0 4px;font-size:13px;color:var(--tx)}.onfacts small{display:block;font-size:11.5px;color:var(--tx3)}.onfacts b{font-weight:600}
 .onchat .chatlog{height:260px}
+/* Turnier, Zuschauen, Seed des Tages */
+.cupwrap{overflow-x:auto}.cuptab{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums;color:var(--tx)}
+.cuptab th{padding:4px 8px;font-size:12px;font-weight:500;text-align:right;color:var(--tx3)}.cuptab td{padding:7px 8px;border-top:1px solid var(--div);text-align:right;color:var(--tx2)}.cuptab th:nth-child(-n+2),.cuptab td:nth-child(-n+2){text-align:left}
+.cuptab td:first-child{width:36px}.cuptab .cupn{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx)}.cuptab .cups{font-weight:700;color:var(--tx)}.cuptab .erst .cups,.cuptab .erst .cupn{color:var(--gold)}.cuptab .me td{background:var(--acc-bg)}
+.cuppts{margin-top:8px}.cuptab+.row{margin-top:10px}
+#onsec.zslive{display:flex;flex-direction:column}#onsec.zslive>.onhead{order:-2}#onsec.zslive>.zsbox{order:-1;margin-top:var(--sp3)}
+.zsg{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp3)}.zsg.eins{grid-template-columns:minmax(0,1fr)}
+.zsb{position:relative;overflow:hidden;aspect-ratio:16/9;border-radius:var(--r-m);background:#000}.zsb video,.zsb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.zsb .hide{display:none}
+.zsb .zstx{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:20px;text-align:center;color:#d9e4de}.zsb.an .zstx{display:none}
+.zsf{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:8px 10px;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:13.5px;color:#fff}.zsf small{flex:1;font-size:12px;color:#cfdad4}
+.zsr .pname{flex:1;min-width:0}.zsr .zsp{min-width:26px;font-weight:700;color:var(--gold)}.zsr b{white-space:nowrap;font-variant-numeric:tabular-nums}.zsbar{display:block;height:6px;margin:6px 0 2px;border-radius:3px;background:var(--track);overflow:hidden}.zsbar i{display:block;height:100%;background:var(--fill)}
+.tagnav{display:flex;align-items:center;gap:8px;margin-bottom:10px}.tagnav b{flex:1;text-align:center;font-size:15px;font-weight:600;color:var(--tx)}
+@container (max-width:860px){.zsg{grid-template-columns:minmax(0,1fr)}}
 /* Multiworld */
 .mwtabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:var(--sp3)}
 .mwprog{margin-top:var(--sp3)}
@@ -1603,6 +1633,7 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
    <button class="set-tab" type="button" role="tab" data-cat="controller"><svg class="ic s18" aria-hidden="true"><use href="#i-keyboard"/></svg><span><b>Controller</b><small>Tasten, Test, Emulatoren</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="fenster"><svg class="ic s18" aria-hidden="true"><use href="#i-window"/></svg><span><b>Konsolen-Modus</b><small>Spiele im Launcher-Fenster</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="bilder"><svg class="ic s18" aria-hidden="true"><use href="#i-image"/></svg><span><b>Bilder</b><small>Cover und Artworks</small></span></button>
+   <button class="set-tab" type="button" role="tab" data-cat="bericht"><svg class="ic s18" aria-hidden="true"><use href="#i-alert"/></svg><span><b>Fehlerbericht</b><small>Wenn etwas nicht geht</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="quellen"><svg class="ic s18" aria-hidden="true"><use href="#i-book"/></svg><span><b>Quellen / Inspiration</b><small>Webseiten und Projekte</small></span></button>
   </div>
   <div class="dlg-body" id="setBody">
@@ -1610,12 +1641,15 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
    <div class="set-sec" data-cat="ordner"><h3>Speicherorte</h3><p class="note">Hier legt der Launcher seine Sachen ab. Jeden Ordner kannst du ändern. Beim Ändern fragt der Launcher, ob die vorhandenen Dateien mit umziehen sollen.</p><div id="storeList"></div><h3 class="set-h" style="margin-top:18px"><span>Weitere Spiele-Ordner</span><button id="addDir" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-folderplus"/></svg><span>Ordner hinzufügen</span></button></h3><p class="note">Der Launcher durchsucht den Spiele-Ordner und diese Ordner samt Unterordnern und ordnet deine Spieldateien automatisch den Spielen zu.</p><div id="dirList"></div><p style="margin-top:12px"><button id="rescan" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-refresh"/></svg><span>Neu durchsuchen</span></button></p><p class="note" id="verNote" style="margin-top:14px"></p></div>
    <div class="set-sec" data-cat="controller"><h3>Controller</h3><p class="note">Xbox-, PlayStation-, Switch-Pro- und andere Controller werden automatisch erkannt. Drück eine Taste, falls dein Controller noch nicht auftaucht.</p><div id="padBox"></div></div>
    <div class="set-sec" data-cat="fenster"><h3>Konsolen-Modus</h3><label class="modown"><input type="checkbox" id="konsOn"><span>Spiele im Launcher-Fenster zeigen</span></label>
-    <p class="note">Das Spiel füllt das Launcher-Fenster. Zurück zur Bibliothek kommst du mit dem Home-Knopf am Controller, mit Strg+Pos1 (oder Strg+Umschalt+H), oder indem du Ansicht und Menü eine Sekunde lang hältst. Das Spiel ist dann angehalten, online läuft es weiter. Nochmal drücken führt zurück ins Spiel. F11 oder Alt+Enter schaltet auch im Spiel das Vollbild um.</p>
+    <p class="note">Das Spiel füllt das Launcher-Fenster. Das Schnellmenü (oder die Bibliothek) öffnest du mit dem Home-Knopf am Controller, mit Strg+Pos1 (oder Strg+Umschalt+H), oder indem du Ansicht und Menü eine Sekunde lang hältst. Das Spiel ist dann angehalten, online läuft es weiter. Nochmal drücken führt zurück ins Spiel. F11 oder Alt+Enter schaltet auch im Spiel das Vollbild um.</p>
+    <label class="modown"><input type="checkbox" id="konsMenu"><span>Home-Knopf öffnet das Schnellmenü</span></label>
+    <p class="note">Im Schnellmenü gibt es Speicherstand, Screenshot, Karte, Quest-Helfer und Lautstärke. Ausgeschaltet führt der Home-Knopf direkt zur Bibliothek. Speicherstände gehen bei Mesen, mGBA, melonDS, Dolphin und Azahar mit deren voreingestellten Tasten, aber nicht online.</p>
     <label class="modown"><input type="checkbox" id="konsStream"><span>Zum Streamen: Spiel auch im Launcher-Fenster abbilden</span></label>
     <p class="note">Wenn du in Discord oder OBS das Launcher-Fenster überträgst, sehen die anderen damit auch das Spiel und den Wechsel zurück zur Bibliothek. Das kostet etwas Leistung, deshalb nur zum Streamen einschalten. Fehlt der Ton, übertrage stattdessen den ganzen Bildschirm.</p>
     <p class="note">Beim Xbox-Controller öffnet Windows mit dem Home-Knopf zusätzlich die Game Bar. Ausschalten kannst du das in den Windows-Einstellungen unter „Spiele“ → „Game Bar“.</p>
     <p class="note">Ein eigenes Fenster behalten: Dolphin und Azahar im Online-Raum und Spiele mit Archipelago, weil du dort die Menüs und Fenster daneben brauchst.</p></div>
    <div class="set-sec" data-cat="bilder"><h3 class="set-h"><span>Bilder</span><button id="covDirBtn" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-folder"/></svg><span>Cover-Ordner öffnen</span></button></h3><p class="note">Der Launcher nimmt die Cover aus dem Cover-Ordner (änderbar unter „Speicherorte“), ein Unterordner pro Spiel. Neue Bilder erscheinen, sobald du wieder ins Fenster klickst.</p><p class="path" id="covDir"></p></div>
+   <div class="set-sec" data-cat="bericht"><h3>Fehlerbericht</h3><p class="note">Sammelt, was beim Suchen eines Fehlers hilft: Versionen, Einstellungen und die letzten Meldungen. Erstell ihn, solange der Launcher nach dem Fehler noch offen ist. Namen, Ordner und Raum-Codes werden entfernt, und es wird nichts gesendet.</p><div class="row"><button id="reportBtn" class="btn go" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-note"/></svg><span>Fehlerbericht erstellen</span></button></div></div>
    <div class="set-sec" data-cat="quellen"><h3>Quellen / Inspiration</h3><p class="note">Auf diese Webseiten und Projekte bezieht sich der Launcher. Ein Klick öffnet die Seite im Browser. Danke an alle, die daran arbeiten!</p><div id="srcList"></div></div>
   </div>
   </div>
@@ -1662,8 +1696,11 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 <script src="relay.js"></script>
 <script src="renderer.js"></script>
 <script src="quellen.js"></script>
+<script src="turnier.js"></script>
+<script src="zuschauen.js"></script>
 <script src="room.js"></script>
 <script src="pads.js"></script>
+<script src="rando-presets.js"></script>
 <script src="rando-ui.js"></script>
 <script src="ap-ui.js"></script>
 <script src="multi-ui.js"></script>
@@ -1674,11 +1711,18 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg)) #toa
 <script src="quests-ui.js"></script>
 <script src="masks-ui.js"></script>
 <script src="steuerung-ui.js"></script>
+<script src="grafik-ui.js"></script>
 <script src="anleitung-ui.js"></script>
 <script src="slots-ui.js"></script>
+<script src="schnell-ui.js"></script>
 <script src="konsole-ui.js"></script>
 <script src="abgleich-ui.js"></script>
 <script src="pruefen-ui.js"></script>
+<script src="freunde-ui.js"></script>
+<script src="tagesseed.js"></script>
+<script src="tages-ui.js"></script>
+<script src="bericht-ui.js"></script>
+<script src="zustand-ui.js"></script>
 <script src="start-ui.js"></script>
 <script src="update-ui.js"></script>
 <script src="chronik-ui.js"></script>

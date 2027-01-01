@@ -1,17 +1,22 @@
 // Boat2Frendian konsole: legt Spielfenster passgenau über das Launcher-Fenster (wie bei einer Heimkonsole), hält sie an,
 // setzt sie fort, schließt sie und meldet den Home-Knopf des Controllers.
 // Die Fenster werden absichtlich NICHT per SetParent eingehängt: Dann hinge der Launcher mit, sobald das Spiel angehalten ist.
-// Aufruf: konsole <fensterhandle des Launchers>. Befehle kommen zeilenweise über die Standardeingabe:
-//   add <pid> <einbetten 0/1>   home <pid> <anhalten 0/1>   resume <pid>   toggle <pid>   close <pid>   kill <pid>   recover <pid> <fenster>
-// Meldungen: READY, SHOWN <pid> <fenster>, GO <pid> (toggle: das Spiel darf zurück nach vorn), DIALOG <pid>, NOWIN <pid>, PAUSED <pid>, STUCK <pid>, ASK <pid>, GONE <pid>, HOME, MIN, RESTORE, FULL (F11 oder Alt+Enter im Spiel)
+// Aufruf: konsole <fensterhandle des Launchers> [Datei für das letzte Spielbild]. Befehle kommen zeilenweise über die Standardeingabe:
+//   add <pid> <einbetten 0/1>   home <pid> <anhalten 0/1> <Bild aufnehmen 0/1>   resume <pid>   toggle <pid>   close <pid>   kill <pid>   recover <pid> <fenster>
+//   keys <pid> <Umschalttaste 0/16/17> <Taste>: Tastendruck ans Spiel (Speicherstände)   vol <pid> [0-100]: Lautstärke des Programms lesen oder setzen
+// Meldungen: READY, SHOWN <pid> <fenster>, GO <pid> (toggle: das Spiel darf zurück nach vorn), DIALOG <pid>, NOWIN <pid>, PAUSED <pid>, STUCK <pid>, ASK <pid>, GONE <pid>, BILD <pid>, KEYS <pid> <0/1>, VOL <pid> <0-100 oder -1>, HOME, MIN, RESTORE, FULL (F11 oder Alt+Enter im Spiel)
 // Endet die Eingabe (Launcher zu oder abgestürzt), laufen alle Spiele als normale Fenster weiter.
-// Bauen: x86_64-w64-mingw32-gcc -O2 -s -municode -mwindows -o ../konsole.exe konsole.c -luser32 -lgdi32 -lhid
+// Bauen: x86_64-w64-mingw32-gcc -O2 -s -municode -mwindows -o ../konsole.exe konsole.c -luser32 -lgdi32 -lhid -lole32
+#define COBJMACROS
+#define INITGUID
 #define WINVER 0x0A00
 #define _WIN32_WINNT 0x0A00
 #include <windows.h>
 #include <tlhelp32.h>
 #include <hidusage.h>
 #include <hidsdi.h>
+#include <mmdeviceapi.h>
+#include <audiopolicy.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -121,8 +126,52 @@ static void unstyle(Game *g) { // wieder ein normales Fenster
   SetWindowPos(g->w, NULL, g->old.left, g->old.top, g->old.right - g->old.left, g->old.bottom - g->old.top, BASE | SWP_FRAMECHANGED | SWP_NOZORDER);
 }
 
-static void goHome(Game *g, int pause) {
+// ---------- Schnellmenü: letztes Bild, Tasten für Speicherstände, Lautstärke ----------
+static WCHAR SHOT[MAX_PATH]; // Breite, Höhe (je 4 Bytes), danach BGRA von oben nach unten
+static int onTop(Game *g, RECT r) { // liegt nichts anderes darüber? Der Fokus sagt das nicht: Den nimmt die Game Bar beim Home-Knopf weg
+  int n = 0; for (int i = 0; i < 5; i++) { POINT p = { r.left + (r.right - r.left) * (i & 1 ? 1 : 3) / 4, r.top + (r.bottom - r.top) * (i & 2 ? 1 : 3) / 4 }; if (i == 4) { p.x = (r.left + r.right) / 2; p.y = (r.top + r.bottom) / 2; } HWND w = WindowFromPoint(p); if (w && GetAncestor(w, GA_ROOT) == g->w) n++; }
+  return n >= 4;
+}
+static void shot(Game *g) { // vom Bildschirm, weil sich ein 3D-Bild aus dem Fenster selbst oft nur schwarz lesen lässt
+  if (!SHOT[0] || !g->w || IsIconic(g->w) || IsIconic(HOST)) return;
+  RECT r; GetWindowRect(g->w, &r); int w = r.right - r.left, h = r.bottom - r.top, ok = 0; if (w < 1 || h < 1 || w > 8192 || h > 8192 || !onTop(g, r)) return;
+  HDC s = GetDC(NULL), m = CreateCompatibleDC(s); BITMAPINFO b; ZeroMemory(&b, sizeof b); b.bmiHeader.biSize = sizeof b.bmiHeader; b.bmiHeader.biWidth = w; b.bmiHeader.biHeight = -h; b.bmiHeader.biPlanes = 1; b.bmiHeader.biBitCount = 32;
+  DWORD *p = NULL; HBITMAP d = CreateDIBSection(m, &b, DIB_RGB_COLORS, (void **)&p, NULL, 0);
+  if (d) { HGDIOBJ o = SelectObject(m, d);
+    if (BitBlt(m, 0, 0, w, h, s, r.left, r.top, SRCCOPY)) { GdiFlush(); for (long i = 0; i < (long)w * h; i++) p[i] |= 0xFF000000;
+      HANDLE f = CreateFileW(SHOT, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL); if (f != INVALID_HANDLE_VALUE) { DWORD n, k[2] = { w, h }; ok = WriteFile(f, k, 8, &n, NULL) && WriteFile(f, p, (DWORD)w * h * 4, &n, NULL); CloseHandle(f); } }
+    SelectObject(m, o); DeleteObject(d); }
+  DeleteDC(m); ReleaseDC(NULL, s); if (ok) say("BILD %lu", g->pid);
+}
+static void key(int vk, int up) { INPUT i; ZeroMemory(&i, sizeof i); i.type = INPUT_KEYBOARD; i.ki.wVk = vk; i.ki.wScan = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC); i.ki.dwFlags = up ? KEYEVENTF_KEYUP : 0; SendInput(1, &i, sizeof i); }
+// Die Taste muss mehrere Bilder lang unten sein, weil die Emulatoren sie einmal je Bild abfragen. Nie an ein anderes Fenster schicken
+static void keys(Game *g, int mod, int vk) {
+  int ok = 0; if (g == CUR && g->w && vk > 0 && vk < 255) { for (int i = 0; i < 25 && GetForegroundWindow() != g->w; i++) { front(g->w); Sleep(20); } ok = GetForegroundWindow() == g->w; }
+  if (ok) { if (mod) { key(mod, 0); Sleep(50); } key(vk, 0); Sleep(100); key(vk, 1); Sleep(30); if (mod) key(mod, 1); }
+  say("KEYS %lu %d", g->pid, ok);
+}
+// Der Regler im Lautstärkemixer von Windows. set < 0: nur lesen. Liefert 0 bis 100 oder -1 (das Programm hat noch keinen Ton ausgegeben)
+static int volume(Game *g, int set) {
+  DWORD p[32]; int n = family(g->pid, p, 32), out = -1; IMMDeviceEnumerator *e = NULL; IMMDeviceCollection *c = NULL; UINT dn = 0;
+  if (FAILED(CoCreateInstance(&CLSID_MMDeviceEnumerator, NULL, CLSCTX_ALL, &IID_IMMDeviceEnumerator, (void **)&e))) return -1;
+  if (SUCCEEDED(IMMDeviceEnumerator_EnumAudioEndpoints(e, eRender, DEVICE_STATE_ACTIVE, &c))) { IMMDeviceCollection_GetCount(c, &dn);
+    for (UINT i = 0; i < dn; i++) { IMMDevice *d = NULL; IAudioSessionManager2 *m = NULL; IAudioSessionEnumerator *s = NULL; int sn = 0; if (FAILED(IMMDeviceCollection_Item(c, i, &d))) continue;
+      if (SUCCEEDED(IMMDevice_Activate(d, &IID_IAudioSessionManager2, CLSCTX_ALL, NULL, (void **)&m))) { if (SUCCEEDED(IAudioSessionManager2_GetSessionEnumerator(m, &s))) { IAudioSessionEnumerator_GetCount(s, &sn);
+        for (int j = 0; j < sn; j++) { IAudioSessionControl *a = NULL; IAudioSessionControl2 *b = NULL; ISimpleAudioVolume *v = NULL; DWORD q = 0; int in = 0; if (FAILED(IAudioSessionEnumerator_GetSession(s, j, &a))) continue;
+          if (SUCCEEDED(IAudioSessionControl_QueryInterface(a, &IID_IAudioSessionControl2, (void **)&b))) { IAudioSessionControl2_GetProcessId(b, &q); for (int k = 0; k < n; k++) if (p[k] == q) in = 1; IAudioSessionControl2_Release(b); }
+          if (in && SUCCEEDED(IAudioSessionControl_QueryInterface(a, &IID_ISimpleAudioVolume, (void **)&v))) { float f = 0; BOOL mute = FALSE;
+            if (set >= 0) { ISimpleAudioVolume_SetMasterVolume(v, (set > 100 ? 100 : set) / 100.0f, NULL); ISimpleAudioVolume_SetMute(v, FALSE, NULL); }
+            if (SUCCEEDED(ISimpleAudioVolume_GetMasterVolume(v, &f))) { ISimpleAudioVolume_GetMute(v, &mute); int x = mute ? 0 : (int)(f * 100 + 0.5f); if (x > out) out = x; } ISimpleAudioVolume_Release(v); }
+          IAudioSessionControl_Release(a); }
+        IAudioSessionEnumerator_Release(s); } IAudioSessionManager2_Release(m); }
+      IMMDevice_Release(d); }
+    IMMDeviceCollection_Release(c); }
+  IMMDeviceEnumerator_Release(e); return out;
+}
+
+static void goHome(Game *g, int pause, int pic) {
   if (g->state == HIDDEN && g->nhid) { say("PAUSED %lu %llu", g->pid, (unsigned long long)(ULONG_PTR)g->w); return; } // schon weggelegt (Knopf zweimal gedrückt)
+  if (pic && CUR == g) shot(g);
   g->closing = 0; tLeft = GetTickCount64(); if (CUR == g) CUR = NULL;
   ReleaseCapture(); ClipCursor(NULL);
   if (!IsIconic(HOST)) { SetWindowPos(HOST, HWND_TOP, 0, 0, 0, 0, BASE | SWP_NOMOVE | SWP_NOSIZE);
@@ -155,7 +204,7 @@ static void drop(Game *g) { if (CUR == g) { CUR = NULL; if (!IsIconic(HOST)) { f
 
 static Game *byPid(DWORD p) { for (int i = 0; i < MAXG; i++) if (G[i].used && G[i].pid == p) return &G[i]; return NULL; }
 static void line(char *s) {
-  char c[16] = ""; unsigned long pid = 0; int a = 0; sscanf(s, "%15s %lu %d", c, &pid, &a); Game *g = byPid(pid);
+  char c[16] = ""; unsigned long pid = 0; int a = 0, b = 0, n = sscanf(s, "%15s %lu %d %d", c, &pid, &a, &b); Game *g = byPid(pid);
   if (!strcmp(c, "add") && !g) {
     tFront = 0;
     HANDLE h = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE, FALSE, pid); if (!h) { say("GONE %lu", pid); return; }
@@ -163,8 +212,9 @@ static void line(char *s) {
     CloseHandle(h); return;
   }
   if (!g) { if (pid) say("GONE %lu", pid); return; }
-  if (!strcmp(c, "home")) goHome(g, a); else if (!strcmp(c, "resume")) goGame(g); else if (!strcmp(c, "close")) doClose(g);
+  if (!strcmp(c, "home")) goHome(g, a, b); else if (!strcmp(c, "resume")) goGame(g); else if (!strcmp(c, "close")) doClose(g);
   else if (!strcmp(c, "toggle")) { if (hostSeen()) say("GO %lu", pid); else { if (IsIconic(HOST)) ShowWindow(HOST, SW_RESTORE); front(HOST); holdFront(); } }
+  else if (!strcmp(c, "keys")) keys(g, a, b); else if (!strcmp(c, "vol")) say("VOL %lu %d", pid, volume(g, n > 2 ? a : -1));
   else if (!strcmp(c, "kill")) { DWORD p[32]; int n = family(g->pid, p, 32); while (n-- > 1) { HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, p[n]); if (h) { TerminateProcess(h, 1); CloseHandle(h); } } TerminateProcess(g->h, 1); }
   else if (!strcmp(c, "recover")) { // der Helfer wurde neu gestartet, während das Spiel angehalten und versteckt war
     char *q = strrchr(s, ' '); g->suspended = 1; thaw(g); HWND w = (HWND)(ULONG_PTR)_strtoui64(q ? q : "0", NULL, 10); if (IsWindow(w)) ShowWindowAsync(w, SW_SHOWNA); }
@@ -275,7 +325,10 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE hp, LPWSTR cmd, int show) {
   (void)hp; (void)show; HMODULE u = GetModuleHandleW(L"user32.dll"), nt = GetModuleHandleW(L"ntdll.dll");
   BOOL (WINAPI *dpi)(HANDLE) = (void *)GetProcAddress(u, "SetProcessDpiAwarenessContext"); if (dpi) dpi((HANDLE)-4);
   NtSuspend = (NtPR)(void *)GetProcAddress(nt, "NtSuspendProcess"); NtResume = (NtPR)(void *)GetProcAddress(nt, "NtResumeProcess");
-  HOST = (HWND)(ULONG_PTR)_wcstoui64(cmd, NULL, 10); if (!IsWindow(HOST)) return 2;
+  WCHAR *rest = cmd; HOST = (HWND)(ULONG_PTR)_wcstoui64(cmd, &rest, 10); if (!IsWindow(HOST)) return 2;
+  while (*rest == L' ' || *rest == L'"') rest++;
+  lstrcpynW(SHOT, rest, MAX_PATH); for (int l = lstrlenW(SHOT); l && (SHOT[l - 1] == L'"' || SHOT[l - 1] == L' ');) SHOT[--l] = 0;
+  CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
   WNDCLASSW c; ZeroMemory(&c, sizeof c); c.lpfnWndProc = proc; c.hInstance = hi; c.lpszClassName = L"B2FKonsole"; RegisterClassW(&c);
   MSGW = CreateWindowExW(0, c.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, hi, NULL);
   RAWINPUTDEVICE d[2] = { { 1, 5, RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, MSGW }, { 1, 4, RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, MSGW } }; RegisterRawInputDevices(d, 2, sizeof d[0]);

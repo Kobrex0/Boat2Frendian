@@ -319,7 +319,7 @@ async function closePops(key) { const w = WORLD.getStore(); for (const k in RUN)
 const POP = {
   dir: popDir, ok: () => exists(popExe()), version: () => (A().pop || {}).version || "",
   install: key => exclusive(key, () => installPop(key)), close: closePop, alive,
-  async start(args) { await closePops(); await popConf(); const ch = await run(popExe(), args); RUN["#tracker"] = { pop: ch }; return ch; }
+  async start(args, vorher) { await closePops(); if (vorher) await vorher(); await popConf(); const ch = await run(popExe(), args); RUN["#tracker"] = { pop: ch }; return ch; }
 };
 async function track(key) {
   const c = needConn(key), d = def(key), p = A().packs[d.pack.uid];

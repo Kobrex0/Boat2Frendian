@@ -70,7 +70,7 @@
     ["albw-archipelago", "A Link Between Worlds", GH + "randomsalience/albw-archipelago"]
    ]],
    ["PopTracker und Tracker-Pakete (auch für Karten und Symbole im Item-Tracker)", [
-    ["Zelda Wiki", "Original-Symbole der Items, mehrere Karten und Fundorte im Item-Tracker", "https://zeldawiki.wiki"],
+    ["Zelda Wiki", "Original-Symbole der Items, mehrere Karten und Fundorte im Item-Tracker, offizielle Namen von Orten und Items je Sprache", "https://zeldawiki.wiki"],
     ["PopTracker", "Webseite des Trackers", "https://poptracker.github.io"],
     ["PopTracker, Quellcode", "Tracker für alle Archipelago-Spiele", GH + "black-sliver/PopTracker"],
     ["tloz_brooty", "The Legend of Zelda", GH + "Br00ty/tloz_brooty"],
@@ -114,6 +114,11 @@
    ["Mods, ROM-Hacks und Übersetzung", [
     ["GameBanana: Ocarina of Time", "Mods für Ship of Harkinian", "https://gamebanana.com/games/16121"],
     ["GameBanana: Majora’s Mask", "Mods für 2 Ship 2 Harkinian", "https://gamebanana.com/games/20371"],
+    ["OoT Reloaded", "HD-Texturen für Ocarina of Time (GhostlyDark)", "https://evilgames.eu/texture-packs/oot-reloaded.htm"],
+    ["MM Reloaded", "HD-Texturen für Majora’s Mask (GhostlyDark)", "https://evilgames.eu/texture-packs/mm-reloaded.htm"],
+    ["Four Swords Adventures HD", "HD-Texturen (v1993)", "https://github.com/v1993/fsa-hd"],
+    ["Henriko Magnifico", "HD-Texturen für sechs Zelda-Spiele", "https://www.henrikomagnifico.com/texture-packs"],
+    ["Cemu Graphic Packs", "Auflösung der Wii-U-Spiele (CC0)", "https://github.com/cemu-project/cemu_graphic_packs"],
     ["GameBanana: Dusklight", "Mods für Twilight Princess", "https://gamebanana.com/games/24774"],
     ["xdelta3", "Vorlage für das Lesen von gepackten .xdelta-Patches", GH + "jmacd/xdelta"],
     ["ROMhacking.net", "ROM-Hacks für die älteren Spiele", "https://www.romhacking.net/"],
