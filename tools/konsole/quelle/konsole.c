@@ -26,7 +26,7 @@ enum { WAIT_WIN, SHOWN, HIDDEN, CLOSING };
 #define MAXW 24
 typedef struct {
   DWORD pid, wpid; HANDLE h; int used, embed, state, suspended, told, closing, asked;
-  HWND w, cand; ULONGLONG t0, tCand, tClose, tFix; int fixes;
+  HWND w, cand; ULONGLONG t0, tCand, tClose, tFix; int fixes, tops;
   LONG_PTR st, ex; RECT old; int styled;
   HWND hid[MAXW]; int nhid;
 } Game;
@@ -104,14 +104,23 @@ static void strip(Game *g) {
 }
 static void place(Game *g, HWND after, UINT more) { RECT r = hostRect(); SetWindowPos(g->w, after, r.left, r.top, r.right - r.left, r.bottom - r.top, BASE | SWP_FRAMECHANGED | more); }
 // Beim Start liegt der Launcher ganz oben, damit man das Fenster des Emulators erst sieht, wenn es fertig an seinem Platz ist
-static void cover(int on) { static int now; if (on == now) return; now = on; SetWindowPos(HOST, on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, BASE | SWP_NOMOVE | SWP_NOSIZE); }
+static int COVER;
+static void cover(int on) { if (on == COVER) return; COVER = on; SetWindowPos(HOST, on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, BASE | SWP_NOMOVE | SWP_NOSIZE); }
+static int topmost(HWND w) { return (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0; }
+// Launcher direkt hinter das Spiel, damit seine Titelleiste zu sehen ist. Nie hinter ein Fenster, das noch „immer im Vordergrund“ ist:
+// Windows macht den Launcher dann auch dazu, und er liegt über dem Spiel und allem anderen, sobald das Spiel wieder normal ist.
+static void behind(HWND w) {
+  if (COVER || topmost(w)) return;
+  if (topmost(HOST)) SetWindowPos(HOST, HWND_NOTOPMOST, 0, 0, 0, 0, BASE | SWP_NOMOVE | SWP_NOSIZE);
+  SetWindowPos(HOST, w, 0, 0, 0, 0, BASE | SWP_NOMOVE | SWP_NOSIZE);
+}
 static int hostAbove(HWND w) { for (int i = 0; w && i < 500; i++) { w = GetWindow(w, GW_HWNDPREV); if (w == HOST) return 1; } return 0; }
 static void raise(Game *g) {
   cover(0);
   if (IsIconic(g->w)) ShowWindowAsync(g->w, SW_RESTORE);
-  strip(g); if (GetWindowLongPtrW(g->w, GWL_EXSTYLE) & WS_EX_TOPMOST) place(g, HWND_NOTOPMOST, SWP_SHOWWINDOW);
+  strip(g); if (topmost(g->w)) { place(g, HWND_NOTOPMOST, SWP_SHOWWINDOW); for (int i = 0; i < 50 && topmost(g->w); i++) Sleep(10); } // kommt beim Spiel erst an, wenn es seine Nachrichten abholt
   place(g, HWND_TOP, SWP_SHOWWINDOW); front(g->w);
-  SetWindowPos(HOST, g->w, 0, 0, 0, 0, BASE | SWP_NOMOVE | SWP_NOSIZE); // Launcher direkt dahinter, damit seine Titelleiste zu sehen ist
+  behind(g->w);
 }
 static BOOL CALLBACK hideCb(HWND w, LPARAM l) { Game *g = (Game *)l; DWORD p; GetWindowThreadProcessId(w, &p); if (p == g->wpid && IsWindowVisible(w) && g->nhid < MAXW) g->hid[g->nhid++] = w; return TRUE; }
 static void hideAll(Game *g) { g->nhid = 0; EnumWindows(hideCb, (LPARAM)g); for (int i = 0; i < g->nhid; i++) ShowWindowAsync(g->hid[i], SW_HIDE); }
@@ -191,7 +200,7 @@ static void goGame(Game *g) {
   tFront = 0; thaw(g); showAll(g); if (g->w && !IsWindow(g->w)) { g->w = NULL; g->state = WAIT_WIN; g->told = 0; g->t0 = GetTickCount64(); return; }
   if (!g->w) { Find f = find(g); if (f.dlg || f.best) front(f.dlg ? f.dlg : f.best); if (!g->embed) say("SHOWN %lu", g->pid); else g->state = WAIT_WIN; return; }
   if (IsIconic(HOST)) { ShowWindow(HOST, SW_RESTORE); hostIconic = 0; }
-  g->state = SHOWN; CUR = g; g->fixes = 0; raise(g); holdFront(); shown(g);
+  g->state = SHOWN; CUR = g; g->fixes = g->tops = 0; raise(g); holdFront(); shown(g);
 }
 static void doClose(Game *g) {
   tFront = 0; if (CUR == g) CUR = NULL;
@@ -229,6 +238,10 @@ static void tick(void) {
   ULONGLONG now = GetTickCount64();
   int ic = IsIconic(HOST); if (ic != hostIconic) { hostIconic = ic; say(ic ? "MIN" : "RESTORE"); }
   seeHost(GetForegroundWindow()); keepFront(now); fullKeys();
+  if (!COVER && !ic && (topmost(HOST) || (CUR && CUR->w && topmost(CUR->w)))) { // Rest vom Start, falls das Spiel zu langsam geantwortet hat
+    if (CUR && CUR->w && topmost(CUR->w)) { if (CUR->tops < 40) { CUR->tops++; SetWindowPos(CUR->w, HWND_NOTOPMOST, 0, 0, 0, 0, BASE | SWP_NOMOVE | SWP_NOSIZE); } }
+    else if (CUR && CUR->w) behind(CUR->w); else SetWindowPos(HOST, HWND_NOTOPMOST, 0, 0, 0, 0, BASE | SWP_NOMOVE | SWP_NOSIZE);
+  }
   for (int i = 0; i < MAXG; i++) { Game *g = &G[i]; if (!g->used) continue;
     if (!alive(g)) { drop(g); continue; }
     if (g->state == CLOSING) {
@@ -240,7 +253,7 @@ static void tick(void) {
     if (g->state == WAIT_WIN && g->embed) {
       Find f = find(g);
       if (f.best && f.best == g->cand) { if (now - g->tCand >= 350) {
-        g->w = f.best; g->cand = NULL; GetWindowThreadProcessId(g->w, &g->wpid); g->styled = 0; g->told = 0; g->state = SHOWN; g->fixes = 0; strip(g); place(g, HOST, 0);
+        g->w = f.best; g->cand = NULL; GetWindowThreadProcessId(g->w, &g->wpid); g->styled = 0; g->told = 0; g->state = SHOWN; g->fixes = g->tops = 0; strip(g); place(g, HOST, 0);
         // dem Spiel Zeit geben, sein erstes Bild in der neuen Größe zu zeichnen, erst dann nach vorn holen
         Sleep(250); CUR = g; raise(g); shown(g); if (f.dlg) front(f.dlg);
       } } else { g->cand = f.best; g->tCand = now; }
@@ -263,7 +276,7 @@ static void tick(void) {
 static void CALLBACK onFg(HWINEVENTHOOK h, DWORD e, HWND w, LONG o, LONG c, DWORD t, DWORD ms) {
   (void)h; (void)e; (void)o; (void)c; (void)t; (void)ms; seeHost(w);
   for (int i = 0; i < MAXG; i++) if (G[i].used && G[i].state == HIDDEN && G[i].w == w && !G[i].suspended && !tFront && GetTickCount64() - tLeft > 800) { goGame(&G[i]); return; } // über Alt+Tab zurückgeholt
-  if (CUR && w == CUR->w) SetWindowPos(HOST, w, 0, 0, 0, 0, BASE | SWP_NOMOVE | SWP_NOSIZE);
+  if (CUR && w == CUR->w) behind(w);
 }
 static void CALLBACK onMove(HWINEVENTHOOK h, DWORD e, HWND w, LONG o, LONG c, DWORD t, DWORD ms) {
   (void)h; (void)e; (void)c; (void)t; (void)ms; if (CUR && w == HOST && o == OBJID_WINDOW && !IsIconic(HOST)) place(CUR, NULL, SWP_NOZORDER);
