@@ -27,7 +27,7 @@
     members: R.members.map(function (m) { return { id: R.game === "race" ? m.id : undefined, name: m.name, seat: m.seat, ready: !!m.ready, host: !!m.host, info: m.info || {} }; }) }; }
   // Was hat dieser Launcher für das Online-Spiel? (Spieldatei, Region, Dolphin)
   function myInfo() {
-    var o = { dol: !!(D && D.cfg.emuPaths && D.cfg.emuPaths.dolphin), lv: String(api.version || "") }, g = fsa(), k = g && g.t + "#0", f = k && D.cfg.files[k];
+    var o = { dol: !!(D && D.cfg.emuPaths && D.cfg.emuPaths.dolphin), lv: String(api.version || ""), pb: __profil.bild() }, g = fsa(), k = g && g.t + "#0", f = k && D.cfg.files[k];
     if (f) { var c = ((D.cfg.cands || {})[k] || []).find(function (x) { return x.p === f; }); o.fsa = (c && c.reg) || "?"; }
     var gk = fsg() && fsg().t + "#0", gl = gk ? [D.cfg.files[gk]].concat(((D.cfg.cands || {})[gk] || []).map(function (x) { return x.p; })) : [];
     o.gba = gl.some(function (p) { return p && /\.gba$/i.test(p); });
@@ -42,7 +42,7 @@
     if (R && R.coopSeed && coopRando() && R.coopSeed.run === Number(coopRando().seed)) o.sh = R.coopSeed;
     return o;
   }
-  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, az: !!i.az, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, tfh: typeof i.tfh === "string" ? i.tfh.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "", rc: cleanRc(i.rc), rr: cleanRr(i.rr), sh: cleanSh(i.sh), rn: Number(i.rn) | 0, mm: i.mm === 1 || i.mm === 2 ? i.mm : 0, z: !!i.z }; }
+  function cleanInfo(i) { i = i && typeof i === "object" ? i : {}; return { dol: !!i.dol, gba: !!i.gba, az: !!i.az, fsa: typeof i.fsa === "string" ? i.fsa.slice(0, 2) : null, tfh: typeof i.tfh === "string" ? i.tfh.slice(0, 2) : null, lv: typeof i.lv === "string" && /^\d+(\.\d+){0,3}$/.test(i.lv) ? i.lv : "", rc: cleanRc(i.rc), rr: cleanRr(i.rr), sh: cleanSh(i.sh), rn: Number(i.rn) | 0, mm: i.mm === 1 || i.mm === 2 ? i.mm : 0, z: !!i.z, pb: __profil.kennung(i.pb) }; }
   // Seed, den Ship of Harkinian / 2 Ship 2 Harkinian im Spiel erstellt hat (Prüfsumme über alle Orte)
   function cleanSh(x) { if (!x || typeof x !== "object" || !/^[0-9a-f]{16}$/.test(x.h)) return null; return { h: x.h, i: /^[0-9-]{2,20}$/.test(x.i || "") ? x.i : "", run: Number(x.run) | 0 }; }
   function cleanRr(x) { if (!x || typeof x !== "object") return null; return { k: clean(x.k, 120), has: !!x.has, ok: !!x.ok, reg: clean(x.reg, 4), fp: /^[0-9a-f]{12}$/.test(x.fp) ? x.fp : "" }; }
@@ -144,10 +144,20 @@
   function watchWeg(w, t) { R.zu.splice(R.zu.indexOf(w), 1); addChat("", w.name + t, true); }
 
   // Meldungen für die Entwickler-Konsole. Gespeichert wird nichts.
-  var QUIET = { zs: 1, ping: 1, state: 1, glog: 1, chat: 1, prg: 1 }; // glog kommt noch von Launchern bis 1.15
+  var QUIET = { pb: 1, pbq: 1, zs: 1, ping: 1, state: 1, glog: 1, chat: 1, prg: 1 }; // glog kommt noch von Launchern bis 1.15
   function LG(t) { try { api.olog("Raum", t); } catch (e) {} }
   function send(msg) { if (R && R.ch) { if (!QUIET[msg.t]) LG("sende " + msg.t + (msg.to ? " an " + String(msg.to).slice(0, 6) : "")); R.ch.send(msg); } }
   function sendState() { R.rev = (R.rev || 0) + 1; send({ t: "state", state: pub() }); }
+  // Profilbilder: In der Spielerliste steht nur die Kennung (info.pb). Wer das Bild nicht hat, fragt im Raum danach, der Besitzer antwortet.
+  function bilder() { if (R && R.ch && !R.connecting) R.members.forEach(function (m) { var h = m.info && m.info.pb; if (h && __profil.fehlt(h)) send({ t: "pbq", h: h }); }); }
+  function bildMsg(m) {
+    if (m.t === "pbq") { var a = __profil.antwort(m.h, R.code); if (a) send(a); return true; }
+    if (m.t === "pb") { if (R.members.some(function (x) { return x.info && x.info.pb === m.h; }) && !__profil.bekannt(m.h)) __profil.merke(m.h, m.d).then(function (ok) { if (ok) redraw(); }); return true; }
+    return false;
+  }
+  function profil() { // Name oder Bild geändert: Das neue Bild gilt sofort, der Name ab dem nächsten Raum
+    if (R && R.ch && !R.connecting && !R.watch) { if (R.role === "host") { R.members[0].info = R.members[0].info || {}; R.members[0].info.pb = __profil.bild(); return sync(); } send({ t: "rpb", pb: __profil.bild() }); } redraw();
+  }
   function sync() { if (R && R.role === "host") sendState(); redraw(); }
   function byeMsg(r) { return r.role === "host" ? { t: "closed" } : { t: "bye" }; }
   function inGame() { return !!(R.started || (R.race && R.race.phase === "done")); }
@@ -173,7 +183,7 @@
     R = { role: "host", code: code, game: game, players: players, assist: assist, members: [{ name: myName(), seat: 0, ready: true, host: true, info: myInfo() }], chat: [], connecting: true, servers: 0 };
     if (game === "race") raceInit(race); if (game === "coop") coopInit();
     var me = R; redraw();
-    ZLRelay.open(code, function (m) { if (R !== me) return; if (m.t === "zs") ZLLive.msg(m); else hostMsg(m); }, function (n) { if (R === me) status(n); }).then(function (ch) {
+    ZLRelay.open(code, function (m) { if (R !== me) return; if (m.t === "zs") ZLLive.msg(m); else if (!bildMsg(m)) hostMsg(m); }, function (n) { if (R === me) status(n); }).then(function (ch) {
       if (R !== me) return ch.close(); R.ch = ch; R.members[0].id = ch.id; ch.prepareBye(byeMsg(R));
       R.to = setTimeout(function () { if (R === me && R.connecting) { toast("Online nicht erreichbar. Prüfe die Internetverbindung."); leave(true); } }, 20000);
     }, function (e) { toast("Raum konnte nicht erstellt werden: " + errText(e)); leave(true); });
@@ -190,6 +200,7 @@
     }, 1500);
   }
   function hostTick() {
+    bilder();
     if (!R || R.role !== "host") return; var now = Date.now(), gone = [];
     // Ist der Host selbst gerade offline, kann er niemanden hören. Das ist kein Grund, alle aus dem Raum zu nehmen.
     if (!R.servers) { R.members.concat(R.zu || []).forEach(function (m) { m.seen = now; }); return; }
@@ -246,6 +257,7 @@
     if (m.t === "ready") { mem.ready = !!m.on; if (m.info) mem.info = cleanInfo(m.info); if (R.game === "race" && mem.ready && !raceRcOk(mem.info.rc)) mem.ready = false; sync(); }
     else if (m.t === "rrom") { mem.info = mem.info || {}; mem.info.rr = cleanRr(m.rr); sync(); }
     else if (m.t === "rzs") { mem.info = mem.info || {}; mem.info.z = !!m.on; sync(); }
+    else if (m.t === "rpb") { mem.info = mem.info || {}; mem.info.pb = __profil.kennung(m.pb); sync(); }
     else if (m.t === "rsh") { mem.info = mem.info || {}; mem.info.sh = cleanSh(m.sh); sync(); }
     else if (m.t === "rmm") { mem.info = mem.info || {}; mem.info.mm = cleanInfo(m).mm; sync(); }
     else if (m.t === "rsd") { mem.info = mem.info || {}; mem.info.rn = Number(m.n) | 0; if (R.resets && m.err) addChat("", mem.name + ": Zurücksetzen hat noch nicht geklappt. " + clean(m.err, 200), true); sync(); }
@@ -268,7 +280,7 @@
     R = { role: "guest", code: code, members: [], chat: [], connecting: true, game: "", players: 0, servers: 0, watch: !!watch };
     var me = R; redraw();
     R.to = setTimeout(function () { if (R === me && R.connecting) { toast(R.servers ? "Raum " + fmtCode(code) + " nicht gefunden. Stimmt der Code und ist der Raum noch offen?" + (watch ? " Zum Zuschauen braucht der Host außerdem einen aktuellen Launcher." : "") : "Online nicht erreichbar. Prüfe die Internetverbindung."); leave(true); } }, 20000);
-    ZLRelay.open(code, function (m) { if (R !== me) return; if (m.t === "zs") ZLLive.msg(m); else guestMsg(m); }, function (n) { if (R === me) status(n); }).then(function (ch) {
+    ZLRelay.open(code, function (m) { if (R !== me) return; if (m.t === "zs") ZLLive.msg(m); else if (!bildMsg(m)) guestMsg(m); }, function (n) { if (R === me) status(n); }).then(function (ch) {
       if (R !== me) return ch.close(); R.ch = ch; ch.prepareBye(byeMsg(R)); if (ch.servers()) hello();
     }, function (e) { toast("Verbindung fehlgeschlagen: " + errText(e)); leave(true); });
   }
@@ -335,7 +347,7 @@
     if (away > (R.started ? LOSTGAME : LOST)) { toast("Verbindung zum Host verloren."); return leave(true); }
     if (away > LOST && !R.away) { R.away = true; addChat("", "Vom Host kommt gerade nichts an. Ich warte weiter und bin automatisch wieder dabei, sobald er erreichbar ist (bis zu 3 Minuten).", true); }
     R.ch.prepareBye(byeMsg(R));
-    send({ t: "ping" });
+    send({ t: "ping" }); bilder();
     if (R.started && R.game === "gba" && !R.invite) send({ t: "need-invite" });
     if (R.started && TUNGAME[R.game] && !R.tunInfo) send({ t: "need-tun" });
     if (R.race && R.myPrg && R.myPrg.run === R.race.run && R.race.phase !== "setup" && JSON.stringify(R.race.prg[R.seat]) !== JSON.stringify(R.myPrg.p)) send({ t: "prg", run: R.myPrg.run, p: R.myPrg.p });
@@ -1167,7 +1179,7 @@
     var cc = card("note", "Chat"), log = el("div", "chatlog"); cc.classList.add("onchat");
     R.chat.forEach(function (x) { var p = el("div", "cmsg" + (x.sys ? " sys" : "")); if (!x.sys) p.appendChild(el("b", null, x.from + ": ")); p.appendChild(document.createTextNode(x.text)); log.appendChild(p); });
     cc.appendChild(log); var ci = input("Nachricht …", draft, 300); ci.className = "zin chatin";
-    var say = function () { var t = clean(ci.value, 300); if (!t || !R) return; ci.value = ""; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); };
+    var say = function () { var t = clean(ci.value, 300); if (!t || !R) return; ci.value = ""; if (R.role === "host") { send({ t: "chat", from: roomName(), text: t }); addChat(roomName(), t); } else toHost({ t: "chat", text: t }); };
     ci.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); say(); } });
     var r3 = row(); r3.className = "row chatrow"; r3.appendChild(ci); r3.appendChild(btn("right", "Senden", "sm", say)); cc.appendChild(r3); S.appendChild(cc);
     if (atBottom) log.scrollTop = log.scrollHeight; else log.scrollTop = chatScroll.scrollTop;
@@ -1250,12 +1262,13 @@
   }
 
   function playersCard() {
+    bilder();
     var cp = card("crown", "Spieler"), n = el("span", "oncnt", R.members.length + " / " + R.players), ul = el("div", "plist"), free = 0; cp.querySelector("h3").appendChild(n);
     function empty(tx, s) { var li = el("div", "pl empty"); if (s !== undefined) li.appendChild(el("span", "pseat p" + (s + 1), "P" + (s + 1))); li.appendChild(el("span", "pname", tx)); ul.appendChild(li); }
     for (var s = 0; s < R.players; s++) {
       var m = R.members.find(function (x) { return x.seat === s; });
       if (!m) { if (R.players > 4) free++; else empty("Freier Platz", s); continue; }
-      var li = el("div", "pl"); li.appendChild(el("span", "pseat p" + (s + 1), "P" + (s + 1)));
+      var li = el("div", "pl"); li.appendChild(el("span", "pseat p" + (s + 1), "P" + (s + 1))); li.appendChild(__profil.avatar(m.name, m.info && m.info.pb, "kl"));
       var pn = el("span", "pname", m.name); if (m.host) pn.appendChild(el("i", "tagx", "Host")); if (m === meMember()) pn.appendChild(el("i", "tagx me", "du"));
       var it = infoText(m); if (it) pn.appendChild(el("small", (R.game === "race" || R.game === "coop") && !/Fehler|passt nicht|^keine|falsche|bitte|andere Randomizer/.test(it) ? "pwarn pinfo" + (/passt zusammen/.test(it) ? " pgood" : "") : "pwarn", it));
       li.appendChild(pn);
@@ -1323,21 +1336,20 @@
       room: function () { return ["Alle brauchen ihre eigene Spieldatei von Tri Force Heroes in derselben Version.", "Azahar öffnet sich beim Start bei allen von selbst. Fehlt es, installiert es der Launcher.", "Online hat jeder einen eigenen Spielstand, getrennt vom normalen. Beim ersten Mal ist er eine Kopie davon.", "Die Verbindung läuft über den Launcher. Keine Portfreigabe nötig."]; } },
     race: { t: "Randomizer-Rennen", s: "Jeder für sich, alle mit demselben Seed", d: "Alle bekommen denselben Seed mit deinen Randomizer-Einstellungen. Gemeinsamer Countdown, Rangliste und Zeitmessung macht der Launcher.", need: "Jeder braucht die passende Spieldatei" }
   };
-  var TAB = "play", TABS = [["play", "play", "Spielen"], ["friends", "heart", "Freunde"], ["tag", "cal", "Seed des Tages"], ["saves", "hdd", "Online-Spielstände"], ["relay", "route", "Relais-Server"], ["help", "info", "Hilfe"]];
+  var TAB = "play", TABS = [["play", "play", "Spielen"], ["tag", "cal", "Seed des Tages"], ["saves", "hdd", "Online-Spielstände"], ["relay", "route", "Relais-Server"], ["help", "info", "Hilfe"]];
   function lobby(V) {
     var top = el("div", "ptop"), tl = el("div"); tl.appendChild(el("h2", null, "Online-Räume")); tl.appendChild(el("p", null, "Mit Freunden über das Internet spielen.")); top.appendChild(tl);
     var tb = el("div", "seg ontabs"); tb.setAttribute("role", "tablist");
-    TABS.forEach(function (x) { var fr = x[0] === "friends" && window.__freunde ? __freunde.anfragen() : 0, b = btn(x[1], x[2] + (fr ? " (" + fr + ")" : ""), "sm" + (TAB === x[0] ? " on" : ""), function () { TAB = x[0]; redraw(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(TAB === x[0])); b.dataset.k = "tab-" + x[0]; tb.appendChild(b); });
+    TABS.forEach(function (x) { var b = btn(x[1], x[2], "sm" + (TAB === x[0] ? " on" : ""), function () { TAB = x[0]; redraw(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(TAB === x[0])); b.dataset.k = "tab-" + x[0]; tb.appendChild(b); });
     top.appendChild(tb); V.appendChild(top);
     if (TAB === "saves") { var g1 = el("div", "onone"); savesCard(g1); V.appendChild(g1); return; }
     if (TAB === "relay") { var g2 = el("div", "onone"), cr = card("route", "Relais-Server"); relayForm(cr); g2.appendChild(cr); V.appendChild(g2); return; }
-    if (TAB === "friends") { var g3 = el("div", "onone ffr"); __freunde.draw(g3); V.appendChild(g3); return; }
     if (TAB === "help") return lobbyHelp(V);
     if (TAB === "tag") return ZLTages.zeichnen(V);
 
-    // Name und Beitreten: das Häufigste zuerst
-    var q = el("div", "onquick"), cn = card("pen", "Dein Name"), ni = input("Wie sollen dich die anderen sehen?", st.name, 24);
-    ni.addEventListener("input", function () { st.name = clean(ni.value, 24); save(); }); cn.appendChild(ni); q.appendChild(cn);
+    // Profil (Name und Bild aus den Einstellungen) und Beitreten: das Häufigste zuerst
+    var q = el("div", "onquick"), cn = card("crown", "Du spielst als"), ich = el("div", "onich"), pk = btn("pen", st.name ? "Ändern" : "Name einstellen", "sm" + (st.name ? "" : " go"), __profil.oeffnen);
+    pk.dataset.k = "profil"; ich.appendChild(__profil.avatar(myName(), __profil.bild())); ich.appendChild(el("b", null, myName())); ich.appendChild(pk); cn.appendChild(ich); q.appendChild(cn);
     var cj = card("right", "Raum beitreten"), ji = input("Raum-Code, z. B. ABC-234", "", 9), jr = row(); jr.className = "row chatrow"; ji.classList.add("codein");
     ji.addEventListener("keydown", function (e) { if (e.key === "Enter") join(ji.value); }); jr.appendChild(ji); jr.appendChild(btn("right", "Beitreten", "go", function () { join(ji.value); })); var zb = btn("play", "Zuschauen", "", function () { join(ji.value, true); }); zb.title = "Bei einem Rennen nur zuschauen, ohne Spieldatei"; jr.appendChild(zb); cj.appendChild(jr); q.appendChild(cj); V.appendChild(q);
 
@@ -1419,7 +1431,7 @@
   }
   function offene() { return Promise.all(gemerkt().filter(function (x) { return !R || x.c !== R.code; }).map(function (x) { return lausche(x.c); })).then(function (L) { return L.filter(Boolean); }); }
   function meiner() { return R && !R.connecting ? Object.assign({ code: R.code, mine: true }, kurz(R)) : null; }
-  window.__room = { tab: function (k) { TAB = k; }, istTab: function (k) { return !R && TAB === k; }, name: myName, offene: offene, meiner: meiner, spiel: function (k) { return GAMES[k] || ""; }, fmt: fmtCode, create: create, resetAll: resetAll, coopSet: coopSet, join: join, watch: function (c) { join(c, true); }, raceEmu: raceEmu, imRennen: function () { return !!(R && R.race && !R.watch && (R.race.phase === "count" || R.race.phase === "run") && !myRes()); }, zeit: fmtMs, leave: leave, now: function () { return R; }, raceMeta: function () { return loadRaceMeta(true); }, chat: function (t) { if (!R) return; if (R.role === "host") { send({ t: "chat", from: myName(), text: t }); addChat(myName(), t); } else toHost({ t: "chat", text: t }); }, ready: function (on) { toHost({ t: "ready", on: on, info: myInfo() }); }, dolphin: function (c) { R.dolphinCode = c; send({ t: "dolphin", code: c }); sync(); } };
+  window.__room = { profil: profil, tab: function (k) { TAB = k; }, istTab: function (k) { return !R && TAB === k; }, name: myName, offene: offene, meiner: meiner, spiel: function (k) { return GAMES[k] || ""; }, fmt: fmtCode, create: create, resetAll: resetAll, coopSet: coopSet, join: join, watch: function (c) { join(c, true); }, raceEmu: raceEmu, imRennen: function () { return !!(R && R.race && !R.watch && (R.race.phase === "count" || R.race.phase === "run") && !myRes()); }, zeit: fmtMs, leave: leave, now: function () { return R; }, raceMeta: function () { return loadRaceMeta(true); }, chat: function (t) { if (!R) return; if (R.role === "host") { send({ t: "chat", from: roomName(), text: t }); addChat(roomName(), t); } else toHost({ t: "chat", text: t }); }, ready: function (on) { toHost({ t: "ready", on: on, info: myInfo() }); }, dolphin: function (c) { R.dolphinCode = c; send({ t: "dolphin", code: c }); sync(); } };
   api.onGbaClosed(function () { if (R) addChat("", "Four-Swords-Fenster geschlossen.", true); });
   window.addEventListener("beforeunload", function () { leave(true); });
 })();

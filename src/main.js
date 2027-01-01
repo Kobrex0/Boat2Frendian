@@ -98,11 +98,19 @@ const save = () => (savesOpen++, saving = saving.then(async () => { const txt = 
 fs.watchFile(CFG, { interval: 1500 }, () => { if (reloadCfg() && win && !win.isDestroyed()) win.webContents.send("cfg-changed"); });
 // Oberflächen-Einstellungen (Name, Farbschema …) für weitere Fenster mitgeben
 const UI_STATE = path.join(DATA, "ui-state.json");
-ipcMain.on("ui-get", e => { let o = {}; try { o = JSON.parse(fs.readFileSync(UI_STATE, "utf8")); } catch (x) {} e.returnValue = { version: VERSION, show: SHOW_VERSION, instance: INSTANCE, ui: o, relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null }; });
+ipcMain.on("ui-get", e => { let o = {}; try { o = JSON.parse(fs.readFileSync(UI_STATE, "utf8")); } catch (x) {} e.returnValue = { version: VERSION, show: SHOW_VERSION, instance: INSTANCE, ui: o, profil: profilLesen(), relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null }; });
+// Eigener Name und Profilbild: eigene Datei, damit jedes Fenster dasselbe Profil hat
+const PROFIL = path.join(DATA, "profil.json");
+function profilLesen() { try { const o = JSON.parse(fs.readFileSync(PROFIL, "utf8")); return o && typeof o === "object" ? o : null; } catch (e) { return null; } }
+ipcMain.handle("profil-set", async (_, o) => { if (!o || typeof o !== "object") return false; await writeCfg(PROFIL, JSON.stringify({ name: String(o.name || "").slice(0, 24), h: String(o.h || "").slice(0, 16), d: String(o.d || "").slice(0, 24000) })); return true; });
 // Freundesliste: eigene Datei, die sich alle Fenster teilen (enthält den privaten Schlüssel, darum nicht in config.json oder ui-state.json)
 const FRIENDS = path.join(DATA, "freunde.json");
 ipcMain.handle("friends-get", () => { for (const f of [FRIENDS, FRIENDS + ".sicherung"]) try { const o = JSON.parse(fs.readFileSync(f, "utf8")); if (o && o.key) return o; } catch (e) {} return null; });
 ipcMain.handle("friends-set", async (_, o) => { if (!o || typeof o !== "object" || !o.key) return false; const txt = JSON.stringify(o); await writeCfg(FRIENDS, txt); await writeCfg(FRIENDS + ".sicherung", txt); return true; });
+// Chats mit Freunden: { Freundes-Code: [Nachrichten] }, eigene Datei, damit eine lange Liste nicht am Schlüssel hängt
+const FCHAT = path.join(DATA, "freunde-chat.json");
+ipcMain.handle("friends-chat-get", () => { try { const o = JSON.parse(fs.readFileSync(FCHAT, "utf8")); if (o && typeof o === "object" && !Array.isArray(o)) return o; } catch (e) {} return {}; });
+ipcMain.handle("friends-chat-set", async (_, o) => { if (!o || typeof o !== "object" || Array.isArray(o)) return false; await writeCfg(FCHAT, JSON.stringify(o)); return true; });
 ipcMain.on("ui-save", (_, o) => { if (o && typeof o === "object") fsp.writeFile(UI_STATE, JSON.stringify(o)).catch(() => {}); });
 
 function sevenZip() {

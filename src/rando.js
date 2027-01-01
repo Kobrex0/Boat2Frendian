@@ -215,7 +215,7 @@ const RACING = new AsyncLocalStorage(); // gilt für alles, was race-make aufruf
 function outDir(key) { return path.join(gameDir(key), RACING.getStore() ? "Rennen" : "Ausgabe"); }
 function setMade(key, o) {
   o = Object.assign({ made: new Date().toISOString() }, o); const r = R()[key] = R()[key] || {};
-  if (RACING.getStore()) r.race = o; else Object.assign(r, { mod: null, seed: null, pending: null }, o);
+  if (RACING.getStore()) r.race = o; else Object.assign(r, { mod: null, seed: null, pending: null, set: null, want: null }, o);
   return save();
 }
 const raceOf = key => { const r = R()[key] || {}, d = RANDO[key.split("#")[0]] || {}; return r.race || (EXTERN[d.tool || d.maker] ? r : {}); };
@@ -792,7 +792,7 @@ async function checkOut(key, title, exts) {
   if (d.tool === "wwhd") { const f = await newestOut(key, [".rpx"], r && r.pending); if (f) { R()[key] = Object.assign(r || {}, { file: f, made: new Date().toISOString(), pending: null }); await save(); return f; } return null; }
   const pend = r && r.pending, f = await newestOut(key, d.seedFile ? [".gci"] : exts, pend);
   // Gleicher Name wie beim letzten Mal zählt auch, wenn die Datei seit dem Öffnen des Randomizers neu geschrieben wurde
-  if (f && (!r || r.file !== f || pend)) { R()[key] = Object.assign(r || {}, { file: f, made: new Date().toISOString(), pending: null, seed: (pend && r.pendSeed) || null, pendSeed: null }); await save(); return f; }
+  if (f && (!r || r.file !== f || pend)) { R()[key] = Object.assign(r || {}, { file: f, made: new Date().toISOString(), pending: null, seed: (pend && r.pendSeed) || null, pendSeed: null, set: null, want: null }); await save(); return f; }
   return null;
 }
 
@@ -810,7 +810,17 @@ function init(o) {
   ipcMain.handle("rando-zora", async (_, req) => { if (!req || !["meta", "state", "change", "zchange"].includes(req.cmd)) throw new Error("Unbekannt."); return zora(req); });
   ipcMain.handle("rando-install", async (_, t) => { W(); return withLock(lockName(t), t + "#0", () => install(t, sevenZip)); });
   ipcMain.handle("rando-settings", async (_, key, s) => { R()[key] = Object.assign(R()[key] || {}, { settings: s && typeof s === "object" ? s : {} }); await save(); return true; });
-  ipcMain.handle("rando-make", async (_, key) => { W(); return withLock(lockName(key.split("#")[0]), key, () => makeWith(key, (R()[key] || {}).settings || {})); });
+  // o = { seed, settings }: Seed von einem Freund. Die eigenen Einstellungen auf der Spielseite bleiben dabei unverändert
+  ipcMain.handle("rando-make", async (_, key, o) => {
+    W(); const title = key.split("#")[0]; if (o && !RANDO[title]) throw new Error("Unbekanntes Spiel.");
+    return withLock(lockName(title), key, async () => {
+      if (o && !toolOf(title)) await install(title, sevenZip);
+      const S = o ? await safeSettings(title, Object.assign({}, o.settings, { seed: o.seed })) : (R()[key] || {}).settings || {}, r = await makeWith(key, S);
+      // Womit wurde der Seed gebaut? Nur so lässt er sich später an Freunde weitergeben, auch wenn die Einstellungen inzwischen anders sind
+      if (r && r.done && R()[key]) { const set = Object.assign({}, S); delete set.seed; Object.assign(R()[key], { set, want: String(S.seed || "") }); await save(); } // want: gewünschter Seed, ein unlösbarer wird durch den nächsten ersetzt
+      return r; });
+  });
+  ipcMain.handle("rando-hash", async (_, key) => hashOf(R()[String(key)] || {}));
   ipcMain.handle("rando-check", async (_, key) => { const title = key.split("#")[0], g = gameOf(title); return g ? checkOut(key, title, g.ext) : null; });
   ipcMain.handle("rando-pick", async (_, key, file) => {
     const title = key.split("#")[0], g = gameOf(title), d = RANDO[title]; if (!g || !d) return null;
@@ -905,8 +915,9 @@ async function dropOldRaceIsos(key) {
   const r = (R()[key] || {}).race, dir = path.join(gameDir(key), "Rennen"); if (!r || !r.file) return;
   for (const n of await fsp.readdir(dir)) if (/\.(iso|gcm)$/i.test(n) && n !== path.basename(r.file)) await fsp.rm(path.join(dir, n), { force: true }).catch(() => {});
 }
-async function raceHash(key) {
-  const r = raceOf(key), p = r.mod || r.file; if (!p || !fs.existsSync(p)) return null;
+async function raceHash(key) { return hashOf(raceOf(key)); }
+async function hashOf(r) {
+  const p = r.mod || r.file; if (!p || !fs.existsSync(p)) return null;
   const h = require("crypto").createHash("sha256"), st = await fsp.stat(p);
   // Große Dateien (Skyward-Sword-ISO über 4 GB) in Stücken lesen, nicht auf einmal
   const feed = q => new Promise((res, rej) => { const s = fs.createReadStream(q, { highWaterMark: 4 << 20 }); s.on("data", b => h.update(b)); s.on("error", rej); s.on("end", res); });
