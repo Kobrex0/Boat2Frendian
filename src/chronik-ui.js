@@ -97,7 +97,7 @@
   function gabel(auf) { var c = el("div", "tl-conn"); c.innerHTML = '<svg viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true"><path d="' + (auf ? "M300 0V40M300 20H100V40M300 20H500V40" : "M300 0V40M100 0V20H300M500 0V20H300") + '"/></svg>'; return c; }
   function draw() {
     if (view !== "ch") return; var V = $("chsec"), y = window.scrollY; V.innerHTML = "";
-    var top = el("div", "ptop"), tl = el("div"); tl.appendChild(el("h2", null, "Hyrule-Chronik")); tl.appendChild(el("p", null, "Alle Spiele in der Reihenfolge der Geschichte. Strg+Umschalt+F im laufenden Spiel nimmt den Bildschirm auf, auf dem der Mauszeiger ist.")); top.appendChild(tl); var jb = btn("star", "Jahresrückblick", "sm", showJahr); jb.dataset.t = "chronik/jahr"; top.appendChild(jb); V.appendChild(top);
+    var top = el("div", "ptop"), tl = el("div"); tl.appendChild(el("h2", null, "Hyrule-Chronik")); tl.appendChild(el("p", null, "Alle Spiele in der Reihenfolge der Geschichte. Strg+Umschalt+F im laufenden Spiel nimmt das Spielbild auf.")); top.appendChild(tl); var jb = btn("star", "Jahresrückblick", "sm", showJahr); jb.dataset.t = "chronik/jahr"; top.appendChild(jb); V.appendChild(top);
     var E = [0, 0], tiles = el("div", "sttiles"), S = ZELDA.filter(function (s) { return /^\d/.test(s.h); });
     ALL.forEach(function (g) { var L = erfolge(g); E[0] += zahl(L); E[1] += L.length; });
     [["timer", fmtMin(ALL.reduce(function (n, g) { return n + mins(g); }, 0)), "Spielzeit"], ["crown", ALL.filter(function (g) { return of(g).done; }).length + " / " + ALL.length, "Durchgespielt"], ["trophy", E[0] + " / " + E[1], "Erfolge"], ["image", String(ALL.reduce(function (n, g) { return n + of(g).shots.length; }, 0)), "Screenshots"]]

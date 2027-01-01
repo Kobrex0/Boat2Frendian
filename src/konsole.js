@@ -133,5 +133,6 @@ module.exports = {
   wants: (emu, mode, custom, menus) => on() && !menus && mode !== "netplay" && mode !== "ap" && !["ukmm", "bizhawk"].includes(emu),
   args: (emu, custom) => custom ? [] : FULL[emu] || [],
   hwnd: ch => { const x = ch.__kon; return x && x.embed && /^[1-9]\d*$/.test(String(x.hwnd || "")) ? String(x.hwnd) : ""; }, // Fenster des Spiels
+  bild: ch => { const x = ch.__kon; return x && x.state === "home" && x.bild || null; }, // Spielbild, solange das Schnellmenü offen ist
   add, zustand, fullOff, fullKeep, paused: ch => { const x = ch.__kon; return x ? x.paused + (x.since ? Date.now() - x.since : 0) : 0; }
 };
