@@ -1,7 +1,7 @@
 // Hyrule-Chronik: was der Launcher je Spiel weiß (durchgespielt, Quests, Screenshots) und die Tastenkombination für Screenshots.
 // Eigene Datei statt config.json: Mehrere Launcher-Fenster dürfen offen sein, darum wird sie vor jedem Schreiben frisch gelesen.
 const fs = require("fs"), path = require("path"), { pathToFileURL } = require("url"), { ipcMain, dialog, shell, screen, globalShortcut, desktopCapturer } = require("electron");
-const DIRS = require("./dirs.js"), QUESTS = require("./quests.js"), { folderName } = require("./saves.js");
+const DIRS = require("./dirs.js"), QUESTS = require("./quests.js"), { folderName } = require("./saves.js"), { byPid } = require("./zuschaubild.js");
 const KEY = "Control+Shift+F", BILD = /\.(jpe?g|png|webp|gif|bmp)$/i;
 let H = null, busy = false; const RUNS = [];
 const dir = t => path.join(DIRS.get("shots"), folderName(t));
@@ -29,20 +29,26 @@ function ablegen(title, jpeg) { // auch vom Schnellmenü benutzt (konsole.js)
   const d = new Date(), z = n => String(n).padStart(2, "0"), name = d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + " " + z(d.getHours()) + "." + z(d.getMinutes()) + "." + z(d.getSeconds()) + ".jpg";
   fs.mkdirSync(dir(title), { recursive: true }); fs.writeFileSync(frei(dir(title), name), jpeg); return true;
 }
+// Fenster des Spiels: im Launcher-Fenster kennt es der Konsolen-Modus, sonst das Hauptfenster des Programms
+async function fenster(r) { const k = H.hwnd && H.hwnd(r.ch); if (k) return k; return r.hwnd = r.hwnd || await byPid(r.ch.pid); }
+async function aufnehmen(r) {
+  const b = H.bild && H.bild(r.ch); if (b) return b; // Schnellmenü offen: Das Spielfenster ist versteckt, es gilt das letzte Spielbild
+  const hw = await fenster(r), w = H.win(), m = w && !w.isDestroyed() ? screen.getDisplayMatching(w.getBounds()) : screen.getPrimaryDisplay(), f = m.scaleFactor || 1;
+  const L = hw ? await desktopCapturer.getSources({ types: ["window"], thumbnailSize: { width: Math.round(m.size.width * f), height: Math.round(m.size.height * f) } }) : [], s = L.find(x => x.id.startsWith("window:" + hw + ":"));
+  if (!s || s.thumbnail.isEmpty()) { r.hwnd = ""; throw new Error("Vom Spiel gibt es gerade kein Bild."); } // nie den Bildschirm nehmen: Darauf ist auch anderes zu sehen
+  return s.thumbnail.toJPEG(90);
+}
 async function foto() {
   const r = RUNS[RUNS.length - 1]; if (!r || busy) return; busy = true;
   try {
-    const m = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), f = m.scaleFactor || 1;
-    const L = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.round(m.size.width * f), height: Math.round(m.size.height * f) } });
-    const s = L.find(x => x.display_id === String(m.id)) || L[0]; if (!s || s.thumbnail.isEmpty()) throw new Error("Der Bildschirm ließ sich nicht aufnehmen.");
-    ablegen(r.title, s.thumbnail.toJPEG(90)); shell.beep(); melde({ title: r.title, shot: true });
+    ablegen(r.title, await aufnehmen(r)); shell.beep(); melde({ title: r.title, shot: true });
   } catch (e) { console.error("Screenshot: " + e.message); melde({ title: r.title, error: e.message }); }
   busy = false;
 }
 function taste() { try { const an = globalShortcut.isRegistered(KEY); if (RUNS.length && !an) globalShortcut.register(KEY, foto); else if (!RUNS.length && an) globalShortcut.unregister(KEY); } catch (e) {} }
 // Ein Spiel wurde gestartet: Nur solange eins läuft, gehört die Tastenkombination dem Launcher
 function run(ch, title) {
-  if (!ch || !H.titles().includes(title)) return; const r = { title }; RUNS.push(r); taste();
+  if (!ch || !H.titles().includes(title)) return; const r = { title, ch }; RUNS.push(r); taste();
   const vorher = lesen()[title], alt = eins(title, vorher, QUESTS.summen([title])[title]).done;
   const weg = () => { const i = RUNS.indexOf(r); if (i < 0) return; RUNS.splice(i, 1); taste();
     try { const e = eins(title, lesen()[title], QUESTS.summen([title])[title]); if (!alt && e.auto) schreiben(title, x => { x.date = new Date().toISOString(); }); } catch (e) { console.error("Chronik: " + e.message); } melde({ title }); };

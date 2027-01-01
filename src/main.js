@@ -1292,7 +1292,7 @@ ipcMain.handle("report-save", async (_, t) => {
   if (r.canceled || !r.filePath) return false; await fsp.writeFile(r.filePath, "\uFEFF" + String(t).replace(/\r?\n/g, "\r\n")); return true;
 });
 const CHRONIK = require("./chronik.js");
-CHRONIK.init({ win: () => win, file: path.join(DATA, "chronik.json"), titles: () => ZELDA.flatMap(s => s.g).map(g => g.t) });
+CHRONIK.init({ win: () => win, hwnd: ch => KONSOLE.hwnd(ch), bild: ch => KONSOLE.bild(ch), file: path.join(DATA, "chronik.json"), titles: () => ZELDA.flatMap(s => s.g).map(g => g.t) });
 
 require("./zuschaubild.js").init({ win: () => win, child: () => raceChild && alive(raceChild) ? raceChild : null, hwnd: ch => KONSOLE.hwnd(ch) }); // Bild fürs Zuschauen beim Rennen
 

@@ -9,7 +9,7 @@ async function fenster() {
   const k = H.hwnd(ch); if (k) return "window:" + k + ":0"; if (last.pid === ch.pid && last.id) return last.id;
   const h = await byPid(ch.pid); if (h) last = { pid: ch.pid, id: "window:" + h + ":0" }; return h ? last.id : "";
 }
-module.exports = { init(o) { H = o;
+module.exports = { byPid, init(o) { H = o;
   ipcMain.handle("race-cap", e => main(e) ? fenster() : "");
   // Einzelbild (JPEG, Base64) für Zuschauer, zu denen keine direkte Verbindung klappt
   ipcMain.handle("race-shot", async e => {
