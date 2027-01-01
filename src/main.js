@@ -103,6 +103,10 @@ ipcMain.on("ui-get", e => { let o = {}; try { o = JSON.parse(fs.readFileSync(UI_
 const FRIENDS = path.join(DATA, "freunde.json");
 ipcMain.handle("friends-get", () => { for (const f of [FRIENDS, FRIENDS + ".sicherung"]) try { const o = JSON.parse(fs.readFileSync(f, "utf8")); if (o && o.key) return o; } catch (e) {} return null; });
 ipcMain.handle("friends-set", async (_, o) => { if (!o || typeof o !== "object" || !o.key) return false; const txt = JSON.stringify(o); await writeCfg(FRIENDS, txt); await writeCfg(FRIENDS + ".sicherung", txt); return true; });
+// Chats mit Freunden: { Freundes-Code: [Nachrichten] }, eigene Datei, damit eine lange Liste nicht am Schlüssel hängt
+const FCHAT = path.join(DATA, "freunde-chat.json");
+ipcMain.handle("friends-chat-get", () => { try { const o = JSON.parse(fs.readFileSync(FCHAT, "utf8")); if (o && typeof o === "object" && !Array.isArray(o)) return o; } catch (e) {} return {}; });
+ipcMain.handle("friends-chat-set", async (_, o) => { if (!o || typeof o !== "object" || Array.isArray(o)) return false; await writeCfg(FCHAT, JSON.stringify(o)); return true; });
 ipcMain.on("ui-save", (_, o) => { if (o && typeof o === "object") fsp.writeFile(UI_STATE, JSON.stringify(o)).catch(() => {}); });
 
 function sevenZip() {

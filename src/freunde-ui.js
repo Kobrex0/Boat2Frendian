@@ -41,14 +41,14 @@
   }
   // Neu verbunden: Status schicken und nach dem der anderen fragen, offene Anfragen wiederholen
   function hallo() { clearTimeout(askT); askT = setTimeout(function () { status(true); fragen(); Object.keys(CH).forEach(statSend); }, 700); }
-  function beat() { api.friendsGet().then(function (o) { if (o && o.code === F.code) { F = fix(o); return channels(); } }).catch(function () {}).then(function () { status(false); fragen(); redraw(); }); }
+  function beat() { api.friendsGet().then(function (o) { if (o && o.code === F.code) { F = fix(o); return channels(); } }).catch(function () {}).then(__fchat.lesen).then(function () { status(false); fragen(); redraw(); }); }
   function tick() { if (JSON.stringify(mine()) !== last) status(false); }
   function fragen() { F.list.forEach(function (f) { if (!f.x) post(f.c, "req"); }); }
   async function post(c, t) { var k = await hub.add("freund:" + c, true); return hub.send(k, { t: t, c: F.code, n: __room.name().slice(0, 24), x: F.key.x, y: F.key.y }); }
   function mine() {
     if (!F.on) return null;
     var g = Object.keys(RUN)[0] || "", m = g && !(D && D.cfg.custom[g]) && MODES[(st.rmode || {})[g]] ? st.rmode[g] : "", r = __room.meiner();
-    return { t: "p", c: F.code, n: __room.name(), g: g, m: m, r: r ? { c: r.code, g: r.game, n: r.n, p: r.players, s: r.started } : null };
+    return { t: "p", v: 1 /* kann chatten */, c: F.code, n: __room.name(), g: g, m: m, r: r ? { c: r.code, g: r.game, n: r.n, p: r.players, s: r.started } : null };
   }
   function status(frage) {
     var m = mine(); last = JSON.stringify(m);
@@ -79,12 +79,13 @@
     if (m.t === "x") { delete P[m._f]; return redraw(); }
     if (m.t === "s") return statDa(c, m.s);
     if (m.t === "sq") return statSend(c);
+    if (m.t === "m" || m.t === "mk") return __fchat.post(c, m);
     if (m.t !== "p") return;
     var r = m.r && typeof m.r === "object" && /^[A-Z0-9]{6}$/.test(m.r.c) && __room.spiel(m.r.g) ? { c: m.r.c, g: m.r.g, n: Number(m.r.n) | 0, p: Number(m.r.p) | 0, s: !!m.r.s } : null;
-    P[m._f] = { g: clean(m.g, 60), m: MODES[m.m] ? m.m : "", r: r, at: Date.now() };
+    var war = best(c); P[m._f] = { v: Number(m.v) | 0, g: clean(m.g, 60), m: MODES[m.m] ? m.m : "", r: r, at: Date.now() };
     var n = clean(m.n, 24); if (n && n !== f.n) change(function (o) { var x = find(o.list, c); if (x) x.n = n; });
     if (m.q) { var me = mine(); if (me) { hub.send(ch, me); statSend(c); } }
-    redraw();
+    redraw(); __fchat.da(c, !war);
   }
   async function brief(m) {
     var c = m.c, n = clean(m.n, 24) || "Spieler", f = isCode(c) && c !== F.code && find(F.list, c);
@@ -95,7 +96,7 @@
     }
     if (m.t !== "req" || F.no.indexOf(c) >= 0 || find(F.ask, c) || F.ask.length >= 20) return;
     await change(function (o) { if (!find(o.ask, c) && !find(o.list, c)) o.ask.push({ c: c, n: n, x: m.x, y: m.y }); });
-    toast(n + " möchte dich als Freund hinzufügen (Online-Räume, Freunde).");
+    toast(n + " möchte dich als Freund hinzufügen (Seite „Freunde“).");
   }
 
   /* ---------- Aktionen ---------- */
@@ -110,7 +111,7 @@
   async function accept(c) { await change(function (o) { var a = find(o.ask, c); o.ask = o.ask.filter(function (x) { return x.c !== c; }); if (a && !find(o.list, c)) o.list.push(a); }); post(c, "ok"); }
   function decline(c) { return change(function (o) { o.ask = o.ask.filter(function (x) { return x.c !== c; }); o.no = o.no.filter(function (x) { return x !== c; }).concat(c).slice(-100); }); }
   // Entfernte Freunde landen bei den Abgelehnten, sonst käme von einer offenen Anfrage gleich wieder eine Meldung
-  function remove(c) { entf = ""; return change(function (o) { o.list = o.list.filter(function (x) { return x.c !== c; }); o.no = o.no.filter(function (x) { return x !== c; }).concat(c).slice(-100); }); }
+  function remove(c) { entf = ""; __fchat.weg(c); return change(function (o) { o.list = o.list.filter(function (x) { return x.c !== c; }); o.no = o.no.filter(function (x) { return x !== c; }).concat(c).slice(-100); }); }
   async function visible(on) { await change(function (o) { o.on = on; }); if (on) hallo(); else Object.keys(CH).forEach(function (c) { hub.send(CH[c], { t: "x", c: F.code }); }); last = JSON.stringify(mine()); }
 
   /* ---------- Anzeige ---------- */
@@ -127,10 +128,10 @@
   }
   function offen(r) { return r && r.n < r.p && (!r.s || r.g === "coop" || r.g === "coopmm"); } // im laufenden Spiel nimmt nur der Koop noch jemanden auf
   function row(n, sub, on) { var d = el("div", "homerow frow" + (on ? " on" : "")), s = el("span"); d.appendChild(el("span", "fdot")); s.appendChild(document.createTextNode(n)); s.appendChild(el("small", null, sub)); d.appendChild(s); return d; }
-  // Der Name wird zum Knopf für die Statistik
+  // Der Name wird zum Knopf für den Chat
   function klickbar(d, c) {
-    var s = d.children[1], b = el("button", "fname"); b.type = "button"; b.title = "Statistik ansehen"; b.dataset.k = "fs-" + c; while (s.firstChild) b.appendChild(s.firstChild);
-    b.onclick = function () { showStats(c); }; d.replaceChild(b, s);
+    var s = d.children[1], b = el("button", "fname"); b.type = "button"; b.title = "Chat öffnen"; b.dataset.k = "fc-" + c; while (s.firstChild) b.appendChild(s.firstChild);
+    b.onclick = function () { __fchat.oeffnen(c); }; d.replaceChild(b, s);
   }
   function showStats(c) {
     if (window.__vdlg) return; var f = find(F.list, c); if (!f) return;
@@ -153,41 +154,30 @@
     if (CH[c]) hub.send(CH[c], { t: "sq", c: F.code }); setTimeout(function () { lang = true; me.draw(); }, 8000);
     meine().then(function (x) { ich = x; me.draw(); }).catch(function (e) { console.error(e); });
   }
-  function friendRow(x, edit) {
-    var d = row(x.f.n || fmt(x.f.c), text(x), !!x.p), r = x.p && x.p.r, M = __room.meiner(), c = x.f.c; d.dataset.c = c; if (x.f.x) klickbar(d, c);
+  // Knöpfe zum Raum eines Freundes: beitreten, wechseln, zuschauen
+  function raumKnoepfe(d, x) {
+    var r = x.p && x.p.r, M = __room.meiner(), c = x.f.c;
     if (r && M && M.code === r.c) d.appendChild(btn("right", "Zum Raum", "sm", function () { show("on"); }));
     else if (offen(r)) { var b = btn("right", __room.now() ? "Raum wechseln" : "Beitreten", "sm go", function () { __room.join(r.c); show("on"); }); b.dataset.k = "fj-" + c; d.appendChild(b); }
     if (r && r.g === "race" && !(M && M.code === r.c) && !__room.imRennen()) { var z = btn("play", "Zuschauen", "sm", function () { __room.watch(r.c); show("on"); }); z.dataset.k = "fz-" + c; d.appendChild(z); }
-    if (edit) { var e = btn("trash", entf === c ? "Wirklich entfernen?" : "", "sm", function () { if (entf === c) return remove(c); entf = c; redraw(true); }); e.title = "Entfernen"; e.setAttribute("aria-label", (x.f.n || fmt(c)) + " entfernen"); e.dataset.k = "fd-" + c; d.appendChild(e); }
-    return d;
   }
-  function draw(V) {
-    var c = card("heart", "Freunde"), l = el("div", "homelist"); V.appendChild(c);
-    if (!F) {
-      c.appendChild(el("p", null, "Sieh, wer online ist und was er spielt, und komm mit einem Klick in offene Räume deiner Freunde."));
-      c.appendChild(el("p", "emsg", "Ohne Konto. Nur wen du annimmst, sieht deinen Namen, dein Spiel, deinen Raum und deine Statistik (Spielzeit, Erfolge)."));
-      var r0 = el("div", "row"), b0 = btn("check", "Freundesliste einschalten", "go", function () { b0.disabled = true; setup().catch(function (e) { b0.disabled = false; toast("Hat nicht geklappt: " + (e && e.message || e)); }); }); b0.dataset.k = "f-an"; r0.appendChild(b0); c.appendChild(r0); return;
-    }
-    if (!servers) c.appendChild(el("p", "emsg", "Verbinde mit den Online-Servern …"));
-    F.ask.forEach(function (a) { var d = row(a.n, "Möchte dich als Freund hinzufügen · " + fmt(a.c)), j = btn("check", "Annehmen", "sm go", function () { accept(a.c); }), n = btn("x", "Ablehnen", "sm", function () { decline(a.c); }); j.dataset.k = "fa-" + a.c; n.dataset.k = "fn-" + a.c; d.appendChild(j); d.appendChild(n); l.appendChild(d); });
-    sorted().forEach(function (x) { l.appendChild(friendRow(x, true)); });
-    if (!l.children.length) l.appendChild(el("p", "note", "Noch keine Freunde. Tauscht unten eure Codes aus."));
-    c.appendChild(l);
-    var a = card("plus", "Freund hinzufügen"), i = el("input", "zin codein"), r = el("div", "row chatrow"); i.placeholder = "Freundes-Code, z. B. ABCD-EFGH-2345"; i.maxLength = 20; i.value = i.dataset.v0 = "";
-    var go = function () { add(i.value).then(function (ok) { if (ok) { var x = document.querySelector("#onsec .codein"); if (x) x.value = ""; } }); };
-    i.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } }); r.appendChild(i); r.appendChild(btn("plus", "Hinzufügen", "sm go", go)); a.appendChild(r); V.appendChild(a);
-    var m = card("key", "Dein Freundes-Code"); m.appendChild(el("div", "roomcode fcode", fmt(F.code))); var rm = el("div", "row"); rm.appendChild(btn("checks", "Code kopieren", "sm", function () { api.clip(fmt(F.code)); toast("Freundes-Code kopiert."); })); m.appendChild(rm);
-    m.appendChild(el("p", "emsg", "Deine Freunde sehen dich als „" + __room.name() + "“."));
-    var lab = el("label", "modown"), cb = el("input"); cb.type = "checkbox"; cb.checked = F.on !== false; cb.dataset.k = "f-on"; cb.onchange = function () { visible(cb.checked); }; lab.appendChild(cb); lab.appendChild(document.createTextNode(" Freunde sehen, dass ich online bin und was ich spiele")); m.appendChild(lab); V.appendChild(m);
+  function entfernen(c, n) { var e = btn("trash", entf === c ? "Wirklich entfernen?" : "", "sm", function () { if (entf === c) return remove(c); entf = c; redraw(true); setTimeout(function () { if (entf === c) { entf = ""; redraw(true); } }, 5000); }); e.title = "Freund entfernen, löscht auch euren Chat"; e.setAttribute("aria-label", entf === c ? "Wirklich entfernen?" : n + " entfernen"); e.dataset.k = "fd-" + c; return e; }
+  function home(l) {
+    l.innerHTML = ""; var L = sorted().filter(function (x) { return x.p; });
+    L.forEach(function (x) { var d = row(x.f.n || fmt(x.f.c), text(x), true); d.dataset.c = x.f.c; klickbar(d, x.f.c); raumKnoepfe(d, x); l.appendChild(d); });
+    var n = F.ask.length, u = __fchat.neu(); if (n) l.appendChild(el("p", "note", n === 1 ? "Eine neue Freundschaftsanfrage." : n + " neue Freundschaftsanfragen.")); if (u) l.appendChild(el("p", "note", u === 1 ? "Eine neue Nachricht." : u + " neue Nachrichten."));
+    if (!L.length && !n && !u) l.appendChild(el("p", "note", "Gerade ist keiner online."));
   }
-  function home(l) { l.innerHTML = ""; var L = sorted().filter(function (x) { return x.p; }); L.forEach(function (x) { l.appendChild(friendRow(x)); }); if (F.ask.length) l.appendChild(el("p", "note", F.ask.length === 1 ? "Eine neue Freundschaftsanfrage." : F.ask.length + " neue Freundschaftsanfragen.")); if (!L.length && !F.ask.length) l.appendChild(el("p", "note", "Gerade ist keiner online.")); }
   // Nur neu zeichnen, wenn sich etwas Sichtbares geändert hat
   function redraw(immer) {
     if (!F) return; if (OFFEN) OFFEN.draw(); var k = JSON.stringify([!!servers, F.ask, sorted().map(function (x) { return [x.f.c, x.f.n, text(x), !!x.p]; })]); if (!immer && k === drawn) return; drawn = k;
-    if (view === "on" && !__room.now()) drawOnline(); else if (view === "home" && $("homeFriends")) home($("homeFriends"));
+    __fchat.leiste(); if (view === "fr") __fchat.zeichne(); else if (view === "home" && $("homeFriends")) home($("homeFriends"));
   }
 
-  window.__freunde = { an: function () { return !!F; }, anfragen: function () { return F ? F.ask.length : 0; }, draw: draw, home: home, daten: function () { return F; }, add: add };
+  window.__freunde = { an: function () { return !!F; }, anfragen: function () { return F ? F.ask.length : 0; }, home: home, daten: function () { return F; }, add: add, neu: function () { redraw(true); },
+    // für die Seite „Freunde“ (freunde-seite.js)
+    setup: setup, netz: function () { return !!servers; }, liste: sorted, best: best, text: text, fmt: fmt, clean: clean, zeile: row, annehmen: accept, ablehnen: decline, sichtbar: visible, raumKnoepfe: raumKnoepfe, entfernen: entfernen, statistik: showStats,
+    sende: function (c, m) { return hub && CH[c] ? hub.send(CH[c], Object.assign({ c: F.code }, m)) : Promise.resolve(false); } };
   // Für andere Teile des Launchers (z. B. Ranglisten unter Freunden): nur angenommene Freunde, id = Freundes-Code
   window.ZLFreunde = {
     ich: function () { return F ? { id: F.code, name: __room.name() } : null; },
@@ -195,5 +185,5 @@
     onChange: function (cb) { HORCH.push(cb); }
   };
   window.addEventListener("beforeunload", function () { if (hub) hub.sendBye(); });
-  api.friendsGet().then(function (o) { if (!o || F) return; F = fix(o); return start().then(function () { melden(); if (view === "home") drawHome(); else redraw(true); }); }).catch(function (e) { console.error(e); });
+  api.friendsGet().then(function (o) { if (!o || F) return; F = fix(o); return __fchat.lesen().then(start).then(function () { melden(); __fchat.leiste(); if (view === "home") drawHome(); else redraw(true); }); }).catch(function (e) { console.error(e); });
 })();

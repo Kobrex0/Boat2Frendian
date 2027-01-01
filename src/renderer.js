@@ -94,33 +94,49 @@ function cover(g) { var c = COV[g.t]; return c && c[0]; }
 
 /* ---------- Navigation rechts ---------- */
 var tabs = $("tabs"), tabEls = {}, secs = [];
+var NAVMENU = [
+  ["", [["home", "play", "Start", "Weiterspielen"], ["lib", "grid", "Bibliothek", "Alle Spiele"]]],
+  ["Zusammen", [["fr", "users", "Freunde", "Chat, wer online ist, Seeds teilen"], ["on", "sword", "Online-Räume", "Zusammen spielen, Rennen, Seed des Tages"]]],
+  ["Mehr", [["mw", "layers", "Multiworld", "Allein, mehrere Spiele verbunden"], ["ch", "book", "Hyrule-Chronik", "Zeitleiste, Erfolge, Bilder"], ["emu", "hdd", "Emulatoren", "Installieren und Updates"]]]];
+// Oben das feste Menü, darunter die Spiele mit eigenem Scrollbereich
 function buildTabs() {
-  tabs.innerHTML = "";
-  [["home", "play", "Start", "Weiterspielen"], ["lib", "grid", "Bibliothek", "Alle Spiele"], ["emu", "hdd", "Emulatoren", "Installieren & Updates"], ["on", "sword", "Online-Räume", "Zusammen spielen · Rennen"], ["mw", "layers", "Multiworld", "Allein · Spiele verbinden"], ["ch", "book", "Hyrule-Chronik", "Zeitleiste · Erfolge · Bilder"]].forEach(function (x) {
-    var b = el("button", "tab"); b.innerHTML = ic(x[1], "s18") + '<span class="tlab">' + x[2] + "<small>" + x[3] + "</small></span>";
-    b.onclick = function () { show(x[0]); }; tabs.appendChild(b); tabEls[x[0]] = b;
+  tabs.innerHTML = ""; tabEls = {};
+  var top = el("div", "navtop"), list = el("div", "navgames");
+  NAVMENU.forEach(function (m) {
+    if (m[0]) top.appendChild(el("div", "navh", m[0]));
+    m[1].forEach(function (x) {
+      var b = el("button", "tab"); b.type = "button"; b.title = x[3]; b.innerHTML = ic(x[1], "s18") + '<span class="tlab">' + x[2] + "</span>";
+      b.onclick = function () { show(x[0]); }; top.appendChild(b); tabEls[x[0]] = b;
+      if (x[0] === "fr") { b.appendChild(el("i", "nb hide")); var f = el("div"); f.id = "navFr"; top.appendChild(f); } // wer gerade online ist (freunde-seite.js)
+    });
   });
+  var gh = el("div", "navh navgh", "Spiele"), all = el("button", "navall"); all.type = "button"; gh.appendChild(all); list.appendChild(gh);
   secs = [];
+  var auf = function () { return secs.some(function (x) { return !st.nf[x.k]; }); }, zeig = function () { all.textContent = auf() ? "Alle zuklappen" : "Alle aufklappen"; };
+  all.onclick = function () { var zu = auf(); secs.forEach(function (x, i) { if (zu) st.nf[x.k] = 1; else delete st.nf[x.k]; fold(i); }); save(); zeig(); };
   groups().forEach(function (sec, si) {
-    var fk = sec.k; tabs.appendChild(el("span", "sep"));
+    var fk = sec.k;
     var nh = el("button", "nh"); nh.type = "button"; nh.innerHTML = '<span class="chev">' + ic("chev", "s14") + "</span>";
-    nh.appendChild(el("span", null, sec.h)); nh.appendChild(el("span", "nc", "(" + sec.g.length + ")")); tabs.appendChild(nh);
+    nh.appendChild(el("span", null, sec.h)); nh.appendChild(el("span", "nc", String(sec.g.length))); list.appendChild(nh);
     secs[si] = { btn: nh, tabs: [], k: fk };
-    nh.onclick = function () { if (st.nf[fk]) delete st.nf[fk]; else st.nf[fk] = 1; save(); fold(si); };
+    nh.onclick = function () { if (st.nf[fk]) delete st.nf[fk]; else st.nf[fk] = 1; save(); fold(si); zeig(); };
     sec.g.forEach(function (g) {
-      var tb = el("button", "tab sub"); tb.appendChild(document.createTextNode(g.s)); var sm = el("small"); tb.appendChild(sm); g._ts = sm;
-      tb.onclick = function () { show("game", g); }; tabs.appendChild(tb); tabEls[g.t] = tb; secs[si].tabs.push(tb);
+      var tb = el("button", "tab sub"); tb.type = "button"; tb.appendChild(el("span", "tlab", g.s)); var sm = el("small"); tb.appendChild(sm); g._ts = sm;
+      tb.onclick = function () { show("game", g); }; list.appendChild(tb); tabEls[g.t] = tb; secs[si].tabs.push(tb);
     });
     fold(si);
   });
+  zeig(); tabs.appendChild(top); tabs.appendChild(list); if (window.__fchat) __fchat.leiste(true);
 }
 function fold(si) { var x = secs[si], f = !!st.nf[x.k]; x.btn.classList.toggle("folded", f); x.btn.setAttribute("aria-expanded", f ? "false" : "true"); x.tabs.forEach(function (t) { t.classList.toggle("fh", f); }); }
 function refreshTabs() {
-  ALL.forEach(function (g) { var s = status(g); g._ts.innerHTML = s[1] === "ok" ? '<span class="dot"></span>' + (s[0] === "Läuft gerade" ? " läuft" : "") : ""; });
-  Object.keys(tabEls).forEach(function (k) { tabEls[k].classList.toggle("act", (view === "game" && curGame && curGame.t === k) || (view !== "game" && view === k)); });
-
-
+  ALL.forEach(function (g) { var s = status(g), r = !!RUN[g.t], b = tabEls[g.t]; g._ts.textContent = r ? "läuft" : ""; b.classList.toggle("bereit", s[1] === "ok"); b.classList.toggle("laeuft", r); b.title = g.t + ": " + s[0]; });
+  Object.keys(tabEls).forEach(function (k) {
+    var b = tabEls[k], on = (view === "game" && curGame && curGame.t === k) || (view !== "game" && view === k); b.classList.toggle("act", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
 }
+// Geöffnetes Spiel in der Liste zeigen, ohne die Seite selbst zu bewegen
+function navSicht() { var b = curGame && tabEls[curGame.t], l = b && b.closest(".navgames"); if (!b || !b.offsetParent) return; var q = b.getBoundingClientRect(), z = l.getBoundingClientRect(); if (q.top < z.top + 30) l.scrollTop -= z.top + 30 - q.top; else if (q.bottom > z.bottom) l.scrollTop += q.bottom - z.bottom + 8; }
 
 /* ---------- Verlauf: Zurück / Vor wie im Browser oder im Windows Explorer ---------- */
 var NAV = { back: [], fwd: [], max: 50 };
@@ -129,7 +145,7 @@ function navCur() { return view ? { v: view, t: view === "game" && curGame ? cur
 function navGo(e) { var g = e.t ? ALL.find(function (z) { return z.t === e.t; }) : null; if (e.v === "game" && !g) return false; show(e.v, g, { nav: true }); return true; }
 function navBack() { while (NAV.back.length) { var e = NAV.back.pop(), c = navCur(); if (c) NAV.fwd.push(c); if (navGo(e)) return true; NAV.fwd.pop(); } navBtns(); return false; }
 function navFwd() { while (NAV.fwd.length) { var e = NAV.fwd.pop(), c = navCur(); if (c) NAV.back.push(c); if (navGo(e)) return true; NAV.back.pop(); } navBtns(); return false; }
-function navName(e) { return e ? (e.v === "game" ? e.t : { home: "Start", lib: "Bibliothek", emu: "Emulatoren", on: "Online-Räume", mw: "Multiworld", ch: "Hyrule-Chronik" }[e.v]) : ""; }
+function navName(e) { return e ? (e.v === "game" ? e.t : { home: "Start", lib: "Bibliothek", emu: "Emulatoren", fr: "Freunde", on: "Online-Räume", mw: "Multiworld", ch: "Hyrule-Chronik" }[e.v]) : ""; }
 function navBtns() {
   var b = $("navBack"), f = $("navFwd"); if (!b || !f) return;
   var lb = NAV.back[NAV.back.length - 1], lf = NAV.fwd[NAV.fwd.length - 1];
@@ -151,10 +167,10 @@ function show(v, g, o) {
   o = o || {};
   if (!o.nav && view && navKey(view, curGame) !== navKey(v, g)) { NAV.back.push(navCur()); if (NAV.back.length > NAV.max) NAV.back.shift(); NAV.fwd = []; }
   view = v; curGame = g || null; gtab = "play"; navBtns();
-  ["homesec", "libsec", "gvsec", "emusec", "onsec", "mwsec", "chsec"].forEach(function (id) { $(id).classList.add("hide"); });
-  var sec = { home: "homesec", lib: "libsec", game: "gvsec", emu: "emusec", on: "onsec", mw: "mwsec", ch: "chsec" }[v]; $(sec).classList.remove("hide");
-  if (v === "home") drawHome(true); else if (v === "lib") drawLib(); else if (v === "game") drawGame(g); else if (v === "emu") drawEmu(); else if (v === "mw") { if (window.drawMulti) drawMulti(); } else if (v === "ch") { if (window.drawChronik) drawChronik(); } else drawOnline();
-  refreshTabs(); window.scrollTo(0, 0);
+  ["homesec", "libsec", "gvsec", "emusec", "frsec", "onsec", "mwsec", "chsec"].forEach(function (id) { $(id).classList.add("hide"); });
+  var sec = { home: "homesec", lib: "libsec", game: "gvsec", emu: "emusec", fr: "frsec", on: "onsec", mw: "mwsec", ch: "chsec" }[v]; $(sec).classList.remove("hide");
+  if (v === "home") drawHome(true); else if (v === "lib") drawLib(); else if (v === "game") drawGame(g); else if (v === "emu") drawEmu(); else if (v === "fr") { if (window.__fchat) __fchat.seite(); } else if (v === "mw") { if (window.drawMulti) drawMulti(); } else if (v === "ch") { if (window.drawChronik) drawChronik(); } else drawOnline();
+  refreshTabs(); navSicht(); window.scrollTo(0, 0);
 }
 
 /* Doppelklick auf eine Karte startet das Spiel. Der erste Klick öffnet schon die Spielseite, der zweite landet darum nicht mehr

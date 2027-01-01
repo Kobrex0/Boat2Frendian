@@ -1323,15 +1323,14 @@
       room: function () { return ["Alle brauchen ihre eigene Spieldatei von Tri Force Heroes in derselben Version.", "Azahar öffnet sich beim Start bei allen von selbst. Fehlt es, installiert es der Launcher.", "Online hat jeder einen eigenen Spielstand, getrennt vom normalen. Beim ersten Mal ist er eine Kopie davon.", "Die Verbindung läuft über den Launcher. Keine Portfreigabe nötig."]; } },
     race: { t: "Randomizer-Rennen", s: "Jeder für sich, alle mit demselben Seed", d: "Alle bekommen denselben Seed mit deinen Randomizer-Einstellungen. Gemeinsamer Countdown, Rangliste und Zeitmessung macht der Launcher.", need: "Jeder braucht die passende Spieldatei" }
   };
-  var TAB = "play", TABS = [["play", "play", "Spielen"], ["friends", "heart", "Freunde"], ["tag", "cal", "Seed des Tages"], ["saves", "hdd", "Online-Spielstände"], ["relay", "route", "Relais-Server"], ["help", "info", "Hilfe"]];
+  var TAB = "play", TABS = [["play", "play", "Spielen"], ["tag", "cal", "Seed des Tages"], ["saves", "hdd", "Online-Spielstände"], ["relay", "route", "Relais-Server"], ["help", "info", "Hilfe"]];
   function lobby(V) {
     var top = el("div", "ptop"), tl = el("div"); tl.appendChild(el("h2", null, "Online-Räume")); tl.appendChild(el("p", null, "Mit Freunden über das Internet spielen.")); top.appendChild(tl);
     var tb = el("div", "seg ontabs"); tb.setAttribute("role", "tablist");
-    TABS.forEach(function (x) { var fr = x[0] === "friends" && window.__freunde ? __freunde.anfragen() : 0, b = btn(x[1], x[2] + (fr ? " (" + fr + ")" : ""), "sm" + (TAB === x[0] ? " on" : ""), function () { TAB = x[0]; redraw(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(TAB === x[0])); b.dataset.k = "tab-" + x[0]; tb.appendChild(b); });
+    TABS.forEach(function (x) { var b = btn(x[1], x[2], "sm" + (TAB === x[0] ? " on" : ""), function () { TAB = x[0]; redraw(); }); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(TAB === x[0])); b.dataset.k = "tab-" + x[0]; tb.appendChild(b); });
     top.appendChild(tb); V.appendChild(top);
     if (TAB === "saves") { var g1 = el("div", "onone"); savesCard(g1); V.appendChild(g1); return; }
     if (TAB === "relay") { var g2 = el("div", "onone"), cr = card("route", "Relais-Server"); relayForm(cr); g2.appendChild(cr); V.appendChild(g2); return; }
-    if (TAB === "friends") { var g3 = el("div", "onone ffr"); __freunde.draw(g3); V.appendChild(g3); return; }
     if (TAB === "help") return lobbyHelp(V);
     if (TAB === "tag") return ZLTages.zeichnen(V);
 

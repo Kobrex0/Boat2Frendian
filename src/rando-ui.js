@@ -232,12 +232,15 @@
   window.randoPresets = { clean: pclean, encode: encode, decode: decode };
 
   // ---------- Einstellungen ----------
+  function defsOf(I) {
+    return I.tool === "ladxr" ? RI.ladxr.map(function (o) { return { key: o.key, label: o.label, cat: o.cat, def: o.def, opts: o.opts, vis: o.vis }; })
+      : I.tool === "albw" ? (RI.albw ? [{ key: "seed", label: "Seed", cat: "Allgemein", def: "" }].concat(RI.albw.defs.map(function (o) { return { key: o.key, label: ALBWDE[o.key] || o.key.replace(/_/g, " "), desc: o.desc, cat: "Einstellungen", def: o.def, min: o.min, max: o.max, opts: o.opts ? o.opts.map(function (x) { return [x, x]; }) : null }; })) : [])
+      : ((RI.defs && RI.defs[I.tool]) || []);
+  }
   function settingsBox(g, key, I, opt) {
     opt = opt || {}; var redraw = opt.redraw || function () { drawGame(g); };
     var box = el("div", "rset"), S = Object.assign({}, rstate(key).settings || {});
-    var defs = I.tool === "ladxr" ? RI.ladxr.map(function (o) { return { key: o.key, label: o.label, cat: o.cat, def: o.def, opts: o.opts, vis: o.vis }; })
-      : I.tool === "albw" ? (RI.albw ? [{ key: "seed", label: "Seed", cat: "Allgemein", def: "" }].concat(RI.albw.defs.map(function (o) { return { key: o.key, label: ALBWDE[o.key] || o.key.replace(/_/g, " "), desc: o.desc, cat: "Einstellungen", def: o.def, min: o.min, max: o.max, opts: o.opts ? o.opts.map(function (x) { return [x, x]; }) : null }; })) : [])
-      : ((RI.defs && RI.defs[I.tool]) || []);
+    var defs = defsOf(I);
     if (!defs.length) { box.appendChild(el("p", "note", "Einstellungen werden geladen, sobald der Randomizer installiert ist.")); return box; }
     var cats = []; defs.forEach(function (o) { if (cats.indexOf(o.cat) < 0) cats.push(o.cat); });
     var store = function () { PB.refresh(); clearTimeout(timers[key]); PEND[key] = function () { clearTimeout(timers[key]); delete PEND[key]; var p = api.randoSettings(key, S); if (RI.state[key]) RI.state[key].settings = S; else RI.state[key] = { settings: S }; if (opt.onChange) opt.onChange(); return p; }; timers[key] = setTimeout(PEND[key], 300); };
@@ -339,11 +342,13 @@
     try { await api.randoInstall(g.t); await load(); toast("Randomizer ist installiert."); drawGame(g); }
     catch (e) { if (P) P.pm.textContent = "Fehler: " + msg(e); toast(msg(e)); }
   }
+  // Randomizer mit eigenem Fenster: was dort noch zu tun ist
+  function extern(r) { return !r ? "" : r.z2 ? "Der Zelda II Randomizer ist offen, alles ist schon eingestellt. Klick dort auf „Generate“." : r.wwhd ? "Der Wind Waker HD Randomizer ist offen. Klick dort auf „Randomize“ und schließ ihn danach." : r.ctr ? "Azahar öffnet den Randomizer. Schließ Azahar, wenn der Seed fertig ist." : r.external ? "Kopie angelegt. Der Pfad ist in der Zwischenablage." : ""; }
   async function doMake(g, key) {
     var P = PROG[key]; if (P) { P.pr.style.display = ""; P.pm.textContent = "Lege eine Kopie deiner Spieldatei an …"; }
     try {
       await flush(key); var r = await api.randoMake(key); await load();
-      if (r && r.z2) toast("Der Zelda II Randomizer ist offen, alles ist schon eingestellt. Klick dort auf „Generate“."); else if (r && r.wwhd) toast("Der Wind Waker HD Randomizer ist offen. Klick dort auf „Randomize“ und schließ ihn danach."); else if (r && r.ctr) toast("Azahar öffnet den Randomizer. Schließ Azahar, wenn der Seed fertig ist."); else if (r && r.external) toast("Kopie angelegt. Der Pfad ist in der Zwischenablage."); else { toast("Randomizer-Version ist fertig."); st.rmode = st.rmode || {}; st.rmode[g.t] = "rando"; save(); }
+      if (extern(r)) toast(extern(r)); else { toast("Randomizer-Version ist fertig."); st.rmode = st.rmode || {}; st.rmode[g.t] = "rando"; save(); }
       drawGame(g);
     } catch (e) { if (P) P.pm.textContent = "Fehler: " + msg(e); toast(msg(e)); }
   }
@@ -368,5 +373,32 @@
     return el("p", "note", I.type === "builtin" ? "Die Einstellungen stellt jeder im Spiel selbst ein (Randomizer-Menü), mit dem Seed aus dem Raum." : "Bei " + I.name + " stellt man die Einstellungen im Randomizer-Programm selbst ein.");
   };
   window.randoCurSettings = function (key) { var x = RI && RI.state && RI.state[key] && RI.state[key].settings; return x ? JSON.parse(JSON.stringify(x)) : {}; };
+
+  // ---------- Seeds an Freunde geben (Seite „Freunde“) ----------
+  // Geht bei allen Randomizern, denen der Launcher Seed und Einstellungen selbst vorgibt
+  function teilbar(I) { return !!I && I.type === "cli" && I.tool !== "ctr" && (!I.installed || I.hasCli); }
+  function eintrag(t, slot) {
+    var g = ALL.find(function (x) { return x.t === t; }), I = g && info(g); if (!teilbar(I) || !g.slots[slot]) return null;
+    var key = t + "#" + slot, R = rstate(key), ok = !!R.set && /^[\w-]{1,32}$/.test(R.seed || "");
+    return { g: g, slot: slot, key: key, I: I, name: g.slots.length > 1 && g.slots[slot].l ? g.slots[slot].l : g.t, seed: ok ? String(R.seed) : "", want: ok ? R.want || "" : "", set: ok ? klein(I, R.set) : null, made: R.made || "", file: !!R.file };
+  }
+  function klein(I, s) { return pclean(I.tool, I.tool === "zora" ? [] : defsOf(I), s); }
+  window.randoTeilen = {
+    laden: async function (neu) { if (neu || !RI) await load(); return !!RI; }, da: function () { return !!RI; }, eintrag: eintrag, klein: klein,
+    // zuletzt gebaute zuerst, dann was man spielen kann
+    alle: function () {
+      var L = []; ALL.forEach(function (g) { g.slots.forEach(function (_, i) { var e = eintrag(g.t, i); if (e) L.push(e); }); });
+      return L.sort(function (a, b) { return !!b.seed - !!a.seed || (a.seed && Date.parse(b.made) - Date.parse(a.made)) || !!b.I.sourceOk - !!a.I.sourceOk; });
+    },
+    jetzt: async function (e) { await flush(e.key); return klein(e.I, rstate(e.key).settings || {}); }, // Einstellungen von der Spielseite
+    nenne: function (I, s) { // Name der Voreinstellung, sonst wie viel geändert ist
+      var F = (window.RPRESETS || {})[I.tool], x = JSON.stringify(s), n = Object.keys(s).length, hit = (F ? [["leicht", "Leicht"], ["normal", "Normal"], ["chaos", "Chaos"]].map(function (p) { return { n: p[1], s: F[p[0]] || {} }; }) : []).concat(own(I.tool)).find(function (p) { return JSON.stringify(klein(I, p.s)) === x; });
+      return hit ? "Voreinstellung „" + hit.n + "“" : !n ? "Standard-Einstellungen" : I.tool === "zora" ? "Eigene Einstellungen" : n === 1 ? "1 Einstellung geändert" : n + " Einstellungen geändert";
+    },
+    bauen: async function (e, seed, settings) {
+      var r = await api.randoMake(e.key, { seed: seed, settings: settings }); await load(); var x = extern(r);
+      if (!x) { st.rmode = st.rmode || {}; st.rmode[e.g.t] = "rando"; if (e.g.slots.length > 1) { st.rslot = st.rslot || {}; st.rslot[e.g.t] = e.slot; } save(); } return x;
+    }
+  };
   load().then(function () { if (view === "game" && curGame) drawGame(curGame); });
 })();

@@ -348,8 +348,7 @@ html.muted #mute{color:var(--err)}
 .layout{--navw:236px;display:flex;align-items:flex-start;min-height:calc(100vh - var(--hh,53px));overflow-x:clip}
 main{flex:1 1 auto;min-width:0;padding:var(--sp5) var(--sp6) 48px}
 main>section{max-width:1180px}
-nav{flex:none;width:var(--navw);transition:margin-right var(--t-med) var(--ease),visibility 0s;position:sticky;top:var(--hh,53px);height:calc(100vh - var(--hh,53px));overflow-y:auto;display:flex;flex-direction:column;gap:1px;padding:var(--sp3) var(--sp2) var(--sp6);background:var(--side);border-left:1px solid var(--div)}
-nav .sep{display:none}
+nav{flex:none;width:var(--navw);transition:margin-right var(--t-med) var(--ease),visibility 0s;position:sticky;top:var(--hh,53px);height:calc(100vh - var(--hh,53px));overflow:hidden;display:flex;flex-direction:column;padding:0;background:var(--side);border-left:1px solid var(--div)}
 /* Rechte Leiste eingefahren (Knopf oben rechts, Strg+B): schiebt sich nach rechts raus und ist dann auch für Tab-Taste und Controller weg */
 html.navoff nav{margin-right:calc(-1 * var(--navw));visibility:hidden;transition:margin-right var(--t-med) var(--ease),visibility 0s var(--t-med)}
 nav button.tab{flex:none;display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:6px 10px;border:none;border-radius:var(--r-s);background:none;color:var(--tx2);font-size:13px;font-weight:500;text-align:left;line-height:1.25;position:relative;transition:background var(--t-fast),color var(--t-fast)}
@@ -372,7 +371,23 @@ nav .nh .chev{display:flex;flex:none;width:18px;justify-content:center;color:var
 nav .nh .nc{flex:none;margin-left:auto;font-size:11px;color:var(--tx3)}
 nav .nh.folded .chev{transform:rotate(-90deg)}
 nav button.tab.sub{min-height:28px;padding:4px 10px 4px 38px;font-size:12px;font-weight:400}
-nav button.tab.fh{display:none}
+nav button.tab.fh:not(.act){display:none}
+/* Menü oben steht fest, nur die Spiele scrollen. Ist das Fenster sehr niedrig, scrollt die ganze Leiste */
+.navtop{flex:none;display:flex;flex-direction:column;gap:1px;padding:var(--sp2) var(--sp2) var(--sp3);border-bottom:1px solid var(--div)}
+.navgames{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:1px;padding:0 var(--sp2) var(--sp5)}
+.navh{flex:none;padding:10px 10px 4px;font-size:11px;font-weight:600;color:var(--tx3);letter-spacing:.02em}
+.navgh{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px 6px 10px;background:var(--side)}
+.navall{border:0;border-radius:var(--r-s);background:none;color:var(--tx3);font:inherit;font-weight:500;padding:3px 8px;cursor:pointer}.navall:hover{color:var(--tx);background:var(--hover)}
+@media (max-height:620px){nav{overflow-y:auto}.navgames{flex:none;overflow:visible}.navgh{position:static}}
+#navFr{display:flex;flex-direction:column;gap:1px}
+nav button.tab.sub{color:var(--tx3)}nav button.tab.sub.bereit,nav button.tab.sub.act{color:var(--tx)}
+nav button.tab.sub.bereit::after{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--acc);margin-left:auto}
+nav button.tab.sub.laeuft::after{display:none}nav button.tab.sub.laeuft>small{padding:1px 8px;border-radius:99px;background:var(--acc);color:var(--on-acc);font-weight:600}
+nav button.tab.fnav{min-height:0;padding:4px 10px 4px 20px;gap:12px}nav button.tab.fnav.sel{background:var(--sel);color:var(--tx)}nav button.tab.fnav.mehr{padding-left:38px;font-size:12px;color:var(--tx3)}
+nav button.tab.fnav .tlab>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nb{flex:none;min-width:18px;box-sizing:border-box;padding:0 5px;border-radius:99px;background:var(--acc);color:var(--on-acc);font-size:11px;font-weight:700;font-style:normal;line-height:18px;text-align:center}
+.fnav .fdot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--tx3);opacity:.5}.fnav.on .fdot{background:var(--acc);opacity:1}
+#navTgl{position:relative}.navoff #navTgl.hatneu::after{content:"";position:absolute;right:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--acc)}
 
 /* =========================================================
    Übersicht
@@ -933,7 +948,9 @@ html[data-d-ov="alt"] .gcard .gimg{order:0;border-bottom-color:var(--bd)}
  .hprog{margin-left:0;padding-left:var(--sp2)}
  .hprog .bar{max-width:120px}
  .layout{--navw:156px}
- nav{padding:var(--sp2) 6px var(--sp5)}
+ .navtop,.navgames{padding-left:6px;padding-right:6px}
+ nav button.tab.fnav{padding:4px 6px 4px 12px}
+ .navgh .navall{font-size:10.5px;padding:3px 4px}
  nav button.tab{padding:6px 8px;gap:8px;font-size:12px}
  nav .nh{padding:6px;gap:4px;font-size:12px}
  nav button.tab.sub{padding:4px 6px 4px 28px;font-size:11px}
@@ -1340,7 +1357,7 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg):not(.
 #gvsec .gtabs{display:flex;width:fit-content;margin:0 0 var(--sp4)}.gtabs .btn{height:40px;padding:0 18px}
 #gvsec[data-tab=play] .lgrid>[data-tab]:not([data-tab=play]),#gvsec[data-tab=help] .lgrid>:not([data-tab=help]),#gvsec[data-tab=set] .lgrid>:not([data-tab=set]),#gvsec:not([data-tab=play])>.ginfo{display:none}
 .homelist{display:grid;gap:8px}.homerow{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--div);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit;font-size:13.5px;text-align:left}button.homerow{cursor:pointer}button.homerow:hover{border-color:var(--bd-i)}
-.ffr{display:grid;gap:var(--sp3)}.frow .fdot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--tx3);opacity:.5}.frow.on .fdot{background:var(--acc);opacity:1}.fcode{font-size:24px}
+.frow .fdot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--tx3);opacity:.5}.frow.on .fdot{background:var(--acc);opacity:1}.fcode{font-size:24px}
 .fname{flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}.fname:hover{color:var(--acc-tx)}.fstat h3{margin:0 0 8px;font-size:14px}.fstat .sttiles{margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}.ftop{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:13px}.ftop b{min-width:0;overflow-wrap:anywhere}.ftop .bar{grid-column:1/3;height:6px}.fstat .homelist{margin-bottom:12px}
 .homerow>span:not(.fdot){flex:1;min-width:0;overflow-wrap:anywhere}.homerow small{display:block;font-size:12px;color:var(--tx3);margin-top:1px}#homesec>.lcard{margin-bottom:var(--sp4)}
 .slotbtns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.hero .hact:has(.slotbtns){flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end}
@@ -1357,7 +1374,6 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg):not(.
 .eprog{height:6px;border-radius:3px;background:var(--track);overflow:hidden;margin:10px 0 4px}
 .eprog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 .emsg{font-size:12px;color:var(--tx3)}
-#tabs .tab .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}
 .toastx{position:fixed;pointer-events:none;left:50%;bottom:28px;transform:translateX(-50%);background:var(--elev);color:var(--tx);border:1px solid var(--bd);box-shadow:var(--shadow);padding:10px 18px;border-radius:10px;z-index:9999;font-size:13px;transition:opacity .2s}
 .toastx.hide{opacity:0;pointer-events:none}
 .dirrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--div)}
@@ -1502,6 +1518,24 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg):not(.
 .oncnt{margin-left:auto;font-weight:400;font-size:13px;color:var(--tx3)}
 .onfacts{display:flex;flex-wrap:wrap;gap:6px 24px;margin:12px 0 4px;font-size:13px;color:var(--tx)}.onfacts small{display:block;font-size:11.5px;color:var(--tx3)}.onfacts b{font-weight:600}
 .onchat .chatlog{height:260px}
+/* Seite „Freunde“ */
+#frsec{container-type:inline-size}.frintro{max-width:720px}
+.frg{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:var(--sp3);align-items:start}
+.frow .fav,.frhead .fav{position:relative;flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--acc-bg);color:var(--acc-tx);font-weight:700;font-size:15px}
+.fav .fdot{position:absolute;right:-1px;bottom:-1px;box-sizing:content-box;width:9px;height:9px;border-radius:50%;border:2px solid var(--surf);background:var(--tx3);opacity:1}.frhead .fav.on .fdot{background:var(--acc)}
+button.frow.sel{border-color:var(--acc);background:var(--sel)}#frList .homerow>.fav{flex:none}.fask{flex-wrap:wrap}.fask>span:not(.fdot){flex-basis:calc(100% - 24px)!important}
+.frcode{display:flex;align-items:center;gap:10px;margin:14px 0 4px}.frcode span:first-child{flex:1;min-width:0}.frcode small{display:block;font-size:12px;color:var(--tx3);overflow-wrap:anywhere}.frcode b{font-size:16px;letter-spacing:.06em;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.frchat{display:flex;flex-direction:column;height:calc(100vh - var(--hh,53px) - 148px);min-height:420px;padding:0;overflow:hidden;position:sticky;top:calc(var(--hh,53px) + 16px)}
+.frhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 14px;border-bottom:1px solid var(--div)}.frhead:empty{display:none}.frwer{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}.frwer b{display:block;font-size:15px;color:var(--tx)}.frwer small{display:block;font-size:12.5px;color:var(--tx3)}.frcov{width:56px;height:36px;object-fit:cover;border-radius:6px}.frkn{display:flex;flex-wrap:wrap;gap:6px}
+.frlog{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:14px;background:var(--bg)}.frlog:focus{outline:none}.frlog:focus-visible{box-shadow:inset 0 0 0 2px var(--acc)}
+.frleer{margin:auto;max-width:44ch;text-align:center;font-size:13px;color:var(--tx3)}.fday{margin:8px auto 2px;font-size:11.5px;color:var(--tx3)}
+.fmsg{align-self:flex-start;max-width:min(75%,560px);padding:7px 11px 5px;border:1px solid var(--div);border-radius:12px 12px 12px 4px;background:var(--surf);color:var(--tx);font-size:13.5px;line-height:1.4;overflow-wrap:anywhere}.fmsg.me{align-self:flex-end;border-radius:12px 12px 4px 12px;background:var(--acc-bg);border-color:transparent}
+.fmsg .ftxt{display:block}.fmsg>small{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:1px;font-size:11px;color:var(--tx3)}.fmsg.seed{width:min(340px,90%);box-sizing:border-box}
+.fskh{display:flex;align-items:center;gap:10px;margin:3px 0 4px}.fskh img{width:64px;height:44px;object-fit:cover;border-radius:6px;flex:none}.fskh b,.fskh small{display:block}.fskh small{font-size:12px;color:var(--tx2)}.fsk .emsg{margin:6px 0 0}.fsk .row{margin:8px 0 4px}
+.frchat .frform{margin:0;padding:10px 12px;border-top:1px solid var(--div)}.frform .btn,#frsec .chatrow .btn{height:auto}#frsec .chatrow{align-items:stretch}.sel .fav{background:var(--surf)}.frform .zin{min-width:0}
+.fseed .selw{margin:4px 0 12px}.fseed .row{margin-top:12px}
+@container (max-width:760px){.frg{grid-template-columns:minmax(0,1fr)}.frg>.oncol{display:contents}.frchat{position:static;height:520px;max-height:calc(100vh - var(--hh,53px) - 24px);min-height:320px;order:1;scroll-margin:12px}.frg>.oncol>.lcard+.lcard{order:2}}
+@container (max-width:420px){.frform .btn span{display:none}}
 /* Turnier, Zuschauen, Seed des Tages */
 .cupwrap{overflow-x:auto}.cuptab{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums;color:var(--tx)}
 .cuptab th{padding:4px 8px;font-size:12px;font-weight:500;text-align:right;color:var(--tx3)}.cuptab td{padding:7px 8px;border-top:1px solid var(--div);text-align:right;color:var(--tx2)}.cuptab th:nth-child(-n+2),.cuptab td:nth-child(-n+2){text-align:left}
@@ -1602,6 +1636,8 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg):not(.
  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></symbol>
  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+ <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+ <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
  <symbol id="i-sword" viewBox="0 0 24 24"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></symbol>
  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
@@ -1684,6 +1720,7 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg):not(.
  <section id="libsec"></section>
  <section id="gvsec" class="hide"></section>
  <section id="emusec" class="hide"></section>
+ <section id="frsec" class="hide"></section>
  <section id="onsec" class="hide"></section>
  <section id="mwsec" class="hide"></section>
  <section id="chsec" class="hide"></section>
@@ -1718,6 +1755,7 @@ html:has(.kons:not(.konsweg)){overflow:hidden}body:has(.kons:not(.konsweg):not(.
 <script src="konsole-ui.js"></script>
 <script src="abgleich-ui.js"></script>
 <script src="pruefen-ui.js"></script>
+<script src="freunde-seite.js"></script>
 <script src="freunde-ui.js"></script>
 <script src="tagesseed.js"></script>
 <script src="tages-ui.js"></script>
