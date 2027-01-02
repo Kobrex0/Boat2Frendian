@@ -121,6 +121,10 @@
     ["Cemu Graphic Packs", "Auflösung der Wii-U-Spiele (CC0)", "https://github.com/cemu-project/cemu_graphic_packs"],
     ["GameBanana: Dusklight", "Mods für Twilight Princess", "https://gamebanana.com/games/24774"],
     ["xdelta3", "Vorlage für das Lesen von gepackten .xdelta-Patches", GH + "jmacd/xdelta"],
+    ["GameBanana", "Beliebte Mods für die übrigen Spiele, direkt bei den Autoren geladen", "https://gamebanana.com/"],
+    ["Redux-Patches", "A Link to the Past, The Legend of Zelda und Zelda II (ShadowOne333, GPL-3.0)", GH + "ShadowOne333"],
+    ["Romhack Plaza", "Weitere ROM-Hacks", "https://romhackplaza.org/"],
+    ["Project Restoration", "Verbesserungen für Majora’s Mask 3D (leoetlino)", "https://restoration.zora.re/"],
     ["ROMhacking.net", "ROM-Hacks für die älteren Spiele", "https://www.romhacking.net/"],
     ["UKMM", "Mod-Manager für Breath of the Wild", GH + "NiceneNerd/UKMM"],
     ["Team Tingle", "Englische Übersetzung von Tingle’s Balloon Trip of Love", "https://tingletranslation.blogspot.com/"]

@@ -1,6 +1,6 @@
 /* Mods auf der Spielseite: hinzufügen, an und aus, Reihenfolge, „Mit Mods spielen“ */
 (function () {
-  var INFO = {}, BUSY = {}, seq = 0;
+  var INFO = {}, BUSY = {}, ALL = {}, seq = 0;
   // So lädt das jeweilige Spiel seine Mods
   var HOW = {
     ship: "Dieses Spiel hat einen eingebauten Mod-Loader. Der Launcher legt die eingeschalteten Mods hinein und schaltet sie im Spiel frei.",
@@ -48,6 +48,7 @@
       S.mods.forEach(function (m, i) { L.appendChild(modRow(g, I, S, m, i, names)); }); c.appendChild(L);
       if (S.mods.length > 1 && I.kind !== "dusk") c.appendChild(el("p", "note", "Ändern zwei Mods dasselbe, gewinnt der obere."));
     } else c.appendChild(el("div", "rstat", I.kind === "dusk" ? "Noch keine Mods vorhanden. In Dusklight kannst du auch direkt nach Mods suchen, sie erscheinen dann hier." : "Noch keine Mods vorhanden."));
+    if (S.kat && S.kat.cat.some(function (k) { return !k.have; })) c.appendChild(popular(g, S));
     if (I.ukmm) {
       var U = D.cfg.emuPaths.ukmm, u = el("div", "rstat"); u.appendChild(el("b", null, "Mods im Format .bnp"));
       u.appendChild(el("span", null, "Die meisten Breath-of-the-Wild-Mods brauchen den Mod-Manager UKMM, der sie zusammenführt. Stell in den UKMM-Einstellungen für Wii U als Ausgabe-Ordner (Deploy) den Mods-Ordner dieses Spiels ein, wähle die Ordner-Variante mit Namen und schalte die rules.txt für Cemu ein. Nach dem Deploy erscheint das Ergebnis hier als ein Mod."));
@@ -64,6 +65,38 @@
     if (I.kind === "ship") c.appendChild(el("p", "note", "Normales Spiel, Koop und Rennen starten immer ohne Mods."));
     return c;
   }
+  // Beliebte Mods: auf Klick geladen und gleich eingeschaltet (modkatalog.js)
+  function popular(g, S) {
+    var d = el("div", "modkat"), L = el("div", "modlist"), B = S.kat.busy, list = S.kat.cat.filter(function (k) { return !k.have; }), web = false;
+    if (!ALL[S.key] && list.length > 5) list = list.filter(function (k, i) { return i < 4 || B && B.id === k.id; });
+    d.appendChild(el("b", null, "Beliebte Mods"));
+    list.forEach(function (k) {
+      var mine = B && B.id === k.id, r = el("div", "modrow"), t = el("div", "mt"), b = el("div", "mb hdbtns"), x;
+      t.appendChild(el("b", null, k.name)); t.appendChild(el("small", null, mine ? stand(B) : [k.by ? "von " + k.by : "", k.desc].filter(Boolean).join(" · "))); r.appendChild(t);
+      if (mine) { r.dataset.busy = "1"; if (B.pct !== null) b.appendChild(btn("x", "Abbrechen", "sm", function () { api.katStop(S.key); })); }
+      else if (k.dl) { x = btn("download", "Holen", "sm go", function () { fetchMod(g, S.key, k); }); x.disabled = !!B || !!BUSY[g.t]; x.setAttribute("aria-label", k.name + " holen"); b.appendChild(x); }
+      else web = true;
+      if (!mine) { x = btn("external", "Seite", "sm", function () { api.open(k.page); }); x.setAttribute("aria-label", "Seite von " + k.name + " öffnen"); b.appendChild(x); }
+      r.appendChild(b); if (mine) { var bar = el("div", "hdbar"), i = el("i"); i.style.width = (B.pct === null ? 100 : B.pct) + "%"; bar.appendChild(i); r.appendChild(bar); } L.appendChild(r);
+    });
+    d.appendChild(L); var n = S.kat.cat.filter(function (k) { return !k.have; }).length;
+    if (list.length < n) { var m = el("div", "row"); m.appendChild(btn("plus", "Alle " + n + " anzeigen", "sm", function () { ALL[S.key] = 1; drawGame(g); })); d.appendChild(m); }
+    if (web) d.appendChild(el("p", "note", "Mods ohne „Holen“ gibt es nur auf ihrer Seite. Lade die Datei dort herunter und nimm dann „Mods hinzufügen“."));
+    return d;
+  }
+  function stand(b) { return b.msg + (b.pct === null ? "" : " " + b.pct + " %"); }
+  async function fetchMod(g, key, k) {
+    var p = api.katGet(key, k.id); load(g);
+    try { var r = await p; toast(r.stopped ? "Abgebrochen. Beim nächsten Mal geht es dort weiter." : "„" + r.name + "“ ist eingerichtet und eingeschaltet. " + r.err.join(" ")); } catch (e) { toast(msg(e)); } await load(g);
+  }
+  // Fortschritt nur in der Zeile ändern, sonst verliert die Seite bei jedem Prozent den Fokus
+  api.onKat(function (d) {
+    var t = d.key.slice(0, d.key.lastIndexOf("#")), I = INFO[t], S = I && I.slots && I.slots.find(function (s) { return s.key === d.key; }); if (!S || !S.kat) return;
+    var old = S.kat.busy; if (d.done) { S.kat.busy = null; return; } // neu gezeichnet wird in fetchMod
+    S.kat.busy = { id: d.id, pct: d.pct, msg: d.msg }; if (view !== "game" || !curGame || curGame.t !== t || !isMods(curGame) || I.slots[slotOf(curGame, I)] !== S) return;
+    var r = document.querySelector(".modkat .modrow[data-busy]"); if (!r || !old || (old.pct === null) !== (d.pct === null)) return drawGame(curGame);
+    r.querySelector("small").textContent = stand(d); r.querySelector(".hdbar i").style.width = (d.pct === null ? 100 : d.pct) + "%";
+  });
   function modRow(g, I, S, m, i, names) {
     var d = el("div", "modrow" + (m.bad ? " bad" : "") + (m.on ? "" : " off")), cb = el("input"), t = el("div", "mt"), b = el("div", "mb");
     cb.type = "checkbox"; cb.checked = m.on; cb.disabled = !!m.bad; cb.setAttribute("aria-label", m.title + " einschalten"); cb.onchange = function () { change(g, function () { return api.modsSet(S.key, { name: m.name, on: cb.checked }); }); }; d.appendChild(cb);

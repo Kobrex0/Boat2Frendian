@@ -28,7 +28,7 @@ contextBridge.exposeInMainWorld("api", {
   chronikInfo: inv("chronik-info"), chronikDone: inv("chronik-done"), chronikAdd: inv("chronik-add"), chronikOpen: inv("chronik-open"), chronikDel: inv("chronik-del"), onChronik: cb => ipcRenderer.on("chronik", (_, d) => cb(d)),
   manualInfo: inv("manual-info"), manualGet: inv("manual-get"), manualAdd: inv("manual-add"),
   grafik: inv("grafik"), hdInfo: inv("hd-info"), hdSet: inv("hd-set"), hdGet: inv("hd-get"), hdStop: inv("hd-stop"), hdDel: inv("hd-del"), hdOpen: inv("hd-open"), hdAdd: inv("hd-add"), onHd: (fn) => ipcRenderer.on("hd-progress", (_, d) => fn(d)),
-  modsInfo: inv("mods-info"), modsAdd: inv("mods-add"), modsSet: inv("mods-set"), modsDel: inv("mods-del"), modsOpen: inv("mods-open"),
+  modsInfo: inv("mods-info"), modsAdd: inv("mods-add"), modsSet: inv("mods-set"), modsDel: inv("mods-del"), modsOpen: inv("mods-open"), katGet: inv("kat-get"), katStop: inv("kat-stop"), onKat: (fn) => ipcRenderer.on("kat-progress", (_, d) => fn(d)),
   trackerInfo: inv("tracker-info"), trackerSet: inv("tracker-set"), trackerInstall: inv("tracker-install"), namesSet: inv("names-set"), randoNames: inv("rando-names"), trackerOpen: inv("tracker-open"), trackerDrawn: inv("tracker-drawn"), onTrackerDraw: cb => ipcRenderer.on("tracker-draw", (_, d) => cb(d)),
   padsSave: (p, i) => ipcRenderer.invoke("pads-save", p, i),
   padInfo: i => ipcRenderer.invoke("pad-info", i),

@@ -129,4 +129,4 @@ async function stage(g, hd, exe, rom) {
   await fsp.writeFile(path.join(root, M.MARK), "Von Boat2Frendian angelegt.\r\n"); await fsp.mkdir(path.dirname(to), { recursive: true }); await fsp.symlink(await fsp.realpath(root), to, "junction");
   X.azaharIni(exe, "Utility", { custom_textures: "true" }); return [];
 }
-module.exports = { init: o => { X = o; }, info, set, pathOf, add, get, stop, active, stage, dirOf: t => dirOf(game(t)), kind: t => kindOf(game(t)), CATALOG };
+module.exports = { init: o => { X = o; }, info, set, pathOf, add, get, stop, active, stage, net, fetchTo, dirOf: t => dirOf(game(t)), kind: t => kindOf(game(t)), CATALOG };

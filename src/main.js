@@ -960,7 +960,10 @@ ipcMain.handle("hd-add", async (_, t, folder) => {
   const r = await dialog.showOpenDialog(win, folder ? { properties: ["openDirectory"], title: "Ordner mit HD-Texturen wählen", defaultPath: dir } : { properties: ["openFile"], title: "HD-Texturen wählen", defaultPath: dir, filters: [{ name: "HD-Texturen", extensions: (kind === "ship" ? ["o2r", "otr"] : []).concat(["zip", "7z", "rar", "001"]) }] });
   if (r.canceled || !r.filePaths.length) return null; return HD.add(String(t), r.filePaths);
 });
-ipcMain.handle("mods-info", (_, t) => MODS.info(String(t)));
+const KAT = require("./modkatalog.js"); KAT.init({ cfg: () => cfg, save, send: d => { if (win && !win.isDestroyed()) win.webContents.send("kat-progress", d); } });
+ipcMain.handle("mods-info", async (_, t) => { const i = await MODS.info(String(t)); if (i && i.slots) for (const s of i.slots) s.kat = KAT.list(s.key, s.mods.map(m => m.name)); return i; });
+ipcMain.handle("kat-get", (_, key, id) => KAT.get(String(key), String(id)));
+ipcMain.handle("kat-stop", (_, key) => KAT.stop(String(key)));
 ipcMain.handle("mods-set", (_, key, o) => MODS.set(String(key), o && typeof o === "object" ? o : {}));
 ipcMain.handle("mods-del", async (_, key, name) => { const p = await MODS.pathOf(String(key), String(name)); await shell.trashItem(p); return true; });
 ipcMain.handle("mods-open", async (_, key) => { const { g, slot } = MODS.parse(String(key)), d = MODS.modDir(g, slot); await fsp.mkdir(d, { recursive: true }); return shell.openPath(d); });
