@@ -722,8 +722,8 @@
     });
   }
   function speak(text) {
-    var u = SAYING = new SpeechSynthesisUtterance(text), v = speechSynthesis.getVoices(), de = v.filter(function (x) { return /^de/i.test(x.lang); });
-    u.lang = "de-DE"; if (de.length) u.voice = de.find(function (x) { return x.localService; }) || de[0];
+    var u = SAYING = new SpeechSynthesisUtterance(ZLSprache.t(text)), v = speechSynthesis.getVoices(), de = v.filter(function (x) { return x.lang.slice(0, 2).toLowerCase() === ZLSprache.code; });
+    u.lang = ZLSprache.ort; if (de.length) u.voice = de.find(function (x) { return x.localService; }) || de[0];
     u.onerror = function (e) { LG("Ansage: Stimme geht nicht (" + (e.error || "?") + ")"); };
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   }
@@ -1177,7 +1177,7 @@
 
     // Chat
     var cc = card("note", "Chat"), log = el("div", "chatlog"); cc.classList.add("onchat");
-    R.chat.forEach(function (x) { var p = el("div", "cmsg" + (x.sys ? " sys" : "")); if (!x.sys) p.appendChild(el("b", null, x.from + ": ")); p.appendChild(document.createTextNode(x.text)); log.appendChild(p); });
+    R.chat.forEach(function (x) { var p = el("div", "cmsg" + (x.sys ? " sys" : "")); if (!x.sys) { p.setAttribute("translate", "no"); p.appendChild(el("b", null, x.from + ": ")); } p.appendChild(document.createTextNode(x.text)); log.appendChild(p); });
     cc.appendChild(log); var ci = input("Nachricht …", draft, 300); ci.className = "zin chatin";
     var say = function () { var t = clean(ci.value, 300); if (!t || !R) return; ci.value = ""; if (R.role === "host") { send({ t: "chat", from: roomName(), text: t }); addChat(roomName(), t); } else toHost({ t: "chat", text: t }); };
     ci.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); say(); } });

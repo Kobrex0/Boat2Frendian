@@ -3,7 +3,7 @@
 // Bis dahin legt der Launcher keine Ordner an. Bestehende Installationen kommen hier nie vorbei.
 const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
 const path = require("path"), fs = require("fs");
-const DIRS = require("./dirs.js");
+const DIRS = require("./dirs.js"), SPRACHE = require("./sprache.js");
 const NAME = "Boat2Frendian", LNK = NAME + ".lnk";
 const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 const within = (a, b) => { const r = path.relative(path.resolve(b).toLowerCase(), path.resolve(a).toLowerCase()); return !r || (r !== ".." && !r.startsWith(".." + path.sep) && !path.isAbsolute(r)); };
@@ -50,6 +50,7 @@ function start({ data, cfgFile, cfg, first }) {
   const info = () => ({ root, da: hasData(root), standard: same(root, standard()) }), mine = e => win && !win.isDestroyed() && e.sender === win.webContents;
   const handle = (n, fn) => ipcMain.handle("erst-" + n, async (e, ...a) => { if (!mine(e)) return null; try { return await fn(...a); } catch (x) { console.error(x); return { fehler: x.code ? "In diesen Ordner kann der Launcher nicht schreiben. Bitte nimm einen anderen." : x.message }; } });
   handle("info", info);
+  handle("sprache", c => { if (SPRACHE.SPRACHEN.some(x => x[0] === c)) cfg.sprache = c; else delete cfg.sprache; return SPRACHE.daten(); });
   handle("ordner", async () => {
     let from = root; while (!fs.existsSync(from) && path.dirname(from) !== from) from = path.dirname(from);
     const r = await dialog.showOpenDialog(win, { properties: ["openDirectory", "createDirectory"], title: "Ordner für alle Daten wählen", defaultPath: from });

@@ -31,6 +31,7 @@ let win, cfg = { romDirs: [], files: {}, cands: {}, lang: {}, custom: {}, emuPat
 const CFG_BAK = CFG + ".sicherung", readCfg = f => { const j = JSON.parse(fs.readFileSync(f, "utf8")); if (!j || typeof j !== "object" || Array.isArray(j)) throw new Error("keine Einstellungen"); return j; };
 try { cfg = Object.assign(cfg, readCfg(CFG)); }
 catch (e) { if (fs.existsSync(CFG)) try { fs.copyFileSync(CFG, CFG + ".defekt"); cfg = Object.assign(cfg, readCfg(CFG_BAK)); fs.copyFileSync(CFG_BAK, CFG); } catch (x) { console.error("Einstellungen:", x.message); } }
+const SPRACHE = require("./sprache.js"); SPRACHE.init(() => cfg); // Sprache der Oberfläche (Code und Texte hier bleiben deutsch)
 // Allererster Start auf diesem Gerät: erst Datenordner und Desktop-Verknüpfung klären, danach startet der Launcher neu
 if (require("./erststart.js").start({ data: DATA, cfgFile: CFG, cfg, first: INSTANCE === 1 })) return;
 // 1.0: Der Datenordner heißt jetzt Dokumente\Boat2Frendian (vorher Dokumente\Zelda Launcher). Normalerweise benennt
@@ -96,6 +97,8 @@ async function writeCfg(file, txt) {
 }
 const save = () => (savesOpen++, saving = saving.then(async () => { const txt = JSON.stringify(cfg, null, 1); lastCfg = txt; await writeCfg(CFG, txt); await writeCfg(CFG_BAK, txt); }).catch(() => {}).finally(() => { savesOpen--; }));
 fs.watchFile(CFG, { interval: 1500 }, () => { if (reloadCfg() && win && !win.isDestroyed()) win.webContents.send("cfg-changed"); });
+ipcMain.handle("sprache-set", async (_, c) => { if (SPRACHE.SPRACHEN.some(x => x[0] === c)) cfg.sprache = c; else delete cfg.sprache; await save(); if (rankWin && !rankWin.isDestroyed()) rankWin.reload(); return SPRACHE.daten(); });
+ipcMain.handle("sprache-neu", () => SPRACHE.daten());
 // Oberflächen-Einstellungen (Name, Farbschema …) für weitere Fenster mitgeben
 const UI_STATE = path.join(DATA, "ui-state.json");
 ipcMain.on("ui-get", e => { let o = {}; try { o = JSON.parse(fs.readFileSync(UI_STATE, "utf8")); } catch (x) {} e.returnValue = { version: VERSION, show: SHOW_VERSION, instance: INSTANCE, ui: o, profil: profilLesen(), relays: process.env.ZL_RELAYS ? process.env.ZL_RELAYS.split(",") : null }; });
@@ -633,6 +636,8 @@ async function gbaOpen(o) {
   ROOMS.track(rr, { title: "Four Swords", gba: true, files: gbaRomFile ? [0, 1, 2, 3].map(gbaSaveFile).filter(Boolean).flatMap(f => [f, f + ".vor-online-sitzung"]) : [] });
   const w = gbaWin = new BrowserWindow({ width: 1100, height: 800, title: "Four Swords – Online", icon: path.join(__dirname, "icon.ico"), autoHideMenuBar: true, backgroundColor: "#000000",
     webPreferences: { preload: path.join(__dirname, "gbahook.js"), contextIsolation: false, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" } });
+  // Eigene Anzeige (#zl-root, gbahook.js) in der Sprache des Launchers; die Webseite selbst bleibt unberührt
+  const spr = SPRACHE.daten(); if (spr.code !== "de") gbaWin.webContents.on("dom-ready", () => { if (!w.isDestroyed()) w.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname, "sprache.js"), "utf8") + ";(function f(n){var r=document.getElementById('zl-root');if(r)ZLSprache.start(" + JSON.stringify(spr) + ",r);else if(n<600)setTimeout(f,100,n+1)})(0);0").catch(() => {}); });
   gbaWin.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
   gbaWin.webContents.on("will-navigate", (e, u) => { if (!okGbaUrl(u)) e.preventDefault(); });
   w.on("closed", () => { if (gbaRomFile) syncDue = SYNC.on(); if (gbaRomFile) SICHER.run("Four Swords").then(() => syncAfter("Four Swords")); if (gbaWin === w) { gbaWin = null; gbaRomFile = null; } if (!w.__reopen && win && !win.isDestroyed()) win.webContents.send("gba-closed"); });

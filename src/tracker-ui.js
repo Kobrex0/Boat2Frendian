@@ -82,8 +82,8 @@
     box(x, W, H, "#20312c", big ? "#48645b" : "#8a7331", 1); x.imageSmoothingQuality = "high"; x.drawImage(img, 8, (H - 40) / 2, 40, 40); x.textBaseline = "alphabetic";
     x.font = "600 14px " + FONT; x.fillStyle = "#fff"; x.fillText(lines(x, TRACKER.nameFor(it, n), w, 1)[0], tx, 16);
     var use = TRACKER.usedFor(G, it, n), y = 30; x.font = "11px " + FONT; x.fillStyle = "#c9d6d0";
-    lines(x, "Wo: " + TRACKER.whereFor(it, n), w, use.length ? 2 : 3).forEach(function (t) { x.fillText(t, tx, y); y += 13; });
-    if (use.length) { x.fillStyle = "#f0cd6a"; x.fillText(fitList(x, "Nötig für: ", use, w - (it.count ? 58 : 0)), tx, H - 7); }
+    lines(x, ZLSprache.t("Wo: " + TRACKER.whereFor(it, n)), w, use.length ? 2 : 3).forEach(function (t) { x.fillText(t, tx, y); y += 13; });
+    if (use.length) { x.fillStyle = "#f0cd6a"; x.fillText(fitList(x, ZLSprache.t("Nötig für: "), use, w - (it.count ? 58 : 0)), tx, H - 7); }
     return png(c);
   }
   function iconPng(img, look, S) {

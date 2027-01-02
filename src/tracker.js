@@ -3,7 +3,7 @@
 // und schickt über „UAT“ (kleine WebSocket-Verbindung auf diesem PC, PopTracker verbindet sich von selbst) mit, was trackerread.js im Spiel liest.
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), crypto = require("crypto"), fsp = fs.promises, { ipcMain } = require("electron"), { pathToFileURL } = require("url");
-const T = require("./tracker-defs.js"), QUESTS = require("./quests.js"), READ = require("./trackerread.js"), LIVE = require("./trackerlive.js"), LAGE = require("./trackerlage.js"), RACEW = require("./racewatch.js"), SAVES = require("./saves.js"), ROMID = require("./romid.js"), { POP, download } = require("./ap.js"), KARTEN = require("./karten.js"), BILDER = require("./tracker-bilder.js"), NAMEN = require("./namen.js");
+const SPRACHE = require("./sprache.js"), T = require("./tracker-defs.js"), QUESTS = require("./quests.js"), READ = require("./trackerread.js"), LIVE = require("./trackerlive.js"), LAGE = require("./trackerlage.js"), RACEW = require("./racewatch.js"), SAVES = require("./saves.js"), ROMID = require("./romid.js"), { POP, download } = require("./ap.js"), KARTEN = require("./karten.js"), BILDER = require("./tracker-bilder.js"), NAMEN = require("./namen.js");
 
 let H; // Helfer aus main.js: cfg(), save(), win(), hint(title, msg), log(text), memwatch(), mesenFile(exe), keepRestore(o, fn), dataDir
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -51,13 +51,13 @@ function layout(G, K) {
   const groups = []; G.items.forEach(i => { let g = groups.find(x => x.n === i.group); if (!g) groups.push(g = { n: i.group, c: [] }); g.c.push("a_" + i.id); });
   const high = g => 30 + Math.ceil(g.c.length / PER_ROW) * (ICON + 4), sum = groups.reduce((n, g) => n + high(g), 0), cols = [[], []]; let h = 0;
   groups.forEach(g => { cols[h + high(g) / 2 < sum / 2 ? 0 : 1].push(g); h += high(g); });
-  const col = L => ({ type: "array", orientation: "vertical", content: L.map(g => ({ type: "group", header: g.n, header_background: "#26443c", content: grid(g.c, ICON + "," + ICON, PER_ROW, "3,2") })) });
+  const col = L => ({ type: "array", orientation: "vertical", content: L.map(g => ({ type: "group", header: SPRACHE.t(g.n), header_background: "#26443c", content: grid(g.c, ICON + "," + ICON, PER_ROW, "3,2") })) });
   const all = { type: "array", orientation: "horizontal", margin: "4,4", content: cols.filter(c => c.length).map(col) };
-  const tabs = [{ title: "Jetzt holbar", content: now }, { title: "Alle Items", content: all }];
+  const tabs = [{ title: SPRACHE.t("Jetzt holbar"), content: now }, { title: SPRACHE.t("Alle Items"), content: all }];
   if (K) { // links die Items klein, rechts die Karten; bei mehreren Karten eigene Reiter
     const bild = m => ({ type: "map", maps: [m] }), reiter = L => L.length === 1 && !L[0].kinder ? bild(L[0].m) : { type: "tabbed", tabs: L.map(x => ({ title: x.t, content: x.kinder ? reiter(x.kinder) : bild(x.m) })) };
     const seite = { type: "array", orientation: "vertical", dock: "left", margin: "2,2", content: [grid(["orte"], "163,34", 1, "2,1"), grid(["undo"], "163,34", 1, "2,1"), grid(G.items.map(i => "a_" + i.id), KLEIN + "," + KLEIN, 5, "1,1")] };
-    tabs.splice(1, 0, { title: "Karte", content: { type: "dock", dropshadow: false, content: K.filter && K.filter.length ? [seite, { ...grid(K.filter.map((f, i) => "f_" + (i + 1)), "34,34", 14, "3,2"), dock: "top", margin: "4,2" }, reiter(K.reiter)] : [seite, reiter(K.reiter)] } });
+    tabs.splice(1, 0, { title: SPRACHE.t("Karte"), content: { type: "dock", dropshadow: false, content: K.filter && K.filter.length ? [seite, { ...grid(K.filter.map((f, i) => "f_" + (i + 1)), "34,34", 14, "3,2"), dock: "top", margin: "4,2" }, reiter(K.reiter)] : [seite, reiter(K.reiter)] } });
   }
   return { tracker_default: { type: "tabbed", tabs } };
 }

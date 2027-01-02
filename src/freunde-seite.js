@@ -152,7 +152,7 @@
       if (!C.length) return log.appendChild(el("div", "frleer", "Noch keine Nachrichten. Alles hier ist verschlüsselt, nur ihr beide könnt es lesen."));
       C.forEach(function (m) {
         var tt = tagText(m.a), d = el("div", "fmsg" + (m.m ? " me" : "") + (m.s ? " seed" : "")), f = el("small", null, new Date(m.a).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })); if (tt !== tag) { tag = tt; log.appendChild(el("div", "fday", tt)); }
-        if (m.s) d.appendChild(seedKarte(SEL, m)); if (m.t) d.appendChild(el("span", "ftxt", m.t)); if (m.m) { f.insertAdjacentHTML("beforeend", ic(m.ok ? "checks" : "timer", "s12")); f.title = m.ok ? "Angekommen" : "Kommt an, sobald ihr beide online seid"; f.appendChild(el("span", "sr", f.title)); } d.appendChild(f); log.appendChild(d);
+        if (m.s) d.appendChild(seedKarte(SEL, m)); if (m.t) d.appendChild(el("span", "ftxt", m.t)).setAttribute("translate", "no"); if (m.m) { f.insertAdjacentHTML("beforeend", ic(m.ok ? "checks" : "timer", "s12")); f.title = m.ok ? "Angekommen" : "Kommt an, sobald ihr beide online seid"; f.appendChild(el("span", "sr", f.title)); } d.appendChild(f); log.appendChild(d);
       });
       if (last && last.m && !last.ok && !x.p) log.appendChild(el("div", "fday", "Kommt an, sobald ihr beide online seid."));
     });

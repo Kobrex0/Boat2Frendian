@@ -5,6 +5,7 @@
 <title>Boat2Frendian</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data:; connect-src 'self' https: wss: ws://127.0.0.1:*; media-src 'self' file:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="sprache.js"></script>
 <script>(function(){try{var s=JSON.parse(localStorage.getItem("zeldaLauncher1")||"{}")||{},SM={"zonai": "dark", "lila": "dark", "sheikah": "dark", "hylia": "dark", "korok": "dark", "gerudo": "dark", "eldin": "dark", "majora": "dark", "zonai-hell": "light", "hyrule-feld": "light", "wolkenhort": "light", "hebra": "light", "pergament": "light", "hylia-licht": "light", "kirschbluete": "light", "kakariko": "light", "triforce": "dark", "lonlon": "light"},
 k=s.scheme||(s.theme==="dark"?"zonai":s.theme==="light"?"zonai-hell":"auto"),r=document.documentElement;
 if(SM[k])r.setAttribute("data-theme",SM[k]);if(SM[k]&&k!=="zonai"&&k!=="zonai-hell")r.setAttribute("data-scheme",k);r.setAttribute("data-ply",s.ply==="alt"?"alt":"neu");var L=s.lay||{};["head","nav","ov","game","splash"].forEach(function(k){r.setAttribute("data-d-"+k,L[k]==="alt"?"alt":"neu")})}catch(e){}})();</script>
@@ -735,7 +736,7 @@ html[data-d-head="alt"] .hprog{grid-area:prog;display:grid;grid-template-columns
 html[data-d-head="alt"] .hprog .bar{grid-area:bar;max-width:none;height:10px;border-radius:6px}
 html[data-d-head="alt"] .hprog .bar i{border-radius:0}
 html[data-d-head="alt"] .hprog #tc{grid-area:tc;font-size:.82rem;font-weight:400;color:var(--tx3);min-width:0}
-html[data-d-head="alt"] .hprog #tc::after{content:" insgesamt"}
+html[data-d-head="alt"] .hprog #tc::after{content:" insgesamt"}html:lang(en)[data-d-head="alt"] .hprog #tc::after{content:" in total"}html:lang(fr)[data-d-head="alt"] .hprog #tc::after{content:" au total"}html:lang(es)[data-d-head="alt"] .hprog #tc::after{content:" en total"}html:lang(it)[data-d-head="alt"] .hprog #tc::after{content:" in totale"}
 html[data-d-head="alt"] .hprog #tg{grid-area:tg;text-align:right;display:block!important}
 html[data-d-head="alt"] .hprog.full #tc{color:var(--tx3)}
 
@@ -772,7 +773,7 @@ html[data-d-ov="alt"] .gcard .bar i{border-radius:0}
 html[data-d-ov="alt"] .gcard .pct{display:block;margin-top:5px;font-size:.78rem;color:var(--tx3)}
 html[data-d-ov="alt"] .gcard .pct b{display:inline;font-size:inherit;font-weight:400;color:inherit!important}
 html[data-d-ov="alt"] .gcard .pct span::before{content:" · "}
-html[data-d-ov="alt"] .gcard .pct span::after{content:" Aufgaben"}
+html[data-d-ov="alt"] .gcard .pct span::after{content:" Aufgaben"}html:lang(en)[data-d-ov="alt"] .gcard .pct span::after{content:" tasks"}html:lang(fr)[data-d-ov="alt"] .gcard .pct span::after{content:" tâches"}html:lang(es)[data-d-ov="alt"] .gcard .pct span::after{content:" tareas"}html:lang(it)[data-d-ov="alt"] .gcard .pct span::after{content:" compiti"}
 
 /* Spielansicht */
 html[data-d-game="alt"] .ghead{padding:14px 16px;margin-bottom:12px;border:1px solid var(--bd);border-radius:12px;background:var(--surf)}
@@ -1656,7 +1657,7 @@ button.frow.sel{border-color:var(--acc);background:var(--sel)}#frList .homerow>.
  <symbol id="i-tri" viewBox="0 0 24 24"><path d="M12 3.5 16.2 11H7.8z M7.6 11.4 11.8 18.9H3.4z M16.4 11.4 20.6 18.9H12.2z" fill="currentColor" stroke="none"/></symbol>
  <symbol id="i-hist" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
- <symbol id="i-cal" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+ <symbol id="i-cal" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol>
  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="M2 2l20 20"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/></symbol>
@@ -1670,6 +1671,7 @@ button.frow.sel{border-color:var(--acc);background:var(--sel)}#frList .homerow>.
   <div class="dlg-main">
   <div class="set-nav" role="tablist" aria-orientation="vertical">
    <button class="set-tab" type="button" role="tab" data-cat="profil"><svg class="ic s18" aria-hidden="true"><use href="#i-crown"/></svg><span><b>Profil</b><small>Dein Name und Bild</small></span></button>
+   <button class="set-tab" type="button" role="tab" data-cat="sprache"><svg class="ic s18" aria-hidden="true"><use href="#i-globe"/></svg><span><b>Sprache</b><small>Deutsch, English, Français …</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="farbe"><svg class="ic s18" aria-hidden="true"><use href="#i-palette"/></svg><span><b>Farbschema</b><small>Farben der App</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="ordner"><svg class="ic s18" aria-hidden="true"><use href="#i-hdd"/></svg><span><b>Speicherorte</b><small>Spiele, Saves, Cover …</small></span></button>
    <button class="set-tab" type="button" role="tab" data-cat="controller"><svg class="ic s18" aria-hidden="true"><use href="#i-keyboard"/></svg><span><b>Controller</b><small>Tasten, Test, Emulatoren</small></span></button>
@@ -1683,6 +1685,7 @@ button.frow.sel{border-color:var(--acc);background:var(--sel)}#frList .homerow>.
     <div class="profk"><span id="profBild"></span><div><label for="profName">Dein Name</label><input id="profName" class="zin" type="text" maxlength="24" placeholder="Wie sollen dich die anderen sehen?" autocomplete="off" spellcheck="false"><p id="profHinweis" class="note hide">Ein neuer Name gilt ab dem nächsten Raum.</p></div></div>
     <div class="row"><button id="profWahl" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-image"/></svg><span>Eigenes Bild wählen</span></button><button id="profWeg" class="btn sm hide" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-trash"/></svg><span>Bild entfernen</span></button><input id="profDatei" class="hide" type="file" accept="image/*" tabindex="-1" aria-hidden="true"></div>
     <p class="note proft">Oder ein fertiges Bild:</p><div id="profZeichen" class="profzs"></div></div>
+   <div class="set-sec" data-cat="sprache"><h3>Sprache</h3><p class="note">Gilt sofort für den ganzen Launcher. Die Sprache im Spiel stellst du auf der Spielseite ein.</p><select id="sprWahl" class="zin" aria-label="Sprache"></select><p class="note">Die Tipps im Quest-Helfer gibt es bisher nur auf Deutsch.</p></div>
    <div class="set-sec" data-cat="farbe"><h3>Farbschema</h3><p class="note">Gilt sofort für den ganzen Launcher und den Startbildschirm.</p><div class="schemes" id="schemes" role="radiogroup"></div></div>
    <div class="set-sec" data-cat="ordner"><h3>Speicherorte</h3><p class="note">Hier legt der Launcher seine Sachen ab. Jeden Ordner kannst du ändern. Beim Ändern fragt der Launcher, ob die vorhandenen Dateien mit umziehen sollen.</p><div id="storeList"></div><h3 class="set-h" style="margin-top:18px"><span>Weitere Spiele-Ordner</span><button id="addDir" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-folderplus"/></svg><span>Ordner hinzufügen</span></button></h3><p class="note">Der Launcher durchsucht den Spiele-Ordner und diese Ordner samt Unterordnern und ordnet deine Spieldateien automatisch den Spielen zu.</p><div id="dirList"></div><p style="margin-top:12px"><button id="rescan" class="btn sm" type="button"><svg class="ic s14" aria-hidden="true"><use href="#i-refresh"/></svg><span>Neu durchsuchen</span></button></p><p class="note" id="verNote" style="margin-top:14px"></p></div>
    <div class="set-sec" data-cat="controller"><h3>Controller</h3><p class="note">Xbox-, PlayStation-, Switch-Pro- und andere Controller werden automatisch erkannt. Drück eine Taste, falls dein Controller noch nicht auftaucht.</p><div id="padBox"></div></div>
@@ -1738,6 +1741,7 @@ button.frow.sel{border-color:var(--acc);background:var(--sel)}#frList .homerow>.
 <nav id="tabs" aria-label="Spiele"></nav>
 </div>
 <div id="toast" class="toastx hide"></div>
+<script>ZLSprache.los();</script>
 <script src="games.js"></script>
 <script src="sch.js"></script>
 <script src="relay.js"></script>

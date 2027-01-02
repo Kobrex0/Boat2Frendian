@@ -455,6 +455,7 @@ function drawOnline() {
   dlg.addEventListener("click", function (e) { if (e.target === dlg) close(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !dlg.classList.contains("hide")) { e.preventDefault(); close(); } });
   $("covDirBtn").onclick = function () { api.openCovers(); };
+  ZLSprache.auswahl($("sprWahl"), api.spracheSet);
   $("addDir").onclick = async function () { var n = await api.addDir(); if (n === null) return; D = await api.state(); drawDirs(); toast(n + (n === 1 ? " neues Spiel gefunden" : " neue Spiele gefunden")); refreshTabs(); if (view === "lib" || view === "home") drawOver(); };
   $("rescan").onclick = async function () { var n = await api.scan(); D = await api.state(); toast(n + (n === 1 ? " neues Spiel gefunden" : " neue Spiele gefunden")); refreshTabs(); if (view === "lib" || view === "home") drawOver(); };
 })();
@@ -718,7 +719,7 @@ window.addEventListener("focus", autoScan);
 
 // Mehrere Fenster: Titel kennzeichnen und Änderungen aus anderen Fenstern übernehmen
 if (api.instance > 1) document.title = "Boat2Frendian (Fenster " + api.instance + ")";
-api.onCfgChanged(async function () { try { var d = await api.state(); await mouseUp(); D = d; refreshTabs(); if (view === "lib" || view === "home") drawOver(); else if (view === "game" && curGame) drawGame(curGame); } catch (e) {} });
+api.onCfgChanged(async function () { try { var sp = await api.spracheNeu(); if (sp.code !== ZLSprache.code) { ZLSprache.setze(sp); ZLSprache.auswahl($("sprWahl"), api.spracheSet); } var d = await api.state(); await mouseUp(); D = d; refreshTabs(); if (view === "lib" || view === "home") drawOver(); else if (view === "game" && curGame) drawGame(curGame); } catch (e) {} });
 
 // Version beim Start zeigen
 (function () { var v = $("splashVer"); if (v && api.version) v.textContent = "Version " + (api.showVersion || api.version); })();
